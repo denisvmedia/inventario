@@ -6,6 +6,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -32,11 +34,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -47,8 +49,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -79,6 +83,7 @@ internal fun FileViewer(
     val files = viewed.files
     val pager = rememberPagerState(viewed.start.coerceIn(files.indices)) { files.size }
     var controls by remember { mutableStateOf(true) }
+    var hidden by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Attachment?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -110,6 +115,10 @@ internal fun FileViewer(
             val file = files[page]
             when {
                 file.isPhoto -> PhotoPage(file, viewed.item, photos, page == pager.settledPage, { controls = !controls },
+                    zoomed = { on ->
+                        // Nothing covers an enlarged photo until it is tapped.
+                        if (on && controls) { controls = false; hidden = true } else if (!on && hidden) { controls = true; hidden = false }
+                    },
                     Modifier.graphicsLayer {
                         translationY = drag.value
                         val scale = 1f - away * 0.25f
@@ -221,18 +230,13 @@ private fun SystemBars(visible: Boolean) {
 
 @Composable
 private fun PhotoPage(
-    file: Attachment, item: Item?, photos: Photos, settled: Boolean, tap: () -> Unit, modifier: Modifier,
+    file: Attachment, item: Item?, photos: Photos, settled: Boolean, tap: () -> Unit, zoomed: (Boolean) -> Unit, modifier: Modifier,
     drag: (Float) -> Unit, dropped: (Float) -> Unit,
 ) {
     var failure by remember { mutableStateOf<Failure?>(null) }
     val preview = photos.rememberPreview(file, CoverSize.Detail)
     val original = photos.rememberOriginal(file, settled, 3200) { failure = it }
     val bitmap = original ?: preview
-    // Zoom limits count from the size on the screen, so small and large photos behave the same.
-    val window = LocalWindowInfo.current.containerSize
-    val fit = if (bitmap == null) 1f else minOf(window.width / bitmap.width.toFloat(), window.height / bitmap.height.toFloat())
-    val zoom = rememberZoomableState(ZoomSpec(maxZoomFactor = fit * 6f))
-    LaunchedEffect(settled) { if (!settled) zoom.resetZoom(animationSpec = androidx.compose.animation.core.snap()) }
     if (bitmap == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (failure == null) CircularProgressIndicator(color = Color.White)
@@ -240,20 +244,36 @@ private fun PhotoPage(
         }
         return
     }
+    ZoomablePhoto(bitmap, file.title, settled, tap, zoomed, modifier, Modifier.sharedPhoto(item?.let { photoKey(it.id, file.id) }), drag, dropped)
+}
+
+/** A photo that follows the fingers: the point between them stays where it is, and an enlarged photo moves in every direction. */
+@Composable
+internal fun ZoomablePhoto(
+    bitmap: Bitmap, title: String, settled: Boolean, tap: () -> Unit, zoomed: (Boolean) -> Unit, frame: Modifier, image: Modifier,
+    drag: (Float) -> Unit, dropped: (Float) -> Unit,
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Both limits count from the size at which the whole photo is on the screen, whatever the size of its file.
+    val zoom = rememberZoomableState(ZoomSpec(maxZoomFactor = 8f))
     val ratio = bitmap.width.toFloat() / bitmap.height
-    LaunchedEffect(bitmap) {
+    val width = minOf(maxWidth, maxHeight * ratio)
+    // An enlarged photo has to cover the place it takes when it is not enlarged, and not the whole screen. Otherwise a wide photo on
+    // a tall screen would stay in the middle, and its top and bottom could not be moved.
+    val margins = PaddingValues(horizontal = (maxWidth - width) / 2, vertical = (maxHeight - width / ratio) / 2)
+    LaunchedEffect(bitmap, margins) {
+        zoom.contentPadding = margins
         zoom.setContentLocation(ZoomableContentLocation.scaledToFitAndCenterAligned(Size(bitmap.width.toFloat(), bitmap.height.toFloat())))
     }
-    val resting = (zoom.zoomFraction ?: 0f) < 0.01f
+    LaunchedEffect(settled) { if (!settled) zoom.resetZoom(animationSpec = androidx.compose.animation.core.snap()) }
+    val resting = (zoom.zoomFraction ?: 0f) < 0.005f
+    LaunchedEffect(settled, resting) { if (settled) zoomed(!resting) }
     Box(
-        Modifier.fillMaxSize().draggable(rememberDraggableState(drag), Orientation.Vertical, enabled = resting,
-            onDragStopped = { dropped(it) }).zoomable(zoom, onClick = { tap() },
-                onDoubleClick = DoubleClickToZoomListener.cycle(maxZoomFactor = fit * 2.5f)),
+        Modifier.fillMaxSize().testTag("zoomable-photo").draggable(rememberDraggableState(drag), Orientation.Vertical, enabled = resting,
+            onDragStopped = { dropped(it) }).zoomable(zoom, onClick = { tap() }, onDoubleClick = DoubleClickToZoomListener.cycle(maxZoomFactor = 2.5f)),
         contentAlignment = Alignment.Center,
     ) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Image(bitmap.asImageBitmap(), file.title, contentScale = ContentScale.Crop,
-                modifier = Modifier.aspectRatio(ratio).sharedPhoto(item?.let { photoKey(it.id, file.id) }))
+        Box(frame.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Image(bitmap.asImageBitmap(), title, contentScale = ContentScale.Crop, modifier = Modifier.aspectRatio(ratio).then(image))
         }
     }
 }
@@ -348,65 +368,91 @@ private fun PdfPage(file: Attachment, photos: Photos, elsewhere: () -> Unit) {
     }
 }
 
+/** A point of a page, in parts of its width and its height. It stays under the fingers while the pages grow. */
+private class PagePoint(val page: Int, val x: Float, val y: Float)
+
 @Composable
-private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) {
+private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) = BoxWithConstraints(Modifier.fillMaxSize().testTag("pdf-pages")) {
     val list = rememberLazyListState()
-    val sideways = rememberScrollState()
     val scope = rememberCoroutineScope()
     var scale by remember { mutableFloatStateOf(1f) }
-    fun zoomBy(factor: Float, center: Offset) {
-        val next = (scale * factor).coerceIn(1f, 4f)
-        val change = next / scale
-        if (change == 1f) return
-        scale = next
-        scope.launch {
-            // Keeps the point between the fingers in place.
-            list.scrollBy(center.y * (change - 1f))
-            sideways.scrollBy((sideways.value + center.x) * (change - 1f))
-        }
+    /** How far the pages are moved to the left. Unlike a scroll state, it can change together with the width of the pages. */
+    var left by remember { mutableFloatStateOf(0f) }
+    var growing by remember { mutableStateOf<Job?>(null) }
+    val width = maxWidth.coerceAtMost(900.dp)
+    val screen = constraints.maxWidth.toFloat()
+    val pixels = with(LocalDensity.current) { width.toPx() }
+    val edge = with(LocalDensity.current) { 8.dp.toPx() }
+
+    fun room(scale: Float) = (pixels * scale - screen).coerceAtLeast(0f)
+    fun start(scale: Float) = ((screen - pixels * scale) / 2).coerceAtLeast(0f) + edge
+    fun paper(scale: Float) = pixels * scale - edge * 2
+    fun pointAt(place: Offset): PagePoint? {
+        val y = place.y + list.layoutInfo.viewportStartOffset
+        val page = list.layoutInfo.visibleItemsInfo.run { lastOrNull { it.offset <= y } ?: firstOrNull() } ?: return null
+        return PagePoint(page.index, (left + place.x - start(scale)) / paper(scale), (y - page.offset) / page.size)
     }
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("pdf-pages")
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoomBy(if (scale > 1.2f) 1f / scale else 2.2f, it) }) }
-        .pointerInput(Unit) {
+    /** Several of these can come before the pages are laid out again, so nothing here is read from the layout of the pages. */
+    fun zoomTo(wanted: Float, point: PagePoint, place: Offset) {
+        scale = wanted.coerceIn(1f, 4f)
+        left = (point.x * paper(scale) + start(scale) - place.x).coerceIn(0f, room(scale))
+        val below = point.y * paper(scale) / pages.ratios[point.page]
+        list.requestScrollToItem(point.page, (below - place.y - list.layoutInfo.viewportStartOffset).roundToInt())
+    }
+    val sideways = rememberScrollableState { delta ->
+        val before = left
+        left = (left - delta).coerceIn(0f, room(scale))
+        before - left
+    }
+    // Rendering follows the zoom in steps, so text stays sharp without a render per frame.
+    val sharpness = if (scale > 2.4f) 3 else if (scale > 1.2f) 2 else 1
+    LazyColumn(
+        Modifier.fillMaxSize().pointerInput(pages, screen) {
+            detectTapGestures(onDoubleTap = { at ->
+                val point = pointAt(at) ?: return@detectTapGestures
+                growing?.cancel()
+                growing = scope.launch { animate(scale, if (scale > 1.2f) 1f else 2.2f) { value, _ -> zoomTo(value, point, at) } }
+            })
+        }.pointerInput(pages, screen) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var held: PagePoint? = null
+                var fingers = 0
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.changes.size > 1) {
-                        zoomBy(event.calculateZoom(), event.calculateCentroid())
+                    val down = event.changes.count { it.pressed && it.previousPressed }
+                    if (down > 1) {
+                        growing?.cancel()
+                        if (down != fingers) held = pointAt(event.calculateCentroid(useCurrent = false))
+                        held?.let { zoomTo(scale * event.calculateZoom(), it, event.calculateCentroid()) }
                         event.changes.forEach { it.consume() }
                     }
+                    fingers = down
                 } while (event.changes.any { it.pressed })
             }
-        }) {
-        val width = maxWidth.coerceAtMost(900.dp)
-        val pixels = with(LocalDensity.current) { width.roundToPx() }
-        // Rendering follows the zoom in steps, so text stays sharp without a render per frame.
-        val sharpness = if (scale > 2.4f) 3 else if (scale > 1.2f) 2 else 1
-        LazyColumn(
-            Modifier.fillMaxSize().horizontalScroll(sideways), list, horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(top = top,
-                bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
-        ) {
-            itemsIndexed(pages.ratios) { index, ratio ->
-                val image by produceState<Bitmap?>(null, pages, index, sharpness, pixels) {
-                    value = pages.render(index, (pixels * sharpness).coerceAtMost(3600)) ?: value
-                }
-                Box(Modifier.width(maxOf(width * scale, if (scale > 1f) 0.dp else maxWidth)).padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center) {
-                    Box(Modifier.width(width * scale - 16.dp).aspectRatio(ratio).background(Color.White)) {
-                        image?.let {
-                            Image(it.asImageBitmap(), stringResource(R.string.page_number, index + 1), Modifier.fillMaxSize(),
-                                contentScale = ContentScale.FillBounds)
-                        }
+        }.scrollable(sideways, Orientation.Horizontal).clipToBounds().layout { measurable, constraints ->
+            val content = measurable.measure(constraints.copy(maxWidth = maxOf(constraints.maxWidth, (pixels * scale).roundToInt())))
+            layout(constraints.maxWidth, content.height) { content.place(-left.roundToInt(), 0) }
+        }, list, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = top,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+    ) {
+        itemsIndexed(pages.ratios) { index, ratio ->
+            val image by produceState<Bitmap?>(null, pages, index, sharpness, pixels) {
+                value = pages.render(index, (pixels * sharpness).roundToInt().coerceAtMost(3600)) ?: value
+            }
+            Box(Modifier.width(width * scale).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(Color.White)) {
+                    image?.let {
+                        Image(it.asImageBitmap(), stringResource(R.string.page_number, index + 1), Modifier.fillMaxSize(),
+                            contentScale = ContentScale.FillBounds)
                     }
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(Paper))
-        if (pages.ratios.size > 1) PageCounter(list, pages.ratios.size, Modifier.align(Alignment.BottomCenter))
     }
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(Paper))
+    if (pages.ratios.size > 1) PageCounter(list, pages.ratios.size, Modifier.align(Alignment.BottomCenter))
 }
 
 @Composable
