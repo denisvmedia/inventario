@@ -157,11 +157,12 @@ internal val CardGap = 10.dp
 internal val CardHeight @Composable get() = if (LocalDensity.current.largeText) 184.dp else 132.dp
 internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else 132.dp
 
-/** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. */
+/** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. Never fewer than two. */
 internal val PhotoColumns = object : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val least = if (availableSize < 520.dp.roundToPx() && !largeText) 108.dp else 156.dp
-        return with(GridCells.Adaptive(least)) { calculateCrossAxisCellSizes(availableSize, spacing) }
+        val wanted = if (availableSize < 520.dp.roundToPx() && !largeText) 108.dp else 156.dp
+        val least = wanted.roundToPx().coerceAtMost((availableSize - spacing) / 2).coerceAtLeast(1)
+        return with(GridCells.Adaptive(least.toDp())) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
 internal val FullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
