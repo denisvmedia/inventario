@@ -104,6 +104,9 @@ internal class Connections(
     val active = state.asStateFlow()
     private val replacing = Mutex()
 
+    /** The connection that is being replaced. The store already has its successor, so a late refresh does not write there. */
+    private var leaving: Connection? = null
+
     private fun open(value: SavedConnection) = Active(
         Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane), value.session?.user, value.scope,
     )
@@ -133,24 +136,30 @@ internal class Connections(
 
     private suspend fun replace(previous: Connection?, endpoint: Endpoint, done: () -> Unit = {}) {
         if (previous?.beginSignOut() == false) return
-        var revoked = false
-        // Try revocation briefly. Local credential removal also works offline.
+        val fresh = SavedConnection(endpoint, UUID.randomUUID().toString(), null)
+        // The phone forgets the session before the server ends it. The other way round, a failed write would bring back
+        // a session that no longer works.
+        try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                synchronized(this@Connections) {
+                    store.write(fresh)
+                    leaving = previous
+                }
+            }
+        } catch (error: Exception) {
+            previous?.cancelSignOut()
+            throw error
+        }
         try {
             // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
-            attempt({}) { withTimeoutOrNull(2500) { revoked = previous?.revokeSession() == true } }
+            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 synchronized(this@Connections) {
-                    if (state.value?.connection !== previous) return@synchronized
-                    val fresh = SavedConnection(endpoint, UUID.randomUUID().toString(), null)
-                    val failure = runCatching { store.write(fresh) }.exceptionOrNull()
-                    // A session that the server has ended does not come back, even when the phone cannot store that.
-                    if (failure == null || revoked) {
-                        state.value = open(if (failure == null || previous == null) fresh else fresh.copy(endpoint = previous.endpoint))
-                        previous?.close()
-                        done()
-                    } else previous?.cancelSignOut()
-                    if (failure != null) throw failure
+                    leaving = null
+                    state.value = open(fresh)
+                    previous?.close()
+                    done()
                 }
             }
         }
@@ -161,13 +170,13 @@ internal class Connections(
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
         // Clear the previous credential before the server can rotate it. A process
         // death or failed replacement write will require sign-in on next launch.
-        store.write(SavedConnection(owner.endpoint, current.scope, null))
+        if (owner !== leaving) store.write(SavedConnection(owner.endpoint, current.scope, null))
     }
 
     @Synchronized
     private fun sessionChanged(owner: Connection, session: Session?, refreshed: Boolean) {
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
-        if (!refreshed || session != null) store.write(SavedConnection(owner.endpoint, current.scope, session))
+        if (owner !== leaving && (!refreshed || session != null)) store.write(SavedConnection(owner.endpoint, current.scope, session))
         state.value = current.copy(account = session?.user)
     }
 }

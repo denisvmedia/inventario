@@ -272,15 +272,39 @@ class ConnectionTest {
         }
     }
 
-    @Test fun aSessionThatTheServerEndedDoesNotComeBackWhenThePhoneCannotStoreThat() = runBlocking {
+    @Test fun aServerChangeThatCannotBeStoredKeepsTheSessionOpen() = runBlocking {
         servers { a, b ->
-            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val saved = SavedConnection(endpoint(a), "scope", session("A"))
+            val store = MemoryStore(saved)
             val connections = Connections(store)
             store.failWrites = true
-            a.enqueue(MockResponse().setResponseCode(204))
             assertEquals(Failure.Storage, failure { connections.select(endpoint(b)) })
-            assertNull(connections.active.value!!.account)
-            assertEquals(endpoint(a), connections.active.value!!.connection.endpoint)
+            assertEquals(0, a.requestCount)
+            assertEquals(saved, store.read())
+            a.enqueue(response("{}"))
+            connections.active.value!!.connection.api("auth", "me")
+            assertEquals("/api/v1/auth/me", nextRequest(a).path)
+        }
+    }
+
+    @Test fun aLateRefreshDoesNotStoreTheServerThatIsBeingLeft() = runBlocking {
+        servers { a, b ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            val active = connections.active.value!!
+            val release = pauseRefresh(a)
+            val reader = async { runCatching { active.connection.api("auth", "me") } }
+            val change = try {
+                assertEquals("/api/v1/auth/refresh", nextRequest(a).path)
+                async(start = CoroutineStart.UNDISPATCHED) { connections.select(endpoint(b)) }.also {
+                    withTimeout(2000) { while (store.read()!!.endpoint != endpoint(b)) delay(5) }
+                }
+            } finally { release.countDown() }
+            change.await()
+            reader.join()
+            assertEquals(SavedConnection(endpoint(b), connections.active.value!!.scope, null), store.read())
+            assertEquals(endpoint(b), connections.active.value!!.connection.endpoint)
         }
     }
 
@@ -323,19 +347,19 @@ class ConnectionTest {
             val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
             val coordinator = Connections(store)
             val active = coordinator.active.value!!
-            a.enqueue(MockResponse().setResponseCode(503))
             store.failWrites = true
             val error = runCatching { coordinator.signOut(active) }.exceptionOrNull() as AppError
             assertEquals(Failure.Storage, error.failure)
             assertEquals(active, coordinator.active.value)
             assertNotNull(store.read()?.session)
-            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
+            assertEquals(0, a.requestCount)
             a.enqueue(response("""{"email":"member@example.org"}"""))
             assertEquals("member@example.org", active.connection.api("auth", "me").getString("email"))
             assertEquals("/api/v1/auth/me", nextRequest(a).path)
             a.enqueue(MockResponse().setResponseCode(204))
             store.failWrites = false
             coordinator.signOut(active)
+            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
             assertNull(coordinator.active.value?.account)
             assertNull(store.read()?.session)
         }
