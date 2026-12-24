@@ -99,7 +99,7 @@ func parseFileCategoryParam(values []string) (*models.FileCategory, error) {
 // @Param groupSlug path string true "Group slug"
 // @Param type query string false "Filter by file type" Enums(image,document,video,audio,archive,other)
 // @Param category query string false "Filter by file category" Enums(images,documents,other)
-// @Param search query string false "Search in title, description, and file paths"
+// @Param search query string false "Search in title, description, file paths, and names of the items, areas and locations a file is attached to"
 // @Param picker query bool false "Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit."
 // @Param tags query string false "Filter by tags (comma-separated)"
 // @Param tag query string false "Filter by a single tag (alias for ?tags=, repeatable; backs the Files page tag chips)"
@@ -437,7 +437,7 @@ func (api *filesAPI) apiGetFile(w http.ResponseWriter, r *http.Request) {
 
 // updateFile updates a file's metadata.
 // @Summary Update a file
-// @Description update file metadata
+// @Description Update file metadata. A field that the request leaves out keeps its value.
 // @Tags files
 // @Accept json-api
 // @Produce json-api
@@ -477,20 +477,30 @@ func (api *filesAPI) updateFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Update the editable fields (file type is auto-detected from MIME type and cannot be changed manually)
-	file.Title = input.Data.Attributes.Title
-	file.Description = input.Data.Attributes.Description
-	tagSlugs, terr := api.tagService.NormalizeAndEnsureSlugs(r.Context(), models.TagKindFile, input.Data.Attributes.Tags)
-	if terr != nil {
-		renderEntityError(w, r, terr)
-		return
+	// Update the editable fields that the request names (file type is auto-detected from MIME type and cannot be changed manually)
+	attrs := input.Data.Attributes
+	if attrs.Title != nil {
+		file.Title = *attrs.Title
 	}
-	file.Tags = models.StringSlice(tagSlugs)
+	if attrs.Description != nil {
+		file.Description = *attrs.Description
+	}
+	if attrs.Category != "" {
+		file.Category = attrs.Category
+	}
+	if attrs.Tags != nil {
+		tagSlugs, terr := api.tagService.NormalizeAndEnsureSlugs(r.Context(), models.TagKindFile, attrs.Tags)
+		if terr != nil {
+			renderEntityError(w, r, terr)
+			return
+		}
+		file.Tags = models.StringSlice(tagSlugs)
+	}
 	// Preserve the persisted path when the client omits it: blanking it would
 	// orphan the file's display name and break the download filename
 	// (file.Path+file.Ext). Only overwrite when the client actually supplied a
 	// new filename. (#2033)
-	if cleaned := textutils.CleanFilename(input.Data.Attributes.Path); cleaned != "" {
+	if cleaned := textutils.CleanFilename(attrs.Path); cleaned != "" {
 		file.Path = cleaned
 	}
 
@@ -865,7 +875,7 @@ func (api *filesAPI) generateSignedURL(w http.ResponseWriter, r *http.Request) {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param type query string false "Filter by file type" Enums(image,document,video,audio,archive,other)
-// @Param search query string false "Search in title, description, and file paths"
+// @Param search query string false "Search in title, description, file paths, and names of the items, areas and locations a file is attached to"
 // @Param tags query string false "Filter by tags (comma-separated)"
 // @Param linked_entity_type query string false "Narrow to files linked to this entity type (requires linked_entity_id)"
 // @Param linked_entity_id query string false "Narrow to files linked to this entity id (requires linked_entity_type)"

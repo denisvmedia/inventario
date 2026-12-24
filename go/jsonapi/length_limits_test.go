@@ -58,7 +58,7 @@ func requestLengthCases() []requestLengthCase {
 			return schedule(func(d *jsonapi.MaintenanceScheduleRequestData) { d.Title = s })
 		}},
 		{name: "file description", limit: 1000, validate: func(s string) error {
-			return file(func(d *jsonapi.FileUpdateRequestFileData) { d.Description = s })
+			return file(func(d *jsonapi.FileUpdateRequestFileData) { d.Description = &s })
 		}},
 	}
 }

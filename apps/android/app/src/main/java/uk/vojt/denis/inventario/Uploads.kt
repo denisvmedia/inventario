@@ -21,8 +21,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** Where files go: to [item], or to the inventory itself when it is empty. [backup] marks a backup to import. */
-internal data class UploadTarget(val account: String, val group: String, val item: String = "", val backup: Boolean = false)
+/**
+ * Where files go: to [item], or to the inventory itself when it is empty. [kind] says whether that is an item, an area or a location.
+ * [backup] marks a backup to import.
+ */
+internal data class UploadTarget(
+    val account: String, val group: String, val item: String = "", val backup: Boolean = false, val kind: String = "commodity",
+)
 
 /** A file on its way to the server. [sent] is its id there, and [tried] the moment when it first left this phone. */
 internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, @Volatile var sent: String = "", @Volatile var tried: Long = 0) {
@@ -75,7 +80,7 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         scope.launch {
             waiting.forEach { (uri, upload) ->
                 attempt({ entries -= upload; failed(it) }) {
-                    val staged = stageFile(context, folder, uri, asPhoto)
+                    val staged = stageFile(context, folder, uri, asPhoto).copy(document = !asPhoto)
                     if (upload in entries) keep(upload, staged) else staged.file.delete()
                     run()
                 }
@@ -120,13 +125,15 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
 
     private fun write(upload: Upload, staged: StagedFile) = record(upload).writeText(obj(
         "account" to upload.target.account, "group" to upload.target.group, "item" to upload.target.item, "backup" to upload.target.backup,
+        "kind" to upload.target.kind, "document" to staged.document,
         "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent, "tried" to upload.tried).toString())
 
     private fun read(record: File): Upload? {
         val file = File(folder, "${record.nameWithoutExtension}.asset").takeIf(File::isFile) ?: return null
         val values = JSONObject(record.readText())
         return Upload(record.nameWithoutExtension, UploadTarget(values.getString("account"), values.getString("group"), values.text("item"),
-            values.optBoolean("backup")), StagedFile(file, values.getString("title"), values.getString("mime")), values.text("sent"),
+            values.optBoolean("backup"), values.text("kind").ifEmpty { "commodity" }),
+            StagedFile(file, values.getString("title"), values.getString("mime"), values.optBoolean("document")), values.text("sent"),
             values.optLong("tried"))
     }
 
@@ -159,7 +166,7 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
 
     private suspend fun send(connection: Connection, upload: Upload) {
         val staged = upload.file?.takeIf { it.file.isFile } ?: throw AppError(Failure.Storage)
-        val (_, group, item, backup) = upload.target
+        val (_, group, item, backup, kind) = upload.target
         val api = InventoryApi(connection)
         // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
         if (upload.sent.isEmpty() && upload.tried > 0) {
@@ -177,7 +184,11 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         }
         if (backup) api.act("exports", obj("description" to staged.title, "source_file_name" to staged.title, "source_file_path" to upload.sent),
             "g", group, "exports", "import")
-        else if (item.isNotEmpty()) api.attach(group, upload.sent, item, staged.isPhoto)
+        else if (item.isNotEmpty()) {
+            api.attach(group, upload.sent, item, staged.isPicture, kind)
+            // An item keeps its documents apart, so the server files a photo of one there by itself. A place has one set of files.
+            if (kind != "commodity" && staged.isPhoto && staged.document) api.fileUnder(group, upload.sent, "documents")
+        }
     }
 
     private companion object {

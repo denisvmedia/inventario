@@ -44,13 +44,15 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /** A file in the form. It is a local file, a file already on the server, or both after its upload. */
-private data class FormFile(val path: String, val title: String, val mime: String, val uploaded: String = "") {
-    val staged get() = StagedFile(File(path), title, mime)
+private data class FormFile(
+    val path: String, val title: String, val mime: String, val uploaded: String = "", val document: Boolean = false,
+) {
+    val staged get() = StagedFile(File(path), title, mime, document)
 }
 
 private val FormFilesSaver = listSaver<List<FormFile>, String>(
-    save = { files -> files.flatMap { listOf(it.path, it.title, it.mime, it.uploaded) } },
-    restore = { it.chunked(4).map { (path, title, mime, uploaded) -> FormFile(path, title, mime, uploaded) } },
+    save = { files -> files.flatMap { listOf(it.path, it.title, it.mime, it.uploaded, it.document.toString()) } },
+    restore = { it.chunked(5).map { (path, title, mime, uploaded, document) -> FormFile(path, title, mime, uploaded, document.toBoolean()) } },
 )
 
 private enum class Recognition { Off, Running, Done, Nothing, Failed, Unavailable }
@@ -95,11 +97,11 @@ private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toS
 internal fun ItemEditor(
     id: String?, resumeDraft: String?, captured: List<StagedFile>, connectionScope: String, group: Group, connection: Connection,
     api: InventoryApi, places: List<Place>, areas: List<Area>, lookups: ItemLookups, lookupsChanged: () -> Unit, back: () -> Unit,
-    takePhotos: (Int, (List<StagedFile>) -> Unit) -> Unit, done: (String) -> Unit, draftSaved: () -> Unit, openBatch: (String) -> Unit,
+    takePhotos: (Int, (List<StagedFile>) -> Unit) -> Unit, done: (String) -> Unit, draftSaved: () -> Unit, openBatch: (String) -> Unit, area: String = "",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var form by rememberSaveable(stateSaver = FormValues.Saver) { mutableStateOf(FormValues(currency = group.currency)) }
+    var form by rememberSaveable(stateSaver = FormValues.Saver) { mutableStateOf(FormValues(currency = group.currency, area = area)) }
     // Prices as they came from the server; while they are unchanged the stored conversion stays valid.
     var original by rememberSaveable { mutableStateOf(listOf("", "", "")) }
     var suggested by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -259,7 +261,7 @@ internal fun ItemEditor(
     }
     fun add(staged: List<StagedFile>) {
         val first = files.isEmpty() && id == null && resumeDraft == null && form.name.isBlank()
-        files = files + staged.map { FormFile(it.file.path, it.title, it.mime) }
+        files = files + staged.map { FormFile(it.file.path, it.title, it.mime, document = it.document) }
         dirty = true
         error = null
         if (first && staged.any(StagedFile::canScan)) recognition = Recognition.Running
@@ -305,7 +307,7 @@ internal fun ItemEditor(
                 current = current.copy(uploaded = connection.upload(group.slug, local, current.title, current.mime).id)
                 files = files.map { if (it == file) current else it }
             }
-            api.attach(group.slug, current.uploaded, entity, current.staged.isPhoto, draft = draft)
+            api.attach(group.slug, current.uploaded, entity, current.staged.isPicture, if (draft) "draft" else "commodity")
             remove(current)
         }
     }
@@ -479,12 +481,12 @@ internal fun ItemEditor(
             { picking = ""; reviewAll() }) { use(it); picking = "" }
     }
     AttachMenu(
-        picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, savedItemId.isBlank(),
-        camera = { takePhotos(10, ::add) }, picked = { chosen, photo ->
-            scope.launch { attempt({ error = it }) { add(chosen.map { stageFile(context, connectionScope, it, photo) }) } }
+        picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, if (savedItemId.isBlank()) "draft" else "commodity",
+        camera = { document -> takePhotos(10) { shots -> add(shots.map { it.copy(document = document) }) } }, picked = { chosen, photo ->
+            scope.launch { attempt({ error = it }) { add(chosen.map { stageFile(context, connectionScope, it, photo).copy(document = !photo) }) } }
         },
         existing = { file ->
-            files = files + FormFile("", file.title, file.mime, file.id)
+            files = files + FormFile("", file.title, file.mime, file.id, document = !file.isPicture)
             dirty = true
             error = null
         },

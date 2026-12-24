@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "60543051ae4c5ee32b5bb75a245dc18331c56695"
+sourceHash: cda00f493108cda5fed11006ecdd7db65b042714
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -177,7 +177,8 @@ soubory vaší skupiny na jednom místě. Zde můžete:
 - **Přepínat mezi mřížkou a seznamem** přepínačem zobrazení. Mřížka ukazuje
   náhledy; seznam ukazuje kompaktní tabulku s názvem, kategorií, velikostí
   a datem nahrání. Vaše volba se zapamatuje.
-- **Hledat** podle názvu, popisu nebo názvu souboru.
+- **Hledat** podle názvu, popisu nebo názvu souboru, nebo podle názvu položky,
+  oblasti či umístění, ke kterému je soubor připojený.
 - **Filtrovat** podle kategorie a štítku (viz další část).
 - **Nahrávat** tlačítkem **Nahrát soubory**, které otevře stejný dialog
   nahrávání, jaký je popsán výše.

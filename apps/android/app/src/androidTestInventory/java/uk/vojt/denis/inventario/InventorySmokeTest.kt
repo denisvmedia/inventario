@@ -72,7 +72,7 @@ class InventorySmokeTest : SmokeTest() {
                 val found = api.items(group.slug, name).entries.single { it.name == name }
                 val imported = api.files(group.slug, found.id, 1).entries.single()
                 val renamed = "$name attachment"
-                api.editFile(group.slug, imported.id, renamed, "", emptyList())
+                api.editFile(group.slug, imported.id, renamed, "", emptyList(), imported.category)
                 assertEquals(renamed, api.files(group.slug, found.id, 1).entries.single().title)
                 val location = api.areas(group.slug).first()
                 val current = api.item(group.slug, found.id)
@@ -95,11 +95,11 @@ class InventorySmokeTest : SmokeTest() {
             waitForDetails(name)
             click("Back")
             search(name)
-            click("Show tiles")
+            showAs("Tiles")
             waitForTile()
             ui.activityRule.scenario.recreate()
             waitForTile()
-            click("Show list")
+            showAs("List")
             click(name)
             waitFor("Edit item")
             click("Back")
@@ -153,10 +153,20 @@ class InventorySmokeTest : SmokeTest() {
             waitFor("Next 30 days")
             click("Places")
             click(updatedArea.name)
-            waitForTag("search")
             ui.waitUntil(conditionDescription = "area list with no prior item", timeoutMillis = 20_000) {
                 ui.onAllNodesWithTag("inventory-details").fetchSemanticsNodes().isEmpty()
             }
+            click(name)
+            waitForDetails(name)
+
+            // Going back from an item of an area leads to the area, and from there to the places.
+            click("Back")
+            waitFor("Search items or asset IDs")
+            click("Back")
+            waitFor(updatedArea.name)
+            click("Items")
+            waitForTag("search")
+            search(name)
             click(name)
             waitForDetails(name)
 
@@ -232,6 +242,11 @@ class InventorySmokeTest : SmokeTest() {
         }
     }
 
+    private fun showAs(view: String) {
+        click("More actions")
+        click(view)
+    }
+
     private fun waitForTile() {
         ui.waitUntil(conditionDescription = "the searched item is displayed as a tile", timeoutMillis = 20_000) {
             ui.onAllNodesWithTag("inventory-tile").onFirst().isDisplayed()
@@ -239,7 +254,7 @@ class InventorySmokeTest : SmokeTest() {
     }
 
     private fun verifyTileHeights() {
-        click("Show tiles")
+        showAs("Tiles")
         val tiles = hasTestTag("inventory-tile")
         val bookshelf = ui.onNode(tiles and hasText("Bookshelf Set"))
         val camera = ui.onAllNodes(tiles and hasText("Camera Lens") and hasText("Lent out"))
@@ -250,7 +265,7 @@ class InventorySmokeTest : SmokeTest() {
         val tileWithBadges = camera.onFirst().fetchSemanticsNode()
         // The columns of the grid can differ by a pixel, and the photos are square.
         assertEquals(plainTile.size.height.toFloat(), tileWithBadges.size.height.toFloat(), 1f)
-        click("Show list")
+        showAs("List")
     }
 
     /** Puts a photo into the gallery. The result takes it out again. */

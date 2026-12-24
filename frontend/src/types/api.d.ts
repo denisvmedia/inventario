@@ -9749,7 +9749,7 @@ export type paths = {
                     type?: "image" | "document" | "video" | "audio" | "archive" | "other";
                     /** @description Filter by file category */
                     category?: "images" | "documents" | "other";
-                    /** @description Search in title, description, and file paths */
+                    /** @description Search in title, description, file paths, and names of the items, areas and locations a file is attached to */
                     search?: string;
                     /** @description Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit. */
                     picker?: boolean;
@@ -9981,7 +9981,7 @@ export type paths = {
                 query?: {
                     /** @description Filter by file type */
                     type?: "image" | "document" | "video" | "audio" | "archive" | "other";
-                    /** @description Search in title, description, and file paths */
+                    /** @description Search in title, description, file paths, and names of the items, areas and locations a file is attached to */
                     search?: string;
                     /** @description Filter by tags (comma-separated) */
                     tags?: string;
@@ -10065,7 +10065,7 @@ export type paths = {
         };
         /**
          * Update a file
-         * @description update file metadata
+         * @description Update file metadata. A field that the request leaves out keeps its value.
          */
         put: {
             parameters: {
@@ -20032,6 +20032,7 @@ export type components = {
             type?: "files";
         };
         "jsonapi.FileUpdateRequestFileData": {
+            category?: components["schemas"]["models.FileCategory"];
             description?: string;
             /** @description User-editable filename */
             path?: string;

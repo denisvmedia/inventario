@@ -3,77 +3,93 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private enum class FileStep { Menu, Edit, Trash, Scan, Link }
+private val fileCategories = listOf("images" to R.string.photo_files, "documents" to R.string.document_files, "other" to R.string.other_kind)
+internal enum class FileStep { Menu, Edit, Trash, Scan, Link, Unlink }
 private enum class FilesStep { Tags, Trash }
 
 @Composable
 internal fun FilesScreen(
     active: Active, group: Group, api: InventoryApi, photos: Photos, uploads: List<Upload>, reload: Int, refresh: () -> Unit, message: SnackbarHostState,
-    view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit,
+    openOwner: (AttachmentLink) -> Unit, view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val shape = rememberListShape("files-grid", usual = true)
     var search by rememberSaveable { mutableStateOf("") }
-    var type by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var tagged by rememberSaveable(stateSaver = SetSaver) { mutableStateOf(emptySet()) }
+    var tagging by rememberSaveable { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Attachment?>(null) }
     var step by remember { mutableStateOf(FileStep.Menu) }
-    val list = rememberPaged(api, type, search, reload = reload, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
-        api.groupFiles(group.slug, search, type, page)
+    val list = rememberPaged(api, category, tagged, search, reload = reload, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
+        api.groupFiles(group.slug, search, category, page, tags = tagged)
     }
     var picked by rememberSaveable(stateSaver = SetSaver) { mutableStateOf(emptySet()) }
     var several by rememberSaveable { mutableStateOf<FilesStep?>(null) }
     var refused by remember { mutableStateOf<BulkResult?>(null) }
     var tags by remember { mutableStateOf<List<Record>>(emptyList()) }
     LaunchedEffect(api, reload) { attempt({}) { tags = api.tags(group.slug, "file") } }
-    val picking = picked.isNotEmpty()
-    BackHandler(enabled = search.isNotEmpty() && !picking) { search = "" }
-    BackHandler(enabled = picking) { picked = emptySet() }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val picking = choosing || picked.isNotEmpty()
+    fun stop() { choosing = false; picked = emptySet() }
+    val narrowed = search.isNotEmpty() || category.isNotEmpty() || tagged.isNotEmpty()
+    BackHandler(enabled = narrowed && !picking) { if (search.isNotEmpty()) search = "" else { category = ""; tagged = emptySet() } }
+    BackHandler(enabled = picking) { stop() }
     val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         context.uploads.take(context, UploadTarget(active.mediaKey(), group.slug), uris, asPhoto = false) { failure ->
             scope.launch { message.showSnackbar(resources.getString(failure.message())) }
         }
     }
     fun toggle(file: Attachment) { picked = if (file.id in picked) picked - file.id else picked + file.id }
-    fun hold(file: Attachment) {
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        toggle(file)
+    // Chosen filters stay in sight while the files scroll below them.
+    val pinned = !picking && (category.isNotEmpty() || tagged.isNotEmpty())
+    val filterRow = rememberScrollState()
+    val filters: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
+        Row(Modifier.horizontalScroll(filterRow).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tags.isNotEmpty() || tagged.isNotEmpty()) {
+                val only = tagged.singleOrNull()
+                FilterChip(tagged.isNotEmpty(), { tagging = true }, {
+                    Text(when {
+                        only != null -> tags.firstOrNull { it.text("slug") == only }?.text("label") ?: only
+                        tagged.isEmpty() -> stringResource(R.string.web_tags)
+                        else -> stringResource(R.string.tags_chosen, tagged.size)
+                    })
+                }, leadingIcon = { GlyphIcon(Glyph.Tag, Modifier.size(18.dp)) }, trailingIcon = { GlyphIcon(Glyph.Down, Modifier.size(18.dp)) })
+            }
+            (listOf("" to R.string.all_files) + fileCategories).forEach { (key, label) ->
+                FilterChip(category == key, { category = key; picked = emptySet() }, { Text(stringResource(label)) })
+            }
+        }
     }
     AppScreen(
         title = {
             if (picking) ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
-            else SearchPill(search, { search = it }, stringResource(R.string.search_files)) { AccountButton() }
+            else SearchPill(search, { search = it }, stringResource(R.string.search_files), gap = 0.dp) { AccountButton() }
         },
-        back = if (picking) { { picked = emptySet() } } else null, close = picking, hidesOnScroll = !picking,
+        back = if (picking) ::stop else null, close = picking, hidesOnScroll = !picking,
+        below = { if (pinned) Box(Modifier.padding(bottom = 4.dp)) { filters(16.dp) } },
         actions = {
             if (picking) {
                 IconButton({ several = FilesStep.Tags }) { GlyphIcon(Glyph.Tag, description = stringResource(R.string.change_tags)) }
@@ -81,7 +97,7 @@ internal fun FilesScreen(
                 IconButton({ picked = list.rows.orEmpty().map(Attachment::id).toSet() }) {
                     GlyphIcon(Glyph.Select, description = stringResource(R.string.select_all))
                 }
-            }
+            } else ListMenu(shape, if (group.canWrite && !list.rows.isNullOrEmpty()) { { choosing = true } } else null)
         },
         fab = {
             if (group.canWrite && !picking) ExtendedFloatingActionButton(
@@ -93,58 +109,56 @@ internal fun FilesScreen(
         val chips: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
             Column {
                 UploadsRow(uploads, context.uploads)
-                LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("" to R.string.all_files, "image" to R.string.photo_files, "document" to R.string.document_files),
-                        key = { it.first }) { (key, label) ->
-                        FilterChip(type == key, { type = key; picked = emptySet() }, { Text(stringResource(label)) })
-                    }
-                }
+                if (!pinned) filters(edge)
             }
         }
         val rows = list.rows.orEmpty()
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
-            if (type == "image" && rows.isNotEmpty()) LazyVerticalGrid(
-                PhotoColumns, Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
+            val actions = { file: Attachment -> step = FileStep.Menu; chosen = file }
+            // Only a file that is attached has something in its menu for a person who cannot change it.
+            fun menu(file: Attachment): (() -> Unit)? = if (!picking && (group.canWrite || file.owners.isNotEmpty())) { { actions(file) } } else null
+            fun owner(file: Attachment): (() -> Unit)? = file.owners.takeIf { it.isNotEmpty() && !picking }?.let { owners ->
+                { if (owners.size == 1) openOwner(owners.single()) else actions(file) }
+            }
+            fun hold(file: Attachment): (() -> Unit)? = if (group.canWrite) { { toggle(file) } } else null
+            fun mark(file: Attachment) = if (picking) file.id in picked else null
+            fun open(file: Attachment) = if (picking) toggle(file) else view(rows, rows.indexOf(file))
+            val nothing: @Composable () -> Unit = {
+                EmptyInventory(Glyph.Documents, stringResource(if (narrowed) R.string.no_group_files else R.string.no_files))
+            }
+            if (shape.tiles) LazyVerticalGrid(
+                PhotoColumns, Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
             ) {
-                item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { chips(16.dp) }
-                itemsIndexed(rows, key = { _, file -> file.id }) { index, file ->
-                    val photo = photos.rememberPreview(file, CoverSize.Tile)
-                    Box(
-                        Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainer).testTag("file-tile")
-                            .combinedClickable(onLongClick = if (group.canWrite) { { hold(file) } } else null,
-                                onClickLabel = stringResource(R.string.open_photo)) { if (picking) toggle(file) else view(rows, index) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (photo != null) Image(photo.asImageBitmap(), file.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else GlyphIcon(Glyph.Photo, description = file.title, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (picking) PickMark(file.id in picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                    }
-                }
-                if (list.more || list.failure != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                    if (list.failure == null) LaunchedEffect(list.loaded) { list.next() }
-                    LoadMoreRow(list.failure, list::retry)
-                }
+                item(key = "filters", span = FullRow) { chips(0.dp) }
+                paged(list, Attachment::id, nothing) { FileTile(it, photos, mark(it), hold(it), owner(it), menu(it)) { open(it) } }
             } else LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
                 item(key = "filters", span = FullRow) { chips(16.dp) }
-                paged(list, Attachment::id, { EmptyInventory(Glyph.Documents, stringResource(R.string.no_group_files)) }) { file ->
-                    AttachmentRow(file, photos, hold = if (group.canWrite) { { hold(file) } } else null,
-                        picked = if (picking) file.id in picked else null, menu = if (group.canWrite && !picking) { {
-                        IconButton(onClick = { step = FileStep.Menu; chosen = file }) {
-                            GlyphIcon(Glyph.More, description = stringResource(R.string.attachment_actions))
-                        }
-                    } } else null) { if (picking) toggle(file) else view(rows, rows.indexOf(file)) }
+                paged(list, Attachment::id, nothing) { file ->
+                    AttachmentRow(file, photos, hold(file), mark(file), owner = owner(file), menu = menu(file)?.let { show -> {
+                        IconButton(onClick = show) { GlyphIcon(Glyph.More, description = stringResource(R.string.attachment_actions)) }
+                    } }) { open(file) }
                 }
             }
         }
     }
-    chosen?.let { file -> FileActions(file, step, { step = it }, group, api, tags, message, { chosen = null }, attach = { item ->
+    if (tagging) AppSheet({ tagging = false }, stringResource(R.string.web_tags)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            ToggleGroup(R.string.show_only, tags.map { it.text("slug") to it.text("label") }, tagged.toList()) {
+                tagged = it.toSet()
+                picked = emptySet()
+            }
+            if (tagged.isNotEmpty()) TextButton({ tagged = emptySet(); tagging = false }, Modifier.padding(horizontal = 12.dp)) {
+                Text(stringResource(R.string.reset_filters))
+            }
+        }
+    }
+    chosen?.let { file -> FileActions(file, step, { step = it }, group, api, tags, message, { chosen = null }, openOwner, attach = { item ->
         chosen = null
         scope.launch {
             var text = R.string.changes_saved
             attempt({ text = it.message() }) {
-                api.attach(group.slug, file.id, item.id, file.isPhoto)
+                api.attach(group.slug, file.id, item.id, file.isPicture)
                 refresh()
             }
             message.showSnackbar(resources.getString(text))
@@ -160,7 +174,7 @@ internal fun FilesScreen(
             var result = BulkResult(emptyList(), emptyList())
             mutation.run({
                 several = null
-                picked = emptySet()
+                stop()
                 refresh()
                 if (result.failed.isNotEmpty()) refused = result
                 else scope.launch { message.showSnackbar(resources.getString(if (action == "bulk-delete") R.string.moved_to_trash else R.string.changes_saved)) }
@@ -179,12 +193,14 @@ internal fun FilesScreen(
     refused?.let { BulkFailures(it) { refused = null } }
 }
 
-internal val SetSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
+/** Saves an empty set as such. A list saver leaves it out, and a state in a [SavedStateHandle] would come back as null. */
+internal val SetSaver = Saver<Set<String>, ArrayList<String>>({ ArrayList(it) }, { it.toSet() })
 
 @Composable
-private fun FileActions(
+internal fun FileActions(
     file: Attachment, step: FileStep, go: (FileStep) -> Unit, group: Group, api: InventoryApi, tags: List<Record>, message: SnackbarHostState,
-    close: () -> Unit, attach: (Item) -> Unit, finish: (Int) -> Unit, openBatch: (String) -> Unit,
+    close: () -> Unit, openOwner: (AttachmentLink) -> Unit, attach: (Item) -> Unit, finish: (Int) -> Unit, openBatch: (String) -> Unit,
+    here: AttachmentLink? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -193,11 +209,15 @@ private fun FileActions(
     val scanKey = rememberSaveable(file.id) { UUID.randomUUID().toString() }
     when (step) {
         FileStep.Menu -> AppSheet(close, file.title) {
+            file.owners.filter { it.id != here?.id }.forEach { owner ->
+                SheetAction(owner.glyph, stringResource(R.string.open_named, owner.name)) { close(); openOwner(owner) }
+            }
             if (!group.canWrite) return@AppSheet
             if (file.mime in batchTypes) SheetAction(Glyph.Sparkle, stringResource(R.string.scan_file_for_items),
                 stringResource(R.string.scan_file_hint)) { go(FileStep.Scan) }
             SheetAction(Glyph.Edit, stringResource(R.string.edit_file), stringResource(R.string.edit_file_hint)) { go(FileStep.Edit) }
             if (!file.isBackup) SheetAction(Glyph.Link, stringResource(R.string.add_to_item)) { go(FileStep.Link) }
+            if (here != null) SheetAction(Glyph.Unlink, stringResource(R.string.unlink_file)) { go(FileStep.Unlink) }
             SheetAction(Glyph.Delete, stringResource(if (file.isBackup) R.string.delete_forever else R.string.move_to_trash), danger = true) {
                 go(FileStep.Trash)
             }
@@ -209,10 +229,12 @@ private fun FileActions(
                 mutation.run({ finish(if (file.isBackup) R.string.deleted else R.string.moved_to_trash) }) { api.trashFile(group.slug, file.id) }
             },
         )
+        FileStep.Unlink -> ConfirmInventoryAction(R.string.unlink_file, stringResource(R.string.unlink_place_file_confirmation), mutation.busy, mutation.failure,
+            close = close, confirm = { mutation.run({ finish(R.string.changes_saved) }) { here?.let { api.unlinkFile(group.slug, file.id, it.id) } } })
         FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
             if (item != null) attach(item)
         }
-        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close) { finish(R.string.changes_saved) }
+        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close) { whole -> finish(if (whole) R.string.changes_saved else R.string.category_not_saved) }
         FileStep.Scan -> AlertDialog(
             onDismissRequest = { if (!mutation.busy) close() },
             icon = { GlyphIcon(Glyph.Sparkle) },
@@ -238,13 +260,14 @@ private fun FileActions(
 /** The title, the description and the tags of a file. */
 @Composable
 private fun EditFileSheet(
-    file: Attachment, group: Group, api: InventoryApi, known: List<Record>, mutation: Mutation, close: () -> Unit, done: () -> Unit,
+    file: Attachment, group: Group, api: InventoryApi, known: List<Record>, mutation: Mutation, close: () -> Unit, done: (whole: Boolean) -> Unit,
 ) {
     val stored by produceState<Record?>(null, file.id) { attempt({}) { value = Record.of(api.call("g", group.slug, "files", file.id)) } }
     var tagging by rememberSaveable { mutableStateOf(false) }
     var tags by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var title by rememberSaveable { mutableStateOf(file.title) }
     var description by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf(file.category) }
     val current = stored
     val shownTags = tags ?: current?.list("tags").orEmpty()
     if (tagging) {
@@ -255,7 +278,10 @@ private fun EditFileSheet(
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.edit_file)) {
         SheetForm(mutation.failure, actions = {
             Button({
-                mutation.run(done) { api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags) }
+                var whole = true
+                mutation.run({ done(whole) }) {
+                    whole = api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags, category)
+                }
             }, Modifier.weight(1f), enabled = enabled && title.isNotBlank()) {
                 Text(stringResource(if (mutation.busy) R.string.saving else R.string.save))
             }
@@ -266,6 +292,12 @@ private fun EditFileSheet(
                 enabled = enabled, minLines = 2, label = { Text(stringResource(R.string.description)) }, shape = MaterialTheme.shapes.medium)
             PickField(shownTags.joinToString(", ") { slug -> known.firstOrNull { it.text("slug") == slug }?.text("label") ?: slug },
                 stringResource(R.string.web_tags), Glyph.Tag, enabled) { tagging = true }
+            Text(stringResource(R.string.file_category), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                fileCategories.forEach { (key, label) ->
+                    FilterChip(category == key, { category = key }, { Text(stringResource(label)) }, enabled = enabled)
+                }
+            }
         }
     }
 }

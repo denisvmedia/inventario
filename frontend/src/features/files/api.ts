@@ -268,9 +268,9 @@ export function isCoverCandidate(
   )
 }
 
-// Update file metadata. The BE derives `Type` from the MIME type and does
-// not take `category` here: a file's category follows the bucket of its
-// first attachment (POST /files/{id}/links).
+// Update file metadata. The BE changes only the fields the request names and
+// derives `Type` from the MIME type. The first attachment into a photo or
+// document bucket (POST /files/{id}/links) sets the category too.
 export async function updateFile(
   id: string,
   req: UpdateFileRequest,

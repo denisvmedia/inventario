@@ -40,7 +40,9 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -254,17 +256,22 @@ private fun InventoryWorkspace(
     val destination by nav.currentBackStackEntryAsState()
     val route = destination?.destination?.route ?: Tab.Items.route
     val firstTab = remember { openTab }
+    // The tab that the user is in, also on a page that lies over it.
+    var tab by rememberSaveable { mutableStateOf(firstTab) }
     var arrived by rememberSaveable { mutableStateOf(firstTab == Tab.Items.route) }
     LaunchedEffect(destination?.destination?.route) {
         if (destination == null) return@LaunchedEffect
         if (!arrived) { if (route == firstTab) arrived = true else nav.goTo(firstTab) }
-        else if (Tab.entries.any { it.route == route }) keepTab(route)
+        else if (Tab.entries.any { it.route == route }) { tab = route; keepTab(route) }
     }
     val message = remember { SnackbarHostState() }
     var reload by remember { mutableIntStateOf(0) }
-    var query by rememberSaveable(stateSaver = CatalogQuery.Saver) { mutableStateOf(CatalogQuery()) }
-    val catalog = remember(api, group.slug) { Catalog(api, group.slug) }
-    val layout = rememberInventoryLayout()
+    val homeQuery = rememberSaveable(stateSaver = CatalogQuery.Saver) { mutableStateOf(CatalogQuery()) }
+    val homePicked = rememberSaveable(stateSaver = SetSaver) { mutableStateOf(emptySet<String>()) }
+    // The list of the first tab. A list that opens from a place, a tag or a report is one of its own.
+    val home = remember(api, group.slug) { ItemList(Catalog(api, group.slug), homeQuery, homePicked) }
+    val shape = rememberListShape("grid")
+    val layout = rememberInventoryLayout(shape)
     val photos = remember(active.connection, group.slug) {
         Photos(context.applicationContext, active.connection, group.slug, active.mediaKey())
     }
@@ -276,15 +283,14 @@ private fun InventoryWorkspace(
     var camera by remember { mutableStateOf<CameraRequest?>(null) }
     var viewed by remember { mutableStateOf<ViewedFiles?>(null) }
     var captured by remember { mutableStateOf<List<StagedFile>>(emptyList()) }
-    var picked by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })) {
-        mutableStateOf(emptySet())
-    }
+    var acting by remember { mutableStateOf<ItemList?>(null) }
     var task by rememberSaveable { mutableStateOf<ItemTask?>(null) }
     var taskItems by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var labelAreas by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var refused by remember { mutableStateOf<BulkResult?>(null) }
     var lookups by remember { mutableStateOf(ItemLookups()) }
-    var savingView by rememberSaveable { mutableStateOf(false) }
+    var newArea by rememberSaveable { mutableStateOf("") }
+    var savingView by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
     val queue = context.uploads
@@ -293,7 +299,7 @@ private fun InventoryWorkspace(
     LaunchedEffect(queue.finished) { if (queue.finished != sent) reload++ }
     OnConnected {
         queue.resume()
-        if (catalog.failure == Failure.Network || placeError == Failure.Network) reload++
+        if (home.catalog.failure == Failure.Network || placeError == Failure.Network) reload++
     }
     val stuck = uploads.firstNotNullOfOrNull(Upload::failure)
     LaunchedEffect(stuck) {
@@ -302,10 +308,7 @@ private fun InventoryWorkspace(
             message.showSnackbar(resources.getString(if (stuck == Failure.Network) R.string.upload_offline else stuck.message()))
     }
     LaunchedEffect(photos) { photos.trim() }
-    LaunchedEffect(catalog, query, reload) {
-        if (query.search != catalog.shownSearch) delay(250)
-        catalog.load(query)
-    }
+    LaunchedEffect(home, home.query, reload) { home.load(reload) }
     LaunchedEffect(api, reload) {
         placeError = null
         attempt({ placeError = it }) {
@@ -329,24 +332,24 @@ private fun InventoryWorkspace(
         launch { attempt({}) { val found = api.records("g", group.slug, "custom-fields"); lookups = lookups.copy(fields = found) } }
         launch { attempt({}) { val found = api.records("g", group.slug, "saved-views"); lookups = lookups.copy(views = found) } }
     }
-    fun search(next: CatalogQuery) {
-        if (next != query) {
-            layout.resetScroll()
-            // An action on several items never includes one that is out of sight.
-            picked = emptySet()
-        }
-        query = next
-    }
     fun openItem(id: String) = nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true }
-    fun openArea(id: String) {
-        search(CatalogQuery(area = id))
-        nav.openRoot(Tab.Items.route)
-    }
+    /** Opens a list over the current page, so that going back returns there and the list of the first tab stays as it is. */
     fun show(next: CatalogQuery) {
-        search(next)
-        nav.openRoot(Tab.Items.route)
+        val text = next.text()
+        val top = nav.currentBackStackEntry
+        if (next == CatalogQuery()) { home.search(next, layout); nav.openRoot(Tab.Items.route) }
+        else next.spot?.let { (kind, id) ->
+            if (top?.destination?.route != PLACE || top.id() != id) nav.navigate("place/$kind/${encodeRoute(id)}")
+        } ?: if (top?.destination?.route != LIST || top.id() != text) nav.navigate("list/${encodeRoute(text)}") else Unit
     }
-    fun start(next: ItemTask, items: List<String>) {
+    fun openArea(id: String) = show(CatalogQuery(area = id))
+    fun openOwner(link: AttachmentLink) = when (link.entityType) {
+        "area" -> openArea(link.entityId)
+        "location" -> show(CatalogQuery(place = link.entityId))
+        else -> openItem(link.entityId)
+    }
+    fun start(next: ItemTask, items: List<String>, list: ItemList? = null) {
+        acting = list
         taskItems = items
         labelAreas = emptyList()
         when (next) {
@@ -362,7 +365,8 @@ private fun InventoryWorkspace(
         if (label == null || label.group != group.slug) notify(R.string.error_label)
         else if (label.area) openArea(label.id) else openItem(label.id)
     }
-    fun enter(photosTaken: List<StagedFile>) {
+    fun enter(photosTaken: List<StagedFile>, area: String = "") {
+        newArea = area
         captured = photosTaken
         camera = null
         nav.navigate("new") { launchSingleTop = true }
@@ -382,18 +386,23 @@ private fun InventoryWorkspace(
         val chosen = Tab.entries.firstOrNull { it.route == route } ?: when (route) {
             "draft/{id}", "batch/{id}" -> Tab.Inbox
             in nestedInSettings -> null
-            else -> Tab.entries.firstOrNull { it.route == nav.previousBackStackEntry?.destination?.route } ?: Tab.Items
+            else -> Tab.entries.firstOrNull { it.route == tab } ?: Tab.Items
         }
-        val root = Tab.entries.any { it.route == route }
+        val root = route == LIST || route == PLACE || Tab.entries.any { it.route == route }
         val immersive = route == "viewer"
         // On a wide screen the list fills the window until an item is opened, and then makes room for it.
         val besideList = split && route == ITEM && nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route }
-        fun go(tab: Tab) {
+        fun go(next: Tab) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            // A second tap on the open tab returns it to the top.
-            if (tab == Tab.Items && route == tab.route) scope.launch {
-                layout.scrollToTop()
-            } else if (route != tab.route) nav.goTo(tab.route)
+            // A tap on the tab that is open leads back step by step: to its first page, to the list of everything, and to the top.
+            when {
+                route != next.route -> if (next != chosen || !nav.popBackStack(next.route, inclusive = false)) nav.goTo(next.route)
+                next != Tab.Items -> {}
+                home.query.search.isNotEmpty() || home.query.narrows(home.start) ->
+                    home.search(home.query.copy(search = "").withoutFilters(), layout)
+                else -> scope.launch { layout.scrollToTop() }
+            }
+            tab = next.route
         }
         fun openSettings() { if (rail) nav.openRoot(SETTINGS) else nav.navigate(SETTINGS) { launchSingleTop = true } }
         val menu = active.account?.let { AccountMenu(it, group.title.takeIf { several }, if (several) chooseGroup else ::openSettings) }
@@ -428,13 +437,18 @@ private fun InventoryWorkspace(
                 }
 
                 @Composable
-                fun items(modifier: Modifier, wide: Boolean, selected: String?) = ItemsScreen(
-                    modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
-                    wide, selected, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
-                    saveView = { savingView = true }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
-                    scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
+                fun items(
+                    modifier: Modifier, wide: Boolean, selected: String?, list: ItemList = home, shown: InventoryLayout = layout, page: PageHead? = null, back: (() -> Unit)? = null,
+                ) = ItemsScreen(
+                    modifier, group, list, areas.orEmpty(), places.orEmpty(), types, shown, photos,
+                    wide, selected, { reload++ }, { id -> home.catalog.meet(list.catalog.find(id)); openItem(id) },
+                    { start(it, list.picked.toList(), list) }, lookups.movable, lookups,
+                    saveView = { savingView = list.query.text() }, manageViews = { nav.navigate("views") }, add = { enter(emptyList(), list.query.area) },
+                    scanItem = {
+                        camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList(), list.query.area) }) { enter(it, list.query.area) }
+                    },
                     // The camera for items reads labels too. Without the right to add items, only the labels are left.
-                    scanLabel = if (group.canWrite) null else { { camera = CameraRequest(CameraPurpose.Label, 1) {} } },
+                    scanLabel = if (group.canWrite) null else { { camera = CameraRequest(CameraPurpose.Label, 1) {} } }, back = back, show = ::show, page = page,
                 )
 
                 @Composable
@@ -443,7 +457,7 @@ private fun InventoryWorkspace(
                     // Read one time, so that the page that is closing under the viewer stays as it is.
                     val lastPhoto = remember { viewed?.last }
                     ItemPage(
-                        modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
+                        modifier, id, group, active.connection.endpoint, api, photos, home.catalog, places.orEmpty(),
                         areas.orEmpty(), types, reload, lastPhoto, uploads.filter { it.target.item == id }, { nav.popBackStack() }, beside, rail, { reload++ },
                         edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
@@ -456,11 +470,16 @@ private fun InventoryWorkspace(
                         more = { start(it, listOf(id)) }, lookups = lookups, message = message,
                     )
                     AttachMenu(
-                        attaching, { attaching = false }, group, api, id, draft = false,
-                        camera = { camera = CameraRequest(CameraPurpose.Attach, 10) { camera = null; queue.add(target(id), it) } },
+                        attaching, { attaching = false }, group, api, id, "commodity",
+                        camera = { document ->
+                            camera = CameraRequest(CameraPurpose.Attach, 10) { shots ->
+                                camera = null
+                                queue.add(target(id), shots.map { it.copy(document = document) })
+                            }
+                        },
                         picked = { files, photo -> queue.take(context, target(id), files, photo) { notify(it.message()) } },
                         existing = { file ->
-                            scope.launch { attempt({ notify(it.message()) }) { api.attach(group.slug, file.id, id, file.isPhoto); reload++ } }
+                            scope.launch { attempt({ notify(it.message()) }) { api.attach(group.slug, file.id, id, file.isPicture); reload++ } }
                         },
                     )
                 }
@@ -486,7 +505,7 @@ private fun InventoryWorkspace(
                         nav.openRoot(Tab.Inbox.route)
                         notify(R.string.draft_saved)
                     },
-                    openBatch = { batch ->
+                    area = if (id == null && draft == null) newArea else "", openBatch = { batch ->
                         captured = emptyList()
                         reload++
                         nav.popBackStack()
@@ -507,6 +526,37 @@ private fun InventoryWorkspace(
                             if (!split) items(Modifier.fillMaxSize(), rail, null)
                         }
                     }
+                    composable(LIST) { entry ->
+                        val list = viewModel { OpenedList(createSavedStateHandle()) }.of(api, group.slug, CatalogQuery.parse(entry.id()))
+                        LaunchedEffect(list, list.query, reload) { list.load(reload) }
+                        OnConnected { if (list.catalog.failure == Failure.Network) reload++ }
+                        Pane(root = true) {
+                            items(Modifier.fillMaxSize(), rail, null, list, rememberInventoryLayout(shape)) { nav.popBackStack() }
+                        }
+                    }
+                    composable(PLACE) { entry ->
+                        val id = entry.id()
+                        val isArea = entry.arguments?.getString("kind") == "area"
+                        val list = viewModel { OpenedList(createSavedStateHandle()) }.of(api, group.slug, if (isArea) CatalogQuery(area = id) else CatalogQuery(place = id))
+                        LaunchedEffect(list, list.query, reload) { list.load(reload) }
+                        OnConnected { if (list.catalog.failure == Failure.Network) reload++ }
+                        val shown = rememberInventoryLayout(shape)
+                        Pane(root = true) {
+                            val area = areas?.firstOrNull { isArea && it.id == id }
+                            val leave: () -> Unit = { nav.popBackStack() }
+                            val place = places?.firstOrNull { it.id == if (isArea) area?.locationId else id }
+                            if (if (isArea) area == null else place == null) NoPlacePage(places == null || areas == null, placeError, { reload++ }, leave)
+                            else PlacePage(
+                                place, area, places.orEmpty(), areas.orEmpty(), active, group,
+                                api, photos, uploads.filter { it.target.item == id }, reload, { reload++ }, message, leave, ::openArea, ::openOwner,
+                                printLabels = { taskItems = emptyList(); labelAreas = it; nav.navigate("labels") },
+                                view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },
+                                openBatch = { nav.navigate("batch/${encodeRoute(it)}") },
+                                takePhotos = { done -> camera = CameraRequest(CameraPurpose.Attach, 10) { camera = null; done(it) } },
+                                removed = { gone -> if (home.query.area in gone) home.search(home.query.copy(area = ""), layout) },
+                            ) { head -> items(Modifier.fillMaxSize(), rail, null, list, shown, head, leave) }
+                        }
+                    }
                     composable(ITEM) { entry ->
                         val id = entry.id()
                         val beside = split && remember(entry.id) { nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route } }
@@ -521,7 +571,8 @@ private fun InventoryWorkspace(
                         val files = viewed
                         if (files == null) LaunchedEffect(Unit) { nav.popBackStack() }
                         else Pane {
-                            FileViewer(files, group, api, photos, message, { nav.popBackStack("viewer", inclusive = true) }) { reload++ }
+                            FileViewer(files, group, api, photos, message, { nav.popBackStack("viewer", inclusive = true) },
+                                openOwner = { nav.popBackStack("viewer", inclusive = true); openOwner(it) }) { reload++ }
                         }
                     }
                     composable(Tab.Places.route) {
@@ -529,7 +580,7 @@ private fun InventoryWorkspace(
                             PlacesScreen(places, areas, placeError, group, api, { reload++ }, ::openArea,
                                 openPlace = { show(CatalogQuery(place = it)) },
                                 printLabels = { taskItems = emptyList(); labelAreas = it; nav.navigate("labels") }) { removed ->
-                                if (query.area == removed) search(query.copy(area = ""))
+                                if (home.query.area == removed) home.search(home.query.copy(area = ""), layout)
                             }
                         }
                     }
@@ -538,7 +589,7 @@ private fun InventoryWorkspace(
                     }
                     composable(Tab.Files.route) {
                         Pane(root = true) {
-                            FilesScreen(active, group, api, photos, uploads.filterNot { it.target.backup }, reload, { reload++ }, message,
+                            FilesScreen(active, group, api, photos, uploads.filterNot { it.target.backup }, reload, { reload++ }, message, ::openOwner,
                                 view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },
                                 openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
                         }
@@ -669,7 +720,7 @@ private fun InventoryWorkspace(
         }
         // The message stays clear of the bottom bar and of the buttons above it.
         val lift = when (route) {
-            Tab.Items.route -> if (group.canWrite) 124.dp else 0.dp
+            Tab.Items.route, LIST, PLACE -> if (group.canWrite) 124.dp else 0.dp
             Tab.Places.route -> if (group.canManagePlaces) 72.dp else 0.dp
             Tab.Files.route, ITEM -> if (group.canWrite) 72.dp else 0.dp
             else -> 0.dp
@@ -687,7 +738,7 @@ private fun InventoryWorkspace(
     task?.let { current ->
         BulkSheet(current, taskItems, group, groups, api, types, areas.orEmpty(), places.orEmpty(), lookups, { task = null }) { result ->
             task = null
-            picked = emptySet()
+            (acting ?: home).let { it.picked = emptySet(); it.choosing = false }
             reload++
             // An item that left the inventory has no page to return to.
             if (current in setOf(ItemTask.Trash, ItemTask.Move) && result.changed.isNotEmpty() && nav.currentDestination?.route == ITEM) {
@@ -700,15 +751,19 @@ private fun InventoryWorkspace(
         }
     }
     refused?.let { BulkFailures(it) { refused = null } }
-    if (savingView) ViewForm(group, api, null, query.text(), { savingView = false }) {
-        savingView = false
+    savingView?.let { text -> ViewForm(group, api, null, text, { savingView = null }) {
+        savingView = null
         reload++
         notify(R.string.view_saved)
-    }
+    } }
 }
 
 internal const val LAST_GROUP = "last-group"
 private const val ITEM = "item/{id}"
+/** A list of items that was opened from another page. Its id is the query. */
+private const val LIST = "list/{id}"
+/** A location or an area. */
+private const val PLACE = "place/{kind}/{id}"
 private const val PANE_MOTION = 260
 
 /** How one page takes the place of another, and how it leaves again. */

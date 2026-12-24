@@ -212,6 +212,17 @@ func TestFileLinkService_Attach(t *testing.T) {
 		c.Assert(got.Category, qt.Equals, models.FileCategoryDocuments)
 	})
 
+	t.Run("the files of an area keep their category", func(t *testing.T) {
+		c := qt.New(t)
+		fx := newFileLinkFixture(c)
+		svc := services.NewFileLinkService(fx.factorySet)
+		lease := fx.storedFile(c, "lease.jpg", "image/jpeg", models.FileCategoryDocuments)
+
+		got, _, err := svc.Attach(fx.ctx, lease.ID, models.FileLinkArea, fx.areaID, models.FileLinkMetaFiles)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Category, qt.Equals, models.FileCategoryDocuments)
+	})
+
 	t.Run("default bucket keeps the category", func(t *testing.T) {
 		c := qt.New(t)
 		fx := newFileLinkFixture(c)

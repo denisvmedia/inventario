@@ -75,7 +75,7 @@ private val Paper = Color(0xFF17181A)
 @Composable
 internal fun FileViewer(
     viewed: ViewedFiles, group: Group, api: InventoryApi, photos: Photos, message: SnackbarHostState,
-    close: () -> Unit, changed: () -> Unit,
+    close: () -> Unit, openOwner: (AttachmentLink) -> Unit, changed: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -160,6 +160,11 @@ internal fun FileViewer(
                                 GlyphIcon(Glyph.More, description = stringResource(R.string.attachment_actions))
                             }
                             DropdownMenu(menu, { menu = false }) {
+                                // The page of an item opens its own files, so there the item is no news.
+                                if (viewed.item == null) current.owners.forEach { owner ->
+                                    DropdownMenuItem({ Text(stringResource(R.string.open_named, owner.name)) },
+                                        leadingIcon = { GlyphIcon(owner.glyph) }, onClick = { menu = false; openOwner(owner) })
+                                }
                                 DropdownMenuItem({ Text(stringResource(R.string.save_to_phone)) }, leadingIcon = { GlyphIcon(Glyph.Download) },
                                     onClick = {
                                         menu = false

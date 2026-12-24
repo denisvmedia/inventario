@@ -28,6 +28,8 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -91,7 +93,9 @@ internal fun AppScreen(
     fab: @Composable () -> Unit = {},
     hidesOnScroll: Boolean = back == null,
     atTop: (() -> Boolean)? = null,
+    shown: Any? = null,
     fill: Boolean = back == null,
+    below: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) = BoxWithConstraints(modifier) {
     // A page that does not fill a wide window keeps its rows short and stands in the middle.
@@ -105,12 +109,16 @@ internal fun AppScreen(
             animate(behavior.state.heightOffset, 0f) { value, _ -> behavior.state.heightOffset = value }
         }
     }
+    // Neither is a change of what the page shows.
+    LaunchedEffect(shown) { behavior.state.heightOffset = 0f }
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = colors.surface,
         contentWindowInsets = LocalBottomSpace.current.add(WindowInsets(left = side, right = side)),
         floatingActionButton = fab,
         topBar = {
+            // What is below the bar stays when the bar hides.
+            Column(Modifier.background(colors.surface)) {
             TopAppBar(
                 title = title, actions = actions, scrollBehavior = behavior,
                 windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = side, right = side)),
@@ -125,6 +133,8 @@ internal fun AppScreen(
                     scrolledContainerColor = if (hidesOnScroll) colors.surface else colors.surfaceContainer,
                 ),
             )
+            below()
+            }
         },
         content = content,
     )
@@ -203,12 +213,15 @@ internal fun Refreshable(
 /** The search field that takes the place of an app bar title. */
 @Composable
 internal fun SearchPill(
-    value: String, change: (String) -> Unit, placeholder: String, trailing: @Composable RowScope.() -> Unit = {},
+    value: String, change: (String) -> Unit, placeholder: String, gap: Dp = 12.dp, ready: Boolean = false, trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
+    val field = remember { FocusRequester() }
+    // A field that was opened by a tap is ready to type in.
+    if (ready) LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
     Surface(
-        Modifier.fillMaxWidth().padding(end = 12.dp).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
+        Modifier.fillMaxWidth().padding(end = gap).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.Search, tint = colors.onSurfaceVariant)
@@ -217,12 +230,12 @@ internal fun SearchPill(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("search").semantics { contentDescription = placeholder },
-                decorationBox = { field ->
+                modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(field).testTag("search").semantics { contentDescription = placeholder },
+                decorationBox = { input ->
                     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge,
                             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        field()
+                        input()
                     }
                 },
             )
@@ -230,6 +243,34 @@ internal fun SearchPill(
                 GlyphIcon(Glyph.Close, description = stringResource(R.string.clear_search))
             }
             trailing()
+        }
+    }
+}
+
+/** What a list offers beside its search: how it looks, and picking several entries. */
+@Composable
+internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> Unit)? = null, more: List<PlaceAction> = emptyList()) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { GlyphIcon(Glyph.More, description = stringResource(R.string.more_actions)) }
+        DropdownMenu(open, { open = false }) {
+            Text(stringResource(R.string.list_view), Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            listOf(false to R.string.view_as_list, true to R.string.view_as_tiles).forEach { (tiles, label) ->
+                val chosen = shape.tiles == tiles
+                DropdownMenuItem({ Text(stringResource(label)) }, { open = false; shape.choose(tiles) }, Modifier.semantics { selected = chosen },
+                    leadingIcon = { GlyphIcon(if (tiles) Glyph.Grid else Glyph.List) },
+                    trailingIcon = if (chosen) { { GlyphIcon(Glyph.Check) } } else null)
+            }
+            if (choose != null || archive != null) HorizontalDivider()
+            if (choose != null) DropdownMenuItem({ Text(stringResource(R.string.choose_several)) }, { open = false; choose() },
+                leadingIcon = { GlyphIcon(Glyph.Select) })
+            if (archive != null) DropdownMenuItem({ Text(stringResource(R.string.archive)) }, { open = false; archive() },
+                leadingIcon = { GlyphIcon(Glyph.Archive) })
+            if (more.isNotEmpty()) HorizontalDivider()
+            more.forEach { action ->
+                DropdownMenuItem({ Text(stringResource(action.label)) }, { open = false; action.run() }, leadingIcon = { GlyphIcon(action.glyph) })
+            }
         }
     }
 }
@@ -297,7 +338,7 @@ internal fun AreaSheet(
             places.forEach { place ->
                 val inside = areas.filter { it.locationId == place.id }
                 if (inside.isNotEmpty()) {
-                    item(key = "place-${place.id}") { SectionLabel(place.name, 24.dp) }
+                    if (places.size > 1) item(key = "place-${place.id}") { SectionLabel(place.name, 24.dp) }
                     items(inside, key = Area::id) { area ->
                         ChoiceRow(Choice(area.id, area.name, Glyph.Place), area.id == chosen) { choose(area.id) }
                     }

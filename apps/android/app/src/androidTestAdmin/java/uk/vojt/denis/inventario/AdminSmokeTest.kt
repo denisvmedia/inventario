@@ -24,7 +24,7 @@ class AdminSmokeTest : SmokeTest() {
         click("Sign in as the user", last = true)
         waitForTag("search")
         // The top of the list, which is on the screen of a phone on its side too.
-        waitFor("Bed Frame")
+        waitFor("Bicycle")
         click("End")
 
         // Back on the page of the same user, in the administration.

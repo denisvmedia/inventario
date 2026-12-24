@@ -54,8 +54,15 @@ What you can change depends on
 
 **Items** opens with your list. Type in the search bar to look for a name or an
 asset ID. Under it are **Filters**, your saved **Views**, and quick filters
-such as **Lent out**. The button at the end of that row switches between a list
-and photo tiles, and the app remembers your choice.
+such as **Lent out**. The filters you choose stay at the top while you scroll,
+with **Reset** beside them. Tapping **Items** again also takes you back to the
+full list. The menu with three dots switches between a list and photo tiles, and
+the app remembers your choice.
+
+The list has the items you use now. Items that are sold, lost, given away, or no
+longer in use for another reason are in the **Archive**. Open it from the row at
+the end of the list or from the menu with three dots. To see them and your
+drafts in the same list, open **Filters** and turn on **Archive and drafts**.
 
 To open an item or area by its Inventario label, tap **Scan item**, point the
 camera at the label, and tap **Open the labeled item**. If you switch to
@@ -94,8 +101,17 @@ A zoomed photo moves in every direction under your finger. PDF and text files
 open in the app too. From there you can share a file, save it
 to the phone, or open it in another app.
 
-**Files** has every photo and document of the inventory, with search and
-filters. Tap **Upload file** to add one. In a file's menu, choose
+To photograph a receipt, a warranty card, or a manual, tap **Add** on the item
+and choose **Photograph a document**. The picture goes to the documents instead
+of the photos of the item.
+
+**Files** has every photo and document of the inventory. Search by the title, or
+by the name of the item or place a file belongs to. Below the search bar, choose
+photos or documents, or filter by **Tags**. The name of the item or place is
+under each file: tap it to open that item or place. The search by item and place
+needs a server newer than Inventario v0.10.0.
+
+Tap **Upload file** to add a file. In a file's menu, choose
 **Scan for items** to have its contents recognized. The results appear in
 **Inbox**.
 
@@ -117,8 +133,15 @@ report, share a link, move it to another inventory, or move it to Trash.
 ### Places, inbox, and settings
 
 **Places** lists your locations and areas with their pictures and the number and
-value of the items in each. Tap an area to see its items. **Inbox** has drafts, items to
-review, and items found in files.
+value of the items in each. Tap one to open its page with its **Items** and
+**Files**, and with the **Areas** of a location. On **Files**, tap **Add files**
+to keep a photo, a plan, or a contract with the place. **Add** creates an area
+or a location.
+
+If you have only one location, **Places** shows its areas as large tiles. Tap the
+name of the location at the top to open its page.
+
+**Inbox** has drafts, items to review, and items found in files.
 
 To switch to another inventory, tap your picture at the top of the screen and
 choose one. The picture is on every tab, and the other inventory opens on the

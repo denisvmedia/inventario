@@ -385,7 +385,7 @@ internal fun InsuranceScreen(
         val side = kotlin.math.sqrt(REPORT_PIXELS / chosen.size.coerceAtLeast(1)).toInt()
         val rows = chosen.map { item ->
             val pictures = when {
-                detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPhoto).take(12)
+                detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPicture).take(12)
                     .mapNotNull { photo -> decodePhoto(photos.original(photo), if (large) 1400 else 700) }
                 item.cover != null -> listOfNotNull(photos.cover(item.cover, if (large) CoverSize.Detail else CoverSize.Tile)?.atMost(side))
                 else -> emptyList()
@@ -396,7 +396,7 @@ internal fun InsuranceScreen(
                 text(R.string.filter_type) to types.firstOrNull { it.slug == item.type }?.let { typeName(context, it) }.orEmpty(),
                 text(R.string.maker) to listOf(item.brand, item.model).filter(String::isNotBlank).joinToString(" "),
                 text(R.string.serial_number) to (listOf(item.serial) + item.extraSerials).filter(String::isNotBlank).joinToString(", "),
-                text(R.string.area) to area?.let { areaName(it, places) }.orEmpty(),
+                text(R.string.area) to area?.let { listOfNotNull(places.firstOrNull { place -> place.id == it.locationId }?.name, it.name).joinToString(" / ") }.orEmpty(),
                 text(R.string.quantity_label) to item.count.takeIf { it > 1 }?.toString().orEmpty(),
                 text(R.string.purchase_date) to item.purchaseDate.takeIf(String::isNotBlank)?.let(::day).orEmpty(),
                 text(R.string.purchase_price) to item.purchasePrice.takeIf(String::isNotBlank)?.let { money(it, item.purchaseCurrency.ifBlank { group.currency }) }.orEmpty(),

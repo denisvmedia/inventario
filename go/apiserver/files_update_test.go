@@ -125,3 +125,37 @@ func TestUpdateFile_RejectsOverlongTitle(t *testing.T) {
 
 	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity)
 }
+
+// A PUT that moves a file to another category names only the category. The
+// other fields keep what they had.
+func TestUpdateFile_PutWithOnlyACategoryKeepsTheRest(t *testing.T) {
+	c := qt.New(t)
+
+	params, user, group := newParams()
+	file := seedCommodityFile(c, params, user, "receipt")
+	body := `{"data":{"id":"` + file.ID + `","type":"files","attributes":{"title":"Receipt","description":"Laptop","tags":["invoice"]}}}`
+	c.Assert(putFile(params, user, group.Slug, file.ID, body).Code, qt.Equals, http.StatusOK)
+
+	body = `{"data":{"id":"` + file.ID + `","type":"files","attributes":{"category":"documents"}}}`
+	rr := putFile(params, user, group.Slug, file.ID, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK)
+
+	fresh := must.Must(getRegistrySetFromParams(params, user).FileRegistry.Get(context.Background(), file.ID))
+	c.Check(fresh.Category, qt.Equals, models.FileCategoryDocuments)
+	c.Check(fresh.Type, qt.Equals, models.FileTypeImage)
+	c.Check(fresh.Title, qt.Equals, "Receipt")
+	c.Check(fresh.Description, qt.Equals, "Laptop")
+	c.Check([]string(fresh.Tags), qt.DeepEquals, []string{"invoice"})
+
+	// An empty value still clears a field.
+	body = `{"data":{"id":"` + file.ID + `","type":"files","attributes":{"title":"","description":"","tags":[]}}}`
+	c.Assert(putFile(params, user, group.Slug, file.ID, body).Code, qt.Equals, http.StatusOK)
+	fresh = must.Must(getRegistrySetFromParams(params, user).FileRegistry.Get(context.Background(), file.ID))
+	c.Check(fresh.Category, qt.Equals, models.FileCategoryDocuments)
+	c.Check(fresh.Title, qt.Equals, "")
+	c.Check(fresh.Description, qt.Equals, "")
+	c.Check(fresh.Tags, qt.HasLen, 0)
+
+	body = `{"data":{"id":"` + file.ID + `","type":"files","attributes":{"category":"photos"}}}`
+	c.Check(putFile(params, user, group.Slug, file.ID, body).Code, qt.Equals, http.StatusUnprocessableEntity)
+}

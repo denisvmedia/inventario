@@ -45,9 +45,9 @@ internal class InventoryApi(val connection: Connection) {
         }, page)
     }
 
-    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int): Page<Item> {
+    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int, size: Int = 30): Page<Item> {
         val body = connection.api("g", group, "commodities", repeatedQuery = conditions +
-            listOf("page" to page.toString(), "per_page" to "30"))
+            listOf("page" to page.toString(), "per_page" to size.toString()))
         val meta = body.optJSONObject("meta")
         val covers = meta?.optJSONObject("covers")
         val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }
@@ -152,10 +152,11 @@ internal class InventoryApi(val connection: Connection) {
             entry.title, returned.ifBlank { entry.date }, label, kind.glyph, entry.late, Wire.itemCover(item?.optJSONObject("cover")), entry)
     }
 
+    // Counts the items in use, which are the ones a list of the place shows.
     private fun placeValues(values: JSONObject, key: String) = values.optJSONArray(key)?.objects().orEmpty().map {
         PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO,
-            listOf("valued_count", "unvalued_count", "draft_count", "inactive_count").sumOf { key -> it.optInt(key) })
-    }.sortedByDescending(PlaceValue::value)
+            it.optInt("valued_count") + it.optInt("unvalued_count"))
+    }.filter { it.items > 0 }.sortedByDescending(PlaceValue::value)
 
     /** What is in every location and area, by its id. */
     suspend fun placeTotals(group: String): Map<String, PlaceValue> {
@@ -183,9 +184,9 @@ internal class InventoryApi(val connection: Connection) {
         return Wire.item(body.resource(), body.optJSONObject("meta")?.optJSONObject("cover"))
     }
 
-    suspend fun files(group: String, item: String, page: Int): Page<Attachment> {
+    suspend fun files(group: String, item: String, page: Int, of: String = "commodity"): Page<Attachment> {
         val body = connection.api("g", group, "files",
-            query = mapOf("linked_entity_type" to "commodity", "linked_entity_id" to item,
+            query = mapOf("linked_entity_type" to of, "linked_entity_id" to item,
                 "page" to page.toString(), "limit" to "30"))
         val entries = Wire.files(body)
         val total = body.optJSONObject("meta")?.optInt("total", 0) ?: 0
@@ -207,10 +208,13 @@ internal class InventoryApi(val connection: Connection) {
         }?.getString("id")
     }
 
-    suspend fun groupFiles(group: String, search: String, type: String, page: Int, picker: Boolean = false): Page<Attachment> {
+    suspend fun groupFiles(
+        group: String, search: String, category: String, page: Int, picker: Boolean = false, tags: Set<String> = emptySet(),
+    ): Page<Attachment> {
         val query = mutableMapOf("page" to page.toString(), "limit" to "30")
         if (search.isNotBlank()) query["search"] = search.trim()
-        if (type.isNotBlank()) query["type"] = type
+        if (category.isNotBlank()) query["category"] = category
+        if (tags.isNotEmpty()) query["tags"] = tags.sorted().joinToString(",")
         if (picker) query["picker"] = "true"
         val body = connection.api("g", group, "files", query = query)
         val entries = Wire.files(body)
@@ -218,9 +222,19 @@ internal class InventoryApi(val connection: Connection) {
         return Page(entries, page * 30 < total, total)
     }
 
-    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>) {
-        connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
-            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson()), id)))
+    /** Whether the server took the [category] too: up to version 0.10.0 it keeps the one the file has. */
+    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>, category: String): Boolean =
+        Record.of(connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
+            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson(), "category" to category), id))))
+            .text("category").let { it.isEmpty() || it == category }
+
+    /** Changes nothing but the category. A server up to version 0.10.0 refuses that, and the file stays where its type puts it. */
+    suspend fun fileUnder(group: String, id: String, category: String) {
+        try {
+            connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files", obj("category" to category), id)))
+        } catch (error: AppError) {
+            if (error.failure != Failure.InvalidFields) throw error
+        }
     }
 
     suspend fun unlinkFile(group: String, fileId: String, linkId: String) {
@@ -354,10 +368,12 @@ internal class InventoryApi(val connection: Connection) {
             body = obj("data" to resource("commodities", Wire.newAttributes(fields, group.currency, type, draft.values)),
                 "meta" to obj("revision" to draft.revision, "promotion_key" to key))).resource())
 
-    suspend fun attach(group: String, file: String, item: String, image: Boolean, draft: Boolean = false) {
+    /** Attaches a file to an entity of the kind [to]: an item, a draft, an area or a location. */
+    suspend fun attach(group: String, file: String, entity: String, picture: Boolean, to: String = "commodity") {
+        val documents = if (to == "area" || to == "location") "files" else "documents"
         connection.api("g", group, "files", file, "links", method = "POST",
-            body = obj("data" to resource("file-links", obj("entity_type" to if (draft) "draft" else "commodity", "entity_id" to item,
-                "meta" to if (image) "images" else "documents"))))
+            body = obj("data" to resource("file-links", obj("entity_type" to to, "entity_id" to entity,
+                "meta" to if (picture) "images" else documents))))
     }
 
     suspend fun connectedAccounts(): ConnectedAccounts {

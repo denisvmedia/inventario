@@ -141,6 +141,50 @@ class UploadQueueTest {
         }
     }
 
+    @Test fun aPhotoOfADocumentGoesToTheDocuments() = queues { server, target, open ->
+        repeat(5) { server.enqueue(ok(if (it == 0 || it == 2) uploaded else "{}")) }
+        val queue = open()
+        queue.add(target, listOf(photo().copy(document = true)))
+        until { queue.of(target.account, "home").isEmpty() }
+        server.takeRequest()
+        val toItem = server.takeRequest().body.readUtf8()
+        assertTrue(toItem, "\"entity_type\":\"commodity\"" in toItem && "\"meta\":\"documents\"" in toItem)
+
+        // A place has one set of files, so the file says itself that it is a document.
+        queue.add(target.copy(item = "area-1", kind = "area"), listOf(photo().copy(document = true)))
+        until { queue.of(target.account, "home").isEmpty() }
+        server.takeRequest()
+        val toArea = server.takeRequest().body.readUtf8()
+        assertTrue(toArea, "\"entity_type\":\"area\"" in toArea && "\"meta\":\"files\"" in toArea)
+        val filed = server.takeRequest()
+        assertEquals("PUT", filed.method)
+        val text = filed.body.readUtf8()
+        assertTrue(text, "\"category\":\"documents\"" in text)
+        // The person may have named the file in the meantime.
+        assertFalse(text, "\"title\"" in text || "\"tags\"" in text)
+    }
+
+    @Test fun aServerThatCannotChangeTheCategoryStillTakesTheFile() = queues { server, target, open ->
+        server.enqueue(ok(uploaded))
+        server.enqueue(ok())
+        server.enqueue(MockResponse().setResponseCode(422))
+        val queue = open()
+        queue.add(target.copy(item = "area-1", kind = "area"), listOf(photo().copy(document = true)))
+        until { queue.of(target.account, "home").isEmpty() }
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun aRestartKeepsWhereAFileGoes() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(500))
+        val place = target.copy(item = "location-1", kind = "location")
+        val first = open()
+        first.add(place, listOf(photo().copy(document = true)))
+        until { first.of(target.account, "home").single().failure != null }
+        val kept = open().of(target.account, "home").single()
+        assertEquals(place, kept.target)
+        assertTrue(kept.file!!.document)
+    }
+
     @Test fun oneBadFileDoesNotStopTheOthers() = queues { server, target, open ->
         server.enqueue(MockResponse().setResponseCode(413))
         repeat(2) { server.enqueue(ok(uploaded)); server.enqueue(ok()) }

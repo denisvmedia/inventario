@@ -1537,9 +1537,7 @@ export function CommodityFormDialog({
     return run
   }
 
-  // putSavedFile sends one change of a saved file. PUT /files/{id} replaces
-  // the description too, so the file's own is sent back. The answer goes
-  // into the draft's file list, so the row shows what the server holds
+  // putSavedFile sends one change of a saved file. The answer goes into the draft's file list, so the row shows what the server holds
   // without reading the list again.
   async function putSavedFile(
     row: ListedFile,

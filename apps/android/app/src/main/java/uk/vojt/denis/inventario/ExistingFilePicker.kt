@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun ExistingFilePicker(
-    group: Group, api: InventoryApi, entityId: String, draft: Boolean, close: () -> Unit, selected: (Attachment) -> Unit,
+    group: Group, api: InventoryApi, entityId: String, kind: String, close: () -> Unit, selected: (Attachment) -> Unit,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val list = rememberPaged(api, search, reload = 0, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
@@ -23,8 +23,7 @@ internal fun ExistingFilePicker(
         Box(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) { SearchPill(search, { search = it }, stringResource(R.string.search_files)) }
         LazyColumn(Modifier.fillMaxHeight(0.75f)) {
             paged(list, Attachment::id, { EmptyInventory(Glyph.Documents, stringResource(R.string.no_files)) }) { attachment ->
-                val entityType = if (draft) "draft" else "commodity"
-                val linked = attachment.links.any { it.entityType == entityType && it.entityId == entityId }
+                val linked = attachment.links.any { it.entityType == kind && it.entityId == entityId }
                 ListItem(
                     headlineContent = { Text(attachment.title) },
                     leadingContent = { GlyphTile(if (attachment.isPhoto) Glyph.Photo else Glyph.Document) },

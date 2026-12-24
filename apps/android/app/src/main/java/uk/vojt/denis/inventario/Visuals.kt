@@ -163,7 +163,7 @@ internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Mail(R.drawable.ic_mail), Exchange(R.drawable.ic_exchange), Storage(R.drawable.ic_storage), Cart(R.drawable.ic_cart),
     Maintenance(R.drawable.ic_maintenance), Upload(R.drawable.ic_upload), Help(R.drawable.ic_help),
     Theme(R.drawable.ic_theme), Qr(R.drawable.ic_qr), Select(R.drawable.ic_select), Move(R.drawable.ic_move),
-    PersonAdd(R.drawable.ic_person_add), Note(R.drawable.ic_note),
+    PersonAdd(R.drawable.ic_person_add), Note(R.drawable.ic_note), Archive(R.drawable.ic_archive),
 }
 
 /** The icon keys the server keeps for item types, in the order the picker shows them. */
@@ -203,7 +203,11 @@ internal fun GlyphIcon(
 @Composable
 internal fun IconTile(icon: String, size: Dp = 40.dp) = Box(
     Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(size / 4)), contentAlignment = Alignment.Center,
-) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+) { Text(icon, style = if (size > 48.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge) }
+
+/** The icon of a location or an area, or a pin when it has none. */
+@Composable
+internal fun PlaceIcon(icon: String, size: Dp = 56.dp) = if (icon.isBlank()) GlyphTile(Glyph.Place, size, size / 2) else IconTile(icon, size)
 
 @Composable
 internal fun GlyphTile(glyph: Glyph, size: Dp = 40.dp, glyphSize: Dp = 22.dp, modifier: Modifier = Modifier) {
