@@ -240,7 +240,7 @@ markdown:
 # didn't break it. The workflows of the mobile apps are left out, because
 # they build nothing of the backend or the web.
 ci:
-  - '.github/workflows/!(android.yml|mobile-parity.yml)'
+  - '.github/workflows/!(android.yml|apple.yml|mobile-parity.yml)'
   - '.github/actions/**'
   - '.github/filters.yml'
   - 'mise.toml'
