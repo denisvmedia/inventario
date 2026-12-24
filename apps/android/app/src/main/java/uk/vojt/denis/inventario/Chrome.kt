@@ -92,6 +92,7 @@ internal fun AppScreen(
     hidesOnScroll: Boolean = back == null,
     atTop: (() -> Boolean)? = null,
     fill: Boolean = back == null,
+    below: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) = BoxWithConstraints(modifier) {
     // A page that does not fill a wide window keeps its rows short and stands in the middle.
@@ -111,6 +112,8 @@ internal fun AppScreen(
         contentWindowInsets = LocalBottomSpace.current.add(WindowInsets(left = side, right = side)),
         floatingActionButton = fab,
         topBar = {
+            // What is below the bar stays when the bar hides.
+            Column(Modifier.background(colors.surface)) {
             TopAppBar(
                 title = title, actions = actions, scrollBehavior = behavior,
                 windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = side, right = side)),
@@ -125,6 +128,8 @@ internal fun AppScreen(
                     scrolledContainerColor = if (hidesOnScroll) colors.surface else colors.surfaceContainer,
                 ),
             )
+            below()
+            }
         },
         content = content,
     )
@@ -236,7 +241,7 @@ internal fun SearchPill(
 
 /** What a list offers beside its search: how it looks, and picking several entries. */
 @Composable
-internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?) {
+internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { GlyphIcon(Glyph.More, description = stringResource(R.string.more_actions)) }
@@ -249,11 +254,11 @@ internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?) {
                     leadingIcon = { GlyphIcon(if (tiles) Glyph.Grid else Glyph.List) },
                     trailingIcon = if (chosen) { { GlyphIcon(Glyph.Check) } } else null)
             }
-            if (choose != null) {
-                HorizontalDivider()
-                DropdownMenuItem({ Text(stringResource(R.string.choose_several)) }, { open = false; choose() },
-                    leadingIcon = { GlyphIcon(Glyph.Select) })
-            }
+            if (choose != null || archive != null) HorizontalDivider()
+            if (choose != null) DropdownMenuItem({ Text(stringResource(R.string.choose_several)) }, { open = false; choose() },
+                leadingIcon = { GlyphIcon(Glyph.Select) })
+            if (archive != null) DropdownMenuItem({ Text(stringResource(R.string.archive)) }, { open = false; archive() },
+                leadingIcon = { GlyphIcon(Glyph.Archive) })
         }
     }
 }

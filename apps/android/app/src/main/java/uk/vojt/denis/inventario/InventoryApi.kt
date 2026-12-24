@@ -45,9 +45,9 @@ internal class InventoryApi(val connection: Connection) {
         }, page)
     }
 
-    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int): Page<Item> {
+    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int, size: Int = 30): Page<Item> {
         val body = connection.api("g", group, "commodities", repeatedQuery = conditions +
-            listOf("page" to page.toString(), "per_page" to "30"))
+            listOf("page" to page.toString(), "per_page" to size.toString()))
         val meta = body.optJSONObject("meta")
         val covers = meta?.optJSONObject("covers")
         val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }

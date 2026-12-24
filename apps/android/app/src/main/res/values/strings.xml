@@ -623,7 +623,13 @@
     <string name="notify_warranty">Warranties</string>
     <string name="notify_warranty_hint">Before a warranty ends</string>
     <string name="one_per_line">One per line</string>
-    <string name="only_active">Active items only</string>
+    <string name="archive">Archive</string>
+    <string name="archive_count">In the archive: %1$d</string>
+    <string name="archive_hint">Sold, lost, given away and other items no longer in use</string>
+    <string name="archive_of">Archive: %1$s</string>
+    <string name="with_archive">Including the archive</string>
+    <string name="empty_archive">The archive is empty</string>
+    <string name="no_items_here">No items here yet</string>
     <string name="open_authenticator">Open authenticator app</string>
     <string name="organize">Organize</string>
     <string name="other_conditions">Other conditions: %1$d</string>

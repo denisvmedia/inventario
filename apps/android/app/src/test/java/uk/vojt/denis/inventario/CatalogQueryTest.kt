@@ -6,15 +6,15 @@ import org.junit.Test
 class CatalogQueryTest {
     @Test fun aSavedViewComesBackAsItWas() {
         val query = CatalogQuery(search = "drill & bits", area = "a1", type = "tools", status = "in_use", sort = "-name",
-            warranty = "expiring", lent = true, seller = "s1", tags = listOf("work", "home"), missing = setOf("no_photo", "no_tags"), active = true)
+            warranty = "expiring", lent = true, seller = "s1", tags = listOf("work", "home"), missing = setOf("no_photo", "no_tags"), active = false)
         assertEquals(query, CatalogQuery.parse(query.text()))
         assertEquals(10, query.filters)
     }
 
     @Test fun readsAnAddressOfTheWebApp() {
-        assertEquals(CatalogQuery(search = "red bike", unassigned = true, sort = "name"),
+        assertEquals(CatalogQuery(search = "red bike", unassigned = true, sort = "name", active = false),
             CatalogQuery.parse("?q=red+bike&unassigned=true&sort=name&page=3&per_page=50"))
-        assertEquals(CatalogQuery(), CatalogQuery.parse(""))
+        assertEquals("the server lists everything unless it is told otherwise", CatalogQuery(active = false), CatalogQuery.parse(""))
     }
 
     @Test fun keepsConditionsThePhoneHasNoControlFor() {
@@ -24,6 +24,33 @@ class CatalogQueryTest {
         assertEquals(4, query.filters)
         assertEquals(CatalogQuery.parse(text), CatalogQuery.parse(query.text()))
         assertEquals(text.split('&').toSet(), query.text().split('&').toSet())
+    }
+
+    @Test fun theUsualListLeavesTheArchiveOut() {
+        assertEquals(listOf("include_inactive" to "false"), CatalogQuery().parameters())
+        assertEquals(CatalogQuery(), CatalogQuery.parse(CatalogQuery().text()))
+        assertEquals(0, CatalogQuery().filters)
+    }
+
+    @Test fun theArchiveIsEveryStatusButInUse() {
+        val archive = CatalogQuery(area = "a1", search = "tv").archive!!
+        assertEquals(listOf("sold", "lost", "disposed", "written_off", "donated", "stolen"),
+            archive.parameters().filter { it.first == "status" }.map { it.second })
+        assertEquals(archive, CatalogQuery.parse(archive.text()))
+        assertTrue(archive.isSubject)
+        assertNull("the archive has no archive", archive.archive)
+        assertNull("a list of one status shows all of it", CatalogQuery(status = "sold").archive)
+        assertEquals("one status narrows the archive", listOf("sold"),
+            archive.copy(status = "sold").parameters().filter { it.first == "status" }.map { it.second })
+    }
+
+    @Test fun aListKeepsWhatItWasOpenedFor() {
+        val start = CatalogQuery(area = "a1")
+        assertTrue(start.isSubject)
+        assertFalse(start.narrows(start))
+        assertEquals("a1", CatalogQuery(type = "tools").within(start).area)
+        assertEquals(start.copy(search = "tv"), start.copy(search = "tv", type = "tools").withoutFilters(start))
+        assertFalse("two conditions are filters", start.copy(type = "tools").isSubject)
     }
 
     @Test fun clearingTheFiltersKeepsTheSearchAndTheOrder() {

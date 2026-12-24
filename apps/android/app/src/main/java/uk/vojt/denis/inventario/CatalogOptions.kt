@@ -57,7 +57,7 @@ internal fun CatalogFilters(
                 modifier = Modifier.clickable { pickingArea = true }.padding(horizontal = 8.dp),
             )
             if (start.type.isEmpty()) ChipGroup(R.string.filter_type, types.map { it.slug to itemTypeLabel(it) }, query.type) { change(query.copy(type = it)) }
-            ChipGroup(R.string.filter_status, ItemStatus.entries.map { it.code to stringResource(it.label) }, query.status) {
+            ChipGroup(R.string.filter_status, ItemStatus.entries.filter { !start.archived || it != ItemStatus.InUse }.map { it.code to stringResource(it.label) }, query.status) {
                 change(query.copy(status = it))
             }
             ChipGroup(R.string.report_warranty, WarrantyState.entries.map { it.code to stringResource(it.label) }, query.warranty) {
@@ -75,9 +75,8 @@ internal fun CatalogFilters(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable { pickingSeller = true }.padding(horizontal = 8.dp),
             )
-            ToggleGroup(R.string.show_only, listOf("lent" to stringResource(R.string.lent_out), "active" to stringResource(R.string.only_active)),
-                listOfNotNull("lent".takeIf { query.lent }, "active".takeIf { query.active })) {
-                change(query.copy(lent = "lent" in it, active = "active" in it))
+            ToggleGroup(R.string.show_only, listOf("lent" to stringResource(R.string.lent_out)), listOfNotNull("lent".takeIf { query.lent })) {
+                change(query.copy(lent = "lent" in it))
             }
             ToggleGroup(R.string.missing_data, CatalogQuery.gaps.map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
                 change(query.copy(missing = it.toSet()))

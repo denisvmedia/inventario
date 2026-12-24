@@ -335,7 +335,7 @@ private fun InventoryWorkspace(
     fun show(next: CatalogQuery) {
         val text = next.text()
         val top = nav.currentBackStackEntry
-        if (text.isEmpty()) { home.search(next, layout); nav.openRoot(Tab.Items.route) }
+        if (next == CatalogQuery()) { home.search(next, layout); nav.openRoot(Tab.Items.route) }
         else if (top?.destination?.route != LIST || top.id() != text) nav.navigate("list/${encodeRoute(text)}")
     }
     fun openArea(id: String) = show(CatalogQuery(area = id))
@@ -441,7 +441,7 @@ private fun InventoryWorkspace(
                     saveView = { savingView = list.query.text() }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
                     scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
                     // The camera for items reads labels too. Without the right to add items, only the labels are left.
-                    scanLabel = if (group.canWrite) null else { { camera = CameraRequest(CameraPurpose.Label, 1) {} } }, back = back,
+                    scanLabel = if (group.canWrite) null else { { camera = CameraRequest(CameraPurpose.Label, 1) {} } }, back = back, show = ::show,
                 )
 
                 @Composable

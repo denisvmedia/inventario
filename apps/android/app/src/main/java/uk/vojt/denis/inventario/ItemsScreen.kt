@@ -3,11 +3,13 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +20,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -27,7 +30,7 @@ internal fun ItemsScreen(
     modifier: Modifier, group: Group, list: ItemList, areas: List<Area>, places: List<Place>, types: List<ItemType>, layout: InventoryLayout, photos: Photos,
     wide: Boolean, selected: String?, refresh: () -> Unit, open: (String) -> Unit,
     act: (ItemTask) -> Unit, movable: Boolean, lookups: ItemLookups, saveView: () -> Unit, manageViews: () -> Unit,
-    add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?, back: (() -> Unit)? = null,
+    add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?, back: (() -> Unit)? = null, show: (CatalogQuery) -> Unit,
 ) {
     val catalog = list.catalog
     val query = list.query
@@ -53,12 +56,20 @@ internal fun ItemsScreen(
     val view = layout.view(wide)
     val atTop by remember(view) { derivedStateOf { layout.first(view) == 0 } }
     SideEffect { layout.settle(view, wide, selected) }
+    val narrowed = query.search.isNotEmpty() || query.narrows(start)
+    // The row is in one of two places, and keeps how far it was moved to the side.
+    val along = rememberLazyListState()
+    val filterRow: @Composable (Dp) -> Unit = { margin ->
+        FilterRow(query, start, ::change, areas, types, lookups, places, margin, along, openFilters = { filtering = true }, saveView, manageViews)
+    }
+    val archive = query.archive?.takeIf { catalog.archived > 0 && !picking && !catalog.loading && catalog.failure == null }
 
     AppScreen(
         modifier = modifier, atTop = { atTop }, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
-            else ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null)
+            else ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null,
+                query.archive?.let { archive -> { show(archive) } })
         },
         title = {
             if (picking) {
@@ -66,7 +77,7 @@ internal fun ItemsScreen(
                 return@AppScreen
             }
             val subject = subject(start, areas, places, types, lookups)
-            val placeholder = if (subject != null) stringResource(R.string.search_in, subject) else catalog.total?.takeIf { it > 0 && query == query.copy(search = "").withoutFilters() }
+            val placeholder = if (subject != null) stringResource(R.string.search_in, subject) else catalog.total?.takeIf { it > 0 && query == CatalogQuery(sort = query.sort) }
                 ?.let { pluralStringResource(R.plurals.search_item_count, it, it) } ?: stringResource(R.string.search)
             SearchPill(query.search, { change(query.copy(search = it)) }, placeholder, gap = 0.dp) {
                 if (query.search.isEmpty() && scanLabel != null) IconButton(onClick = scanLabel) {
@@ -76,7 +87,8 @@ internal fun ItemsScreen(
             }
         },
         fab = {
-            if (group.canWrite && !picking) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // A new item is in use, so it has no place in the archive.
+            if (group.canWrite && !picking && !start.archived) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SmallFloatingActionButton(onClick = add, containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface) {
                     GlyphIcon(Glyph.Add, description = stringResource(R.string.add_item))
@@ -86,21 +98,26 @@ internal fun ItemsScreen(
                     icon = { GlyphIcon(Glyph.Camera, description = label) })
             }
         },
+        // The chosen filters say what the list shows, so they stay in sight. Without them the row scrolls away with the list.
+        below = { if (narrowed && !picking) Box(Modifier.padding(bottom = 4.dp)) { filterRow(16.dp) } },
     ) { padding ->
         val edge = padding.calculateStartPadding(LocalLayoutDirection.current)
         val spacing = PaddingValues(start = edge, top = padding.calculateTopPadding(),
             bottom = padding.calculateBottomPadding() + if (group.canWrite) 144.dp else 16.dp)
-        val narrowed = query.search.isNotEmpty() || query.narrows(start)
         val filters: @Composable () -> Unit = {
             Column {
-                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, start, ::change, areas, types, lookups, places, view, openFilters = { filtering = true }, saveView, manageViews)
+                if (!narrowed && (rows?.isEmpty() != true || catalog.loading)) filterRow(if (view == ItemsView.Rows) 16.dp else 0.dp)
                 if (catalog.loading && !pulled && rows != null) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                 FailureRow(catalog.failure, refresh)
                 when {
                     rows == null && catalog.failure == null -> if (view == ItemsView.Rows) SkeletonRows() else SkeletonCards()
                     rows?.isEmpty() == true && !catalog.loading -> {
-                        EmptyInventory(Glyph.Box, stringResource(if (narrowed) R.string.no_items else R.string.empty_inventory),
-                            if (narrowed || !group.canWrite) null else stringResource(R.string.empty_inventory_hint))
+                        EmptyInventory(if (start.archived) Glyph.Archive else Glyph.Box, stringResource(when {
+                            narrowed -> R.string.no_items
+                            start.archived -> R.string.empty_archive
+                            start != CatalogQuery() -> R.string.no_items_here
+                            else -> R.string.empty_inventory
+                        }), if (narrowed || !group.canWrite || start.archived) null else stringResource(R.string.empty_inventory_hint))
                     }
                 }
             }
@@ -122,9 +139,8 @@ internal fun ItemsScreen(
                         else InventoryCard(item, photo, location(item), group.currency, catalog.activity[item.id], mark, hold) { tap(item.id) }
                     }
                 }
-                if (catalog.hasMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                    MoreItems(catalog, layout)
-                }
+                if (catalog.hasMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) { MoreItems(catalog, layout) }
+                else if (archive != null) item(key = "archive", span = { GridItemSpan(maxLineSpan) }) { ArchiveRow(catalog.archived, 0.dp) { show(archive) } }
             } else LazyColumn(Modifier.fillMaxSize(), layout.list, contentPadding = spacing) {
                 item(key = "filters") { filters() }
                 items(rows.orEmpty(), key = Item::id) { item ->
@@ -135,6 +151,7 @@ internal fun ItemsScreen(
                     }
                 }
                 if (catalog.hasMore) item(key = "more") { MoreItems(catalog, layout) }
+                else if (archive != null) item(key = "archive") { ArchiveRow(catalog.archived, 16.dp) { show(archive) } }
             }
         }
         // The next page is requested before the end of the list comes into view.
@@ -155,14 +172,31 @@ private fun MoreItems(catalog: Catalog, layout: InventoryLayout) {
     LoadMoreRow(catalog.nextFailure) { retry++ }
 }
 
+/** The way to the items that are no longer in use, at the end of the list that leaves them out. */
+@Composable
+private fun ArchiveRow(count: Int, margin: Dp, open: () -> Unit) = Surface(
+    open, Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 12.dp), shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GlyphIcon(Glyph.Archive, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.archive_count, count), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.archive_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        GlyphIcon(Glyph.Chevron, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun FilterRow(
     query: CatalogQuery, start: CatalogQuery, change: (CatalogQuery) -> Unit, areas: List<Area>, types: List<ItemType>, lookups: ItemLookups, places: List<Place>,
-    view: ItemsView, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit,
+    margin: Dp, along: LazyListState, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit,
 ) {
     var views by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = if (view == ItemsView.Rows) 16.dp else 0.dp, end = 8.dp),
+        LazyRow(Modifier.weight(1f), along, contentPadding = PaddingValues(start = margin, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "filters") {
                 FilterChip(query.narrows(start) || query.sort.isNotEmpty(), openFilters,
@@ -201,6 +235,8 @@ private fun FilterRow(
             items(query.missing.toList(), key = { it }) { gap ->
                 ActiveFilter(stringResource(gapLabel(gap))) { change(query.copy(missing = query.missing - gap)) }
             }
+            if (query.archived && !start.archived) item(key = "archived") { ActiveFilter(stringResource(R.string.archive)) { change(query.copy(archived = false)) } }
+            if (!query.active) item(key = "all") { ActiveFilter(stringResource(R.string.with_archive)) { change(query.copy(active = true)) } }
             if (query.other.isNotEmpty()) item(key = "other") {
                 ActiveFilter(stringResource(R.string.other_conditions, query.other.size)) { change(query.copy(other = emptyList())) }
             }
@@ -224,12 +260,22 @@ private fun FilterRow(
                     label = { Text(stringResource(R.string.unassigned)) })
             }
         }
+        if (query.narrows(start)) TextButton({ change(query.withoutFilters(start)) }, Modifier.padding(end = 4.dp)) {
+            Text(stringResource(R.string.reset_filters))
+        }
     }
 }
 
 /** What the list was opened for, or null for the list of everything. */
 @Composable
-internal fun subject(start: CatalogQuery, areas: List<Area>, places: List<Place>, types: List<ItemType>, lookups: ItemLookups): String? =
+internal fun subject(start: CatalogQuery, areas: List<Area>, places: List<Place>, types: List<ItemType>, lookups: ItemLookups): String? {
+    val name = named(start, areas, places, types, lookups)
+    if (!start.archived) return name
+    return if (name == null) stringResource(R.string.archive) else stringResource(R.string.archive_of, name)
+}
+
+@Composable
+private fun named(start: CatalogQuery, areas: List<Area>, places: List<Place>, types: List<ItemType>, lookups: ItemLookups): String? =
     areas.firstOrNull { it.id == start.area }?.name ?: places.firstOrNull { it.id == start.place }?.name
         ?: types.firstOrNull { it.slug == start.type }?.let { itemTypeLabel(it) }
         ?: lookups.sellers.firstOrNull { it.id == start.seller }?.text("name") ?: start.tags.firstOrNull()?.let(lookups::tagLabel)

@@ -163,7 +163,7 @@ internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Mail(R.drawable.ic_mail), Exchange(R.drawable.ic_exchange), Storage(R.drawable.ic_storage), Cart(R.drawable.ic_cart),
     Maintenance(R.drawable.ic_maintenance), Upload(R.drawable.ic_upload), Help(R.drawable.ic_help),
     Theme(R.drawable.ic_theme), Qr(R.drawable.ic_qr), Select(R.drawable.ic_select), Move(R.drawable.ic_move),
-    PersonAdd(R.drawable.ic_person_add), Note(R.drawable.ic_note),
+    PersonAdd(R.drawable.ic_person_add), Note(R.drawable.ic_note), Archive(R.drawable.ic_archive),
 }
 
 /** The icon keys the server keeps for item types, in the order the picker shows them. */

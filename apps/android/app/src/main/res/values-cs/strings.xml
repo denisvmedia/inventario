@@ -638,7 +638,13 @@
     <string name="notify_warranty">Záruky</string>
     <string name="notify_warranty_hint">Před koncem záruky</string>
     <string name="one_per_line">Jeden na řádek</string>
-    <string name="only_active">Jen aktivní položky</string>
+    <string name="archive">Archiv</string>
+    <string name="archive_count">V archivu: %1$d</string>
+    <string name="archive_hint">Prodané, ztracené, darované a další nepoužívané předměty</string>
+    <string name="archive_of">Archiv: %1$s</string>
+    <string name="with_archive">Včetně archivu</string>
+    <string name="empty_archive">Archiv je prázdný</string>
+    <string name="no_items_here">Zatím tu nejsou žádné předměty</string>
     <string name="open_authenticator">Otevřít ověřovací aplikaci</string>
     <string name="organize">Uspořádání</string>
     <string name="other_conditions">Další podmínky: %1$d</string>

@@ -638,7 +638,13 @@
     <string name="notify_warranty">Гарантии</string>
     <string name="notify_warranty_hint">Перед окончанием гарантии</string>
     <string name="one_per_line">По одному на строку</string>
-    <string name="only_active">Только активные</string>
+    <string name="archive">Архив</string>
+    <string name="archive_count">В архиве: %1$d</string>
+    <string name="archive_hint">Проданные, потерянные, подаренные и другие вещи, которых уже нет</string>
+    <string name="archive_of">Архив: %1$s</string>
+    <string name="with_archive">Вместе с архивом</string>
+    <string name="empty_archive">Архив пуст</string>
+    <string name="no_items_here">Здесь пока нет предметов</string>
     <string name="open_authenticator">Открыть приложение для кодов</string>
     <string name="organize">Порядок</string>
     <string name="other_conditions">Другие условия: %1$d</string>

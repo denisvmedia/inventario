@@ -9,16 +9,17 @@ import java.net.URLEncoder
 
 /**
  * What the item list shows. It is written and read as the query of the items endpoint, so a saved view keeps
- * conditions this screen has no control for.
+ * conditions this screen has no control for. A list shows the items in use unless it asks for a status, for the
+ * archive (everything that is sold, lost or gone in another way), or for all of them with [active] off.
  */
 internal data class CatalogQuery(
     val search: String = "", val area: String = "", val unassigned: Boolean = false, val type: String = "",
     val status: String = "", val sort: String = "", val warranty: String = "", val lent: Boolean = false,
     val place: String = "", val seller: String = "", val tags: List<String> = emptyList(), val missing: Set<String> = emptySet(),
-    val active: Boolean = false, val other: List<Pair<String, String>> = emptyList(),
+    val active: Boolean = true, val archived: Boolean = false, val other: List<Pair<String, String>> = emptyList(),
 ) {
     val filters get() = listOf(area.isNotEmpty() || unassigned || place.isNotEmpty(), type.isNotEmpty(), status.isNotEmpty(),
-        warranty.isNotEmpty(), lent, seller.isNotEmpty(), tags.isNotEmpty(), active).count { it } + missing.size + other.size
+        warranty.isNotEmpty(), lent, seller.isNotEmpty(), tags.isNotEmpty(), !active, archived).count { it } + missing.size + other.size
 
     /** Whether something narrows the list that was opened for [start]. */
     fun narrows(start: CatalogQuery) = copy(search = "", sort = "") != start.copy(search = "", sort = "")
@@ -29,12 +30,15 @@ internal data class CatalogQuery(
     fun within(start: CatalogQuery) = if (start == CatalogQuery()) this else copy(
         area = start.area.ifEmpty { area }, place = start.place.ifEmpty { place }, type = start.type.ifEmpty { type },
         seller = start.seller.ifEmpty { seller }, tags = (start.tags + tags).distinct(),
-        unassigned = unassigned && start.area.isEmpty() && start.place.isEmpty(),
+        unassigned = unassigned && start.area.isEmpty() && start.place.isEmpty(), archived = start.archived || archived,
     )
 
-    /** Whether it asks for one place, area, type, seller or tag and nothing else. */
-    val isSubject get() = listOf(area, place, type, seller, tags.singleOrNull().orEmpty()).count(String::isNotEmpty) == 1 &&
-        !narrows(CatalogQuery(area = area, place = place, type = type, seller = seller, tags = tags.take(1)))
+    /** The archive of what this query looks through, or null when the query says itself which statuses it wants. */
+    val archive get() = if (status.isNotEmpty() || archived || !active || other.any { it.first == "status" }) null else copy(archived = true)
+
+    /** Whether it asks for one place, area, type, seller or tag, or for the archive of one or of everything, and nothing else. */
+    val isSubject get() = listOf(area, place, type, seller, tags.singleOrNull().orEmpty()).count(String::isNotEmpty).let { it == 1 || it == 0 && archived } &&
+        !narrows(CatalogQuery(area = area, place = place, type = type, seller = seller, tags = tags.take(1), archived = archived))
 
     fun parameters(): List<Pair<String, String>> = buildList {
         fun put(key: String, value: String) { if (value.isNotBlank()) add(key to value) }
@@ -43,7 +47,7 @@ internal data class CatalogQuery(
         put("location_id", place)
         if (unassigned) add("unassigned" to "true")
         put("type", type)
-        put("status", status)
+        if (status.isEmpty() && archived) gone.forEach { add("status" to it) } else put("status", status)
         put("warranty_status", warranty)
         put("seller_id", seller)
         put("tags", tags.joinToString(","))
@@ -59,6 +63,7 @@ internal data class CatalogQuery(
     }
 
     companion object {
+        private val gone = ItemStatus.entries.filter { it != ItemStatus.InUse }.map(ItemStatus::code)
         val gaps = listOf("no_photo", "no_purchase_price", "no_purchase_date", "no_tags")
         private val single = setOf("q", "area_id", "location_id", "type", "status", "warranty_status", "seller_id", "tags", "sort")
         val Saver = Saver<CatalogQuery, String>({ it.text() }, ::parse)
@@ -72,14 +77,15 @@ internal data class CatalogQuery(
             val several = pairs.groupBy { it.first }.filterValues { it.size > 1 }.keys
             fun one(key: String) = if (key in several) "" else pairs.firstOrNull { it.first == key }?.second.orEmpty()
             fun yes(key: String) = one(key) == "true"
+            val archived = pairs.filter { it.first == "status" }.map { it.second }.let { it.size == gone.size && it.toSet() == gone.toSet() }
             val known = pairs.filter { (key, value) ->
-                key !in several && (key in single || key in gaps && value == "true" ||
+                key == "status" && archived || key !in several && (key in single || key in gaps && value == "true" ||
                     key in setOf("unassigned", "lent_out") && value == "true" || key == "include_inactive" && value == "false")
             }
             return CatalogQuery(
                 one("q"), one("area_id"), yes("unassigned"), one("type"), one("status"), one("sort"), one("warranty_status"),
                 yes("lent_out"), one("location_id"), one("seller_id"), one("tags").split(',').filter(String::isNotBlank),
-                gaps.filter(::yes).toSet(), one("include_inactive") == "false", pairs - known.toSet(),
+                gaps.filter(::yes).toSet(), one("include_inactive") == "false", archived, pairs - known.toSet(),
             )
         }
     }
@@ -151,6 +157,9 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
         private set
     var activity by mutableStateOf<Map<String, ItemActivity>>(emptyMap())
         private set
+    /** How many items the same query finds in the archive. */
+    var archived by mutableIntStateOf(0)
+        private set
     /** Pages opened in this session, by item ID. */
     val opened = mutableMapOf<String, Pair<Item, ItemExtras>>()
     private var query: CatalogQuery? = null
@@ -191,7 +200,17 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
             // A canceled load ends after the one that replaced it has started.
             if (turn == turns) loading = false
         }
+        countArchive()
         loadActivity(rows.orEmpty(), replace = true)
+    }
+
+    // The count is an addition to the list as well. A failed one leaves the archive in the menu of the list.
+    private suspend fun countArchive() {
+        val current = query ?: return
+        val archive = current.archive
+        var found = 0
+        if (archive != null) attempt({}) { found = api.itemPage(group, archive.parameters(), 1, size = 1).total ?: 0 }
+        if (query == current) archived = found
     }
 
     suspend fun more() {
