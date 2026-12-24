@@ -194,6 +194,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
+- **Ended session.** `Active.hasEnded` is true when the session is over although nobody
+  has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
+  a `NoticeRow`, which has room for a second sentence.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet

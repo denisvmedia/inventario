@@ -30,13 +30,16 @@ public struct SignInScreen: View {
     @State private var answer: Notice?
     @State private var notice: Notice?
     private let connection: Connection
+    /// Whether the person was signed in until the server has ended the session.
+    private let hasEnded: Bool
     private let offersAccounts: Bool
 
     /// `offersAccounts` adds the ways to a new account and to a new password.
-    public init(_ connection: Connection, offersAccounts: Bool) {
-        self.connection = connection
+    public init(_ active: Connections.Active, offersAccounts: Bool) {
+        connection = active.connection
+        hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
-        _model = State(initialValue: SignInModel(connection))
+        _model = State(initialValue: SignInModel(active.connection))
     }
 
     public var body: some View {
@@ -44,6 +47,7 @@ public struct SignInScreen: View {
             StartPage {
                 ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
                     PageHeader(.Start.signIn)
+                    if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
                     Section { server }
                     Section { credentials }
                     if offersAccounts && !hasRoom {
@@ -79,6 +83,9 @@ public struct SignInScreen: View {
             Button(.Common.close, role: .close) {}
         } message: {
             $0.message
+        }
+        .onAppear {
+            if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
         .onChange(of: isCovered, initial: true) {
             if !isCovered { type() }
