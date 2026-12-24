@@ -180,6 +180,23 @@ struct SignInOrderTests {
         #expect(server.targets == ["POST /api/v1/auth/refresh"])
     }
 
+    /// Its caller has nothing to say about a connection that is gone, and an expired session would be news.
+    @Test
+    func aRenewalThatWaitsWhileTheConnectionClosesIsCanceled() async throws {
+        let server = try await StubServer { $0.target.hasSuffix("login") ? .silence : .status(401) }
+        let connection = try Connection.sample(server)
+        let signIn = Task { try await login(connection) }
+        try await server.request(0)
+        let reading = Task { try await connection.api(Things.list) }
+        try await connection.turn.hasLine(longerThan: 0)
+
+        await connection.close()
+
+        await #expect(throws: CancellationError.self) { try await signIn.limitedValue }
+        await #expect(throws: CancellationError.self) { try await reading.limitedValue }
+        #expect(server.targets.count { $0.hasSuffix("refresh") } == 0)
+    }
+
     @Test
     func aSignInThatIsAnsweredAfterTheEndDoesNotCount() async throws {
         let held = Latch()
