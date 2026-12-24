@@ -105,10 +105,9 @@ internal val LocalAsked = compositionLocalOf<Asked?> { null }
 
 /** Puts the cursor in this field and scrolls to it when the form asks for it. */
 @Composable
-internal fun Modifier.focusWhenAsked(field: String): Modifier {
+internal fun Modifier.focusWhenAsked(field: String, asked: Asked? = LocalAsked.current): Modifier {
     val focus = remember { FocusRequester() }
     val view = remember { BringIntoViewRequester() }
-    val asked = LocalAsked.current
     LaunchedEffect(asked) {
         if (asked?.field != field) return@LaunchedEffect
         withFrameNanos { }

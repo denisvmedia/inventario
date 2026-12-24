@@ -50,7 +50,7 @@ internal fun StatusEditor(
             if (!active && selected != null) {
                 DateField(date, R.string.status_date, !busy, required = true) { date = it }
                 if (sale) OutlinedTextField(
-                    price, { price = it }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                    price, { price = it }, modifier = Modifier.fillMaxWidth().focusWhenAsked("price", asked), enabled = !busy,
                     label = { Text(stringResource(R.string.sale_price_label, currency)) }, isError = problem != null,
                     supportingText = problem?.let { { Text(stringResource(it)) } }, interactionSource = priceField,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,

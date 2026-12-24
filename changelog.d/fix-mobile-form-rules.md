@@ -58,3 +58,6 @@
   such as `https:/shop.example` with one slash. Before, the form accepted it and
   the server refused the item
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When an invitation link changes while the Android app still checks the one
+  before it, the app checks the new link, too. Before, **Join** could stay
+  disabled ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

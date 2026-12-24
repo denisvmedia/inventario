@@ -138,22 +138,27 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
     var invite by remember { mutableStateOf<JSONObject?>(null) }
     val endpoint = api.connection.endpoint
     val token = endpoint.invitation(link)
+    var refusal by remember { mutableStateOf<Failure?>(null) }
+    // The answer belongs to the token. Another token cancels the request, and a space around the link does not.
     LaunchedEffect(token) {
         invite = null
+        refusal = null
+        mutation.reset()
         if (token != null) {
             delay(200)
-            mutation.run({}) { invite = api.call("invites", token).resource().attributes() }
+            attempt({ refusal = it }) { invite = api.call("invites", token).resource().attributes() }
         }
     }
     val found = invite
     val field = remember { MutableInteractionSource() }
     var asked by remember { mutableStateOf<Asked?>(null) }
-    val unknown = mutation.failure == Failure.Missing
+    val failure = mutation.failure ?: refusal
+    val unknown = failure == Failure.Missing
     val problem = shownProblem(R.string.invite_link_error.takeIf { link.isNotBlank() && (token == null || unknown) }, field, asked) {
         token == null && link.canBecome(endpoint.invitationSample) { endpoint.invitation(it) != null }
     }
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.join_inventory)) {
-        SheetForm(mutation.failure.takeUnless { unknown }, actions = {
+        SheetForm(failure.takeUnless { unknown }, actions = {
             Button({
                 if (token == null) asked = Asked("link")
                 else mutation.run(joined) { api.call("invites", token, "accept", method = "POST") }
@@ -162,7 +167,7 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
                 Text(stringResource(R.string.join))
             }
         }) {
-            OutlinedTextField(link, { link = it.take(500); mutation.reset() }, Modifier.fillMaxWidth(), singleLine = true,
+            OutlinedTextField(link, { link = it.take(500) }, Modifier.fillMaxWidth().focusWhenAsked("link", asked), singleLine = true,
                 label = { Text(stringResource(R.string.invite_link)) }, shape = MaterialTheme.shapes.medium,
                 isError = problem != null, supportingText = problem?.let { { Text(stringResource(it)) } }, interactionSource = field)
             if (found != null) {
