@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -118,6 +119,9 @@ internal fun NewInventorySheet(api: InventoryApi, currency: String, close: () ->
     }
 }
 
+/** An address that has the form of an invitation link of this server. */
+internal val Endpoint.invitationSample get() = "$origin/invite/" + "a".repeat(20)
+
 /** The token of an invitation link of this server, or of a bare token. */
 internal fun Endpoint.invitation(value: String): String? {
     val token = Regex("[A-Za-z0-9_-]{20,}")
@@ -132,7 +136,8 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
     val mutation = rememberMutation()
     var link by rememberSaveable { mutableStateOf(given) }
     var invite by remember { mutableStateOf<JSONObject?>(null) }
-    val token = api.connection.endpoint.invitation(link)
+    val endpoint = api.connection.endpoint
+    val token = endpoint.invitation(link)
     LaunchedEffect(token) {
         invite = null
         if (token != null) {
@@ -141,18 +146,25 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
         }
     }
     val found = invite
-    val wrong = link.isNotBlank() && (token == null || mutation.failure == Failure.Missing)
+    val field = remember { MutableInteractionSource() }
+    var asked by remember { mutableStateOf<Asked?>(null) }
+    val unknown = mutation.failure == Failure.Missing
+    val problem = shownProblem(R.string.invite_link_error.takeIf { link.isNotBlank() && (token == null || unknown) }, field, asked) {
+        token == null && link.canBecome(endpoint.invitationSample) { endpoint.invitation(it) != null }
+    }
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.join_inventory)) {
-        SheetForm(mutation.failure.takeUnless { wrong }, actions = {
-            Button({ mutation.run(joined) { api.call("invites", token!!, "accept", method = "POST") } }, Modifier.weight(1f),
-                enabled = !mutation.busy && found != null && !found.optBoolean("expired") && !found.optBoolean("used")) {
+        SheetForm(mutation.failure.takeUnless { unknown }, actions = {
+            Button({
+                if (token == null) asked = Asked("link")
+                else mutation.run(joined) { api.call("invites", token, "accept", method = "POST") }
+            }, Modifier.weight(1f), enabled = !mutation.busy && link.isNotBlank() &&
+                (token == null || found != null && !found.optBoolean("expired") && !found.optBoolean("used"))) {
                 Text(stringResource(R.string.join))
             }
         }) {
             OutlinedTextField(link, { link = it.take(500); mutation.reset() }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.invite_link)) }, shape = MaterialTheme.shapes.medium,
-                isError = wrong,
-                supportingText = if (wrong) { { Text(stringResource(R.string.invite_link_error)) } } else null)
+                isError = problem != null, supportingText = problem?.let { { Text(stringResource(it)) } }, interactionSource = field)
             if (found != null) {
                 val spent = found.optBoolean("expired") || found.optBoolean("used")
                 Notice(if (spent) Glyph.Error else Glyph.Group,
@@ -269,6 +281,7 @@ internal fun CurrencyScreen(group: Group, api: InventoryApi, back: () -> Unit, c
     var preview by remember { mutableStateOf<JSONObject?>(null) }
     val running = history?.firstOrNull { it.text("status") in setOf("pending", "running") }
     list.Watch(running != null, changed)
+    var asked by remember { mutableStateOf<Asked?>(null) }
     val rate = values["rate"].orEmpty().asAmount().toBigDecimalOrNull()
     val lines = listOf(FormLine("to", R.string.new_currency, Input.Currency, required = true),
         FormLine("rate", R.string.exchange_rate, Input.Money, required = true))
@@ -304,14 +317,15 @@ internal fun CurrencyScreen(group: Group, api: InventoryApi, back: () -> Unit, c
                     }
                 }
                 else -> {
-                    FormLines(lines, values, !mutation.busy) { values = it; mutation.reset() }
+                    FormLines(lines, values, !mutation.busy, asked) { values = it; mutation.reset() }
                     if (rate != null && values["to"].orEmpty().length == 3) Text("1 ${group.currency} = ${rate.toPlainString()} ${values["to"]}")
                     ErrorText(mutation.failure)
                     Button({
-                        mutation.run({}) {
+                        val wrong = wrongLine(lines, values)
+                        if (wrong != null) asked = Asked(wrong.key) else mutation.run({}) {
                             preview = api.act("currency-migrations", fields(), "g", group.slug, "currency-migrations", "preview").resource().attributes()
                         }
-                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy && formIsValid(lines, values) && (rate?.signum() ?: 0) > 0 &&
+                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy && formIsFilled(lines, values) && rate?.signum() != 0 &&
                         values["to"] != group.currency) { Text(stringResource(R.string.show_result)) }
                 }
             }

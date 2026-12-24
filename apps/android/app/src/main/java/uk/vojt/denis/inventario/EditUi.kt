@@ -1,11 +1,12 @@
 package uk.vojt.denis.inventario
 
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -418,7 +420,8 @@ internal fun ItemEditor(
             }
             return@AppScreen
         }
-        CompositionLocalProvider(LocalAsked provides asked) { Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding(),
+        CompositionLocalProvider(LocalAsked provides asked, scrollAbove(padding.calculateBottomPadding())) { Column(
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(
@@ -465,8 +468,9 @@ internal fun ItemEditor(
                     CustomInputs(lookups.fields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
                         group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
-                PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, priceFits, valueFits, needsValue,
-                    group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(), { picking = "seller" }, ::edit)
+                PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, priceFits, valueFits,
+                    needsValue, group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(),
+                    { picking = "seller" }, ::edit)
                 MoreSection(moreOpen, { moreOpen = !moreOpen }, form, editable, addressesValid, ::edit)
                 if (savedItemId.isBlank() && !promotionPending) OutlinedButton(
                     onClick = ::saveDraft, enabled = enabled && quantity > 0 && form.type.isNotBlank(),
@@ -603,7 +607,8 @@ private fun ProductSheet(
 @Composable
 private fun PurchaseSection(
     open: Boolean, toggle: () -> Unit, form: FormValues, suggested: List<String>, enabled: Boolean, several: Boolean,
-    priceFits: Boolean, valueFits: Boolean, needsValue: Boolean, groupCurrency: String, seller: String, pickSeller: () -> Unit, edit: (FormValues, String?) -> Unit,
+    priceFits: Boolean, valueFits: Boolean, needsValue: Boolean, groupCurrency: String, seller: String, pickSeller: () -> Unit,
+    edit: (FormValues, String?) -> Unit,
 ) {
     Column(Modifier.animateContentSize()) {
         ListItem(
@@ -616,14 +621,16 @@ private fun PurchaseSection(
             FieldRow {
                 FormField(form.price, { edit(form.copy(price = it.take(20)), "original_price") }, R.string.purchase_price, enabled,
                     "original_price" in suggested, Modifier.weight(1f).focusWhenAsked("price"), KeyboardType.Decimal,
-                    problem = R.string.amount_error.takeUnless { priceFits })
+                    problem = R.string.amount_error.takeUnless { priceFits }) { it.canBecome(valid = String::isAmount) }
                 FormField(form.currency, { edit(form.copy(currency = it.filter(Char::isLetter).uppercase().take(3)), "original_price_currency") },
                     R.string.currency, enabled, false, Modifier.weight(0.5f).focusWhenAsked("currency"),
                     problem = R.string.currency_short.takeIf { form.price.isNotBlank() && form.currency.length != 3 })
             }
             FormField(form.value, { edit(form.copy(value = it.take(20)), null) }, R.string.current_value, enabled, false,
                 Modifier.fillMaxWidth().focusWhenAsked("value"), KeyboardType.Decimal, suffix = groupCurrency, detail = groupCurrency,
-                problem = if (valueFits) R.string.value_needed.takeIf { needsValue } else R.string.amount_error)
+                problem = if (valueFits) R.string.value_needed.takeIf { needsValue } else R.string.amount_error) {
+                it.canBecome(valid = String::isAmount)
+            }
             DateField(form.purchased, R.string.purchase_date, enabled, suggested = "purchase_date" in suggested) {
                 edit(form.copy(purchased = it), "purchase_date")
             }
@@ -653,28 +660,27 @@ private fun MoreSection(
             FormField(form.moreSerials, { edit(form.copy(moreSerials = it), null) }, R.string.more_serials, enabled, false, lines = 2, hint = R.string.one_per_line)
             FormField(form.partNumbers, { edit(form.copy(partNumbers = it), null) }, R.string.part_numbers, enabled, false, lines = 2, hint = R.string.one_per_line)
             FormField(form.addresses, { edit(form.copy(addresses = it), null) }, R.string.web_addresses, enabled, false,
-                Modifier.fillMaxWidth().focusWhenAsked("addresses"), lines = 2, keyboard = KeyboardType.Uri, hint = R.string.one_per_line, problem = R.string.web_address_error.takeIf { !addressesValid })
+                Modifier.fillMaxWidth().focusWhenAsked("addresses"), lines = 2, keyboard = KeyboardType.Uri, hint = R.string.one_per_line,
+                problem = R.string.web_address_error.takeIf { !addressesValid }) { text ->
+                text.lines().all { it.isBlank() || it.canBecome(valid = String::isWebAddress) }
+            }
         }
     }
 }
 
 private const val NEW = "new"
 
-/** The field the form asks for after a tap on Save. A new object asks again. */
-private class Asked(val field: String)
-private val LocalAsked = compositionLocalOf<Asked?> { null }
-
-/** Puts the cursor in this field, which also scrolls to it. */
+/** Scrolls a field that gets the focus to where the bar of this [height] at the bottom does not cover it. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.focusWhenAsked(field: String): Modifier {
-    val requester = remember { FocusRequester() }
-    val asked = LocalAsked.current
-    LaunchedEffect(asked) {
-        if (asked?.field != field) return@LaunchedEffect
-        withFrameNanos { }
-        requester.requestFocus()
+private fun scrollAbove(height: Dp): ProvidedValue<BringIntoViewSpec> {
+    val covered = with(LocalDensity.current) { (height + 12.dp).toPx() }
+    return LocalBringIntoViewSpec provides remember(covered) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                super.calculateScrollDistance(offset, size, containerSize - covered)
+        }
     }
-    return focusRequester(requester)
 }
 
 /** A field belongs to the types it names. One without types, or one that already has a value, is always shown. */
@@ -721,6 +727,10 @@ internal fun Record.problem(values: JSONObject): Int? {
         else -> null
     }
 }
+
+/** Whether typing on can still make the text of this field valid. */
+internal fun Record.canBecomeValid(typed: String): Boolean =
+    typed.canBecome { problem(obj(id to customValue(text("type"), it, "AAA"))) == null }
 
 internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
 
@@ -803,7 +813,8 @@ private fun CustomInputs(
                     val amount = (typed?.text(TYPED) ?: money?.text("amount")).orEmpty()
                     val code = typed?.text("currency") ?: money?.text("currency") ?: currency
                     val short = problem == R.string.currency_short
-                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id), support.takeUnless { short }) {
+                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id), support.takeUnless { short },
+                        field::canBecomeValid) {
                         set(obj(TYPED to it, "currency" to code))
                     }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text,
@@ -812,9 +823,11 @@ private fun CustomInputs(
                     }
                 }
             }
-            "number" -> FormInput(typed?.text(TYPED) ?: value, name, enabled, KeyboardType.Decimal, modifier, support) { set(obj(TYPED to it)) }
+            "number" -> FormInput(typed?.text(TYPED) ?: value, name, enabled, KeyboardType.Decimal, modifier, support, field::canBecomeValid) {
+                set(obj(TYPED to it))
+            }
             else -> FormInput(value, name, enabled, if (type == "url") KeyboardType.Uri else KeyboardType.Text, modifier, support,
-                lines = if (type == "long_text") 3 else 1) { set(it.ifBlank { null }) }
+                field::canBecomeValid, lines = if (type == "long_text") 3 else 1) { set(it.ifBlank { null }) }
         }
         if (choosing == field.id) {
             val none = Choice("", stringResource(R.string.no_value), Glyph.Unlink)
@@ -831,11 +844,15 @@ private fun CustomInputs(
 
 @Composable
 private fun FormInput(
-    value: String, name: String, enabled: Boolean, keyboard: KeyboardType, modifier: Modifier, problem: String? = null, lines: Int = 1,
-    change: (String) -> Unit,
-) = OutlinedTextField(value, change, modifier, enabled = enabled, label = { Text(name, maxLines = 1) }, singleLine = lines == 1, minLines = lines,
-    isError = problem != null, supportingText = problem?.let { { Text(it) } }, shape = MaterialTheme.shapes.medium,
-    keyboardOptions = KeyboardOptions(keyboardType = keyboard))
+    value: String, name: String, enabled: Boolean, keyboard: KeyboardType, modifier: Modifier, problem: String?,
+    canBecomeValid: (String) -> Boolean = { true }, lines: Int = 1, change: (String) -> Unit,
+) {
+    val field = remember { MutableInteractionSource() }
+    val shown = shownProblem(problem, field) { canBecomeValid(value) }
+    OutlinedTextField(value, change, modifier, enabled = enabled, label = { Text(name, maxLines = 1) }, singleLine = lines == 1, minLines = lines,
+        isError = shown != null, supportingText = shown?.let { { Text(it) } }, interactionSource = field, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard))
+}
 
 @Composable
 private fun LinkedItemField(id: String, name: String, enabled: Boolean, api: InventoryApi, group: String, open: () -> Unit) {
@@ -871,14 +888,18 @@ internal fun ItemPickSheet(
 private fun FormField(
     value: String, change: (String) -> Unit, label: Int, enabled: Boolean, suggested: Boolean, modifier: Modifier = Modifier.fillMaxWidth(),
     keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, capitalize: Boolean = false, suffix: String? = null, problem: Int? = null,
-    hint: Int? = null, detail: String = "",
-) = OutlinedTextField(
-    value, change, modifier, enabled = enabled, label = { Text(stringResource(label), maxLines = 1) }, singleLine = lines == 1, minLines = lines,
-    isError = problem != null, supportingText = (problem ?: hint)?.let { { Text(stringResource(it, detail)) } }, suffix = suffix?.let { { Text(it) } },
-    trailingIcon = if (suggested) { { SuggestionMark() } } else null, shape = MaterialTheme.shapes.medium,
-    keyboardOptions = KeyboardOptions(keyboardType = keyboard,
-        capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None),
-)
+    hint: Int? = null, detail: String = "", canBecomeValid: (String) -> Boolean = { true },
+) {
+    val field = remember { MutableInteractionSource() }
+    val shown = shownProblem(problem, field) { canBecomeValid(value) }
+    OutlinedTextField(
+        value, change, modifier, enabled = enabled, label = { Text(stringResource(label), maxLines = 1) }, singleLine = lines == 1, minLines = lines,
+        isError = shown != null, supportingText = (shown ?: hint)?.let { { Text(stringResource(it, detail)) } }, suffix = suffix?.let { { Text(it) } },
+        trailingIcon = if (suggested) { { SuggestionMark() } } else null, interactionSource = field, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard,
+            capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None),
+    )
+}
 
 @Composable
 private fun SuggestionMark() = GlyphIcon(Glyph.Sparkle, Modifier.size(18.dp), stringResource(R.string.suggested),

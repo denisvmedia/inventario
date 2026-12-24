@@ -1,5 +1,5 @@
 {
-  "description": "When a form can be sent. \"problem\" gives the key of the text under a line of a kind whose value does not fit, or null. \"ready\" tells whether a form with these lines can be sent. A line is a text unless it has a kind, it can be required, and shownWhen names the value that another line must have for it to be shown.",
+  "description": "When a form can be sent. \"problem\" gives the key of the text under a line of a kind whose value does not fit, or null. \"can become valid\" tells whether a person can still make a value fit that does not, by typing on: until then its text is not shown while they are in the field. \"ready\" tells whether a form with these lines can be sent. A line is a text unless it has a kind, it can be required, and shownWhen names the value that another line must have for it to be shown.",
   "cases": [
     {
       "name": "a web address",
@@ -284,6 +284,108 @@
       "rule": "problem",
       "input": {"kind": "decimal", "value": "many"},
       "expect": "amount_error"
+    },
+    {
+      "name": "one digit after the space can become thousands",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 2"},
+      "expect": true
+    },
+    {
+      "name": "two digits after the space can become thousands",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 20"},
+      "expect": true
+    },
+    {
+      "name": "a space after four digits cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1200 5"},
+      "expect": false
+    },
+    {
+      "name": "four digits after a space cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 2345"},
+      "expect": false
+    },
+    {
+      "name": "a comma alone can become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": ","},
+      "expect": true
+    },
+    {
+      "name": "a second comma cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1,2,"},
+      "expect": false
+    },
+    {
+      "name": "a letter cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "a"},
+      "expect": false
+    },
+    {
+      "name": "a minus cannot become a price",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "-"},
+      "expect": false
+    },
+    {
+      "name": "a minus can become a number",
+      "rule": "can become valid",
+      "input": {"kind": "decimal", "value": "-"},
+      "expect": true
+    },
+    {
+      "name": "a zero can become a whole number",
+      "rule": "can become valid",
+      "input": {"kind": "number", "value": "0"},
+      "expect": true
+    },
+    {
+      "name": "two letters can become a currency",
+      "rule": "can become valid",
+      "input": {"kind": "currency", "value": "EU"},
+      "expect": true
+    },
+    {
+      "name": "the start of a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "ht"},
+      "expect": true
+    },
+    {
+      "name": "a web address without a host",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "https://"},
+      "expect": true
+    },
+    {
+      "name": "a host without https cannot become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "shop.example"},
+      "expect": false
+    },
+    {
+      "name": "another scheme cannot become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "ftp:"},
+      "expect": false
+    },
+    {
+      "name": "a name can become an email address",
+      "rule": "can become valid",
+      "input": {"kind": "email", "value": "me"},
+      "expect": true
+    },
+    {
+      "name": "two words cannot become an email address",
+      "rule": "can become valid",
+      "input": {"kind": "email", "value": "me and"},
+      "expect": false
     }
   ]
 }

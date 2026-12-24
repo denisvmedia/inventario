@@ -39,4 +39,11 @@ class CustomValuesTest {
         assertNull(problem("url", " $address "))
         assertEquals(R.string.length_error, problem("url", address + "a"))
     }
+
+    @Test fun aLinkOfThisServerCanBecomeAnInvitation() {
+        val line = invitationLine(Endpoint.parse("https://home.example"))
+        fun problem(text: String) = line.problem(text) != null
+        assertTrue(listOf("ht", "https://home", "https://home.example/inv", "https://home.example/invite/abc").all { problem(it) && line.canBecomeValid(it) })
+        assertTrue(listOf("home", "https://shop.example", "https://home.example:8443/").all { problem(it) && !line.canBecomeValid(it) })
+    }
 }

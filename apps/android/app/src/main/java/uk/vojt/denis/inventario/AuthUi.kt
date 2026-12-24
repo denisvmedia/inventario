@@ -342,7 +342,8 @@ private const val CODE_LENGTH = 6
 
 /** An account without its invitation is of no use to the person, so a link that has none is an error. */
 internal fun invitationLine(endpoint: Endpoint) = FormLine("invite", R.string.invite_link, Input.Url, limit = 2048,
-    hint = R.string.invite_link_optional, check = { if (endpoint.invitation(it) == null) R.string.invite_link_error else null })
+    hint = R.string.invite_link_optional, sample = endpoint.invitationSample,
+    check = { if (endpoint.invitation(it) == null) R.string.invite_link_error else null })
 
 /** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
 @Composable

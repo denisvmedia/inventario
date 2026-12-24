@@ -49,3 +49,8 @@
 - The Android app shows an error under a custom text or web address that is
   longer than the server allows. Before, the server refused the item
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- While you type in a form of the Android app, a text that can still become valid
+  is not marked as wrong. The error shows when you leave the field or tap
+  **Save**. Before, a web address or a currency had an error from its first
+  letter
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

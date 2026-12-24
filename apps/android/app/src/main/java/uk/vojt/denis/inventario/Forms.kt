@@ -6,10 +6,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -19,6 +24,8 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -33,12 +40,12 @@ internal enum class Input { Text, Notes, Code, Email, Url, Number, Decimal, Mone
 
 /**
  * One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong
- * value, and [details] what that text names.
+ * value, and [details] what that text names. [sample] is a value that fits, for a line whose [check] wants a form of its own.
  */
 internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
     val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
-    val details: List<Any> = emptyList(), val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
+    val details: List<Any> = emptyList(), val sample: String? = null, val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
 )
 
 private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
@@ -58,13 +65,63 @@ internal fun FormLine.problem(value: String): Int? = when {
     else -> check(value)
 }
 
-internal fun formIsValid(lines: List<FormLine>, values: Map<String, String>) = lines.filter { it.shown(values) }.all { line ->
-    val value = values[line.key].orEmpty()
-    (!line.required || value.isNotBlank()) && line.problem(value) == null
+/** Whether every line that needs a value has one. */
+internal fun formIsFilled(lines: List<FormLine>, values: Map<String, String>) =
+    lines.none { it.required && it.shown(values) && values[it.key].isNullOrBlank() }
+
+/** The first line whose value does not fit. */
+internal fun wrongLine(lines: List<FormLine>, values: Map<String, String>): FormLine? =
+    lines.firstOrNull { it.shown(values) && it.problem(values[it.key].orEmpty()) != null }
+
+/** Values of the kinds that people type. A part of one of them finishes a text of its kind. */
+private val samples = listOf("111", "AAA", "a@a", "https://a")
+
+/** Whether typing on can still make this text [valid]: "1 2" can become "1 200", and "1200 5" cannot become a number. */
+internal fun String.canBecome(sample: String? = null, valid: (String) -> Boolean): Boolean =
+    (samples + listOfNotNull(sample)).any { whole -> whole.indices.any { valid(this + whole.substring(it)) } }
+
+internal fun FormLine.canBecomeValid(value: String): Boolean = value.canBecome(sample) { problem(it) == null }
+
+/** The field that a form asks for after a tap on Save. A new object asks again. */
+internal class Asked(val field: String)
+internal val LocalAsked = compositionLocalOf<Asked?> { null }
+
+/** Puts the cursor in this field and scrolls to it when the form asks for it. */
+@Composable
+internal fun Modifier.focusWhenAsked(field: String): Modifier {
+    val focus = remember { FocusRequester() }
+    val view = remember { BringIntoViewRequester() }
+    val asked = LocalAsked.current
+    LaunchedEffect(asked) {
+        if (asked?.field != field) return@LaunchedEffect
+        withFrameNanos { }
+        focus.requestFocus()
+        // A field that has the focus already does not scroll by itself.
+        view.bringIntoView()
+    }
+    return bringIntoViewRequester(view).focusRequester(focus)
 }
 
+/**
+ * The [problem] of a text field once it is time to show it. While the person is in the field, a text that typing on can still make valid
+ * is not wrong yet. The problem shows when they leave the field or tap Save, and then stays until the text is valid.
+ */
 @Composable
-internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabled: Boolean, change: (Map<String, String>) -> Unit) {
+internal fun <T : Any> shownProblem(
+    problem: T?, field: InteractionSource, asked: Asked? = LocalAsked.current, canBecomeValid: () -> Boolean,
+): T? {
+    val focused by field.collectIsFocusedAsState()
+    var shown by remember(asked) { mutableStateOf(asked != null) }
+    val show = problem != null && (shown || !focused || !canBecomeValid())
+    SideEffect { shown = show }
+    return problem.takeIf { show }
+}
+
+/** The lines of a form. The form can ask for one of them with [asked]. */
+@Composable
+internal fun FormLines(
+    lines: List<FormLine>, values: Map<String, String>, enabled: Boolean, asked: Asked?, change: (Map<String, String>) -> Unit,
+) = CompositionLocalProvider(LocalAsked provides asked) {
     var picking by rememberSaveable { mutableStateOf("") }
     lines.filter { it.shown(values) }.forEach { line ->
         val value = values[line.key].orEmpty()
@@ -94,7 +151,8 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                     isError = problem != null, support = (problem ?: line.hint)?.let { stringResource(it) })
             }
             else -> {
-                val problem = line.problem(value)
+                val field = remember { MutableInteractionSource() }
+                val problem = shownProblem(line.problem(value), field) { line.canBecomeValid(value) }
                 val support = problem ?: line.hint
                 OutlinedTextField(
                     value, { typed ->
@@ -106,10 +164,10 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                             else -> typed.takeRunes(line.limit)
                         })
                     },
-                    Modifier.fillMaxWidth(), enabled = enabled, label = { Text(name) },
+                    Modifier.fillMaxWidth().focusWhenAsked(line.key), enabled = enabled, label = { Text(name) },
                     singleLine = line.input != Input.Notes, minLines = if (line.input == Input.Notes) 3 else 1,
                     isError = problem != null, supportingText = support?.let { { Text(stringResource(it, *line.details.toTypedArray())) } },
-                    shape = MaterialTheme.shapes.medium,
+                    interactionSource = field, shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
                         capitalization = if (line.input in setOf(Input.Text, Input.Notes)) KeyboardCapitalization.Sentences
                         else KeyboardCapitalization.None,
@@ -185,23 +243,27 @@ internal fun FormSheet(
     save: (Map<String, String>) -> Unit,
 ) {
     var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
+    var asked by remember { mutableStateOf<Asked?>(null) }
     AppSheet({ if (!mutation.busy) close() }, title) {
         SheetForm(mutation.failure, actions = {
             if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(removeLabel))
             }
-            Button({ save(values.mapValues { (key, value) ->
-                // A space at the end of a password belongs to it.
-                if (lines.any { it.key == key && it.input == Input.Password }) value else value.trim()
-            }) }, Modifier.weight(1f),
-                enabled = !mutation.busy && formIsValid(lines, values), colors = if (danger) ButtonDefaults.buttonColors(
+            Button({
+                val wrong = wrongLine(lines, values)
+                if (wrong != null) asked = Asked(wrong.key) else save(values.mapValues { (key, value) ->
+                    // A space at the end of a password belongs to it.
+                    if (lines.any { it.key == key && it.input == Input.Password }) value else value.trim()
+                })
+            }, Modifier.weight(1f),
+                enabled = !mutation.busy && formIsFilled(lines, values), colors = if (danger) ButtonDefaults.buttonColors(
                     MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors()) {
                 Text(stringResource(if (mutation.busy) R.string.saving else action))
             }
         }) {
             if (intro != null) Text(intro, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FormLines(lines, values, !mutation.busy) { values = it; mutation.reset() }
+            FormLines(lines, values, !mutation.busy, asked) { values = it; mutation.reset() }
         }
     }
 }
