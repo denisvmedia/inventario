@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,6 +31,8 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.resume
 
@@ -78,17 +81,19 @@ internal enum class Plane(val cookie: String, vararg val path: String) {
     Operator("backoffice_refresh_token", "backoffice", "auth"),
 }
 
-/**
- * An empty [refresh] marks a session that the server does not renew. All sessions of one sign-in have the same [signIn]: a renewed
- * one takes it over from the one before.
- */
+/** One sign-in, with all sessions that follow from it. As part of a coroutine it says which sign-in the calls belong to. */
+internal class SignIn : AbstractCoroutineContextElement(SignIn) {
+    companion object Key : CoroutineContext.Key<SignIn>
+}
+
+/** An empty [refresh] marks a session that the server does not renew. A renewed session keeps the [signIn] of the one before. */
 internal class Session(
     val user: Account,
     val access: String,
     val refresh: String,
     val csrf: String,
     val expiresAt: Long,
-    val signIn: Any = Any(),
+    val signIn: SignIn = SignIn(),
 )
 internal sealed interface LoginResult {
     data class Accepted(val session: Session) : LoginResult
@@ -350,7 +355,7 @@ internal class Connection(
         return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
     }
 
-    private fun decodeSession(payload: Payload, signIn: Any = Any()): Session {
+    private fun decodeSession(payload: Payload, signIn: SignIn = SignIn()): Session {
         val data = payload.json
         val refresh = payload.cookies.lastOrNull {
             it.name == plane.cookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
@@ -380,17 +385,21 @@ internal class Connection(
         }
     }
 
-    /** The session for a new call. */
-    private fun current(): Session {
+    /** The session for a new call. Inside [inOneSignIn] it is one of that sign-in. */
+    private suspend fun current(): Session {
         if (signingOut) throw CancellationException()
-        return session ?: throw AppError(Failure.Expired)
+        val signIn = currentCoroutineContext()[SignIn]
+        return session?.takeIf { signIn == null || it.signIn === signIn } ?: throw AppError(Failure.Expired)
     }
+
+    /** Binds all calls of [work] to the present sign-in. Once it is over they end as expired, also when somebody signs in again. */
+    suspend fun <T> inOneSignIn(work: suspend () -> T): T = withContext(current().signIn) { work() }
 
     /**
      * What the session [old] has become, because another call can have renewed it. Once it is over, somebody else can sign in on
      * this connection. Their session is not for an earlier call.
      */
-    private fun following(old: Session): Session =
+    private suspend fun following(old: Session): Session =
         current().takeIf { it.signIn === old.signIn } ?: throw AppError(Failure.Expired)
 
     private suspend fun refresh(old: Session): Session = refreshLock.withLock {
@@ -427,8 +436,9 @@ internal class Connection(
         }
     }
 
-    private suspend fun <T> authorized(start: Session = current(), work: suspend (Session) -> T): T {
-        val valid = if (start.expiresAt - now() < 15_000) refresh(start) else start
+    private suspend fun <T> authorized(start: Session? = null, work: suspend (Session) -> T): T {
+        val first = start ?: current()
+        val valid = if (first.expiresAt - now() < 15_000) refresh(first) else first
         if (signingOut) throw CancellationException()
         return try {
             work(valid)

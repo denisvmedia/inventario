@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -9,13 +10,19 @@ import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.DelicateCoroutinesApi::class)
 class UploadQueueTest {
@@ -41,7 +48,7 @@ class UploadQueueTest {
 
     private val picture = java.security.MessageDigest.getInstance("SHA-256").digest("picture".toByteArray()).joinToString("") { "%02x".format(it) }
     private fun photo() = StagedFile(java.io.File.createTempFile("photo-", ".jpg").apply { writeText("picture") }, "Bike.jpg", "image/jpeg")
-    private suspend fun until(ready: () -> Boolean) = withTimeout(10_000) { while (!ready()) delay(10) }
+    private suspend fun until(ready: () -> Boolean) = withTimeout(PATIENCE * 1000) { while (!ready()) delay(10) }
     private fun ok(json: String = "{}") = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
 
     @Test fun aFailedFileStaysUntilTheServerHasIt() = queues { server, target, open ->
@@ -194,6 +201,64 @@ class UploadQueueTest {
         assertEquals(listOf(Failure.TooLarge), queue.of(target.account, "home").map(Upload::failure))
         queue.discard(queue.of(target.account, "home"))
         assertEquals(0, temporary.root.listFiles()!!.size)
+    }
+
+    /** The session of A ends while the file is on its way, and B signs in on the same connection before the next call. */
+    @Test fun anUploadGoesOnOnlyInTheSignInItStartedWith() = runBlocking {
+        MockWebServer().use { server ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", session("A"))))
+            val connection = connections.active.value!!.connection
+            val target = UploadTarget(connections.active.value!!.mediaKey(), "home", "item-1")
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val account = AtomicReference("B")
+            val requests = CopyOnWriteArrayList<RecordedRequest>()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    requests += request
+                    return when (request.path) {
+                        "/api/v1/auth/login" -> loginReply(account.get())
+                        "/api/v1/auth/me", "/api/v1/auth/refresh" -> MockResponse().setResponseCode(401)
+                        "/api/v1/g/home/uploads/file" -> {
+                            arrived.countDown()
+                            release.await(PATIENCE, TimeUnit.SECONDS)
+                            ok(uploaded)
+                        }
+                        else -> ok()
+                    }
+                }
+            }
+            newSingleThreadContext("main").use { main ->
+                val scope = CoroutineScope(SupervisorJob() + main)
+                try {
+                    withContext(main) {
+                        val queue = UploadQueue(temporary.root, scope) { connections.active.value }
+                        queue.add(target, listOf(photo()))
+                        try {
+                            assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                            assertEquals(Failure.Expired, failure { connection.api("auth", "me") })
+                            connection.login("other@example.org", "fixture")
+                        } finally { release.countDown() }
+                        until { queue.size == 0 || queue.of(target.account).single().failure != null }
+                        assertEquals("B sends nothing for A", emptyList<String>(), requests.filter { it.getHeader("Authorization") == "Bearer access-B" }.map { it.path })
+                        val kept = queue.of(target.account).single()
+                        assertEquals(Failure.Expired, kept.failure)
+                        assertEquals("picture", kept.file!!.file.readText())
+                        queue.resume()
+                        assertEquals("the file waits for A", emptyList<Upload>(), queue.of(connections.active.value!!.mediaKey()))
+
+                        // The server has the file already, so A only attaches it.
+                        account.set("A")
+                        connection.login("member@example.org", "fixture")
+                        val before = requests.size
+                        queue.resume()
+                        until { queue.finished == 1 }
+                        assertEquals(listOf("/api/v1/g/home/files/file-1/links"), requests.drop(before).map { it.path })
+                        assertEquals(0, temporary.root.listFiles()!!.size)
+                    }
+                } finally { scope.cancel() }
+            }
+        }
     }
 
     @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->

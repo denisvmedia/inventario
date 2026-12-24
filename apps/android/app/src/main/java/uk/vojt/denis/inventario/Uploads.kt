@@ -146,7 +146,8 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
                 val next = entries.firstOrNull { it.queued && it.target.account == current.mediaKey() } ?: break
                 try {
                     attempt({ next.failure = it }) {
-                        send(current.connection, next)
+                        // The file belongs to one account, and it is on its way for longer than one call.
+                        current.connection.inOneSignIn { send(current.connection, next) }
                         discard(listOf(next))
                         fresh = true
                     }

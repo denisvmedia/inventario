@@ -6,5 +6,9 @@
 - In the Android app, a download whose link the server no longer accepts gets a
   new link instead of failing
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
-- The Android app repeats a request only for the account that sent it
+- The Android app repeats a request, and goes on with an upload, only for the
+  account that started it
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- After you change your password in the Android app, you stay signed in on the
+  phone also when the app was just renewing the session
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
