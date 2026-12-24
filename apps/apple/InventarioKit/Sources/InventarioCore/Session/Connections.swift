@@ -55,15 +55,18 @@ public actor Connections {
     private var change: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
 
-    /// The connections of this app, with the session in the Keychain. There is one for each plane, and later calls
-    /// return it, too: two of them would renew one session with the same token, and the server ends every session of an
-    /// account that sends a used one.
+    /// The connections of this app, kept in the Keychain. The session of an operator is only in memory. There is one
+    /// for each plane, and later calls return it, too: two of them would renew one session with the same token, and the
+    /// server ends every session of an account that sends a used one.
     public static func stored(on plane: Plane, client: AppClient) -> Connections {
         stored.withLock { stored in
             if let connections = stored[plane] { return connections }
             // Nothing can be on its way before there are connections.
             if stored.isEmpty { MultipartForm.removeLeftovers() }
-            let connections = Connections(plane: plane, client: client, store: KeychainSessionStore(plane: plane))
+            let keychain = KeychainSessionStore(plane: plane)
+            let connections = Connections(
+                plane: plane, client: client, store: plane == .operator ? OperatorStore(keychain) : keychain
+            )
             stored[plane] = connections
             return connections
         }
