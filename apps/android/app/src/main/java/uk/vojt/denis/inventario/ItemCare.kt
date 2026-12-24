@@ -97,6 +97,11 @@ private fun careFields(kind: CareKind, values: Map<String, String>, create: Bool
     }
 }
 
+internal val repeatUnits = listOf("none" to R.string.repeat_never, "day" to R.string.repeat_days, "week" to R.string.repeat_weeks,
+    "month" to R.string.repeat_months, "year" to R.string.repeat_years)
+/** How many days before its date a reminder can tell about itself. */
+internal val remindDays = listOf(0, 1, 3, 7, 14, 30)
+
 @Composable
 private fun careLines(kind: CareKind, create: Boolean): List<FormLine> = when (kind) {
     CareKind.Loan -> listOfNotNull(
@@ -118,12 +123,10 @@ private fun careLines(kind: CareKind, create: Boolean): List<FormLine> = when (k
     CareKind.Reminder -> listOf(
         FormLine("title", R.string.reminder_title, required = true),
         FormLine("due_on", R.string.reminder_date, Input.Date, required = true),
-        FormLine("repeat_unit", R.string.repeat, Input.Choice, required = true, glyph = Glyph.Repeat, choices = listOf(
-            "none" to R.string.repeat_never, "day" to R.string.repeat_days, "week" to R.string.repeat_weeks,
-            "month" to R.string.repeat_months, "year" to R.string.repeat_years,
-        ).map { (key, label) -> Choice(key, stringResource(label)) }),
+        FormLine("repeat_unit", R.string.repeat, Input.Choice, required = true, glyph = Glyph.Repeat, choices = repeatUnits.map { (key, label) ->
+            Choice(key, stringResource(label)) }),
         FormLine("repeat_interval", R.string.repeat_every, Input.Number, required = true) { it["repeat_unit"] != "none" },
-        FormLine("remind_days_before", R.string.remind_before, Input.Options, choices = listOf(0, 1, 3, 7, 14, 30).map {
+        FormLine("remind_days_before", R.string.remind_before, Input.Options, choices = remindDays.map {
             Choice(it.toString(), if (it == 0) stringResource(R.string.same_day) else pluralStringResource(R.plurals.days, it, it))
         }),
     )

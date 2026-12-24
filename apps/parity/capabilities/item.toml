@@ -3,6 +3,7 @@ id = "item.details"
 title = "Item page: name, maker, place, asset ID, status, warranty, facts, custom fields, tags, links and notes; a long press copies a value"
 apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/commodities/{commodityID}"]
+vectors = ["warranty.json"]
 android.status = "done"
 android.evidence = [
   "ItemPage.kt#ItemPage",

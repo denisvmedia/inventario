@@ -171,7 +171,7 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
         if (upload.sent.isEmpty() && upload.tried > 0) {
             val taken = entries.map(Upload::sent).toSet()
-            upload.sent = api.unusedCopy(group, staged.file, Instant.ofEpochMilli(upload.tried) - CLOCKS, taken).orEmpty()
+            upload.sent = api.unusedCopy(group, staged.file, Instant.ofEpochMilli(upload.tried), taken).orEmpty()
             if (upload.sent.isNotEmpty()) write(upload, staged)
         }
         if (upload.sent.isEmpty()) {
@@ -190,12 +190,21 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
             if (kind != "commodity" && staged.isPhoto && staged.document) api.fileUnder(group, upload.sent, "documents")
         }
     }
-
-    private companion object {
-        /** How far the clocks of the phone and the server may be apart. */
-        val CLOCKS: Duration = Duration.ofMinutes(10)
-    }
 }
+
+/** How far the clocks of the phone and the server may be apart. */
+private val CLOCKS = Duration.ofMinutes(10)
+
+/**
+ * The id of the file among the server's [files] that an upload first [tried] at that time has left there, or null. It has the same
+ * content, is attached to nothing, and belongs to no other upload that waits ([taken]).
+ */
+internal fun arrivedCopy(files: List<JSONObject>, sha256: String, tried: Instant, taken: Set<String>): String? = files.firstOrNull {
+    val values = it.optJSONObject("attributes") ?: it
+    val added = runCatching { Instant.parse(values.text("created_at")) }.getOrNull()
+    values.text("sha256") == sha256 && (values.optJSONArray("links")?.length() ?: 0) == 0 && added != null && added >= tried - CLOCKS &&
+        it.getString("id") !in taken
+}?.getString("id")
 
 internal val Context.uploads get() = (applicationContext as InventarioApplication).uploads
 

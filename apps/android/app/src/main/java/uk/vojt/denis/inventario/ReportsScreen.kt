@@ -198,6 +198,14 @@ internal fun ReportsScreen(
     }
 }
 
+internal val csvColumns = listOf("asset_id", "item", "serial_number", "area", "quantity", "current_price", "group_currency", "purchase_price",
+    "purchase_currency")
+
+/** The line of [item], which is kept in [area], in the order of [csvColumns]. */
+internal fun csvRow(item: Item, area: String, currency: String): String =
+    listOf(item.asset, item.name, item.serial, area, item.count.toString(), item.currentPrice, currency, item.purchasePrice,
+        item.purchaseCurrency).joinToString(",", transform = ::csvCell)
+
 internal suspend fun writeInventoryCsv(
     file: File, group: Group, api: InventoryApi, places: List<Place>, areas: List<Area>,
 ) {
@@ -206,7 +214,7 @@ internal suspend fun writeInventoryCsv(
         area.id to listOfNotNull(placeNames[area.locationId], area.name).joinToString(" / ")
     }
     file.bufferedWriter().use { writer ->
-        writer.appendLine("asset_id,item,serial_number,area,quantity,current_price,group_currency,purchase_price,purchase_currency")
+        writer.appendLine(csvColumns.joinToString(","))
         var page = 1
         var result = api.items(group.slug, page = page, includeInactive = false)
         val total = result.total
@@ -216,9 +224,7 @@ internal suspend fun writeInventoryCsv(
             if (result.total != total || result.selectionDigest != selection) throw AppError(Failure.ExportChanged)
             result.entries.forEach { item ->
                 if (!seen.add(item.id)) throw AppError(Failure.ExportChanged)
-                writer.appendLine(listOf(item.asset, item.name, item.serial, areaNames[item.areaId].orEmpty(),
-                    item.count.toString(), item.currentPrice, group.currency, item.purchasePrice,
-                    item.purchaseCurrency).joinToString(",", transform = ::csvCell))
+                writer.appendLine(csvRow(item, areaNames[item.areaId].orEmpty(), group.currency))
             }
             if (!result.hasMore) break
             result = api.items(group.slug, page = ++page, includeInactive = false)
@@ -227,7 +233,8 @@ internal suspend fun writeInventoryCsv(
     }
 }
 
-private fun csvCell(value: String): String {
+/** A cell in quotes. A spreadsheet takes a text that starts like a formula for one, so an apostrophe comes before it. */
+internal fun csvCell(value: String): String {
     val lead = value.trimStart().firstOrNull()
     val safe = if (lead != null && lead in "=+-@") "'$value" else value
     return "\"" + safe.replace("\"", "\"\"") + "\""

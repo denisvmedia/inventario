@@ -54,6 +54,24 @@ private val refusals = mapOf(
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
 )
 
+/** What an answer with this HTTP [status] means. The code in its [body] says more than the status. */
+internal fun refusal(status: Int, body: String): Failure {
+    val reason = runCatching {
+        val answer = JSONObject(body)
+        (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
+    }.getOrNull()
+    return refusals[reason] ?: when (status) {
+        400, 422 -> Failure.InvalidFields
+        401 -> Failure.Credentials
+        403 -> Failure.Forbidden
+        404 -> Failure.Missing
+        409 -> Failure.Conflict
+        413 -> Failure.TooLarge
+        429 -> Failure.RateLimited
+        else -> Failure.Unexpected
+    }
+}
+
 /** The server keeps its operators apart from the users of the inventories, with a sign-in of their own. */
 internal enum class Plane(val cookie: String, vararg val path: String) {
     Inventory("refresh_token", "auth"),
@@ -516,19 +534,6 @@ internal class Connection(
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return
-        val reason = runCatching {
-            val answer = JSONObject(response.peekBody(16_384).string())
-            (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
-        }.getOrNull()
-        throw AppError(refusals[reason] ?: when (response.code) {
-            400, 422 -> Failure.InvalidFields
-            401 -> Failure.Credentials
-            403 -> Failure.Forbidden
-            404 -> Failure.Missing
-            409 -> Failure.Conflict
-            413 -> Failure.TooLarge
-            429 -> Failure.RateLimited
-            else -> Failure.Unexpected
-        })
+        throw AppError(refusal(response.code, runCatching { response.peekBody(16_384).string() }.getOrDefault("")))
     }
 }

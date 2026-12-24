@@ -123,6 +123,10 @@ under `dorny/paths-filter`'s default semantics.
 - A push to `master` that changes only `apps/parity/**` or `mobile-parity.yml`
   skips the backend and web workflows through `paths-ignore`. On a pull
   request the `ci` filter leaves `mobile-parity.yml` out.
+- The unit tests of both apps read `apps/parity/vectors/**`, so a change there
+  also runs `android.yml` with the published backend, and `apple.yml`. When only
+  the Apple values in `manifest.json` change, the router skips the Android jobs.
+  `apple.yml` has no router and starts for every change of the folder.
 
 ## Android build and release
 
@@ -143,12 +147,12 @@ under `dorny/paths-filter`'s default semantics.
 ## Apple build
 
 - `apple.yml` runs on pull requests and pushes to `master` that change
-  `apps/apple/**` or the workflow itself. Its jobs run on GitHub's
-  `xcode-27` image and select Xcode 27.2, because the default Xcode of the
-  image is another version. `checks` runs SwiftLint and the core tests.
-  `device` runs the unit and UI tests of both apps, once on an iPhone and once
-  on an iPad simulator, each on a runner of its own: two simulators on one
-  runner slow each other down until a UI test gives up. All jobs call
+  `apps/apple/**`, `apps/parity/vectors/**` or the workflow itself. Its jobs
+  run on GitHub's `xcode-27` image and select Xcode 27.2, because the default
+  Xcode of the image is another version. `checks` runs SwiftLint and the core
+  tests. `device` runs the unit and UI tests of both apps, once on an iPhone
+  and once on an iPad simulator, each on a runner of its own: two simulators
+  on one runner slow each other down until a UI test gives up. All jobs call
   `apps/apple/tools/test.sh`, which runs the same checks on a developer's Mac.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves

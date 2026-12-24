@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private val fileCategories = listOf("images" to R.string.photo_files, "documents" to R.string.document_files, "other" to R.string.other_kind)
+internal val fileCategories = listOf("images" to R.string.photo_files, "documents" to R.string.document_files, "other" to R.string.other_kind)
 internal enum class FileStep { Menu, Edit, Trash, Scan, Link, Unlink }
 private enum class FilesStep { Tags, Trash }
 

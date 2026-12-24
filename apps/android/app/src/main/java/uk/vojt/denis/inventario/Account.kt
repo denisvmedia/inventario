@@ -653,13 +653,15 @@ internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
     return remember { FileSaver({ name, mime, write -> writer = write; target.launch("$name|$mime") }, busy) }
 }
 
+internal val feedbackKinds = listOf("feedback" to R.string.feedback, "bug" to R.string.feedback_bug, "feature" to R.string.feedback_feature,
+    "question" to R.string.feedback_question)
+
 @Composable
 internal fun FeedbackSheet(api: InventoryApi, close: () -> Unit, done: () -> Unit) {
     val mutation = rememberMutation()
     FormSheet(stringResource(R.string.feedback), listOf(
-        FormLine("type", R.string.feedback_type, Input.Choice, required = true, glyph = Glyph.Mail, choices = listOf(
-            Choice("feedback", stringResource(R.string.feedback)), Choice("bug", stringResource(R.string.feedback_bug)),
-            Choice("feature", stringResource(R.string.feedback_feature)), Choice("question", stringResource(R.string.feedback_question)))),
+        FormLine("type", R.string.feedback_type, Input.Choice, required = true, glyph = Glyph.Mail, choices = feedbackKinds.map { (key, label) ->
+            Choice(key, stringResource(label)) }),
         FormLine("message", R.string.feedback_message, Input.Notes, required = true, limit = 5000),
     ), mapOf("type" to "feedback"), mutation, close, R.string.send) { values ->
         mutation.run(done) {

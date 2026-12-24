@@ -1,0 +1,277 @@
+{
+  "description": "When a form can be sent. \"problem\" gives the key of the text under a line of a kind whose value does not fit, or null. \"ready\" tells whether a form with these lines can be sent. A line is a text unless it has a kind, it can be required, and shownWhen names the value that another line must have for it to be shown.",
+  "cases": [
+    {
+      "name": "a web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/item?id=1"},
+      "expect": null
+    },
+    {
+      "name": "a web address without encryption",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "http://shop.example"},
+      "expect": null
+    },
+    {
+      "name": "spaces around a web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": " https://shop.example "},
+      "expect": null
+    },
+    {
+      "name": "a word is no web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "shop"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a host without a scheme is no web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "another scheme is no web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "ftp://shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "an email address",
+      "rule": "problem",
+      "input": {"kind": "email", "value": "me@shop.example"},
+      "expect": null
+    },
+    {
+      "name": "an email address without a name",
+      "rule": "problem",
+      "input": {"kind": "email", "value": "@shop"},
+      "expect": "email_error"
+    },
+    {
+      "name": "an email address without a host",
+      "rule": "problem",
+      "input": {"kind": "email", "value": "me@"},
+      "expect": "email_error"
+    },
+    {
+      "name": "an email address with a space",
+      "rule": "problem",
+      "input": {"kind": "email", "value": "me and@shop.example"},
+      "expect": "email_error"
+    },
+    {
+      "name": "a word is no email address",
+      "rule": "problem",
+      "input": {"kind": "email", "value": "shop"},
+      "expect": "email_error"
+    },
+    {
+      "name": "a whole number",
+      "rule": "problem",
+      "input": {"kind": "number", "value": "30"},
+      "expect": null
+    },
+    {
+      "name": "zero is no number of something",
+      "rule": "problem",
+      "input": {"kind": "number", "value": "0"},
+      "expect": "amount_error"
+    },
+    {
+      "name": "a negative number",
+      "rule": "problem",
+      "input": {"kind": "number", "value": "-1"},
+      "expect": "amount_error"
+    },
+    {
+      "name": "a part of a number",
+      "rule": "problem",
+      "input": {"kind": "number", "value": "1.5"},
+      "expect": "amount_error"
+    },
+    {
+      "name": "an amount",
+      "rule": "problem",
+      "input": {"kind": "money", "value": "1 200,50"},
+      "expect": null
+    },
+    {
+      "name": "an amount with a currency",
+      "rule": "problem",
+      "input": {"kind": "money", "value": "12 CZK"},
+      "expect": "amount_error"
+    },
+    {
+      "name": "a currency",
+      "rule": "problem",
+      "input": {"kind": "currency", "value": "CZK"},
+      "expect": null
+    },
+    {
+      "name": "a currency that is too short",
+      "rule": "problem",
+      "input": {"kind": "currency", "value": "CZ"},
+      "expect": "currency_error"
+    },
+    {
+      "name": "a blank web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": ""},
+      "expect": null
+    },
+    {
+      "name": "a blank currency",
+      "rule": "problem",
+      "input": {"kind": "currency", "value": " "},
+      "expect": null
+    },
+    {
+      "name": "any text",
+      "rule": "problem",
+      "input": {"kind": "text", "value": "@"},
+      "expect": null
+    },
+    {
+      "name": "the required line is filled in",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop"}
+      },
+      "expect": true
+    },
+    {
+      "name": "the required line has only a space",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": " "}
+      },
+      "expect": false
+    },
+    {
+      "name": "nothing is filled in",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {}
+      },
+      "expect": false
+    },
+    {
+      "name": "a web address that is none",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "site": "shop"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a web address that is one",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "site": "https://shop.example"}
+      },
+      "expect": true
+    },
+    {
+      "name": "an email address that is none",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "mail": "@shop"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a required line that has just been shown",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "repeat": "true"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a number of days that is none",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "repeat": "true", "days": "0"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a number of days",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "repeat": "true", "days": "30"}
+      },
+      "expect": true
+    },
+    {
+      "name": "a mistake in a line that is not shown",
+      "rule": "ready",
+      "input": {
+        "lines": [
+          {"key": "name", "required": true},
+          {"key": "site", "kind": "url"},
+          {"key": "mail", "kind": "email"},
+          {"key": "days", "kind": "number", "required": true, "shownWhen": {"repeat": "true"}}
+        ],
+        "values": {"name": "Shop", "repeat": "false", "days": "0"}
+      },
+      "expect": true
+    }
+  ]
+}

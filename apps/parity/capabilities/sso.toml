@@ -7,6 +7,7 @@ operations = [
   "GET /auth/oauth/mobile/{provider}/start",
   "POST /auth/oauth/mobile/exchange",
 ]
+vectors = ["oauth-return.json"]
 android.status = "done"
 android.evidence = [
   "MobileSignIn.kt#MobileSignIn",

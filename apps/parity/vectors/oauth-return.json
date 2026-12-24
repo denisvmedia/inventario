@@ -1,0 +1,98 @@
+{
+  "description": "What the address says with which the browser returns from the sign-in of a provider. {app} is the id of the app. state is the one of the attempt that waits, or null when the app was closed meanwhile. The answer has a grant or a failure, and null means that the address is not from this sign-in.",
+  "cases": [
+    {
+      "name": "the grant for the attempt that waits",
+      "input": {"address": "{app}:/oauth2redirect?state=current&grant=valid-grant", "state": "current"},
+      "expect": {"grant": "valid-grant"}
+    },
+    {
+      "name": "the grant for an attempt from before",
+      "input": {"address": "{app}:/oauth2redirect?state=previous&grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a state that is there twice",
+      "input": {"address": "{app}:/oauth2redirect?state=current&state=current&grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a fragment",
+      "input": {"address": "{app}:/oauth2redirect?state=current&grant=valid-grant#fragment", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a host",
+      "input": {"address": "{app}://other/oauth2redirect?state=current&grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "another scheme",
+      "input": {"address": "https://example.test/oauth2redirect?state=current&grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "another path",
+      "input": {"address": "{app}:/other?state=current&grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "nothing after the path",
+      "input": {"address": "{app}:/oauth2redirect", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a grant without a state",
+      "input": {"address": "{app}:/oauth2redirect?grant=valid-grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "an empty grant",
+      "input": {"address": "{app}:/oauth2redirect?state=current&grant=", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a grant with other signs",
+      "input": {"address": "{app}:/oauth2redirect?state=current&grant=valid.grant", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "more than was asked for",
+      "input": {"address": "{app}:/oauth2redirect?state=current&grant=valid-grant&next=home", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "a grant after a restart of the app",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&grant=valid-grant",
+        "state": null
+      },
+      "expect": {"grant": "valid-grant"}
+    },
+    {
+      "name": "a state after a restart that no app makes",
+      "input": {"address": "{app}:/oauth2redirect?state=unknown&grant=valid-grant", "state": null},
+      "expect": null
+    },
+    {
+      "name": "the person has canceled",
+      "input": {"address": "{app}:/oauth2redirect?state=current&error=canceled", "state": "current"},
+      "expect": {"failure": "SsoCanceled"}
+    },
+    {
+      "name": "the provider does not answer",
+      "input": {"address": "{app}:/oauth2redirect?state=current&error=provider_unavailable", "state": "current"},
+      "expect": {"failure": "SsoUnavailable"}
+    },
+    {
+      "name": "an unknown error",
+      "input": {"address": "{app}:/oauth2redirect?state=current&error=unknown", "state": "current"},
+      "expect": null
+    },
+    {
+      "name": "an error together with a grant",
+      "input": {"address": "{app}:/oauth2redirect?state=current&error=canceled&grant=valid-grant", "state": "current"},
+      "expect": null
+    }
+  ]
+}

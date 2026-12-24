@@ -1,0 +1,503 @@
+{
+  "description": "How the answers of the server are read and what a change of an item sends. \"rows\" are the ids of the entries of a list, or null when the answer has none. \"products\" are the products a recognition found, each with its name and with the values for the form. \"worth\" is what an item adds to the total in the currency of its inventory, or null when that is unknown. \"web links\", \"file\" and \"item type\" read these parts. \"cut\" shortens a text. \"kept fields\" are the fields that a change sends back although the form does not show them. \"edit\", \"new\" and \"draft\" give the fields that are sent. A form has the texts name, brand, model, serial and comments, blank unless they are given, area, count, purchase for the prices and dates, and more for the rest of the full form.",
+  "cases": [
+    {
+      "name": "a list",
+      "rule": "rows",
+      "input": {"answer": {"data": [{"id": "1"}, {"id": "2"}]}},
+      "expect": ["1", "2"]
+    },
+    {
+      "name": "an empty list can be null",
+      "rule": "rows",
+      "input": {"answer": {"data": null}},
+      "expect": []
+    },
+    {
+      "name": "an empty list",
+      "rule": "rows",
+      "input": {"answer": {"data": []}},
+      "expect": []
+    },
+    {
+      "name": "an answer without a list is a mistake",
+      "rule": "rows",
+      "input": {"answer": {"error": "no"}},
+      "expect": null
+    },
+    {
+      "name": "one recognized product, without the fields that were not found",
+      "rule": "products",
+      "input": {
+        "answer": {
+          "data": {
+            "attributes": {
+              "fields": {"name": {"value": "Lamp", "confidence": 0.9}, "brand": {"value": null}, "count": {"value": 2}}
+            }
+          }
+        }
+      },
+      "expect": [{"name": "Lamp", "values": {"name": "Lamp", "count": 2}}]
+    },
+    {
+      "name": "several recognized products, without the ones that have no fields",
+      "rule": "products",
+      "input": {
+        "answer": {
+          "data": {
+            "attributes": {
+              "fields": {"name": {"value": "Lamp"}},
+              "items": [
+                {"fields": {"name": {"value": "Lamp"}}},
+                {"fields": {"name": {"value": "Chair"}}},
+                {"fields": {}}
+              ]
+            }
+          }
+        }
+      },
+      "expect": [{"name": "Lamp", "values": {"name": "Lamp"}}, {"name": "Chair", "values": {"name": "Chair"}}]
+    },
+    {
+      "name": "a photo with nothing on it",
+      "rule": "products",
+      "input": {"answer": {"data": {"attributes": {"fields": {}}}}},
+      "expect": []
+    },
+    {
+      "name": "a price in another currency counts as it was converted",
+      "rule": "worth",
+      "input": {
+        "item": {"original_price": "249.99", "original_price_currency": "USD", "converted_original_price": "5749.77"},
+        "currency": "CZK"
+      },
+      "expect": "5749.77"
+    },
+    {
+      "name": "the current value comes before the price",
+      "rule": "worth",
+      "input": {
+        "item": {"original_price": "4500", "original_price_currency": "CZK", "current_price": "300"},
+        "currency": "CZK"
+      },
+      "expect": "300"
+    },
+    {
+      "name": "a converted price does not apply to the currency of the inventory",
+      "rule": "worth",
+      "input": {
+        "item": {"original_price": null, "original_price_currency": "CZK", "converted_original_price": "0"},
+        "currency": "CZK"
+      },
+      "expect": null
+    },
+    {
+      "name": "a free item has a price",
+      "rule": "worth",
+      "input": {"item": {"original_price": "0", "original_price_currency": "CZK"}, "currency": "CZK"},
+      "expect": "0"
+    },
+    {
+      "name": "a price in another currency that was not converted",
+      "rule": "worth",
+      "input": {"item": {"original_price": "249.99", "original_price_currency": "USD"}, "currency": "CZK"},
+      "expect": null
+    },
+    {
+      "name": "the currency is the one of the price, not of an older field",
+      "rule": "worth",
+      "input": {
+        "item": {
+          "original_price": "100",
+          "original_price_currency": "EUR",
+          "acquisition_currency": "GBP",
+          "sale_price": "80"
+        },
+        "currency": "EUR"
+      },
+      "expect": "100"
+    },
+    {
+      "name": "web links as a list",
+      "rule": "web links",
+      "input": {"values": {"urls": ["https://a.example", "https://b.example"]}},
+      "expect": ["https://a.example", "https://b.example"]
+    },
+    {
+      "name": "web links as text, one in a line",
+      "rule": "web links",
+      "input": {"values": {"urls": "https://a.example\nhttps://b.example\n"}},
+      "expect": ["https://a.example", "https://b.example"]
+    },
+    {
+      "name": "an item without web links",
+      "rule": "web links",
+      "input": {"values": {}},
+      "expect": []
+    },
+    {
+      "name": "a backup, which has no title but its path",
+      "rule": "file",
+      "input": {
+        "file": {
+          "id": "f",
+          "attributes": {
+            "path": "x.xml",
+            "mime_type": "application/xml",
+            "links": [{"id": "l", "entity_type": "export", "entity_id": "e"}]
+          }
+        }
+      },
+      "expect": {"title": "x.xml", "backup": true}
+    },
+    {
+      "name": "a file of an item is no backup",
+      "rule": "file",
+      "input": {
+        "file": {
+          "id": "f",
+          "attributes": {
+            "path": "x.xml",
+            "mime_type": "application/xml",
+            "links": [{"id": "l", "entity_type": "commodity", "entity_id": "e"}]
+          }
+        }
+      },
+      "expect": {"title": "x.xml", "backup": false}
+    },
+    {
+      "name": "a file whose fields are in the row itself",
+      "rule": "file",
+      "input": {"file": {"id": "f", "title": "Receipt", "mime_type": "application/pdf"}},
+      "expect": {"title": "Receipt", "backup": false}
+    },
+    {
+      "name": "a type of items goes by its short name, not by its id",
+      "rule": "item type",
+      "input": {"row": {"id": "custom-id", "type": "item_types", "attributes": {"slug": "tools", "name": "Tools"}}},
+      "expect": {"slug": "tools", "name": "Tools"}
+    },
+    {
+      "name": "a text that fits is not cut",
+      "rule": "cut",
+      "input": {"text": "bike", "limit": 40},
+      "expect": "bike"
+    },
+    {
+      "name": "a text is cut between characters",
+      "rule": "cut",
+      "input": {"text": "🚲🚲🚲", "limit": 2},
+      "expect": "🚲🚲"
+    },
+    {
+      "name": "a limit counts code points, as the server does",
+      "rule": "cut",
+      "input": {"text": "🇨🇿🇨🇿🇨🇿", "limit": 4},
+      "expect": "🇨🇿🇨🇿"
+    },
+    {
+      "name": "the fields that a change of an item sends back",
+      "rule": "kept fields",
+      "input": {},
+      "expect": [
+        "short_name", "type", "status", "count", "purchase_date", "original_price", "original_price_currency",
+        "converted_original_price", "current_price", "sale_price", "status_date", "status_note", "warranty_expires_at",
+        "warranty_notes", "seller_id", "tags", "urls", "extra_serial_numbers", "part_numbers", "custom_fields",
+        "draft", "cover_file_id"
+      ]
+    },
+    {
+      "name": "a change keeps what the form does not show and leaves out what the server does not take",
+      "rule": "edit",
+      "input": {
+        "item": {
+          "name": "Old",
+          "status": "sold",
+          "count": 3,
+          "sale_price": 20,
+          "area_id": "old",
+          "acquisition_price": 100,
+          "cover_file_id": "selected-cover"
+        },
+        "form": {"name": "New"}
+      },
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "status": "sold",
+        "count": 3,
+        "sale_price": 20,
+        "cover_file_id": "selected-cover"
+      }
+    },
+    {
+      "name": "a change keeps the short name",
+      "rule": "edit",
+      "input": {"item": {"name": "Old", "short_name": "Lamp"}, "form": {"name": "A lamp for the desk"}},
+      "expect": {
+        "name": "A lamp for the desk",
+        "short_name": "Lamp",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null
+      }
+    },
+    {
+      "name": "spaces around the texts are dropped, and a long name makes a shorter short name",
+      "rule": "edit",
+      "input": {
+        "item": {},
+        "form": {
+          "name": " A lamp for the desk in the room upstairs, green ",
+          "brand": " Acme ",
+          "model": "L-1 ",
+          "serial": " 7",
+          "comments": "\n",
+          "area": "a1"
+        }
+      },
+      "expect": {
+        "name": "A lamp for the desk in the room upstairs, green",
+        "short_name": "A lamp for the desk in the room upstairs",
+        "brand": "Acme",
+        "model": "L-1",
+        "serial_number": "7",
+        "comments": "",
+        "area_id": "a1"
+      }
+    },
+    {
+      "name": "a blank price clears the stored one and what it was converted to",
+      "rule": "edit",
+      "input": {
+        "item": {"original_price": "10", "converted_original_price": "250", "short_name": "Lamp"},
+        "form": {
+          "name": "Lamp",
+          "count": 1,
+          "purchase": {"price": "", "currency": "", "value": "", "date": "", "warranty": ""}
+        }
+      },
+      "expect": {
+        "name": "Lamp",
+        "short_name": "Lamp",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "count": 1,
+        "original_price": null,
+        "converted_original_price": null,
+        "current_price": null,
+        "purchase_date": null,
+        "warranty_expires_at": null
+      }
+    },
+    {
+      "name": "a price that did not change keeps what it was converted to",
+      "rule": "edit",
+      "input": {
+        "item": {"original_price": "10", "converted_original_price": "250", "short_name": "Lamp"},
+        "form": {
+          "name": "Lamp",
+          "count": 1,
+          "purchase": {
+            "price": "10",
+            "currency": "EUR",
+            "value": "250",
+            "date": "2026-01-31",
+            "warranty": "2028-01-31",
+            "keepConversion": true
+          }
+        }
+      },
+      "expect": {
+        "name": "Lamp",
+        "short_name": "Lamp",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "count": 1,
+        "original_price": "10",
+        "original_price_currency": "EUR",
+        "converted_original_price": "250",
+        "current_price": "250",
+        "purchase_date": "2026-01-31",
+        "warranty_expires_at": "2028-01-31"
+      }
+    },
+    {
+      "name": "several pieces have no warranty of their own",
+      "rule": "edit",
+      "input": {
+        "item": {"original_price": "10", "converted_original_price": "250", "short_name": "Lamp"},
+        "form": {
+          "name": "Lamp",
+          "count": 3,
+          "purchase": {"price": "10", "currency": "EUR", "value": "250", "date": "", "warranty": "2028-01-31"}
+        }
+      },
+      "expect": {
+        "name": "Lamp",
+        "short_name": "Lamp",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "count": 3,
+        "original_price": "10",
+        "original_price_currency": "EUR",
+        "converted_original_price": null,
+        "current_price": "250",
+        "purchase_date": null,
+        "warranty_expires_at": null
+      }
+    },
+    {
+      "name": "the full form replaces the lists and clears the seller",
+      "rule": "edit",
+      "input": {
+        "item": {
+          "short_name": "Old",
+          "tags": ["old"],
+          "seller_id": "s1",
+          "urls": "https://a.example",
+          "extra_serial_numbers": ["1"],
+          "part_numbers": ["2"],
+          "custom_fields": {"color": "red"}
+        },
+        "form": {
+          "name": "Lamp",
+          "more": {
+            "shortName": "",
+            "tags": ["new"],
+            "seller": "",
+            "warrantyNotes": "In the box",
+            "serials": [],
+            "partNumbers": ["3"],
+            "urls": ["https://a.example", "https://b.example"],
+            "custom": {"color": null}
+          }
+        }
+      },
+      "expect": {
+        "name": "Lamp",
+        "short_name": "Lamp",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "tags": ["new"],
+        "seller_id": null,
+        "warranty_notes": "In the box",
+        "extra_serial_numbers": [],
+        "part_numbers": ["3"],
+        "urls": ["https://a.example", "https://b.example"],
+        "custom_fields": {"color": null}
+      }
+    },
+    {
+      "name": "a new item is in use, one piece, in the currency of the inventory",
+      "rule": "new",
+      "input": {"form": {"name": "New"}, "currency": "USD", "type": "tools", "draft": {}},
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "type": "tools",
+        "status": "in_use",
+        "count": 1,
+        "original_price_currency": "USD"
+      }
+    },
+    {
+      "name": "a new item takes over what its draft has",
+      "rule": "new",
+      "input": {
+        "form": {"name": "New"},
+        "currency": "USD",
+        "type": "tools",
+        "draft": {"draft": true, "cover_file_id": "c1", "tags": ["x"], "count": null, "unknown": 1}
+      },
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "type": "tools",
+        "status": "in_use",
+        "count": 1,
+        "original_price_currency": "USD",
+        "cover_file_id": "c1",
+        "tags": ["x"]
+      }
+    },
+    {
+      "name": "a draft leaves out what is not set",
+      "rule": "draft",
+      "input": {"form": {"name": "New"}, "type": "tools", "draft": {}},
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "type": "tools"
+      }
+    },
+    {
+      "name": "a draft with an area",
+      "rule": "draft",
+      "input": {"form": {"name": "New", "area": "area"}, "type": "tools", "draft": {}},
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": "area",
+        "type": "tools"
+      }
+    },
+    {
+      "name": "a draft keeps what the form does not show and drops cleared custom fields",
+      "rule": "draft",
+      "input": {
+        "form": {"name": "New"},
+        "type": "tools",
+        "draft": {"type": "books", "cover_file_id": "c1", "custom_fields": {"color": null, "size": "L"}}
+      },
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "type": "tools",
+        "cover_file_id": "c1",
+        "custom_fields": {"size": "L"}
+      }
+    }
+  ]
+}

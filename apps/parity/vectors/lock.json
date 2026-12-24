@@ -1,0 +1,149 @@
+{
+  "description": "The lock of the app with its own PIN. \"digits\" is the length of a PIN and \"delays\" are the minutes to choose from. \"easy\" tells whether a PIN is refused because it is the first one a child tries. \"wait\" is the number of milliseconds before the next attempt. \"locks\" tells whether an open app asks for the PIN when it comes back.",
+  "cases": [
+    {
+      "name": "a PIN has 4 to 8 digits",
+      "rule": "digits",
+      "input": {},
+      "expect": {"shortest": 4, "longest": 8}
+    },
+    {
+      "name": "the delays to choose from",
+      "rule": "delays",
+      "input": {},
+      "expect": [0, 1, 5, 15]
+    },
+    {
+      "name": "the same digit",
+      "rule": "easy",
+      "input": {"pin": "1111"},
+      "expect": true
+    },
+    {
+      "name": "digits that go up",
+      "rule": "easy",
+      "input": {"pin": "1234"},
+      "expect": true
+    },
+    {
+      "name": "digits that go down",
+      "rule": "easy",
+      "input": {"pin": "4321"},
+      "expect": true
+    },
+    {
+      "name": "six digits that go up",
+      "rule": "easy",
+      "input": {"pin": "012345"},
+      "expect": true
+    },
+    {
+      "name": "a column of the keypad",
+      "rule": "easy",
+      "input": {"pin": "2580"},
+      "expect": false
+    },
+    {
+      "name": "steps of two",
+      "rule": "easy",
+      "input": {"pin": "1357"},
+      "expect": false
+    },
+    {
+      "name": "a digit twice, then up",
+      "rule": "easy",
+      "input": {"pin": "1123"},
+      "expect": false
+    },
+    {
+      "name": "down with a jump at the end",
+      "rule": "easy",
+      "input": {"pin": "9870"},
+      "expect": false
+    },
+    {
+      "name": "after no wrong PIN",
+      "rule": "wait",
+      "input": {"misses": 0},
+      "expect": 0
+    },
+    {
+      "name": "after 4 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 4},
+      "expect": 0
+    },
+    {
+      "name": "after 5 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 5},
+      "expect": 30000
+    },
+    {
+      "name": "after 6 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 6},
+      "expect": 60000
+    },
+    {
+      "name": "after 7 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 7},
+      "expect": 120000
+    },
+    {
+      "name": "after 8 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 8},
+      "expect": 240000
+    },
+    {
+      "name": "after 9 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 9},
+      "expect": 480000
+    },
+    {
+      "name": "after 10 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 10},
+      "expect": 900000
+    },
+    {
+      "name": "after 60 wrong PINs",
+      "rule": "wait",
+      "input": {"misses": 60},
+      "expect": 900000
+    },
+    {
+      "name": "back before the minute is over",
+      "rule": "locks",
+      "input": {"minutes": 1, "awayMilliseconds": 59999},
+      "expect": false
+    },
+    {
+      "name": "back after a minute",
+      "rule": "locks",
+      "input": {"minutes": 1, "awayMilliseconds": 60000},
+      "expect": true
+    },
+    {
+      "name": "0 minutes means right away",
+      "rule": "locks",
+      "input": {"minutes": 0, "awayMilliseconds": 0},
+      "expect": true
+    },
+    {
+      "name": "back before a quarter of an hour is over",
+      "rule": "locks",
+      "input": {"minutes": 15, "awayMilliseconds": 899999},
+      "expect": false
+    },
+    {
+      "name": "back after a quarter of an hour",
+      "rule": "locks",
+      "input": {"minutes": 15, "awayMilliseconds": 900000},
+      "expect": true
+    }
+  ]
+}

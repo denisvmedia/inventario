@@ -1,0 +1,89 @@
+{
+  "description": "The name of a session in the list of devices, from the text that a browser or an app sends about itself.",
+  "cases": [
+    {
+      "name": "Chrome on Windows",
+      "input": {
+        "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+      },
+      "expect": "Chrome, Windows"
+    },
+    {
+      "name": "Edge on Windows",
+      "input": {
+        "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
+      },
+      "expect": "Edge, Windows"
+    },
+    {
+      "name": "Opera on Windows",
+      "input": {
+        "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 OPR/125.0.0.0"
+      },
+      "expect": "Opera, Windows"
+    },
+    {
+      "name": "Chrome on Android",
+      "input": {
+        "agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+      },
+      "expect": "Chrome, Android"
+    },
+    {
+      "name": "Firefox on Linux",
+      "input": {"agent": "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"},
+      "expect": "Firefox, Linux"
+    },
+    {
+      "name": "Safari on a Mac",
+      "input": {
+        "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15"
+      },
+      "expect": "Safari, macOS"
+    },
+    {
+      "name": "Safari on an iPhone",
+      "input": {
+        "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+      },
+      "expect": "Safari, iPhone"
+    },
+    {
+      "name": "Safari on an iPad",
+      "input": {
+        "agent": "Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+      },
+      "expect": "Safari, iPad"
+    },
+    {
+      "name": "the Android app",
+      "input": {"agent": "okhttp/5.1.0"},
+      "expect": "Inventario Android"
+    },
+    {
+      "name": "the app on an iPhone",
+      "input": {"agent": "Inventario/1.0 (iPhone; iOS 26.2)"},
+      "expect": "Inventario, iPhone"
+    },
+    {
+      "name": "the app on an iPad",
+      "input": {"agent": "Inventario/1.0 (iPad; iOS 26.2)"},
+      "expect": "Inventario, iPad"
+    },
+    {
+      "name": "something else",
+      "input": {"agent": "curl/8.7.1"},
+      "expect": "curl/8.7.1"
+    },
+    {
+      "name": "something else with a long text",
+      "input": {"agent": "backup-script backup-script backup-script backup-script backup-script "},
+      "expect": "backup-script backup-script backup-script backup-script back"
+    },
+    {
+      "name": "nothing",
+      "input": {"agent": ""},
+      "expect": ""
+    }
+  ]
+}

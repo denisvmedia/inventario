@@ -32,7 +32,7 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
     val kind = if (files) "files" else "commodities"
     val list = rememberPaged(api, files, reload = request, key = Record::id) { page ->
         // parity-ops: GET /g/{groupSlug}/trash/commodities, GET /g/{groupSlug}/trash/files
-        val body = api.call("g", group.slug, "trash", kind, query = mapOf("page" to page.toString(), "per_page" to "50"))
+        val body = api.call("g", group.slug, "trash", kind, query = mapOf("page" to page.toString(), "per_page" to "$RECORD_PAGE"))
         Page(body.rows().map(Record::of), page < (body.optJSONObject("meta")?.optInt("total_pages") ?: 0))
     }
     fun change(ids: Collection<String>, action: String) {

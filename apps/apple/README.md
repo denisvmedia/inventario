@@ -65,6 +65,9 @@ swift test --test-product InventarioCoreTests
 `swift test` without the option also compiles the interface modules for macOS. It
 works only while none of them uses UIKit or another API that macOS lacks.
 
+The core tests also run the test vectors that both mobile apps share.
+[`apps/parity`](../parity/README.md#shared-vectors) explains how to add a runner.
+
 ### Signing
 
 Simulator builds are signed ad hoc. That needs no identity, team or provisioning
@@ -113,7 +116,8 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
   declaration. The iOS 27 SDK makes `@State` a macro.
 - A `TabView` selection never points at a hidden tab.
 - A rule that a shared vector file covers (URL handling, query building,
-  validation, limits) lives in `InventarioCore`.
+  validation, limits) lives in `InventarioCore`. Its runner is a file of its own
+  in `Tests/InventarioCoreTests/`.
 - An `APIOperation` is created only under `Sources/InventarioCore/API/Operations/`.
   A `URLRequest` is created, and `URLSession` is used, only in
   `Sources/InventarioCore/API/Transport.swift`. SwiftLint checks this and the

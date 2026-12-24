@@ -1,0 +1,45 @@
+{
+  "description": "The name under which a file is saved and shared: its title with the extension of its type, which is null when the system knows none.",
+  "cases": [
+    {
+      "name": "a title without an extension",
+      "input": {"title": "Receipt", "id": "f1", "extension": "pdf"},
+      "expect": "Receipt.pdf"
+    },
+    {
+      "name": "a title with its extension",
+      "input": {"title": "Receipt.PDF", "id": "f1", "extension": "pdf"},
+      "expect": "Receipt.PDF"
+    },
+    {
+      "name": "a photo with the other extension of its type",
+      "input": {"title": "Bike.jpeg", "id": "f1", "extension": "jpg"},
+      "expect": "Bike.jpeg"
+    },
+    {
+      "name": "a title with another extension",
+      "input": {"title": "Bike.heic", "id": "f1", "extension": "jpg"},
+      "expect": "Bike.heic.jpg"
+    },
+    {
+      "name": "a type without an extension",
+      "input": {"title": "notes", "id": "f1", "extension": null},
+      "expect": "notes"
+    },
+    {
+      "name": "signs that a file name cannot have",
+      "input": {"title": "a/b: \"c\"?", "id": "f1", "extension": "pdf"},
+      "expect": "a b   c.pdf"
+    },
+    {
+      "name": "steps to another folder",
+      "input": {"title": "../../secret", "id": "f1", "extension": null},
+      "expect": ".. .. secret"
+    },
+    {
+      "name": "no title",
+      "input": {"title": " ", "id": "f1", "extension": "pdf"},
+      "expect": "f1.pdf"
+    }
+  ]
+}

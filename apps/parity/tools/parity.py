@@ -61,6 +61,9 @@ def run_check(facts: Facts, args: argparse.Namespace) -> int:
         states = ", ".join(f"{len(facts.with_status(platform.name, status))} {status}" for status in ("done", "pending", "exception"))
         print(f"  {platform.name}: {states}; {counts['call_sites']} calls of {counts['operations']} operations, "
               f"{counts['texts']} texts, {counts['routes']} screens")
+    vectors = facts.vectors
+    states = ", ".join(f"{len(vectors.entries) - len(vectors.waiting(name))} done on {name}" for name in PLATFORMS)
+    print(f"{len(vectors.cases)} vector files with {sum(vectors.cases.values())} cases: {states}")
     if problems:
         print(f"parity: {len(problems)} {'problem' if len(problems) == 1 else 'problems'}. apps/parity/README.md explains each code.")
         return 1

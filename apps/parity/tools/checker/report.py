@@ -15,7 +15,7 @@ FOUND = {"call_sites": "Places that call the server", "operations": "Server oper
 
 
 def markdown(facts: Facts, problems: list[Problem]) -> str:
-    parts = ["# Mobile parity", _result(problems), _areas(facts), _found(facts), *_building(facts), *_ending(facts)]
+    parts = ["# Mobile parity", _result(problems), _areas(facts), *_vectors(facts), _found(facts), *_building(facts), *_ending(facts)]
     return "\n\n".join(parts) + "\n"
 
 
@@ -42,6 +42,15 @@ def _areas(facts: Facts) -> str:
     total = sum(counts.values(), Counter())
     rows.append(["**Total**", *(f"**{total[column]}**" for column in columns)])
     return "## Capabilities\n\n" + _table(["Area", "All", *(f"{LABELS[p]} {s}" for p in PLATFORMS for s in STATUSES)], rows)
+
+
+def _vectors(facts: Facts) -> list[str]:
+    vectors = facts.vectors
+    if not vectors.entries:
+        return []
+    rows: list[list[object]] = [[entry.name, vectors.cases.get(entry.name, 0),
+                                 *("done" if entry.done(p) else f"#{entry.issues[p]}" for p in PLATFORMS)] for entry in vectors.entries]
+    return ["## Shared vectors\n\n" + _table(["File", "Cases", *(LABELS[p] for p in PLATFORMS)], rows)]
 
 
 def _found(facts: Facts) -> str:

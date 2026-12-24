@@ -1,0 +1,434 @@
+{
+  "description": "What went wrong, by a name that both apps use. \"refusal\" gives it for an answer with an HTTP status; the code in the answer says more than the status. answer is JSON, or a text when the server sends something else. \"text\" gives the key of the text for a failure. Every failure of an app needs such a case.",
+  "cases": [
+    {
+      "name": "the last owner of an inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "group.last_owner"}]}},
+      "expect": "LastOwner"
+    },
+    {
+      "name": "the last member of an inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "group.last_member"}]}},
+      "expect": "LastMember"
+    },
+    {
+      "name": "an operator without the role",
+      "rule": "refusal",
+      "input": {"status": 403, "answer": {"errors": [{"code": "admin.role_required"}]}},
+      "expect": "OperatorRole"
+    },
+    {
+      "name": "the short name of another tenant",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "tenant.slug_taken"}]}},
+      "expect": "SlugTaken"
+    },
+    {
+      "name": "the domain of another tenant",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "tenant.domain_taken"}]}},
+      "expect": "DomainTaken"
+    },
+    {
+      "name": "a domain that the server keeps for itself",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "tenant.domain_reserved"}]}},
+      "expect": "DomainReserved"
+    },
+    {
+      "name": "the tenant whose address the back office uses",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "admin.tenant.serves_this_host"}]}},
+      "expect": "OwnAddress"
+    },
+    {
+      "name": "blocking the own account",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "admin.block.self_blocked"}]}},
+      "expect": "OwnAccount"
+    },
+    {
+      "name": "blocking another operator",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "admin.block.admin_requires_force"}]}},
+      "expect": "OperatorAccount"
+    },
+    {
+      "name": "entering as another operator",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "admin.impersonate.target_is_admin"}]}},
+      "expect": "OperatorAccount"
+    },
+    {
+      "name": "entering as a blocked user",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "admin.impersonate.target_blocked"}]}},
+      "expect": "UserBlocked"
+    },
+    {
+      "name": "a tenant that is not active",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "tenant.not_active"}]}},
+      "expect": "TenantStopped"
+    },
+    {
+      "name": "recognition settings that somebody else has changed",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "admin.tenant.ai_vision_conflict"}]}},
+      "expect": "SettingsChanged"
+    },
+    {
+      "name": "an operator whose second step the server does not know",
+      "rule": "refusal",
+      "input": {
+        "status": 501,
+        "answer": {"mfa_required": true, "email": "me@example.org", "code": "backoffice.mfa_not_implemented"}
+      },
+      "expect": "OperatorTwoStep"
+    },
+    {
+      "name": "a request the server does not understand",
+      "rule": "refusal",
+      "input": {"status": 400, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "InvalidFields"
+    },
+    {
+      "name": "a wrong password",
+      "rule": "refusal",
+      "input": {"status": 401, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Credentials"
+    },
+    {
+      "name": "no right to do it",
+      "rule": "refusal",
+      "input": {"status": 403, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Forbidden"
+    },
+    {
+      "name": "something that is gone",
+      "rule": "refusal",
+      "input": {"status": 404, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Missing"
+    },
+    {
+      "name": "a change by somebody else",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Conflict"
+    },
+    {
+      "name": "a file that is too large",
+      "rule": "refusal",
+      "input": {"status": 413, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "TooLarge"
+    },
+    {
+      "name": "fields with mistakes",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "InvalidFields"
+    },
+    {
+      "name": "too many attempts",
+      "rule": "refusal",
+      "input": {"status": 429, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "RateLimited"
+    },
+    {
+      "name": "an error of the server",
+      "rule": "refusal",
+      "input": {"status": 500, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Unexpected"
+    },
+    {
+      "name": "an error on the way",
+      "rule": "refusal",
+      "input": {"status": 502, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Unexpected"
+    },
+    {
+      "name": "an unknown code says no more than the status",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "something.new"}]}},
+      "expect": "Conflict"
+    },
+    {
+      "name": "only the first error counts",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "something.new"}, {"code": "group.last_owner"}]}},
+      "expect": "InvalidFields"
+    },
+    {
+      "name": "a page of a proxy instead of an answer",
+      "rule": "refusal",
+      "input": {"status": 403, "answer": "<html><body>Forbidden</body></html>"},
+      "expect": "Forbidden"
+    },
+    {
+      "name": "an empty answer",
+      "rule": "refusal",
+      "input": {"status": 404, "answer": ""},
+      "expect": "Missing"
+    },
+    {
+      "name": "the text of InvalidAddress",
+      "rule": "text",
+      "input": {"failure": "InvalidAddress"},
+      "expect": "error_address"
+    },
+    {
+      "name": "the text of Network",
+      "rule": "text",
+      "input": {"failure": "Network"},
+      "expect": "error_network"
+    },
+    {
+      "name": "the text of Certificate",
+      "rule": "text",
+      "input": {"failure": "Certificate"},
+      "expect": "error_certificate"
+    },
+    {
+      "name": "the text of Unexpected",
+      "rule": "text",
+      "input": {"failure": "Unexpected"},
+      "expect": "error_unexpected"
+    },
+    {
+      "name": "the text of Credentials",
+      "rule": "text",
+      "input": {"failure": "Credentials"},
+      "expect": "error_credentials"
+    },
+    {
+      "name": "the text of WrongCode",
+      "rule": "text",
+      "input": {"failure": "WrongCode"},
+      "expect": "error_wrong_code"
+    },
+    {
+      "name": "the text of Expired",
+      "rule": "text",
+      "input": {"failure": "Expired"},
+      "expect": "error_expired"
+    },
+    {
+      "name": "the text of Forbidden",
+      "rule": "text",
+      "input": {"failure": "Forbidden"},
+      "expect": "error_forbidden"
+    },
+    {
+      "name": "the text of RateLimited",
+      "rule": "text",
+      "input": {"failure": "RateLimited"},
+      "expect": "error_rate"
+    },
+    {
+      "name": "the text of Missing",
+      "rule": "text",
+      "input": {"failure": "Missing"},
+      "expect": "error_missing"
+    },
+    {
+      "name": "the text of Conflict",
+      "rule": "text",
+      "input": {"failure": "Conflict"},
+      "expect": "error_conflict"
+    },
+    {
+      "name": "the text of LastSignIn",
+      "rule": "text",
+      "input": {"failure": "LastSignIn"},
+      "expect": "error_last_sign_in"
+    },
+    {
+      "name": "the text of InvalidFields",
+      "rule": "text",
+      "input": {"failure": "InvalidFields"},
+      "expect": "error_fields"
+    },
+    {
+      "name": "the text of TooLarge",
+      "rule": "text",
+      "input": {"failure": "TooLarge"},
+      "expect": "error_size"
+    },
+    {
+      "name": "the text of Storage",
+      "rule": "text",
+      "input": {"failure": "Storage"},
+      "expect": "error_storage"
+    },
+    {
+      "name": "the text of Camera",
+      "rule": "text",
+      "input": {"failure": "Camera"},
+      "expect": "error_camera"
+    },
+    {
+      "name": "the text of Label",
+      "rule": "text",
+      "input": {"failure": "Label"},
+      "expect": "error_label"
+    },
+    {
+      "name": "the text of SsoCanceled",
+      "rule": "text",
+      "input": {"failure": "SsoCanceled"},
+      "expect": "sso_canceled"
+    },
+    {
+      "name": "the text of SsoUnavailable",
+      "rule": "text",
+      "input": {"failure": "SsoUnavailable"},
+      "expect": "sso_unavailable"
+    },
+    {
+      "name": "the text of SsoExpired",
+      "rule": "text",
+      "input": {"failure": "SsoExpired"},
+      "expect": "sso_expired"
+    },
+    {
+      "name": "the text of SsoBrowser",
+      "rule": "text",
+      "input": {"failure": "SsoBrowser"},
+      "expect": "sso_browser"
+    },
+    {
+      "name": "the text of SsoLinkRequired",
+      "rule": "text",
+      "input": {"failure": "SsoLinkRequired"},
+      "expect": "sso_link_required"
+    },
+    {
+      "name": "the text of SsoTaken",
+      "rule": "text",
+      "input": {"failure": "SsoTaken"},
+      "expect": "sso_taken"
+    },
+    {
+      "name": "the text of SsoSecondAccount",
+      "rule": "text",
+      "input": {"failure": "SsoSecondAccount"},
+      "expect": "sso_second_account"
+    },
+    {
+      "name": "the text of SsoPendingApproval",
+      "rule": "text",
+      "input": {"failure": "SsoPendingApproval"},
+      "expect": "sso_pending_approval"
+    },
+    {
+      "name": "the text of ExportChanged",
+      "rule": "text",
+      "input": {"failure": "ExportChanged"},
+      "expect": "export_changed"
+    },
+    {
+      "name": "the text of BatchChanged",
+      "rule": "text",
+      "input": {"failure": "BatchChanged"},
+      "expect": "batch_changed"
+    },
+    {
+      "name": "the text of ScanUnavailable",
+      "rule": "text",
+      "input": {"failure": "ScanUnavailable"},
+      "expect": "scan_unavailable"
+    },
+    {
+      "name": "the text of ScanFailed",
+      "rule": "text",
+      "input": {"failure": "ScanFailed"},
+      "expect": "scan_failed"
+    },
+    {
+      "name": "the text of LastOwner",
+      "rule": "text",
+      "input": {"failure": "LastOwner"},
+      "expect": "error_last_owner"
+    },
+    {
+      "name": "the text of LastMember",
+      "rule": "text",
+      "input": {"failure": "LastMember"},
+      "expect": "error_last_member"
+    },
+    {
+      "name": "the text of WrongSlug",
+      "rule": "text",
+      "input": {"failure": "WrongSlug"},
+      "expect": "error_wrong_slug"
+    },
+    {
+      "name": "the text of OperatorTwoStep",
+      "rule": "text",
+      "input": {"failure": "OperatorTwoStep"},
+      "expect": "error_operator_two_step"
+    },
+    {
+      "name": "the text of OperatorRole",
+      "rule": "text",
+      "input": {"failure": "OperatorRole"},
+      "expect": "error_operator_role"
+    },
+    {
+      "name": "the text of SlugTaken",
+      "rule": "text",
+      "input": {"failure": "SlugTaken"},
+      "expect": "error_slug_taken"
+    },
+    {
+      "name": "the text of DomainTaken",
+      "rule": "text",
+      "input": {"failure": "DomainTaken"},
+      "expect": "error_domain_taken"
+    },
+    {
+      "name": "the text of DomainReserved",
+      "rule": "text",
+      "input": {"failure": "DomainReserved"},
+      "expect": "error_domain_reserved"
+    },
+    {
+      "name": "the text of OwnAddress",
+      "rule": "text",
+      "input": {"failure": "OwnAddress"},
+      "expect": "error_own_address"
+    },
+    {
+      "name": "the text of OwnAccount",
+      "rule": "text",
+      "input": {"failure": "OwnAccount"},
+      "expect": "error_own_account"
+    },
+    {
+      "name": "the text of OperatorAccount",
+      "rule": "text",
+      "input": {"failure": "OperatorAccount"},
+      "expect": "error_operator_account"
+    },
+    {
+      "name": "the text of UserBlocked",
+      "rule": "text",
+      "input": {"failure": "UserBlocked"},
+      "expect": "error_user_blocked"
+    },
+    {
+      "name": "the text of TenantStopped",
+      "rule": "text",
+      "input": {"failure": "TenantStopped"},
+      "expect": "error_tenant_stopped"
+    },
+    {
+      "name": "the text of SettingsChanged",
+      "rule": "text",
+      "input": {"failure": "SettingsChanged"},
+      "expect": "error_settings_changed"
+    }
+  ]
+}

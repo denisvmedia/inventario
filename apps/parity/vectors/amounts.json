@@ -1,0 +1,60 @@
+{
+  "description": "An amount the way people type it, and the form in which it is sent. null means that it is no amount. A blank text is one: it clears the price.",
+  "cases": [
+    {
+      "name": "nothing",
+      "input": {"text": ""},
+      "expect": ""
+    },
+    {
+      "name": "zero",
+      "input": {"text": "0"},
+      "expect": "0"
+    },
+    {
+      "name": "a whole amount",
+      "input": {"text": "1200"},
+      "expect": "1200"
+    },
+    {
+      "name": "a space between thousands and a comma",
+      "input": {"text": "1 200,50"},
+      "expect": "1200.50"
+    },
+    {
+      "name": "a hard space between thousands",
+      "input": {"text": "1 200"},
+      "expect": "1200"
+    },
+    {
+      "name": "a point",
+      "input": {"text": "19.99"},
+      "expect": "19.99"
+    },
+    {
+      "name": "spaces around it",
+      "input": {"text": " 19,99 "},
+      "expect": "19.99"
+    },
+    {
+      "name": "less than nothing",
+      "input": {"text": "-1"},
+      "expect": null
+    },
+    {
+      "name": "letters",
+      "input": {"text": "abc"},
+      "expect": null
+    },
+    {
+      "name": "a comma between thousands and a point",
+      "input": {"text": "1,234.56"},
+      "expect": null
+    },
+    {
+      "name": "a currency",
+      "input": {"text": "12 CZK"},
+      "expect": null
+    }
+  ]
+}

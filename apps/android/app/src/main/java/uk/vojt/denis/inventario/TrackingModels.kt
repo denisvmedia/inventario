@@ -18,10 +18,9 @@ internal enum class WarrantyState(val code: String, val label: Int, val warning:
     Expired("expired", R.string.warranty_expired, true),
 }
 
-internal fun warrantyState(item: Item): WarrantyState? {
+internal fun warrantyState(item: Item, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): WarrantyState? {
     if (item.draft || item.status != ItemStatus.InUse.code) return null
     val expiry = runCatching { LocalDate.parse(item.warrantyExpiresAt) }.getOrNull() ?: return null
-    val today = LocalDate.now(ZoneOffset.UTC)
     return when {
         expiry.isBefore(today) -> WarrantyState.Expired
         !expiry.isAfter(today.plusDays(60)) -> WarrantyState.Expiring
@@ -37,5 +36,5 @@ internal data class TrackingEntry(
     val record: CareRecord? = null,
 )
 
-internal fun overdue(date: String): Boolean =
-    runCatching { LocalDate.parse(date).isBefore(LocalDate.now(ZoneOffset.UTC)) }.getOrDefault(false)
+internal fun overdue(date: String, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): Boolean =
+    runCatching { LocalDate.parse(date).isBefore(today) }.getOrDefault(false)

@@ -13,6 +13,7 @@ id = "files.signed-urls"
 title = "Files are read through the short-lived links the server lists; an expired link is replaced by a fresh one without signing in again, and a link outside the server's download path is refused"
 apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files/{fileID}"]
+vectors = ["download-urls.json"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection", "Endpoint.kt#Endpoint"]
 apple.status = "pending"

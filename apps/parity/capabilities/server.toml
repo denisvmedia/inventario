@@ -2,6 +2,7 @@
 id = "server.address-rules"
 title = "Type or paste a server address or an API base URL; the app resolves it (HTTPS by default, port kept, /api/v1 exactly once, reverse-proxy prefix kept) and refuses unsafe or ambiguous ones"
 apps = ["inventory", "admin"]
+vectors = ["endpoint.json"]
 android.status = "done"
 android.evidence = ["Endpoint.kt#Endpoint"]
 apple.status = "pending"

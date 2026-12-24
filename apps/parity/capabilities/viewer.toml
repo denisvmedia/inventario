@@ -55,6 +55,7 @@ apple.issue = 3487
 id = "viewer.save"
 title = "Save the original to a place the user picks"
 apps = ["inventory"]
+vectors = ["file-names.json"]
 android.status = "done"
 android.evidence = ["Account.kt#rememberFileSaver"]
 apple.status = "pending"

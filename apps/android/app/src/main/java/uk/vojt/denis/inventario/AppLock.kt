@@ -105,6 +105,8 @@ internal class AppLock(private val store: LockStore, private val proof: (String)
     companion object {
         const val SHORTEST = 4
         const val LONGEST = 8
+        /** After how many minutes away the app asks for the PIN again. */
+        val DELAYS = listOf(0, 1, 5, 15)
         private const val FREE_MISSES = 5
 
         /** Half a minute after the fifth miss, then twice as long after each one, up to a quarter of an hour. */

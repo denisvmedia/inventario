@@ -39,6 +39,7 @@ apple.issue = 3480
 id = "session.failures"
 title = "Server refusals and transport errors become a fixed set of failures, each with one plain text"
 apps = ["inventory", "admin"]
+vectors = ["failures.json"]
 android.status = "done"
 android.evidence = ["Connection.kt#Failure", "AuthUi.kt#message"]
 apple.status = "pending"

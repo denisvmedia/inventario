@@ -1,0 +1,183 @@
+{
+  "description": "Which file of the server is the copy of an upload whose answer was lost, so that it is not sent again. files is the list of the server, newest first. tried is the time of the first attempt on the clock of the phone, which may be ten minutes apart from the one of the server. taken are the files of the other uploads that wait. The answer is an id, or null when the file has to be sent.",
+  "cases": [
+    {
+      "name": "the file that arrived",
+      "input": {
+        "files": [
+          {
+            "id": "arrived",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03Z",
+              "links": []
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": "arrived"
+    },
+    {
+      "name": "a list of links can be null",
+      "input": {
+        "files": [
+          {
+            "id": "arrived",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03.157106Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": "arrived"
+    },
+    {
+      "name": "the first of several that fit",
+      "input": {
+        "files": [
+          {
+            "id": "second",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:05:00Z"
+            }
+          },
+          {
+            "id": "first",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": "second"
+    },
+    {
+      "name": "a file of an item, another picture, and one from long before do not fit",
+      "input": {
+        "files": [
+          {
+            "id": "used",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03Z",
+              "links": [{"id": "l", "entity_type": "commodity", "entity_id": "item-9"}]
+            }
+          },
+          {
+            "id": "other",
+            "attributes": {
+              "sha256": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+              "created_at": "2026-12-24T10:00:03Z"
+            }
+          },
+          {
+            "id": "old",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T09:00:00Z"
+            }
+          },
+          {
+            "id": "arrived",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": "arrived"
+    },
+    {
+      "name": "the clock of the server is ten minutes behind",
+      "input": {
+        "files": [
+          {
+            "id": "arrived",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T09:50:00Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": "arrived"
+    },
+    {
+      "name": "a file from more than ten minutes before",
+      "input": {
+        "files": [
+          {
+            "id": "old",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T09:49:59Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": null
+    },
+    {
+      "name": "the file of another upload that waits",
+      "input": {
+        "files": [
+          {
+            "id": "theirs",
+            "attributes": {
+              "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+              "created_at": "2026-12-24T10:00:03Z"
+            }
+          }
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": ["theirs"]
+      },
+      "expect": null
+    },
+    {
+      "name": "a file without a time",
+      "input": {
+        "files": [
+          {"id": "odd", "attributes": {"sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f"}}
+        ],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": null
+    },
+    {
+      "name": "an empty list",
+      "input": {
+        "files": [],
+        "sha256": "9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f9f",
+        "tried": "2026-12-24T10:00:00Z",
+        "taken": []
+      },
+      "expect": null
+    }
+  ]
+}

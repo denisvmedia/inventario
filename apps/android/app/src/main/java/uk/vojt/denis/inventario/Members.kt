@@ -22,9 +22,16 @@ internal val roles = linkedMapOf(
 @Composable
 internal fun roleName(role: String) = roles[role]?.let { stringResource(it.first) } ?: role
 
+/** The roles that a member can get. Only an [owner] makes another one. */
+internal fun rolesToGive(owner: Boolean) = roles.keys.filter { it != "owner" || owner }
+
+/** The roles of an invitation, which makes nobody an owner. */
+internal val rolesToInvite = roles.keys - "owner"
+
 @Composable
-internal fun roleChoices(owner: Boolean) = roles.filterKeys { it != "owner" || owner }.map { (key, texts) ->
-    Choice(key, stringResource(texts.first), description = stringResource(texts.second))
+internal fun roleChoices(keys: Collection<String>) = keys.map { key ->
+    val (name, hint) = roles.getValue(key)
+    Choice(key, stringResource(name), description = stringResource(hint))
 }
 
 @Composable
@@ -63,7 +70,7 @@ internal fun MembersScreen(
                 val user = member.values.optJSONObject("user")
                 val own = member.text("member_user_id") == me.id
                 val name = user?.text("name").orEmpty().ifBlank { user?.text("email").orEmpty() }
-                val editable = group.canManagePlaces && !own && (member.text("role") != "owner" || group.role == "owner")
+                val editable = group.canChangeMember(member.text("role"), own)
                 ListItem(
                     headlineContent = { Text(if (own) stringResource(R.string.member_you, name) else name) },
                     supportingContent = { Text(user?.text("email").orEmpty()) },
@@ -88,7 +95,7 @@ internal fun MembersScreen(
     val member = chosen
     when {
         inviting -> FormSheet(stringResource(R.string.invite), listOf(
-            FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(false), glyph = Glyph.Group),
+            FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(rolesToInvite), glyph = Glyph.Group),
             FormLine("email", R.string.invite_email, Input.Email, limit = 254, hint = R.string.invite_email_hint),
         ), mapOf("role" to "user"), mutation, ::close, R.string.create_invite) { values ->
             mutation.run({ finish(R.string.invite_created) }) {
@@ -99,7 +106,7 @@ internal fun MembersScreen(
                 if (values["email"].orEmpty().isBlank()) shareText(context, link(made))
             }
         }
-        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(group.role == "owner"), member.text("role"), ::close) { role ->
+        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close) { role ->
             mutation.run({ finish(R.string.changes_saved) }) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))

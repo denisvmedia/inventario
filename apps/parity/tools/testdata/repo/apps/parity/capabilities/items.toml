@@ -16,6 +16,7 @@ apple.tests = ["ItemsTests.swift#showsTheItems"]
 id = "items.edit"
 title = "Create, change and delete an item"
 apps = ["inventory"]
+vectors = ["amounts.json"]
 operations = ["POST /g/{groupSlug}/items", "PATCH /g/{groupSlug}/items/{itemID}", "DELETE /g/{groupSlug}/items/{itemID}"]
 android.status = "done"
 android.evidence = ["Screens.kt#ItemForm"]

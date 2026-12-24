@@ -140,6 +140,11 @@ which also says what the Apple apps have. After adding or removing a feature, a
 screen, or a server call, run `python3 apps/parity/tools/parity.py check` from
 the root of the repository. It prints the entry to add.
 
+A rule that both apps follow, such as the parameters of a list or the check of a
+form field, is tested with the cases in
+[`apps/parity/vectors`](../parity/README.md#shared-vectors), which
+`ParityVectorsTest` runs.
+
 `app/src/main` has the code of both apps, including the whole inventory UI,
 because the admin app opens it as a user. `app/src/inventory` and
 `app/src/admin` have what belongs to one app. Keep the administration and links

@@ -12,6 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
+internal val inboxReasons = listOf("" to R.string.all, "draft" to R.string.inbox_drafts, "item_draft" to R.string.inbox_review,
+    "intake" to R.string.inbox_batches)
+
 @Composable
 internal fun InboxScreen(
     group: Group, api: InventoryApi, reload: Int, refresh: () -> Unit,
@@ -26,8 +29,7 @@ internal fun InboxScreen(
             LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding) {
                 item(key = "filters", span = FullRow) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(listOf("" to R.string.all, "draft" to R.string.inbox_drafts, "item_draft" to R.string.inbox_review,
-                            "intake" to R.string.inbox_batches), key = { it.first }) { (key, label) ->
+                        items(inboxReasons, key = { it.first }) { (key, label) ->
                             FilterChip(reason == key, { reason = key }, { Text(stringResource(label)) })
                         }
                     }

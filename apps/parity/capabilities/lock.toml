@@ -2,6 +2,7 @@
 id = "lock.pin"
 title = "App lock with a PIN of its own, 4 to 8 digits; easy PINs are refused; change it or turn the lock off"
 apps = ["inventory", "admin"]
+vectors = ["lock.json"]
 android.status = "done"
 android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#AppLockScreen"]
 android.routes = ["app-lock"]
@@ -30,6 +31,7 @@ apple.issue = 3503
 id = "lock.timing"
 title = "Lock on every start and after the app was away: right away, 1, 5 or 15 minutes"
 apps = ["inventory", "admin"]
+vectors = ["lock.json"]
 android.status = "done"
 android.evidence = ["AppLock.kt#AppLock"]
 apple.status = "pending"

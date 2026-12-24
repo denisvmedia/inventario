@@ -27,7 +27,8 @@ from checker.facts import Facts, gather  # noqa: E402
 from checker.problem import Problem, ToolError  # noqa: E402
 from checker.rules import check, closed_issues, ending, release  # noqa: E402
 from checker.texts import normal, unescape  # noqa: E402
-from checker.tree import CONFIG, STRINGS, SWAGGER, Tree  # noqa: E402
+from checker.tree import CONFIG, MANIFEST, STRINGS, SWAGGER, VECTORS, Tree  # noqa: E402
+from checker.vectors import layout  # noqa: E402
 
 REPOSITORY = Path(__file__).resolve().parent / "testdata/repo"
 TREE = parity.load(REPOSITORY)
@@ -48,6 +49,10 @@ CATALOG = f"{SWIFT}/InventarioApp/Localizable.xcstrings"
 ADMIN_CATALOG = f"{SWIFT}/InventarioAdminApp/Admin.xcstrings"
 ITEMS = "apps/parity/capabilities/items.toml"
 ADMIN = "apps/parity/capabilities/admin.toml"
+AMOUNTS = f"{VECTORS}/amounts.json"
+ENUMS = f"{VECTORS}/enums.json"
+KOTLIN_TESTS = "apps/android/app/src/test/java/sample/ItemsTest.kt"
+SWIFT_VECTORS = "apps/apple/InventarioKit/Tests/ItemVectors.swift"
 
 
 def without(tree: Tree, start: str) -> Tree:
@@ -55,11 +60,17 @@ def without(tree: Tree, start: str) -> Tree:
 
 
 def pending_on_apple(tree: Tree) -> Tree:
-    """The catalog as it is before the first Apple screen."""
+    """The catalog and the manifest as they are before the first Apple screen."""
     changes = {name: re.sub(r"apple\.status = .*(\napple\..*)*", 'apple.status = "pending"\napple.issue = 9', text)
                for name, text in tree.files.items() if name in (ITEMS, ADMIN)}
     android_only = re.search(r"\[\[android_only\]\]\n(?:.+\n)+", tree.files[STRINGS]).group()
-    return tree.edited(changes | {STRINGS: android_only})
+    return waiting_vectors(tree).edited(changes | {STRINGS: android_only})
+
+
+def waiting_vectors(tree: Tree) -> Tree:
+    """The vectors as they are before the first Apple runner."""
+    states = tree.files[MANIFEST].replace('"apple": "done"', '"apple": {\n      "pending": 9\n    }')
+    return without(tree, SWIFT_VECTORS).edited({MANIFEST: states})
 
 
 class Case(unittest.TestCase):
@@ -711,20 +722,125 @@ class Catalog(Case):
         self.expect(self.added(CONFIG, '[removed]\n"items.edit" = "No app needs it."'), ("E-ID", "items.edit is under [removed]"))
 
 
+class Vectors(Case):
+    def manifest(self, name: str, platform: str, state: object) -> dict[str, str]:
+        states = json.loads(self.tree.files[MANIFEST])
+        states.setdefault(name, {"android": "done", "apple": "done"})[platform] = state
+        return {MANIFEST: layout(states)}
+
+    def test_a_file_that_the_manifest_does_not_have(self) -> None:
+        self.expect({f"{VECTORS}/dates.json": self.tree.files[AMOUNTS]}, ("E-VECTOR", "dates.json is not in"))
+
+    def test_an_entry_without_a_file(self) -> None:
+        self.tree = without(TREE, AMOUNTS)
+        self.expect({}, ("E-VECTOR", "items.edit lists the vectors amounts.json"),
+                    ("E-VECTOR", "amounts.json is in the manifest, and there is no such file"))
+
+    def test_done_without_a_runner(self) -> None:
+        for path, platform in ((KOTLIN_TESTS, "android"), (SWIFT_VECTORS, "apple")):
+            self.expect(self.replaced(path, '"amounts.json"', '"amount.json"'), ("E-VECTOR", f"amounts.json is done on {platform}, and no test"))
+
+    def test_a_runner_in_a_comment_is_none(self) -> None:
+        self.expect(self.replaced(KOTLIN_TESTS, "    @Test fun amounts()", "    // @Test fun amounts()"),
+                    ("E-VECTOR", "amounts.json is done on android"))
+
+    def test_a_runner_of_a_file_that_waits(self) -> None:
+        self.expect(self.manifest("amounts.json", "apple", {"pending": 9}),
+                    ("E-VECTOR", f"amounts.json is pending on apple, and {SWIFT_VECTORS} names it"))
+
+    def test_a_file_that_waits(self) -> None:
+        self.tree = waiting_vectors(TREE)
+        self.expect({})
+        self.expect(self.manifest("amounts.json", "apple", {"pending": 0}), ("E-PENDING", "amounts.json is pending on apple without an issue"))
+        self.tree = TREE.edited(self.replaced(KOTLIN_TESTS, '"amounts.json"', '""'))
+        self.expect(self.manifest("amounts.json", "android", {"pending": 9}), ("E-PENDING", "android is complete"))
+
+    def test_a_capability_that_lists_no_file(self) -> None:
+        self.expect(self.replaced(ITEMS, 'vectors = ["amounts.json"]', 'vectors = ["amount.json"]'), ("E-VECTOR", "Did you mean amounts.json?"))
+
+    def test_the_manifest_has_one_layout(self) -> None:
+        text = self.tree.files[MANIFEST]
+        states = json.loads(text)
+        for other, part in ((json.dumps(states), "Line 1 has to be: {"), (json.dumps(states, indent=2), "one line break"),
+                            (f"{text}\n", "one line break"), (json.dumps(dict(reversed(states.items())), indent=2) + "\n", 'Line 2 has to be:   "amounts.json": {'),
+                            (text.replace('    "apple": "done"\n', '    "apple": "done",\n    "apple": "done"\n', 1),
+                             'Line 4 has to be:     "apple": "done"')):
+            with self.subTest(part):
+                self.expect({MANIFEST: other}, ("E-FORMAT", part))
+
+    def test_branches_that_finish_different_files_merge(self) -> None:
+        names = ("a.json", "b.json", "c.json")
+        base = {name: {"android": "done", "apple": {"pending": 9}} for name in names}
+        with tempfile.TemporaryDirectory() as directory:
+            for file, done in (("base", ()), ("ours", names[:1]), ("theirs", names[1:2]), ("expected", names[:2])):
+                states = base | {name: {"android": "done", "apple": "done"} for name in done}
+                Path(directory, file).write_text(layout(states), "utf-8")
+            merged = subprocess.run(["git", "merge-file", "-p", "ours", "base", "theirs"], cwd=directory, capture_output=True, text=True, check=False)
+            self.assertEqual((merged.returncode, merged.stdout), (0, Path(directory, "expected").read_text("utf-8")))
+
+    def test_mistakes_in_the_manifest(self) -> None:
+        self.expect({MANIFEST: "{"}, ("E-FORMAT", "not a manifest"))
+        self.expect({MANIFEST: "[]"}, ("E-FORMAT", "not an object"))
+        self.expect(self.manifest("amounts.json", "apple", "ready"), ("E-FORMAT", 'amounts.json on apple is "ready"'))
+        self.expect(self.replaced(MANIFEST, '  "amounts.json": {\n    "android": "done",\n', '  "amounts.json": {\n'),
+                    ("E-FORMAT", "does not say what each platform does"))
+
+    def test_mistakes_in_a_file(self) -> None:
+        comma = '"name": "a comma",'
+        for old, new, part in ((comma, "", "Case 1 has no name"), (comma, '"name": "the amount of the emulator",', "two cases"),
+                               (comma, f'{comma} "expects": 1,', 'no field "expects"'), ('{"text": "1,5"}', '"1,5"', '"input" has to be an object'),
+                               ('"input": {"text": "1,5"},\n      "expect": "1.5"', '"input": {}', 'no "expect"'),
+                               (comma, f'{comma} "rule": "",', '"rule" has to be a text'),
+                               ('["android"]', '["android", "apple"]', "names the one platform"), ('"platforms": ["android"],', "", 'no "platforms"'),
+                               (comma, f'{comma} "swagger": "models.ItemStatus",', "needs a list of texts"),
+                               (',\n      "reason": "A simulator has no such address."', "", "has no reason"),
+                               ('"cases": [', '"cases": [,', "not valid JSON"),
+                               ('{"text": "1,5"}', '{"text": "1,5", "text": "1.5"}', 'has the name "text" twice'),
+                               (comma, f'{comma} "name": "another",', 'has the name "name" twice'),
+                               (comma, f'{comma} "unused": ["1"],', '"unused" has to be a list of texts, next to "swagger"'),
+                               ('"description": "An amount as people type it, and as it is sent.",', "", "has a description")):
+            with self.subTest(part):
+                self.expect(self.replaced(AMOUNTS, old, new), ("E-FORMAT", part))
+
+    def test_a_list_that_the_server_has_changed(self) -> None:
+        self.expect(self.replaced(SWAGGER, '["sold", "in_use"]', '["sold", "in_use", "lost"]'), ("E-ENUM", f"{SWAGGER} also has lost"))
+        self.expect(self.replaced(SWAGGER, '["sold", "in_use"]', '["in_use"]'), ("E-ENUM", "the vectors also have sold"))
+        self.expect(self.replaced(ENUMS, '["in_use", "sold"]', '["in_use", "sold", "sold"]'), ("E-ENUM", "a value twice"))
+        self.expect(self.replaced(ENUMS, "models.ItemStatus", "models.ItemState"), ("E-ENUM", "Did you mean models.ItemStatus?"))
+        self.expect(self.replaced(ENUMS, "models.ItemStatus", "models.Item"), ("E-ENUM", "has no list of values at models.Item."))
+
+    def test_a_list_inside_a_definition_or_of_a_parameter(self) -> None:
+        self.expect(self.replaced(SWAGGER, '["tool", "toy"]', '["tool", "toy", "book"]'),
+                    ("E-ENUM", '"kinds" is not models.Item#kinds: go/docs/swagger.json also has book.'))
+        self.expect(self.replaced(SWAGGER, '["all", "open", "returned"]', '["all", "open", "returned", "overdue"]'),
+                    ("E-ENUM", "also has overdue"))
+        for old, new in (("#kinds", "#kind"), ("?state", "?status"), ("GET /g/{groupSlug}/loans", "POST /g/{groupSlug}/loans"), ("/loans?", "/lent?")):
+            with self.subTest(new):
+                self.expect(self.replaced(ENUMS, old, new), ("E-ENUM", "has no list of values at"))
+
+    def test_values_that_no_app_offers(self) -> None:
+        self.expect(self.replaced(ENUMS, ',\n      "unused": ["all"]', ""), ("E-ENUM", "also has all"))
+        self.expect(self.replaced(ENUMS, '["all"]', '["all", "lost"]'), ("E-ENUM", 'lost is under "unused"'))
+        self.expect(self.replaced(ENUMS, '["all"]', '["all", "open"]'), ("E-ENUM", 'open is under "unused"'))
+        self.expect(self.replaced(ENUMS, '["all"]', '"all"'), ("E-ENUM", "also has all"), ("E-FORMAT", '"unused" has to be a list of texts'))
+
+
 class Options(Case):
     def test_release(self) -> None:
         self.assertEqual(release(self.facts(), "apple"), [])
         self.tree = pending_on_apple(TREE)
         problem, = release(self.facts(), "apple")
-        self.assertIn("apple has 4 pending entries", problem.found)
+        self.assertIn("apple has 6 pending entries", problem.found)
         self.assertIn("items.edit (#9)", problem.found)
+        self.assertIn(f"amounts.json (#9)  {MANIFEST}:2", problem.found)
 
     def test_online(self) -> None:
         self.tree = pending_on_apple(TREE)
         self.assertEqual(closed_issues(self.facts(), lambda numbers: dict.fromkeys(numbers, "open")), [])
         problems = closed_issues(self.facts(), lambda numbers: dict.fromkeys(numbers, "closed"))
         self.assertEqual({p.code for p in problems}, {"E-ISSUE-CLOSED"})
-        self.assertEqual(len(problems), 4)
+        self.assertEqual(len(problems), 6)
+        self.assertEqual([p.line for p in problems if p.path == MANIFEST], [2, 8])
 
     def test_the_question_to_github(self) -> None:
         answer = json.dumps({"data": {"repository": {"i1": {"state": "OPEN"}, "i2": {"state": "CLOSED"}, "i3": {}, "i4": None}}})
@@ -768,6 +884,7 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("| items | 3 | 3 | 0 | 0 | 2 | 0 | 1 |", printed)
         self.assertIn("| **Total** | **4** |", printed)
+        self.assertIn("| amounts.json | 2 | done | done |", printed)
 
     def test_operations(self) -> None:
         for platform in ("android", "apple"):
@@ -849,7 +966,7 @@ class CommandLine(unittest.TestCase):
     def test_selftest(self) -> None:
         code, printed = self.run_in(REPOSITORY, "selftest")
         self.assertEqual(code, 0, printed)
-        self.assertIn("18 changes made, 0 skipped", printed)
+        self.assertIn("21 changes made, 0 skipped", printed)
 
 
 if __name__ == "__main__":

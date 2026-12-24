@@ -74,21 +74,21 @@ internal fun ActivityScreen(
     }
 }
 
+/** What a list can be limited to, by the value the server takes. The first one is chosen at first. */
+internal val TrackingKind.filters: List<Pair<String, Int>> get() = when (this) {
+    TrackingKind.Loans -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue, "returned" to R.string.tracking_returned)
+    TrackingKind.Service -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue, "completed" to R.string.tracking_completed)
+    TrackingKind.Maintenance -> listOf("" to R.string.all_schedules)
+    TrackingKind.Warranties -> listOf(WarrantyState.Expiring, WarrantyState.Active, WarrantyState.Expired).map { it.code to it.label }
+    TrackingKind.Upcoming -> listOf(30, 60, 90).map { it.toString() to R.string.tracking_days }
+}
+
 @Composable
 private fun ActivityList(
     kind: TrackingKind, group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit,
     bottom: androidx.compose.ui.unit.Dp, openItem: (String) -> Unit, work: (OpenedCare) -> Unit,
 ) {
-    val filters = when (kind) {
-        TrackingKind.Loans -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue,
-            "returned" to R.string.tracking_returned)
-        TrackingKind.Service -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue,
-            "completed" to R.string.tracking_completed)
-        TrackingKind.Maintenance -> listOf("" to R.string.all_schedules)
-        TrackingKind.Warranties -> listOf(WarrantyState.Expiring, WarrantyState.Active, WarrantyState.Expired)
-            .map { it.code to it.label }
-        TrackingKind.Upcoming -> listOf(30, 60, 90).map { it.toString() to R.string.tracking_days }
-    }
+    val filters = kind.filters
     var filter by rememberSaveable { mutableStateOf(filters.first().first) }
     val list = rememberPaged(api, kind, filter, reload = reload, key = TrackingEntry::id) { page -> api.tracking(group.slug, kind, filter, page) }
     Refreshable(list.pulled, { list.pulled = true; refresh() }, 0.dp) {

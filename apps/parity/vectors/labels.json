@@ -1,0 +1,151 @@
+{
+  "description": "What the text of a QR code points to: an item or an area in an inventory of the server the app is connected to, or null when it is no label of this server.",
+  "cases": [
+    {
+      "name": "an item",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/commodities/item"
+      },
+      "expect": {"inventory": "home", "item": "item"}
+    },
+    {
+      "name": "an area",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/areas/area"
+      },
+      "expect": {"inventory": "home", "area": "area"}
+    },
+    {
+      "name": "a slash at the end",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/commodities/item/"
+      },
+      "expect": {"inventory": "home", "item": "item"}
+    },
+    {
+      "name": "an encoded space in the name of the inventory",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home%20inventory/commodities/item"
+      },
+      "expect": {"inventory": "home inventory", "item": "item"}
+    },
+    {
+      "name": "a label without the path of the server",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "payload": "https://inventory.example.org:8443/g/home/commodities/item"
+      },
+      "expect": {"inventory": "home", "item": "item"}
+    },
+    {
+      "name": "a label with the path of the server",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "payload": "https://inventory.example.org:8443/proxy/g/home/commodities/item"
+      },
+      "expect": {"inventory": "home", "item": "item"}
+    },
+    {
+      "name": "a label with another path",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "payload": "https://inventory.example.org:8443/other/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another port",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8444/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another port under a path",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "payload": "https://inventory.example.org:8444/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another host",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://other.example.org:8443/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "no encryption",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "http://inventory.example.org:8443/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "a user name",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://person@inventory.example.org:8443/g/home/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "an encoded slash in the id",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/commodities/a%2fb"
+      },
+      "expect": null
+    },
+    {
+      "name": "an encoded slash in the name of the inventory",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/a%2fb/commodities/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another page of the inventory",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/files/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "a list",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/commodities"
+      },
+      "expect": null
+    },
+    {
+      "name": "a page below an item",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "payload": "https://inventory.example.org:8443/g/home/commodities/item/edit"
+      },
+      "expect": null
+    },
+    {
+      "name": "no address",
+      "input": {"server": "https://inventory.example.org:8443", "payload": "hello"},
+      "expect": null
+    },
+    {
+      "name": "nothing",
+      "input": {"server": "https://inventory.example.org:8443", "payload": ""},
+      "expect": null
+    }
+  ]
+}

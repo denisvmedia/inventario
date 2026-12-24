@@ -10,6 +10,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Rows in one request: of a list that grows as it is scrolled, of the records of a settings screen, and of a list that is read to its end. */
+internal const val LIST_PAGE = 30
+internal const val RECORD_PAGE = 50
+internal const val LONG_PAGE = 100
+/** Records in one request that changes several of them. */
+internal const val BULK_PART = 100
+
 internal class InventoryApi(val connection: Connection) {
     suspend fun call(
         vararg path: String, method: String = "GET", body: JSONObject? = null, query: Map<String, String> = emptyMap(),
@@ -19,7 +26,7 @@ internal class InventoryApi(val connection: Connection) {
     suspend fun groups(): List<Group> = buildList {
         var page = 1
         do {
-            val body = connection.api("groups", query = mapOf("page" to page.toString(), "per_page" to "100"))
+            val body = connection.api("groups", query = mapOf("page" to page.toString(), "per_page" to "$LONG_PAGE"))
             addAll(body.rows().map(Wire::group))
             val totalPages = body.optJSONObject("meta")?.optInt("total_pages", page) ?: page
         } while (page++ < totalPages)
@@ -45,7 +52,7 @@ internal class InventoryApi(val connection: Connection) {
         }, page)
     }
 
-    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int, size: Int = 30): Page<Item> {
+    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int, size: Int = LIST_PAGE): Page<Item> {
         val body = connection.api("g", group, "commodities", repeatedQuery = conditions +
             listOf("page" to page.toString(), "per_page" to size.toString()))
         val meta = body.optJSONObject("meta")
@@ -86,7 +93,7 @@ internal class InventoryApi(val connection: Connection) {
     private suspend fun pages(group: String, path: String, countKey: String): List<JSONObject> = buildList {
         var page = 1
         do {
-            val body = connection.api("g", group, path, query = mapOf("page" to page.toString(), "per_page" to "100"))
+            val body = connection.api("g", group, path, query = mapOf("page" to page.toString(), "per_page" to "$LONG_PAGE"))
             val rows = body.rows()
             addAll(rows)
             val total = body.optJSONObject("meta")?.optInt(countKey, size) ?: size
@@ -117,7 +124,7 @@ internal class InventoryApi(val connection: Connection) {
             }, result.hasMore, result.total)
         }
         val query = if (kind == TrackingKind.Upcoming) mapOf("days" to filter, "include" to "covers")
-        else mapOf("page" to page.toString(), "per_page" to "30", "state" to filter, "include" to "covers")
+        else mapOf("page" to page.toString(), "per_page" to "$LIST_PAGE", "state" to filter, "include" to "covers")
         // parity-ops: GET /g/{groupSlug}/upcoming, GET /g/{groupSlug}/loans, GET /g/{groupSlug}/services, GET /g/{groupSlug}/maintenance
         val body = connection.api("g", group, kind.path, query = query)
         val rows = body.rows().map { row ->
@@ -135,7 +142,7 @@ internal class InventoryApi(val connection: Connection) {
             } else readTrackingEntry(kind, row)
         }
         val total = body.optJSONObject("meta")?.optInt("total", rows.size) ?: rows.size
-        return Page(rows, kind != TrackingKind.Upcoming && page * 30 < total, total)
+        return Page(rows, kind != TrackingKind.Upcoming && page * LIST_PAGE < total, total)
     }
 
     private fun readTrackingEntry(kind: TrackingKind, row: JSONObject): TrackingEntry {
@@ -188,31 +195,26 @@ internal class InventoryApi(val connection: Connection) {
     suspend fun files(group: String, item: String, page: Int, of: String = "commodity"): Page<Attachment> {
         val body = connection.api("g", group, "files",
             query = mapOf("linked_entity_type" to of, "linked_entity_id" to item,
-                "page" to page.toString(), "limit" to "30"))
+                "page" to page.toString(), "limit" to "$LIST_PAGE"))
         val entries = Wire.files(body)
         val total = body.optJSONObject("meta")?.optInt("total", 0) ?: 0
-        return Page(entries, page * 30 < total)
+        return Page(entries, page * LIST_PAGE < total)
     }
 
-    /** The id of a file with the content of [file] that was added after [since] and is not attached to anything, or null. */
-    suspend fun unusedCopy(group: String, file: File, since: Instant, taken: Set<String>): String? {
+    /** The id of the copy of [file] that an upload first [tried] at that time has left on the server, or null. */
+    suspend fun unusedCopy(group: String, file: File, tried: Instant, taken: Set<String>): String? {
         val sum = withContext(Dispatchers.IO) {
             val digest = MessageDigest.getInstance("SHA-256")
             file.forEachBlock { bytes, size -> digest.update(bytes, 0, size) }
             digest.digest().joinToString("") { "%02x".format(it) }
         }
-        return connection.api("g", group, "files", query = mapOf("page" to "1", "limit" to "100")).rows().firstOrNull {
-            val values = it.optJSONObject("attributes") ?: it
-            val added = runCatching { Instant.parse(values.text("created_at")) }.getOrNull()
-            values.text("sha256") == sum && (values.optJSONArray("links")?.length() ?: 0) == 0 && added != null && added >= since &&
-                it.getString("id") !in taken
-        }?.getString("id")
+        return arrivedCopy(connection.api("g", group, "files", query = mapOf("page" to "1", "limit" to "$LONG_PAGE")).rows(), sum, tried, taken)
     }
 
     suspend fun groupFiles(
         group: String, search: String, category: String, page: Int, picker: Boolean = false, tags: Set<String> = emptySet(),
     ): Page<Attachment> {
-        val query = mutableMapOf("page" to page.toString(), "limit" to "30")
+        val query = mutableMapOf("page" to page.toString(), "limit" to "$LIST_PAGE")
         if (search.isNotBlank()) query["search"] = search.trim()
         if (category.isNotBlank()) query["category"] = category
         if (tags.isNotEmpty()) query["tags"] = tags.sorted().joinToString(",")
@@ -220,7 +222,7 @@ internal class InventoryApi(val connection: Connection) {
         val body = connection.api("g", group, "files", query = query)
         val entries = Wire.files(body)
         val total = body.optJSONObject("meta")?.optInt("total", 0) ?: 0
-        return Page(entries, page * 30 < total, total)
+        return Page(entries, page * LIST_PAGE < total, total)
     }
 
     /** Whether the server took the [category] too: up to version 0.10.0 it keeps the one the file has. */
@@ -304,11 +306,11 @@ internal class InventoryApi(val connection: Connection) {
         Wire.scannedProducts(connection.scan(group, photos))
 
     suspend fun inbox(group: String, reason: String, page: Int): Page<InboxEntry> {
-        val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
+        val query = mutableMapOf("page" to page.toString(), "per_page" to "$LIST_PAGE")
         if (reason.isNotBlank()) query["reason"] = reason
         val response = connection.api("g", group, "inbox", query = query)
         val total = response.optJSONObject("meta")?.optInt("entries") ?: 0
-        return Page(response.rows().map(Wire::inboxEntry), page * 30 < total, total)
+        return Page(response.rows().map(Wire::inboxEntry), page * LIST_PAGE < total, total)
     }
 
     suspend fun draft(group: String, id: String): Draft = Wire.draft(connection.api("g", group, "drafts", id))

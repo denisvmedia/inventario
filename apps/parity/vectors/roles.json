@@ -1,0 +1,107 @@
+{
+  "description": "What the role in an inventory allows. \"rights\" lists it for each role; managePlaces covers the members and the settings too, and an unknown role may only look. \"gives\" are the roles that a role gives to a member, and \"invites\" are the roles of an invitation. \"member\" tells whether the row of a member opens to change the role or to remove the member.",
+  "cases": [
+    {
+      "name": "a viewer looks",
+      "rule": "rights",
+      "input": {"role": "viewer"},
+      "expect": {"changeItems": false, "managePlaces": false, "deleteInventory": false}
+    },
+    {
+      "name": "a user changes items",
+      "rule": "rights",
+      "input": {"role": "user"},
+      "expect": {"changeItems": true, "managePlaces": false, "deleteInventory": false}
+    },
+    {
+      "name": "an admin changes places and members",
+      "rule": "rights",
+      "input": {"role": "admin"},
+      "expect": {"changeItems": true, "managePlaces": true, "deleteInventory": false}
+    },
+    {
+      "name": "an owner does everything",
+      "rule": "rights",
+      "input": {"role": "owner"},
+      "expect": {"changeItems": true, "managePlaces": true, "deleteInventory": true}
+    },
+    {
+      "name": "an unknown role looks",
+      "rule": "rights",
+      "input": {"role": "guest"},
+      "expect": {"changeItems": false, "managePlaces": false, "deleteInventory": false}
+    },
+    {
+      "name": "an owner makes other owners",
+      "rule": "gives",
+      "input": {"role": "owner"},
+      "expect": ["viewer", "user", "admin", "owner"]
+    },
+    {
+      "name": "an admin makes no owner",
+      "rule": "gives",
+      "input": {"role": "admin"},
+      "expect": ["viewer", "user", "admin"]
+    },
+    {
+      "name": "an invitation makes no owner",
+      "rule": "invites",
+      "input": {},
+      "expect": ["viewer", "user", "admin"]
+    },
+    {
+      "name": "an owner changes a viewer",
+      "rule": "member",
+      "input": {"role": "owner", "member": "viewer", "own": false},
+      "expect": true
+    },
+    {
+      "name": "an owner changes another owner",
+      "rule": "member",
+      "input": {"role": "owner", "member": "owner", "own": false},
+      "expect": true
+    },
+    {
+      "name": "an owner does not change the own row",
+      "rule": "member",
+      "input": {"role": "owner", "member": "owner", "own": true},
+      "expect": false
+    },
+    {
+      "name": "an admin changes a user",
+      "rule": "member",
+      "input": {"role": "admin", "member": "user", "own": false},
+      "expect": true
+    },
+    {
+      "name": "an admin changes another admin",
+      "rule": "member",
+      "input": {"role": "admin", "member": "admin", "own": false},
+      "expect": true
+    },
+    {
+      "name": "an admin does not change an owner",
+      "rule": "member",
+      "input": {"role": "admin", "member": "owner", "own": false},
+      "expect": false
+    },
+    {
+      "name": "an admin does not change the own row",
+      "rule": "member",
+      "input": {"role": "admin", "member": "admin", "own": true},
+      "expect": false
+    },
+    {
+      "name": "a user changes nobody",
+      "rule": "member",
+      "input": {"role": "user", "member": "viewer", "own": false},
+      "expect": false
+    },
+    {
+      "name": "a viewer changes nobody",
+      "rule": "member",
+      "input": {"role": "viewer", "member": "viewer", "own": false},
+      "expect": false
+    }
+  ]
+}

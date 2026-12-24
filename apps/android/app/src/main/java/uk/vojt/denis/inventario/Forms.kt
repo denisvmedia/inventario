@@ -43,7 +43,8 @@ private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { sa
 internal fun String.isWebAddress() = trim().toHttpUrlOrNull() != null
 internal fun String.isEmailAddress() = trim().let { '@' in it.drop(1).dropLast(1) && ' ' !in it }
 
-private fun FormLine.problem(value: String): Int? = when {
+/** The text under a line whose value does not fit, or null. */
+internal fun FormLine.problem(value: String): Int? = when {
     value.isBlank() -> null
     input == Input.Url && !value.isWebAddress() -> R.string.web_address_error
     input == Input.Email && !value.isEmailAddress() -> R.string.email_error

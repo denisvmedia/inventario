@@ -285,7 +285,7 @@ internal fun AppLockScreen(lock: AppLock, message: SnackbarHostState, back: () -
             SheetAction(Glyph.Unlock, stringResource(R.string.lock_off), danger = true, edge = 16.dp) { lock.remove(); tell(R.string.lock_is_off) }
         }
     }
-    if (picking && state != null) ChoiceSheet(stringResource(R.string.lock_after), listOf(0, 1, 5, 15).map { Choice(it.toString(), delayText(it)) },
+    if (picking && state != null) ChoiceSheet(stringResource(R.string.lock_after), AppLock.DELAYS.map { Choice(it.toString(), delayText(it)) },
         state.minutes.toString(), { picking = false }) { lock.change(minutes = it.toInt()); picking = false }
     if (enrolling) AlertDialog({ enrolling = false }, {
         TextButton({ enrolling = false; runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }) {

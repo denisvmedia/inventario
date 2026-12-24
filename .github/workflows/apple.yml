@@ -6,11 +6,13 @@ on:
   pull_request:
     paths:
       - 'apps/apple/**'
+      - 'apps/parity/vectors/**'
       - '.github/workflows/apple.yml'
   push:
     branches: [master]
     paths:
       - 'apps/apple/**'
+      - 'apps/parity/vectors/**'
       - '.github/workflows/apple.yml'
 
 permissions:

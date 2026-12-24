@@ -23,7 +23,7 @@ internal enum class ItemStatus(val code: String, val label: Int) {
     Stolen("stolen", R.string.status_stolen),
 }
 
-private val sortings = listOf(
+internal val sortings = listOf(
     "" to R.string.sort_name, "-name" to R.string.sort_name_desc, "-registered_date" to R.string.sort_newest,
     "registered_date" to R.string.sort_oldest, "-current_price" to R.string.sort_value,
 )

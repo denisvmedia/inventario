@@ -1,0 +1,219 @@
+{
+  "description": "The address of a server as a person types it. \"api\" gives the address that requests go to, or null when the address is refused. \"label\" gives the text that the apps show for it. \"web\" gives the address of a page of the web app on the same server. allowLocalHttp is true in a debug build only.",
+  "cases": [
+    {
+      "name": "spaces around the address are dropped",
+      "rule": "api",
+      "input": {"address": " https://inventory.example.org:8443 ", "allowLocalHttp": false},
+      "expect": "https://inventory.example.org:8443/api/v1"
+    },
+    {
+      "name": "the path of the API is not added twice",
+      "rule": "api",
+      "input": {"address": "https://inventory.example.org:8443/api/v1/", "allowLocalHttp": false},
+      "expect": "https://inventory.example.org:8443/api/v1"
+    },
+    {
+      "name": "https is meant when nothing is said",
+      "rule": "api",
+      "input": {"address": "inventory.example.org:8443", "allowLocalHttp": false},
+      "expect": "https://inventory.example.org:8443/api/v1"
+    },
+    {
+      "name": "a server under a path keeps it",
+      "rule": "api",
+      "input": {"address": "https://example.org/inventory", "allowLocalHttp": false},
+      "expect": "https://example.org/inventory/api/v1"
+    },
+    {
+      "name": "a path with the API at its end",
+      "rule": "api",
+      "input": {"address": "https://example.org/inventory/api/v1", "allowLocalHttp": false},
+      "expect": "https://example.org/inventory/api/v1"
+    },
+    {
+      "name": "capital letters in the scheme and the host",
+      "rule": "api",
+      "input": {"address": "HTTPS://Example.ORG", "allowLocalHttp": false},
+      "expect": "https://example.org/api/v1"
+    },
+    {
+      "name": "the usual port is left out",
+      "rule": "api",
+      "input": {"address": "https://example.org:443", "allowLocalHttp": false},
+      "expect": "https://example.org/api/v1"
+    },
+    {
+      "name": "nothing",
+      "rule": "api",
+      "input": {"address": "", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "only spaces",
+      "rule": "api",
+      "input": {"address": "   ", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "no encryption",
+      "rule": "api",
+      "input": {"address": "http://example.org", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "no encryption on another computer in a debug build",
+      "rule": "api",
+      "input": {"address": "http://192.168.1.20:3333", "allowLocalHttp": true},
+      "expect": null
+    },
+    {
+      "name": "no encryption on this computer in a release",
+      "rule": "api",
+      "input": {"address": "http://localhost:3333", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "localhost without encryption in a debug build",
+      "rule": "api",
+      "input": {"address": "http://localhost:3333", "allowLocalHttp": true},
+      "expect": "http://localhost:3333/api/v1"
+    },
+    {
+      "name": "127.0.0.1 without encryption in a debug build",
+      "rule": "api",
+      "input": {"address": "http://127.0.0.1:3333", "allowLocalHttp": true},
+      "expect": "http://127.0.0.1:3333/api/v1"
+    },
+    {
+      "name": "the computer of the emulator without encryption in a debug build",
+      "rule": "api",
+      "input": {"address": "http://10.0.2.2:3333", "allowLocalHttp": true},
+      "expect": "http://10.0.2.2:3333/api/v1",
+      "platforms": ["android"],
+      "reason": "The Android emulator reaches the computer it runs on at this address. A simulator uses localhost."
+    },
+    {
+      "name": "another scheme",
+      "rule": "api",
+      "input": {"address": "ftp://example.org", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "port 0",
+      "rule": "api",
+      "input": {"address": "https://example.org:0", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a port that is too large",
+      "rule": "api",
+      "input": {"address": "https://example.org:70000", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a user name",
+      "rule": "api",
+      "input": {"address": "https://person@example.org", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a query",
+      "rule": "api",
+      "input": {"address": "https://example.org?x=1", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a fragment",
+      "rule": "api",
+      "input": {"address": "https://example.org#anything", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "the path of the API twice",
+      "rule": "api",
+      "input": {"address": "https://example.org/api/v1/api/v1", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "the path of the API in the middle",
+      "rule": "api",
+      "input": {"address": "https://example.org/api/v1/items", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a step up in the path",
+      "rule": "api",
+      "input": {"address": "https://example.org/foo/../api/v1", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "an encoded slash in the path",
+      "rule": "api",
+      "input": {"address": "https://example.org/%2f", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "an empty step in the path",
+      "rule": "api",
+      "input": {"address": "https://example.org//api/v1", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a backslash before another host",
+      "rule": "api",
+      "input": {"address": "https://example.org\\@another.example.org", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "a space inside",
+      "rule": "api",
+      "input": {"address": "https://example.org/my inventory", "allowLocalHttp": false},
+      "expect": null
+    },
+    {
+      "name": "the label has no scheme and no path of the API",
+      "rule": "label",
+      "input": {"address": "https://home.example/api/v1", "allowLocalHttp": false},
+      "expect": "home.example"
+    },
+    {
+      "name": "the label keeps the port and the path of the server",
+      "rule": "label",
+      "input": {"address": "home.example:8443/inventory/", "allowLocalHttp": false},
+      "expect": "home.example:8443/inventory"
+    },
+    {
+      "name": "the label says that a connection is not private",
+      "rule": "label",
+      "input": {"address": "http://localhost:33450", "allowLocalHttp": true},
+      "expect": "http://localhost:33450"
+    },
+    {
+      "name": "the label of the computer of the emulator",
+      "rule": "label",
+      "input": {"address": "http://10.0.2.2:33450", "allowLocalHttp": true},
+      "expect": "http://10.0.2.2:33450",
+      "platforms": ["android"],
+      "reason": "The Android emulator reaches the computer it runs on at this address. A simulator uses localhost."
+    },
+    {
+      "name": "a page under the path of the server",
+      "rule": "web",
+      "input": {"address": "https://inventory.example.org:8443/proxy/api/v1", "path": ["settings"]},
+      "expect": "https://inventory.example.org:8443/proxy/settings"
+    },
+    {
+      "name": "a page whose address has a space",
+      "rule": "web",
+      "input": {"address": "https://inventory.example.org:8443/proxy/api/v1", "path": ["g", "home inventory", "lent"]},
+      "expect": "https://inventory.example.org:8443/proxy/g/home%20inventory/lent"
+    },
+    {
+      "name": "a page of a server without a path",
+      "rule": "web",
+      "input": {"address": "https://inventory.example.org:8443", "path": ["g", "home", "lent"]},
+      "expect": "https://inventory.example.org:8443/g/home/lent"
+    }
+  ]
+}

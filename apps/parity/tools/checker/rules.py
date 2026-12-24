@@ -1,4 +1,4 @@
-"""The rules for operations, routes and the catalog. The rules for texts are in text_rules.py."""
+"""The rules for operations, routes and the catalog. The rules for texts are in text_rules.py, and those for vectors in vector_rules.py."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from .problem import Problem, ordered
 from .server import OPERATION, server
 from .swift import swift
 from .text_rules import text_rules
-from .tree import CAPABILITIES, CONFIG, STRINGS, SWAGGER, inside
+from .tree import CAPABILITIES, CONFIG, MANIFEST, PARITY, STRINGS, SWAGGER, inside
+from .vector_rules import vector_rules
 
 ID = re.compile(r"[a-z0-9]+(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+")
 SYMBOL = re.compile(r"((?:\w+/)*[\w+]+\.(?:kt|swift))#(\S.*)")
@@ -27,7 +28,7 @@ def check(facts: Facts) -> list[Problem]:
     found = [*facts.catalog.problems]
     for platform in facts.platforms:
         found += facts.calls[platform.name].problems + facts.routes[platform.name].problems + facts.texts[platform.name].problems
-    for rule in (floors, unknown_operations, orphan_operations, missing_operations, ids, evidence, routes, pending, exceptions, text_rules):
+    for rule in (floors, unknown_operations, orphan_operations, missing_operations, ids, evidence, routes, pending, exceptions, text_rules, vector_rules):
         found += rule(facts)
     return ordered(found)
 
@@ -249,21 +250,27 @@ def ending(facts: Facts) -> list[tuple[date, str, str]]:
 
 
 def release(facts: Facts, platform: str) -> list[Problem]:
-    waiting = facts.with_status(platform, "pending")
+    waiting = [f"{c.id} (#{c.sides[platform].issue})  {c.path}:{c.line}" for c in facts.with_status(platform, "pending")]
+    waiting += [f"{entry.name} (#{entry.issues[platform]})  {MANIFEST}:{entry.line}" for entry in facts.vectors.waiting(platform)]
     if not waiting:
         return []
-    names = "\n".join(f"  {c.id} (#{c.sides[platform].issue})  {c.path}:{c.line}" for c in waiting)
     entries = "1 pending entry" if len(waiting) == 1 else f"{len(waiting)} pending entries"
-    return [Problem("E-RELEASE", CAPABILITIES, 0, f"{platform} has {entries}:\n{names}",
-                    "Finish them before the release, or record a deferred exception for each.")]
+    return [Problem("E-RELEASE", PARITY, 0, f"{platform} has {entries}:\n" + "\n".join(f"  {entry}" for entry in waiting),
+                    "Finish them before the release, or record a deferred exception for each capability. A vector file cannot have one.")]
 
 
 def closed_issues(facts: Facts, states: Callable[[list[int]], dict[int, str]]) -> list[Problem]:
     """`states` asks GitHub for the state of the issues."""
     waiting = [(c, platform, side) for c in facts.catalog.capabilities for platform, side in c.sides.items()
                if side.issue and (side.status == "pending" or (side.status == "exception" and side.kind == "deferred"))]
-    state = states(sorted({side.issue for _, _, side in waiting}))
-    return ordered(
-        Problem("E-ISSUE-CLOSED", c.path, side.line, f"{c.id} on {platform} waits for issue #{side.issue}, which is {state[side.issue]}.",
-                f"If {platform} has the capability now, set {platform}.status = \"done\" with its evidence. If not, name an open issue.")
-        for c, platform, side in waiting if state[side.issue] != "open")
+    files = [(entry, platform.name, issue) for platform in facts.platforms for entry in facts.vectors.waiting(platform.name)
+             if (issue := entry.issues[platform.name])]
+    state = states(sorted({side.issue for _, _, side in waiting} | {issue for _, _, issue in files}))
+    return ordered([
+        *(Problem("E-ISSUE-CLOSED", c.path, side.line, f"{c.id} on {platform} waits for issue #{side.issue}, which is {state[side.issue]}.",
+                  f"If {platform} has the capability now, set {platform}.status = \"done\" with its evidence. If not, name an open issue.")
+          for c, platform, side in waiting if state[side.issue] != "open"),
+        *(Problem("E-ISSUE-CLOSED", MANIFEST, entry.line, f"{entry.name} on {platform} waits for issue #{issue}, which is {state[issue]}.",
+                  f'If {platform} runs the file now, write "{platform}": "done". If not, name an open issue.')
+          for entry, platform, issue in files if state[issue] != "open"),
+    ])

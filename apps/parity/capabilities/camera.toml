@@ -29,6 +29,7 @@ apple.issue = 3490
 id = "camera.label"
 title = "Scan an Inventario QR label to open its item or area; a code of another server or inventory is refused and never followed"
 apps = ["inventory"]
+vectors = ["labels.json"]
 android.status = "done"
 android.evidence = [
   "CameraScreen.kt#CameraScreen",
