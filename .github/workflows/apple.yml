@@ -3,7 +3,7 @@ name: Apple
 # Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
 #
 # A pull request and a push test with the latest released server, or with the server of the change when that matters to
-# the apps. Every night the server of master and an older release have their turn.
+# the apps. Every night the server of master, an older release and iOS 26 have their turn.
 
 on:
   pull_request:
@@ -119,6 +119,7 @@ jobs:
       run: ${{ steps.route.outputs.run }}
       server: ${{ steps.route.outputs.server }}
       servers: ${{ steps.route.outputs.servers }}
+      ios26: ${{ steps.route.outputs.ios26 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -132,7 +133,7 @@ jobs:
           set -euo pipefail
           python3 -B apps/parity/tools/test_route_ci.py
           released="$(grep '^v' apps/apple/tools/fixture.txt)"
-          servers="$(head -n 1 <<< "$released")"
+          servers="$(head -n 1 <<< "$released")" ios26=false
           if [[ "$EVENT" == pull_request || "$EVENT" == push ]]; then
             base="$BEFORE"
             if [[ "$EVENT" == pull_request ]]; then base=HEAD^1; fi
@@ -140,9 +141,17 @@ jobs:
             if grep -qx server=true "$GITHUB_OUTPUT"; then servers=built; fi
           else
             printf 'run=true\nserver=true\n' >> "$GITHUB_OUTPUT"
-            servers="$(printf 'built\n'; tail -n +2 <<< "$released")"
+            servers="$(printf 'built\n'; tail -n +2 <<< "$released")" ios26=true
+          fi
+          if [[ "$EVENT" == pull_request ]]; then
+            # iOS 26 takes too long for every pull request, so it runs only for a change of its own job.
+            job() { git show "$1:.github/workflows/apple.yml" | sed -n '/^  ios26:/,$p'; }
+            if [[ "$(job HEAD^1)" != "$(job HEAD)" ]] || ! git diff --quiet HEAD^1 HEAD -- 'apps/apple/tools/ios26-*'; then
+              ios26=true
+            fi
           fi
           echo "servers=$(jq -cnR '[inputs]' <<< "$servers")" >> "$GITHUB_OUTPUT"
+          echo "ios26=$ios26" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   checks:
@@ -256,3 +265,59 @@ jobs:
           # A folder for each device and server.
           separate-directories: true
           delete-merged: true
+
+  # This job has to be the last one of the file: `changes` compares everything from here to the end.
+  ios26:
+    name: Test on iOS 26
+    needs: changes
+    if: needs.changes.outputs.ios26 == 'true'
+    # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
+    # which cannot build the apps.
+    runs-on: xcode-27
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - name: Make room for the runtime
+        timeout-minutes: 15
+        run: |
+          df -h /
+          for xcode in /Applications/Xcode*.app; do
+            if [[ "$(realpath "$DEVELOPER_DIR")" != "$(realpath "$xcode")"/* ]]; then sudo rm -rf "$xcode"; fi
+          done
+          # Xcode needs the runtime of its own iOS version to build for a simulator.
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          xcrun simctl runtime list --json |
+            jq -r --arg sdk "$sdk" '.[]
+              | select(.platformIdentifier != "com.apple.platform.iphonesimulator" or .version != $sdk).identifier' |
+            while read -r runtime; do
+              xcrun simctl runtime delete "$runtime" || echo "The runtime $runtime stays."
+            done
+          df -h /
+      - name: Install iOS 26 and create the simulators
+        timeout-minutes: 40
+        run: apps/apple/tools/ios26-simulators.sh
+      - name: Test both apps
+        timeout-minutes: 35
+        run: apps/apple/tools/test.sh --unit --ui --iphone ios26-iphone --ipad ios26-ipad
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inventario-apple-screenshots-ios26
+          path: apps/apple/build/results/screenshots/
+          if-no-files-found: ignore
+      - name: Collect the state of the simulators
+        if: failure()
+        run: |
+          mkdir -p apps/apple/build/results
+          xcrun simctl runtime list --json > apps/apple/build/results/runtimes.json || true
+          cp ~/Library/Logs/CoreSimulator/CoreSimulator.log apps/apple/build/results/ || true
+      - name: Upload the result bundles and the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apple-ios26-results
+          path: apps/apple/build/results/
+          if-no-files-found: ignore

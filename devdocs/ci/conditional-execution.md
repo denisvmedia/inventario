@@ -171,9 +171,14 @@ under `dorny/paths-filter`'s default semantics.
   state that the scenarios leave on the server. Every start is a new server, so
   nothing is left from another run.
 - At 02:00 UTC, and when somebody starts the workflow by hand, `device` runs with
-  the server of `master` and with the other releases in `fixture.txt`.
+  the server of `master` and with the other releases in `fixture.txt`, and `ios26`
+  runs both devices on iOS 26. No image has that runtime next to Xcode 27, so the
+  job deletes what it does not need from the runner and downloads the build in
+  `apps/apple/tools/ios26-runtime.txt`. On a pull request it runs only when the job
+  itself, that file or `ios26-simulators.sh` changes.
 - The screenshots of the scenario tests are the artifact
-  `inventario-apple-screenshots`, with a folder for each device and server.
+  `inventario-apple-screenshots`, with a folder for each device and server. The
+  ones of iOS 26 are `inventario-apple-screenshots-ios26`.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
   `apple.yml` out. A push to `master` with only such changes skips their

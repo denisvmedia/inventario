@@ -131,7 +131,10 @@ under a fixed name.
 Pro 11-inch (M5) with iOS 27.2. The server is the release in the first line of
 `tools/fixture.txt`, or one built from the change when it touches a part of the server
 that the apps use. Every night the same tests run against the server of `master` and
-the other releases in `tools/fixture.txt`. To run them, start the workflow by hand on
+the other releases in `tools/fixture.txt`, and a job of its own runs them on iOS 26.
+That job downloads the runtime that `tools/ios26-runtime.txt` names, so it is not part
+of the pull request checks, except for a pull request that changes the job, that file
+or `tools/ios26-simulators.sh`. To run all of it, start the workflow by hand on
 GitHub.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
