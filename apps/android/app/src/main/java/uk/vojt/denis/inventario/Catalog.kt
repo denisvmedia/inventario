@@ -40,6 +40,13 @@ internal data class CatalogQuery(
     val isSubject get() = listOf(area, place, type, seller, tags.singleOrNull().orEmpty()).count(String::isNotEmpty).let { it == 1 || it == 0 && archived } &&
         !narrows(CatalogQuery(area = area, place = place, type = type, seller = seller, tags = tags.take(1), archived = archived))
 
+    /** The kind and the id of the location or area whose page shows exactly this, or null. */
+    val spot get() = when {
+        area.isNotEmpty() && this == CatalogQuery(area = area) -> "area" to area
+        place.isNotEmpty() && this == CatalogQuery(place = place) -> "location" to place
+        else -> null
+    }
+
     fun parameters(): List<Pair<String, String>> = buildList {
         fun put(key: String, value: String) { if (value.isNotBlank()) add(key to value) }
         put("q", search.trim())

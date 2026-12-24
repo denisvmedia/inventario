@@ -396,7 +396,7 @@ internal fun InsuranceScreen(
                 text(R.string.filter_type) to types.firstOrNull { it.slug == item.type }?.let { typeName(context, it) }.orEmpty(),
                 text(R.string.maker) to listOf(item.brand, item.model).filter(String::isNotBlank).joinToString(" "),
                 text(R.string.serial_number) to (listOf(item.serial) + item.extraSerials).filter(String::isNotBlank).joinToString(", "),
-                text(R.string.area) to area?.let { areaName(it, places) }.orEmpty(),
+                text(R.string.area) to area?.let { listOfNotNull(places.firstOrNull { place -> place.id == it.locationId }?.name, it.name).joinToString(" / ") }.orEmpty(),
                 text(R.string.quantity_label) to item.count.takeIf { it > 1 }?.toString().orEmpty(),
                 text(R.string.purchase_date) to item.purchaseDate.takeIf(String::isNotBlank)?.let(::day).orEmpty(),
                 text(R.string.purchase_price) to item.purchasePrice.takeIf(String::isNotBlank)?.let { money(it, item.purchaseCurrency.ifBlank { group.currency }) }.orEmpty(),

@@ -95,6 +95,12 @@
     <string name="add_location">Добавить локацию</string>
     <string name="edit_location">Редактировать локацию</string>
     <string name="add_area">Добавить зону</string>
+    <string name="add_files">Добавить файлы</string>
+    <string name="no_place_files_hint">Фото, планы, договоры и другие бумаги этого места</string>
+    <string name="unlink_place_file_confirmation">Убрать файл из этого места? В «Файлах» он останется.</string>
+    <string name="area_in">Зона в «%1$s»</string>
+    <string name="new_location">Новая локация</string>
+    <string name="new_location_hint">«Места» снова покажут два уровня</string>
     <string name="edit_area">Редактировать зону</string>
     <string name="location_name">Название локации</string>
     <string name="area_name">Название зоны</string>

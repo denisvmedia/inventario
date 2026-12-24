@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private val fileCategories = listOf("images" to R.string.photo_files, "documents" to R.string.document_files, "other" to R.string.other_kind)
-private enum class FileStep { Menu, Edit, Trash, Scan, Link }
+internal enum class FileStep { Menu, Edit, Trash, Scan, Link, Unlink }
 private enum class FilesStep { Tags, Trash }
 
 @Composable
@@ -187,9 +187,10 @@ internal fun FilesScreen(
 internal val SetSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
 
 @Composable
-private fun FileActions(
+internal fun FileActions(
     file: Attachment, step: FileStep, go: (FileStep) -> Unit, group: Group, api: InventoryApi, tags: List<Record>, message: SnackbarHostState,
     close: () -> Unit, openOwner: (AttachmentLink) -> Unit, attach: (Item) -> Unit, finish: (Int) -> Unit, openBatch: (String) -> Unit,
+    here: AttachmentLink? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -198,7 +199,7 @@ private fun FileActions(
     val scanKey = rememberSaveable(file.id) { UUID.randomUUID().toString() }
     when (step) {
         FileStep.Menu -> AppSheet(close, file.title) {
-            file.owners.forEach { owner ->
+            file.owners.filter { it.id != here?.id }.forEach { owner ->
                 SheetAction(owner.glyph, stringResource(R.string.open_named, owner.name)) { close(); openOwner(owner) }
             }
             if (!group.canWrite) return@AppSheet
@@ -206,6 +207,7 @@ private fun FileActions(
                 stringResource(R.string.scan_file_hint)) { go(FileStep.Scan) }
             SheetAction(Glyph.Edit, stringResource(R.string.edit_file), stringResource(R.string.edit_file_hint)) { go(FileStep.Edit) }
             if (!file.isBackup) SheetAction(Glyph.Link, stringResource(R.string.add_to_item)) { go(FileStep.Link) }
+            if (here != null) SheetAction(Glyph.Unlink, stringResource(R.string.unlink_file)) { go(FileStep.Unlink) }
             SheetAction(Glyph.Delete, stringResource(if (file.isBackup) R.string.delete_forever else R.string.move_to_trash), danger = true) {
                 go(FileStep.Trash)
             }
@@ -217,6 +219,8 @@ private fun FileActions(
                 mutation.run({ finish(if (file.isBackup) R.string.deleted else R.string.moved_to_trash) }) { api.trashFile(group.slug, file.id) }
             },
         )
+        FileStep.Unlink -> ConfirmInventoryAction(R.string.unlink_file, stringResource(R.string.unlink_place_file_confirmation), mutation.busy, mutation.failure,
+            close = close, confirm = { mutation.run({ finish(R.string.changes_saved) }) { here?.let { api.unlinkFile(group.slug, file.id, it.id) } } })
         FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
             if (item != null) attach(item)
         }

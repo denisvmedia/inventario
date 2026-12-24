@@ -58,11 +58,11 @@ internal fun StorageEditor(
                 label = { Text(stringResource(if (isArea) R.string.area_name else R.string.location_name)) },
                 shape = MaterialTheme.shapes.medium,
             )
-            if (isArea) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isArea) if (places.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { location ->
                     FilterChip(parent == location.id, { parent = location.id }, { Text(location.name) }, enabled = enabled)
                 }
-            } else {
+            } else Unit else {
                 OutlinedTextField(
                     description, { description = it.replace('\n', ' ').takeRunes(200) }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text(stringResource(R.string.description)) }, shape = MaterialTheme.shapes.medium,

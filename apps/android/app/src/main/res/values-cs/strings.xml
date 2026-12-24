@@ -95,6 +95,12 @@
     <string name="add_location">Přidat umístění</string>
     <string name="edit_location">Upravit umístění</string>
     <string name="add_area">Přidat oblast</string>
+    <string name="add_files">Přidat soubory</string>
+    <string name="no_place_files_hint">Fotky, plány, smlouvy a další dokumenty k tomuto místu</string>
+    <string name="unlink_place_file_confirmation">Odebrat soubor z tohoto místa? V Souborech zůstane.</string>
+    <string name="area_in">Oblast v „%1$s“</string>
+    <string name="new_location">Nové umístění</string>
+    <string name="new_location_hint">Místa budou znovu ukazovat obě úrovně</string>
     <string name="edit_area">Upravit oblast</string>
     <string name="location_name">Název umístění</string>
     <string name="area_name">Název oblasti</string>

@@ -28,6 +28,8 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -208,10 +210,13 @@ internal fun Refreshable(
 /** The search field that takes the place of an app bar title. */
 @Composable
 internal fun SearchPill(
-    value: String, change: (String) -> Unit, placeholder: String, gap: Dp = 12.dp, trailing: @Composable RowScope.() -> Unit = {},
+    value: String, change: (String) -> Unit, placeholder: String, gap: Dp = 12.dp, ready: Boolean = false, trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
+    val field = remember { FocusRequester() }
+    // A field that was opened by a tap is ready to type in.
+    if (ready) LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
     Surface(
         Modifier.fillMaxWidth().padding(end = gap).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
     ) {
@@ -222,12 +227,12 @@ internal fun SearchPill(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("search").semantics { contentDescription = placeholder },
-                decorationBox = { field ->
+                modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(field).testTag("search").semantics { contentDescription = placeholder },
+                decorationBox = { input ->
                     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge,
                             color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        field()
+                        input()
                     }
                 },
             )
@@ -241,7 +246,7 @@ internal fun SearchPill(
 
 /** What a list offers beside its search: how it looks, and picking several entries. */
 @Composable
-internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> Unit)? = null) {
+internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> Unit)? = null, more: List<PlaceAction> = emptyList()) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { GlyphIcon(Glyph.More, description = stringResource(R.string.more_actions)) }
@@ -259,6 +264,10 @@ internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> U
                 leadingIcon = { GlyphIcon(Glyph.Select) })
             if (archive != null) DropdownMenuItem({ Text(stringResource(R.string.archive)) }, { open = false; archive() },
                 leadingIcon = { GlyphIcon(Glyph.Archive) })
+            if (more.isNotEmpty()) HorizontalDivider()
+            more.forEach { action ->
+                DropdownMenuItem({ Text(stringResource(action.label)) }, { open = false; action.run() }, leadingIcon = { GlyphIcon(action.glyph) })
+            }
         }
     }
 }
@@ -326,7 +335,7 @@ internal fun AreaSheet(
             places.forEach { place ->
                 val inside = areas.filter { it.locationId == place.id }
                 if (inside.isNotEmpty()) {
-                    item(key = "place-${place.id}") { SectionLabel(place.name, 24.dp) }
+                    if (places.size > 1) item(key = "place-${place.id}") { SectionLabel(place.name, 24.dp) }
                     items(inside, key = Area::id) { area ->
                         ChoiceRow(Choice(area.id, area.name, Glyph.Place), area.id == chosen) { choose(area.id) }
                     }

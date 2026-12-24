@@ -203,7 +203,11 @@ internal fun GlyphIcon(
 @Composable
 internal fun IconTile(icon: String, size: Dp = 40.dp) = Box(
     Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(size / 4)), contentAlignment = Alignment.Center,
-) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+) { Text(icon, style = if (size > 48.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge) }
+
+/** The icon of a location or an area, or a pin when it has none. */
+@Composable
+internal fun PlaceIcon(icon: String, size: Dp = 56.dp) = if (icon.isBlank()) GlyphTile(Glyph.Place, size, size / 2) else IconTile(icon, size)
 
 @Composable
 internal fun GlyphTile(glyph: Glyph, size: Dp = 40.dp, glyphSize: Dp = 22.dp, modifier: Modifier = Modifier) {

@@ -31,6 +31,7 @@ internal fun ItemsScreen(
     wide: Boolean, selected: String?, refresh: () -> Unit, open: (String) -> Unit,
     act: (ItemTask) -> Unit, movable: Boolean, lookups: ItemLookups, saveView: () -> Unit, manageViews: () -> Unit,
     add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?, back: (() -> Unit)? = null, show: (CatalogQuery) -> Unit,
+    page: PageHead? = null,
 ) {
     val catalog = list.catalog
     val query = list.query
@@ -42,6 +43,8 @@ internal fun ItemsScreen(
     fun toggle(id: String) = pick(if (id in picked) picked - id else picked + id)
     fun tap(id: String) = if (picking) toggle(id) else open(id)
     fun stop() { list.choosing = false; pick(emptySet()) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching && !picking && query.search.isEmpty()) { searching = false }
     BackHandler(enabled = picking) { stop() }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var pulled by remember { mutableStateOf(false) }
@@ -68,18 +71,27 @@ internal fun ItemsScreen(
         modifier = modifier, atTop = { atTop }, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
-            else ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null,
-                query.archive?.let { archive -> { show(archive) } })
+            else {
+                if (page != null && !searching && query.search.isEmpty()) IconButton({ searching = true }) {
+                    GlyphIcon(Glyph.Search, description = stringResource(R.string.search))
+                }
+                ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null,
+                    query.archive?.let { archive -> { show(archive) } }, page?.actions.orEmpty())
+            }
         },
         title = {
             if (picking) {
                 ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
                 return@AppScreen
             }
+            if (page != null && !searching && query.search.isEmpty()) {
+                page.title()
+                return@AppScreen
+            }
             val subject = subject(start, areas, places, types, lookups)
             val placeholder = if (subject != null) stringResource(R.string.search_in, subject) else catalog.total?.takeIf { it > 0 && query == CatalogQuery(sort = query.sort) }
                 ?.let { pluralStringResource(R.plurals.search_item_count, it, it) } ?: stringResource(R.string.search)
-            SearchPill(query.search, { change(query.copy(search = it)) }, placeholder, gap = 0.dp) {
+            SearchPill(query.search, { change(query.copy(search = it)) }, placeholder, gap = 0.dp, ready = searching) {
                 if (query.search.isEmpty() && scanLabel != null) IconButton(onClick = scanLabel) {
                     GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
                 }
@@ -99,7 +111,10 @@ internal fun ItemsScreen(
             }
         },
         // The chosen filters say what the list shows, so they stay in sight. Without them the row scrolls away with the list.
-        below = { if (narrowed && !picking) Box(Modifier.padding(bottom = 4.dp)) { filterRow(16.dp) } },
+        below = {
+            if (!picking) page?.tabs?.invoke()
+            if (narrowed && !picking) Box(Modifier.padding(bottom = 4.dp)) { filterRow(16.dp) }
+        },
     ) { padding ->
         val edge = padding.calculateStartPadding(LocalLayoutDirection.current)
         val spacing = PaddingValues(start = edge, top = padding.calculateTopPadding(),

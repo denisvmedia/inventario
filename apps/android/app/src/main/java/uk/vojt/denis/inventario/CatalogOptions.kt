@@ -95,7 +95,7 @@ internal fun CatalogFilters(
         areas.filter { start.place.isEmpty() || it.locationId == start.place }, places,
         listOf(Choice("", stringResource(R.string.all_areas), Glyph.Rooms)) + if (start.place.isNotEmpty()) emptyList()
         else listOf(Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)) +
-            places.map { Choice(WHOLE_PLACE + it.id, stringResource(R.string.whole_place, it.name), Glyph.Place) },
+            places.takeIf { it.size > 1 }.orEmpty().map { Choice(WHOLE_PLACE + it.id, stringResource(R.string.whole_place, it.name), Glyph.Place) },
         if (query.unassigned) NO_AREA else if (query.place.isNotEmpty() && start.place.isEmpty()) WHOLE_PLACE + query.place else query.area, { pickingArea = false },
     ) { key ->
         val clean = query.copy(area = "", place = "", unassigned = false)

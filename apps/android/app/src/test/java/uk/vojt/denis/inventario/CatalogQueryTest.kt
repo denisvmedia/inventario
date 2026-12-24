@@ -21,7 +21,7 @@ class CatalogQueryTest {
         val text = "type=tools&type=toys&price_min=100&lent_out=false"
         val query = CatalogQuery.parse(text)
         assertEquals("two types are not shown as one", "", query.type)
-        assertEquals(4, query.filters)
+        assertEquals("the statuses it does not limit count too", 5, query.filters)
         assertEquals(CatalogQuery.parse(text), CatalogQuery.parse(query.text()))
         assertEquals(text.split('&').toSet(), query.text().split('&').toSet())
     }

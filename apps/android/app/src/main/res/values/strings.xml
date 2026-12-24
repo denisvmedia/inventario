@@ -96,6 +96,12 @@
     <string name="add_location">Add location</string>
     <string name="edit_location">Edit location</string>
     <string name="add_area">Add area</string>
+    <string name="add_files">Add files</string>
+    <string name="no_place_files_hint">Photos, plans, contracts and other papers of this place</string>
+    <string name="unlink_place_file_confirmation">Remove this file from the place? It remains available in Files.</string>
+    <string name="area_in">Area in “%1$s”</string>
+    <string name="new_location">New location</string>
+    <string name="new_location_hint">Places will show both levels again</string>
     <string name="edit_area">Edit area</string>
     <string name="location_name">Location name</string>
     <string name="area_name">Area name</string>

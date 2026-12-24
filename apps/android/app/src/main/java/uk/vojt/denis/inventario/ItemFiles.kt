@@ -10,7 +10,7 @@ import androidx.compose.ui.res.stringResource
 /** The ways to add a file. The pickers stay registered while the sheet is closed, because their results come later. */
 @Composable
 internal fun AttachMenu(
-    open: Boolean, close: () -> Unit, group: Group, api: InventoryApi, entity: String, draft: Boolean,
+    open: Boolean, close: () -> Unit, group: Group, api: InventoryApi, entity: String, kind: String,
     camera: (document: Boolean) -> Unit, picked: (files: List<android.net.Uri>, photos: Boolean) -> Unit, existing: (Attachment) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -29,7 +29,7 @@ internal fun AttachMenu(
         SheetAction(Glyph.Document, stringResource(R.string.pick_document)) { close(); documents.launch(arrayOf("*/*")) }
         SheetAction(Glyph.Documents, stringResource(R.string.attach_existing_file)) { close(); choosing = true }
     }
-    if (choosing) ExistingFilePicker(group, api, entity, draft, { choosing = false }) { file ->
+    if (choosing) ExistingFilePicker(group, api, entity, kind, { choosing = false }) { file ->
         choosing = false
         existing(file)
     }

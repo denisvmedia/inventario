@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal fun areaName(area: Area, places: List<Place>): String =
+internal fun areaName(area: Area, places: List<Place>): String = if (places.size < 2) area.name else
     places.firstOrNull { it.id == area.locationId }?.name?.let { "$it / ${area.name}" } ?: area.name
 
 /** What needs attention on an item, most urgent first. */

@@ -97,11 +97,11 @@ private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toS
 internal fun ItemEditor(
     id: String?, resumeDraft: String?, captured: List<StagedFile>, connectionScope: String, group: Group, connection: Connection,
     api: InventoryApi, places: List<Place>, areas: List<Area>, lookups: ItemLookups, lookupsChanged: () -> Unit, back: () -> Unit,
-    takePhotos: (Int, (List<StagedFile>) -> Unit) -> Unit, done: (String) -> Unit, draftSaved: () -> Unit, openBatch: (String) -> Unit,
+    takePhotos: (Int, (List<StagedFile>) -> Unit) -> Unit, done: (String) -> Unit, draftSaved: () -> Unit, openBatch: (String) -> Unit, area: String = "",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var form by rememberSaveable(stateSaver = FormValues.Saver) { mutableStateOf(FormValues(currency = group.currency)) }
+    var form by rememberSaveable(stateSaver = FormValues.Saver) { mutableStateOf(FormValues(currency = group.currency, area = area)) }
     // Prices as they came from the server; while they are unchanged the stored conversion stays valid.
     var original by rememberSaveable { mutableStateOf(listOf("", "", "")) }
     var suggested by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -481,7 +481,7 @@ internal fun ItemEditor(
             { picking = ""; reviewAll() }) { use(it); picking = "" }
     }
     AttachMenu(
-        picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, savedItemId.isBlank(),
+        picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, if (savedItemId.isBlank()) "draft" else "commodity",
         camera = { document -> takePhotos(10) { shots -> add(shots.map { it.copy(document = document) }) } }, picked = { chosen, photo ->
             scope.launch { attempt({ error = it }) { add(chosen.map { stageFile(context, connectionScope, it, photo).copy(document = !photo) }) } }
         },
