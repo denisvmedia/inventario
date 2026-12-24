@@ -44,7 +44,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.resume
 
 internal enum class Failure {
-    InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
+    InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
@@ -83,6 +83,7 @@ internal fun refusal(status: Int, body: String): Failure {
         409 -> Failure.Conflict
         413 -> Failure.TooLarge
         429 -> Failure.RateLimited
+        in 500..599 -> Failure.Server
         else -> Failure.Unexpected
     }
 }
