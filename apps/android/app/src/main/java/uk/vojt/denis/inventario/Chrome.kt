@@ -5,6 +5,7 @@ import android.net.Network
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
@@ -82,6 +84,9 @@ internal fun Modifier.sharedPhoto(key: String?, corner: Dp = 0.dp): Modifier {
     }
 }
 
+/** Whether the bar around a search field has the tone it takes on while rows pass under it. */
+private val LocalBarTinted = compositionLocalOf { false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppScreen(
@@ -111,6 +116,10 @@ internal fun AppScreen(
     }
     // Neither is a change of what the page shows.
     LaunchedEffect(shown) { behavior.state.heightOffset = 0f }
+    val start by rememberUpdatedState(atTop)
+    val covering by remember(behavior) { derivedStateOf { start?.invoke()?.not() ?: (behavior.state.overlappedFraction > 0.01f) } }
+    // A bar that stays gets a tone of its own while rows pass under it, together with what is below it.
+    val tone by animateColorAsState(if (covering && !hidesOnScroll) colors.surfaceContainer else colors.surface, label = "bar")
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = colors.surface,
@@ -118,8 +127,8 @@ internal fun AppScreen(
         floatingActionButton = fab,
         topBar = {
             // What is below the bar stays when the bar hides.
-            Column(Modifier.background(colors.surface)) {
-            TopAppBar(
+            Column(Modifier.drawBehind { drawRect(tone) }) {
+            CompositionLocalProvider(LocalBarTinted provides (covering && !hidesOnScroll)) { TopAppBar(
                 title = title, actions = actions, scrollBehavior = behavior,
                 windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = side, right = side)),
                 navigationIcon = {
@@ -129,10 +138,9 @@ internal fun AppScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.surface,
-                    scrolledContainerColor = if (hidesOnScroll) colors.surface else colors.surfaceContainer,
+                    containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent,
                 ),
-            )
+            ) }
             below()
             }
         },
@@ -218,10 +226,11 @@ internal fun SearchPill(
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     val field = remember { FocusRequester() }
+    val fill by animateColorAsState(if (LocalBarTinted.current) colors.surface else colors.surfaceContainerHigh, label = "field")
     // A field that was opened by a tap is ready to type in.
     if (ready) LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
     Surface(
-        Modifier.fillMaxWidth().padding(end = gap).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
+        Modifier.fillMaxWidth().padding(end = gap).height(52.dp), shape = CircleShape, color = fill,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.Search, tint = colors.onSurfaceVariant)

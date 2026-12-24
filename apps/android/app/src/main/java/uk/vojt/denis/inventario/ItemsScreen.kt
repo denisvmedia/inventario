@@ -69,12 +69,16 @@ internal fun ItemsScreen(
     }
     val archive = query.archive?.takeIf { catalog.archived > 0 && !picking && !catalog.loading && catalog.failure == null }
 
+    // The page of a place starts with its name, and with the search field once someone opens it.
+    val named = page != null && !searching && query.search.isEmpty()
     AppScreen(
-        modifier = modifier, atTop = { atTop }, shown = query, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
+        // The search field stays while the items pass under it.
+        modifier = modifier, atTop = { layout.atStart(view) }, shown = query, back = if (picking) ::stop else back, close = picking,
+        hidesOnScroll = named && !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
             else {
-                if (page != null && !searching && query.search.isEmpty()) IconButton({ searching = true }) {
+                if (named) IconButton({ searching = true }) {
                     GlyphIcon(Glyph.Search, description = stringResource(R.string.search))
                 }
                 ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null,
@@ -86,7 +90,7 @@ internal fun ItemsScreen(
                 ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
                 return@AppScreen
             }
-            if (page != null && !searching && query.search.isEmpty()) {
+            if (page != null && named) {
                 page.title()
                 return@AppScreen
             }

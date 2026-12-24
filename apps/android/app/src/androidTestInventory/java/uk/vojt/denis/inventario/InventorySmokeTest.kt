@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,6 +57,7 @@ class InventorySmokeTest : SmokeTest() {
                 return
             }
             verifyTileHeights()
+            verifyPinnedSearch()
             click("Add item")
             fill("Item name", name)
             ui.activityRule.scenario.recreate()
@@ -266,6 +268,25 @@ class InventorySmokeTest : SmokeTest() {
         // The columns of the grid can differ by a pixel, and the photos are square.
         assertEquals(plainTile.size.height.toFloat(), tileWithBadges.size.height.toFloat(), 1f)
         showAs("List")
+    }
+
+    /** The search field stays while the items pass under it, and what it finds starts at the top. */
+    private fun verifyPinnedSearch() {
+        val first = hasText("Bicycle") and hasClickAction() and !hasSetTextAction()
+        waitFor("Bicycle")
+        val list = ui.onAllNodes(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onLast()
+        val place = ui.onNodeWithTag("search").getUnclippedBoundsInRoot()
+        // The ends of the list lie under the bars.
+        repeat(4) { list.performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.3f) } }
+        ui.waitForIdle()
+        ui.onNode(first).assertDoesNotExist()
+        ui.onNodeWithTag("search").assertIsDisplayed()
+        assertEquals(place, ui.onNodeWithTag("search").getUnclippedBoundsInRoot())
+        search("Bicycle")
+        ui.waitUntil(conditionDescription = "the found item is displayed", timeoutMillis = 20_000) { ui.onAllNodes(first).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(first).assertIsDisplayed()
+        click("Clear search")
+        waitFor("Bookshelf Set")
     }
 
     /** Puts a photo into the gallery. The result takes it out again. */

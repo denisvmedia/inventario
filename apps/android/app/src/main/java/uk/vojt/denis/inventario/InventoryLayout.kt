@@ -42,6 +42,8 @@ internal class InventoryLayout(
 
     fun first(view: ItemsView): Int = if (view == ItemsView.Rows) list.firstVisibleItemIndex else grid(view).firstVisibleItemIndex
 
+    fun atStart(view: ItemsView): Boolean = !(if (view == ItemsView.Rows) list.canScrollBackward else grid(view).canScrollBackward)
+
     fun last(view: ItemsView): Int = (if (view == ItemsView.Rows) list.layoutInfo.visibleItemsInfo.lastOrNull()?.index
     else grid(view).layoutInfo.visibleItemsInfo.lastOrNull()?.index) ?: 0
 
