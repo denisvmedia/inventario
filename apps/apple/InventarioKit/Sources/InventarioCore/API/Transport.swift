@@ -129,8 +129,8 @@ actor Transport {
         return try outcome.get()
     }
 
-    /// Calls `ring` after `wait`. The clock goes on while the app is suspended. When the app wakes up long after the
-    /// end of the wait, an answer can be there that nobody has read, so there is some more time for it.
+    /// Calls `ring` after `wait`. The clock goes on while the app is suspended. When the app wakes up after the end of
+    /// the wait, an answer can be there that nobody has read, so there is some more time for it.
     private func alarm(after wait: Duration?, _ ring: @escaping @Sendable () -> Void) -> Task<Void, any Error>? {
         wait.map { wait in
             Task { [clock] in

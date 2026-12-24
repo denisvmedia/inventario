@@ -178,8 +178,8 @@ struct LostAnswerTests {
     }
 
     /// The app was suspended, and the answer has arrived in the meantime.
-    @Test
-    func anAlarmThatIsFarTooLateLeavesTimeToReadTheAnswer() async throws {
+    @Test(arguments: [Duration.milliseconds(60_200), .seconds(75)])
+    func anAlarmThatIsTooLateLeavesTimeToReadTheAnswer(wakesAfter: Duration) async throws {
         let held = Latch()
         let server = try await StubServer { _ in
             await held.wait()
@@ -192,7 +192,7 @@ struct LostAnswerTests {
         try await server.request(0)
         try await clock.hasSleeper(for: .seconds(60))
 
-        clock.advance(by: .seconds(75))
+        clock.advance(by: wakesAfter)
         try await clock.hasSleeper(for: .seconds(5))
         held.open()
 
@@ -200,7 +200,7 @@ struct LostAnswerTests {
     }
 
     @Test
-    func anAlarmThatIsFarTooLateStillEndsARequestWithoutAnAnswer() async throws {
+    func anAlarmThatIsTooLateStillEndsARequestWithoutAnAnswer() async throws {
         let server = try await StubServer { _ in .silence }
         let transport = try Transport.sample(server, clock: clock)
         var call = try Call.sample(server, .post)

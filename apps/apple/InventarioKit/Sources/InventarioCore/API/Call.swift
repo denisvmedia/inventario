@@ -21,8 +21,9 @@ struct Patience: Sendable, Equatable {
 
     /// How long a read waits for the start of its answer before it is asked once more.
     static let firstWait = Duration.seconds(10)
-    /// An alarm that is later than this was held up, usually because the app was suspended.
-    static let lateness = Duration.seconds(1)
+    /// An alarm that is later than this was held up, usually because the app was suspended. A busy device can be this
+    /// late, too, and then the request only has a little more time.
+    static let lateness = Duration.milliseconds(100)
     /// How long an app that was held up has to read an answer that has arrived in the meantime.
     static let catchUp = Duration.seconds(5)
 }
