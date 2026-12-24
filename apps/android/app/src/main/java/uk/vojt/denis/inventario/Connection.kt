@@ -90,6 +90,9 @@ internal fun Throwable.toFailure(): Failure = when (this) {
     else -> Failure.Unexpected
 }
 
+/** No answer came in time. */
+private class Silence(val failure: IOException) : IOException(failure)
+
 /** Knows whether a request has started to leave this phone. [begin] runs right before that. */
 private class Sending(private val begin: () -> Unit = {}) : EventListener() {
     @Volatile var started = false
@@ -100,9 +103,6 @@ private class Sending(private val begin: () -> Unit = {}) : EventListener() {
         started = true
     }
 }
-
-/** No answer came in time. */
-private class Silence(cause: IOException) : IOException(cause)
 
 internal class Connection(
     val endpoint: Endpoint,
@@ -158,11 +158,14 @@ internal class Connection(
      */
     private suspend fun <T> send(request: Request, http: OkHttpClient = client, read: (Response) -> T): T {
         if (request.method != "GET") return ask(request, http, http, read)
-        val reader = http.newBuilder().retryOnConnectionFailure(true)
+        val sending = Sending()
+        val reader = http.newBuilder().retryOnConnectionFailure(true).eventListener(sending)
         val quick = reader.readTimeout(minOf(firstWait, http.readTimeoutMillis.toLong()), TimeUnit.MILLISECONDS).build()
         return try {
             ask(request, quick, http, read)
-        } catch (_: Silence) {
+        } catch (silence: Silence) {
+            // Without a connection nothing was sent, and a second try would only take longer to say so.
+            if (!sending.started) throw silence.failure
             ask(request, reader.connectionPool(ConnectionPool(1, 10, TimeUnit.SECONDS))
                 .readTimeout(http.readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS).build(), http, read)
         }

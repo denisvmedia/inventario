@@ -30,7 +30,7 @@ internal fun PlacePage(
     view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit, takePhotos: ((List<StagedFile>) -> Unit) -> Unit,
     removed: (List<String>) -> Unit, itemList: @Composable (PageHead) -> Unit,
 ) {
-    val id = area?.id ?: place?.id ?: return
+    val id = area?.id ?: place!!.id
     val kind = if (area != null) "area" else "location"
     val inside = if (area != null) emptyList() else areas.filter { it.locationId == id }
     val tabs = if (area != null) listOf(PlaceTab.Items, PlaceTab.Files) else PlaceTab.entries
@@ -91,6 +91,20 @@ internal fun PlacePage(
             refresh()
         },
     )
+}
+
+/** Stands in for the page of a place that is not loaded yet, could not be loaded, or is gone. */
+@Composable
+internal fun NoPlacePage(loading: Boolean, failure: Failure?, refresh: () -> Unit, back: () -> Unit) = AppScreen(
+    title = { ScreenTitle(stringResource(R.string.places)) }, back = back,
+) { padding ->
+    Column(Modifier.padding(padding)) {
+        when {
+            failure != null -> FailureRow(failure, refresh)
+            loading -> SkeletonRows()
+            else -> EmptyInventory(Glyph.Place, stringResource(R.string.place_gone))
+        }
+    }
 }
 
 /** The files of a location or an area. */

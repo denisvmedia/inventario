@@ -543,8 +543,10 @@ private fun InventoryWorkspace(
                         Pane(root = true) {
                             val area = areas?.firstOrNull { isArea && it.id == id }
                             val leave: () -> Unit = { nav.popBackStack() }
-                            PlacePage(
-                                places?.firstOrNull { it.id == if (isArea) area?.locationId else id }, area, places.orEmpty(), areas.orEmpty(), active, group,
+                            val place = places?.firstOrNull { it.id == if (isArea) area?.locationId else id }
+                            if (if (isArea) area == null else place == null) NoPlacePage(places == null || areas == null, placeError, { reload++ }, leave)
+                            else PlacePage(
+                                place, area, places.orEmpty(), areas.orEmpty(), active, group,
                                 api, photos, uploads.filter { it.target.item == id }, reload, { reload++ }, message, leave, ::openArea, ::openOwner,
                                 printLabels = { taskItems = emptyList(); labelAreas = it; nav.navigate("labels") },
                                 view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },

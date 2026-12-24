@@ -648,7 +648,11 @@
     <string name="archive_count">В архиве: %1$d</string>
     <string name="archive_hint">Проданные, потерянные, подаренные и другие вещи, которых уже нет</string>
     <string name="archive_of">Архив: %1$s</string>
-    <string name="with_archive">Вместе с архивом</string>
+    <string name="with_archive">С архивом и черновиками</string>
+    <string name="show_also">Показывать также</string>
+    <string name="archive_and_drafts">Архив и черновики</string>
+    <string name="place_gone">Этого места больше нет</string>
+    <string name="category_not_saved">Остальные изменения сохранены. Чтобы сменить категорию, нужен сервер новее 0.10.0.</string>
     <string name="empty_archive">Архив пуст</string>
     <string name="no_items_here">Здесь пока нет предметов</string>
     <string name="open_authenticator">Открыть приложение для кодов</string>

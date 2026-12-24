@@ -128,6 +128,8 @@ internal class ItemList(
         val wanted = query to reload
         if (wanted == read && catalog.failure == null) return
         if (query.search != catalog.shownSearch) delay(250)
+        // A load that is canceled halfway can already have changed the rows.
+        read = null
         catalog.load(query)
         read = wanted
     }

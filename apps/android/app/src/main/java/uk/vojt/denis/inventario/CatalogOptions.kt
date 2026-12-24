@@ -78,6 +78,9 @@ internal fun CatalogFilters(
             ToggleGroup(R.string.show_only, listOf("lent" to stringResource(R.string.lent_out)), listOfNotNull("lent".takeIf { query.lent })) {
                 change(query.copy(lent = "lent" in it))
             }
+            if (!start.archived) ToggleGroup(R.string.show_also, listOf("all" to stringResource(R.string.archive_and_drafts)), listOfNotNull("all".takeIf { !query.active })) {
+                change(query.copy(active = "all" !in it))
+            }
             ToggleGroup(R.string.missing_data, CatalogQuery.gaps.map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
                 change(query.copy(missing = it.toSet()))
             }

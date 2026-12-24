@@ -225,7 +225,7 @@ func (r *FileRegistry) Search(ctx context.Context, query string, fileType *model
 			}
 		}
 
-		if query != "" && !fileHasText(file, query) && !(byName && namesFor.linkedNameContains(ctx, file, query)) {
+		if query != "" && !fileHasText(file, query) && (!byName || !namesFor.linkedNameContains(ctx, file, query)) {
 			continue
 		}
 

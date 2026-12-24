@@ -168,7 +168,8 @@ your group in one place. From here you can:
 - **Switch between grid and list** with the view toggle. The grid shows
   thumbnails; the list shows a compact table with name, category, size, and
   upload date. Your choice is remembered.
-- **Search** by title, description, or filename.
+- **Search** by title, description, or filename, or by the name of the item,
+  area, or location a file is attached to.
 - **Filter** by category and by tag (see the next section).
 - **Upload** with the **Upload files** button — this opens the same upload
   dialog described above.

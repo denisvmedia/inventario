@@ -633,7 +633,11 @@
     <string name="archive_count">In the archive: %1$d</string>
     <string name="archive_hint">Sold, lost, given away and other items no longer in use</string>
     <string name="archive_of">Archive: %1$s</string>
-    <string name="with_archive">Including the archive</string>
+    <string name="with_archive">With archive and drafts</string>
+    <string name="show_also">Show also</string>
+    <string name="archive_and_drafts">Archive and drafts</string>
+    <string name="place_gone">This place no longer exists</string>
+    <string name="category_not_saved">The other changes are saved. To change the category, the server needs a version newer than 0.10.0.</string>
     <string name="empty_archive">The archive is empty</string>
     <string name="no_items_here">No items here yet</string>
     <string name="open_authenticator">Open authenticator app</string>

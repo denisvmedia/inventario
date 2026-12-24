@@ -222,10 +222,11 @@ internal class InventoryApi(val connection: Connection) {
         return Page(entries, page * 30 < total, total)
     }
 
-    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>, category: String) {
-        connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
-            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson(), "category" to category), id)))
-    }
+    /** Whether the server took the [category] too: up to version 0.10.0 it keeps the one the file has. */
+    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>, category: String): Boolean =
+        Record.of(connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
+            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson(), "category" to category), id))))
+            .text("category").let { it.isEmpty() || it == category }
 
     suspend fun unlinkFile(group: String, fileId: String, linkId: String) {
         connection.api("g", group, "files", fileId, "links", linkId, method = "DELETE")

@@ -108,8 +108,9 @@ func (s *FileLinkService) Attach(ctx context.Context, fileID, entityType, entity
 	// JPEG scan put in an item's documents takes the Documents category, as an
 	// upload into that bucket always has. A default bucket follows the
 	// category, so it never changes it, and later attachments leave the
-	// category alone.
-	if created && firstPlacement && chosenMeta && file.File != nil {
+	// category alone. So does the files bucket of an area or a location, which
+	// holds files of every category.
+	if created && firstPlacement && chosenMeta && meta != models.FileLinkMetaFiles && file.File != nil {
 		if category := models.FileCategoryFromContext(entityType, meta, file.MIMEType); category != file.Category {
 			file.Category = category
 			if _, err := fileReg.Update(ctx, *file); err != nil {

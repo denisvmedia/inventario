@@ -190,7 +190,7 @@ internal fun ReportsScreen(
                             LinearProgressIndicator({ entry.count / total.toFloat() }, Modifier.fillMaxWidth().padding(top = 6.dp),
                                 drawStopIndicator = {})
                         },
-                        modifier = Modifier.clickable { show(CatalogQuery(type = entry.type.slug)) },
+                        modifier = Modifier.clickable { show(CatalogQuery(type = entry.type.slug, active = false)) },
                     )
                 }
             }

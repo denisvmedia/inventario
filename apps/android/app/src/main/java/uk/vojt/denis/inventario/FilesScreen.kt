@@ -224,7 +224,7 @@ internal fun FileActions(
         FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
             if (item != null) attach(item)
         }
-        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close) { finish(R.string.changes_saved) }
+        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close) { whole -> finish(if (whole) R.string.changes_saved else R.string.category_not_saved) }
         FileStep.Scan -> AlertDialog(
             onDismissRequest = { if (!mutation.busy) close() },
             icon = { GlyphIcon(Glyph.Sparkle) },
@@ -250,7 +250,7 @@ internal fun FileActions(
 /** The title, the description and the tags of a file. */
 @Composable
 private fun EditFileSheet(
-    file: Attachment, group: Group, api: InventoryApi, known: List<Record>, mutation: Mutation, close: () -> Unit, done: () -> Unit,
+    file: Attachment, group: Group, api: InventoryApi, known: List<Record>, mutation: Mutation, close: () -> Unit, done: (whole: Boolean) -> Unit,
 ) {
     val stored by produceState<Record?>(null, file.id) { attempt({}) { value = Record.of(api.call("g", group.slug, "files", file.id)) } }
     var tagging by rememberSaveable { mutableStateOf(false) }
@@ -268,7 +268,10 @@ private fun EditFileSheet(
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.edit_file)) {
         SheetForm(mutation.failure, actions = {
             Button({
-                mutation.run(done) { api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags, category) }
+                var whole = true
+                mutation.run({ done(whole) }) {
+                    whole = api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags, category)
+                }
             }, Modifier.weight(1f), enabled = enabled && title.isNotBlank()) {
                 Text(stringResource(if (mutation.busy) R.string.saving else R.string.save))
             }

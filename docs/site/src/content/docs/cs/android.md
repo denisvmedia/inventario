@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 38b30cda6bb6aa6888308ca4d7b09e39c17a67d6
+sourceHash: 89bad0643f15baa8943ec3ba8d4a6f187a276bc4
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -56,8 +56,15 @@ stejně jako na webu [vaše role](../groups-and-sharing/#members-and-roles).
 
 Část **Položky** začíná vaším seznamem. Do vyhledávacího pole napište název nebo
 inventární číslo. Pod polem jsou **Filtry**, uložené **Pohledy** a rychlé filtry,
-například **Půjčeno**. Tlačítko na konci řádku přepíná mezi seznamem
-a dlaždicemi s fotkami. Aplikace si volbu zapamatuje.
+například **Půjčeno**. Zvolené filtry zůstávají při posouvání nahoře a vedle nich
+je **Obnovit**. K celému seznamu se vrátíte i dalším klepnutím na **Položky**.
+V nabídce se třemi tečkami přepnete mezi seznamem a dlaždicemi s fotkami.
+Aplikace si volbu zapamatuje.
+
+V seznamu jsou položky, které právě používáte. Prodané, ztracené, darované
+a jinak vyřazené položky najdete v **Archivu**. Otevřete ho řádkem na konci
+seznamu nebo z nabídky se třemi tečkami. Chcete-li je vidět i s koncepty v jednom
+seznamu, zapněte ve **Filtrech** volbu **Archiv a koncepty**.
 
 Položku nebo oblast otevřete i podle štítku Inventario. Klepněte na
 **Naskenovat**, namiřte fotoaparát na štítek a klepněte na **Otevřít položku ze
@@ -97,8 +104,17 @@ klepnutím obrázek zvětšíte a tažením dolů prohlížení zavřete. Zvět�
 můžete prstem posouvat všemi směry. V aplikaci se otevřou i soubory PDF a textové soubory. Odtud můžete soubor sdílet, uložit do
 telefonu nebo otevřít v jiné aplikaci.
 
-V části **Soubory** jsou všechny fotky a dokumenty inventáře s hledáním
-a filtry. Nový soubor přidáte volbou **Nahrát soubor**. Volba **Vyhledat položky
+Účtenku, záruční list nebo návod vyfotíte tak, že u položky klepnete na
+**Přidat** a zvolíte **Vyfotit dokument**. Snímek se uloží mezi dokumenty, ne
+mezi fotky položky.
+
+V části **Soubory** jsou všechny fotky a dokumenty inventáře. Hledejte podle
+názvu souboru nebo podle názvu položky či místa, ke kterému soubor patří. Pod
+vyhledávacím polem zvolíte fotografie nebo dokumenty a filtr **Štítky**. Pod
+každým souborem je název položky nebo místa. Klepnutím na něj je otevřete.
+Hledání podle položky a místa vyžaduje server novější než Inventario v0.10.0.
+
+Nový soubor přidáte volbou **Nahrát soubor**. Volba **Vyhledat položky
 skenováním** v nabídce souboru rozpozná jeho obsah. Výsledky najdete v části
 **Doručené**.
 
@@ -120,8 +136,16 @@ odkazu, přesun do jiného inventáře nebo do koše.
 ### Místa, doručené a nastavení {#places-inbox-and-settings}
 
 Část **Místa** ukazuje umístění a oblasti s jejich obrázky a s počtem a hodnotou
-položek. Klepnutím na oblast zobrazíte její položky. V části **Doručené** jsou koncepty, položky ke
-kontrole a položky nalezené v souborech.
+položek. Klepnutím otevřete stránku místa, kde jsou jeho **Položky** a **Soubory**
+a u umístění také **Oblasti**. Na kartě **Soubory** klepněte na **Přidat
+soubory** a uložte k místu fotku, plán nebo smlouvu. Tlačítko **Přidat** vytvoří
+oblast nebo umístění.
+
+Máte-li jen jedno umístění, ukazují **Místa** jeho oblasti jako velké dlaždice.
+Stránku umístění otevřete klepnutím na jeho název nahoře.
+
+V části **Doručené** jsou koncepty, položky ke kontrole a položky nalezené
+v souborech.
 
 Chcete-li přejít do jiného inventáře, klepněte nahoře na svůj obrázek a vyberte
 ho. Obrázek je na každé kartě a jiný inventář se otevře na stejné kartě. V nabídce
