@@ -5,12 +5,17 @@ import Testing
 
 struct RootViewTests {
     @Test
-    func draws() throws {
+    func drawsTheNameOfTheApp() throws {
         let app = AppInfo(infoDictionary: ["CFBundleDisplayName": "Inventario"])
 
-        let image = try #require(ImageRenderer(content: RootView(app: app)).cgImage)
+        let drawn = try pixels(of: RootView(app: app))
 
-        #expect(image.width > 0)
-        #expect(image.height > 0)
+        #expect(try drawn == pixels(of: NotBuiltYet("Inventario")))
+        #expect(try drawn != pixels(of: NotBuiltYet("")))
+    }
+
+    private func pixels(of view: some View) throws -> Data {
+        let image = try #require(ImageRenderer(content: view).cgImage)
+        return try #require(image.dataProvider?.data) as Data
     }
 }

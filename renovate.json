@@ -37,6 +37,16 @@
       "automerge": false
     },
     {
+      "description": "XcodeGen and SwiftLint of the Apple apps are never merged automatically, not even a patch: apps/apple/tools/install-tools.sh holds the checksum of each download, and it has to be changed by hand together with the version. Until then the Apple workflow fails on the update.",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchFileNames": [
+        "apps/apple/mise.toml"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Group Cloud SDKs updates",
       "groupName": "cloud-sdks",
       "matchPackageNames": [

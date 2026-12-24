@@ -28,7 +28,8 @@ The server and web app use the repository's [MIT License](../../LICENSE).
 ## Generate, build and test
 
 The Xcode project is not in git. Generate it after a checkout, and again when
-`project.yml` changes or a file is added under `Apps/` or `UITests/`:
+`project.yml` changes or a file is added under `Apps/`, `HostedTests/` or
+`UITests/`:
 
 ```bash
 tools/generate.sh
@@ -47,6 +48,9 @@ tools/test.sh --lint --core
 tools/test.sh --ui --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
 ```
 
+Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
+your own when tests run in two worktrees at once.
+
 Build output and result bundles go to `build/`. Set `INVENTARIO_APPLE_BUILD` to
 put them in another folder.
 
@@ -62,8 +66,10 @@ works only while none of them uses UIKit or another API that macOS lacks.
 
 ### Signing
 
-Simulator builds are not signed. They carry no entitlements, so the Keychain
-refuses them with `errSecMissingEntitlement` (-34018).
+Simulator builds are signed ad hoc. That needs no identity, team or provisioning
+profile, and it gives the app the entitlements without which the Keychain refuses
+it with `errSecMissingEntitlement` (-34018). `HostedTests/KeychainTests.swift` fails
+when they are missing, for example in a build with `CODE_SIGNING_ALLOWED=NO`.
 
 To run on a device, create `Local.xcconfig` in this folder with your team. The file
 is not in git:
@@ -76,7 +82,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 
 | Path | Content |
 | --- | --- |
-| `project.yml` | The two apps, their UI test bundles and Info.plist keys, for XcodeGen |
+| `project.yml` | The two apps, their hosted and UI test bundles and Info.plist keys, for XcodeGen |
 | `version.xcconfig` | The version and build number of both apps |
 | `Apps/Inventario/`, `Apps/InventarioAdmin/` | The `@main` type, icon, colors and privacy manifest of each app |
 | `Apps/Shared/` | The texts of the system's permission prompts |
@@ -84,6 +90,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 | `InventarioKit/Sources/InventarioApp/` | The interface of the inventory app |
 | `InventarioKit/Sources/InventarioAdminApp/` | The interface of the administration |
 | `InventarioKit/Tests/` | Unit tests of the three modules |
+| `HostedTests/` | Unit tests that run inside the app `Inventario`, such as the one of the Keychain |
 | `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
 | `tools/` | Scripts for generating, testing and CI |
 
@@ -106,9 +113,11 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
 - A `TabView` selection never points at a hidden tab.
 - A rule that a shared vector file covers (URL handling, query building,
   validation, limits) lives in `InventarioCore`.
-- `APIOperation(` appears only under `Sources/InventarioCore/API/Operations/`, and
-  `URLRequest(` only in `Sources/InventarioCore/API/Transport.swift`. SwiftLint
-  checks both, and the imports of the core.
+- An `APIOperation` is created only under `Sources/InventarioCore/API/Operations/`.
+  A `URLRequest` is created, and `URLSession` is used, only in
+  `Sources/InventarioCore/API/Transport.swift`. SwiftLint checks this and the
+  imports of the core. It cannot tell the address of `Data(contentsOf:)`: use that
+  for local files only.
 - The slowest supported device is an iPad with an A12 chip and 3 GB of memory. A
   picture is decoded at the size it is shown at, never at full size for a list, and
   nothing depends on a model that runs on the device.
@@ -126,7 +135,7 @@ check. It does not notice a behavior that differs between the two systems.
 | Needs iOS 27 | On iOS 26 |
 | --- | --- |
 | `swipeActionsContainer()` | Swipe actions only on `List` rows |
-| The bar minimization modifiers | The system's own bar behavior |
+| `toolbarMinimizationBehavior(_:for:)` and the other `toolbarMinimization` modifiers | `tabBarMinimizeBehavior(_:)` for the tab bar; the other bars behave as the system decides |
 | The `tabs` picker style | The segmented style |
 | `toolbarVisibility(_:for: .statusBar)` | `statusBarHidden(_:)` |
 | `ReadableDocument`, `WritableDocument` | `fileExporter` with a `Transferable` item |

@@ -30,7 +30,9 @@ settings:
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
-    "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": NO
+    # Simulator builds are signed ad hoc, without an identity or a team. An unsigned app has no
+    # entitlements, and the Keychain refuses it. The template App repeats this line.
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
 
 packages:
   InventarioKit:
@@ -52,6 +54,8 @@ targetTemplates:
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # XcodeGen sets an identity on every app target, which overrides the project's setting.
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
       configs:
         Debug:
           INFOPLIST_FILE: Generated/${target_name}-Debug-Info.plist
@@ -124,6 +128,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.uitests
     dependencies:
       - target: Inventario
+  # Tests that need the running app, such as those of the Keychain.
+  InventarioHostedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HostedTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.hostedtests
+    dependencies:
+      - target: Inventario
   InventarioAdminUITests:
     templates: [UITests]
     sources: [UITests/Admin]
@@ -141,6 +156,7 @@ schemes:
     test:
       targets:
         - package: InventarioKit/InventarioAppTests
+        - InventarioHostedTests
         - InventarioUITests
   InventarioAdmin:
     build:

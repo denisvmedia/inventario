@@ -1,6 +1,6 @@
 name: Apple
 
-# Builds and tests the apps in apps/apple. Nothing is signed.
+# Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
 
 on:
   pull_request:
@@ -34,6 +34,8 @@ jobs:
       - name: Install XcodeGen and SwiftLint
         run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
       - name: Lint and test
+        # Below the limit of the job: a job that reaches its limit is canceled, and the upload is skipped.
+        timeout-minutes: 24
         run: >-
           apps/apple/tools/test.sh --lint --core --unit
           --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
@@ -54,6 +56,7 @@ jobs:
       - name: Install XcodeGen and SwiftLint
         run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
       - name: Launch both apps
+        timeout-minutes: 24
         run: >-
           apps/apple/tools/test.sh --ui
           --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'

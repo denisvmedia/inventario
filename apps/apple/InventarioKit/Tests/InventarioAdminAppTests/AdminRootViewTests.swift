@@ -1,16 +1,22 @@
 import InventarioAdminApp
+import InventarioApp
 import InventarioCore
 import SwiftUI
 import Testing
 
 struct AdminRootViewTests {
     @Test
-    func draws() throws {
+    func drawsTheNameOfTheApp() throws {
         let app = AppInfo(infoDictionary: ["CFBundleDisplayName": "Inventario Admin"])
 
-        let image = try #require(ImageRenderer(content: AdminRootView(app: app)).cgImage)
+        let drawn = try pixels(of: AdminRootView(app: app))
 
-        #expect(image.width > 0)
-        #expect(image.height > 0)
+        #expect(try drawn == pixels(of: NotBuiltYet("Inventario Admin")))
+        #expect(try drawn != pixels(of: NotBuiltYet("")))
+    }
+
+    private func pixels(of view: some View) throws -> Data {
+        let image = try #require(ImageRenderer(content: view).cgImage)
+        return try #require(image.dataProvider?.data) as Data
     }
 }

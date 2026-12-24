@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Checks and tests the Apple apps. Run with --help for the options.
 set -euo pipefail
+# A relative folder starts at the folder of the caller.
+build="${INVENTARIO_APPLE_BUILD:-}"
+if [[ -n "$build" && "$build" != /* ]]; then build="$PWD/$build"; fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck source=tools/pinned.sh
 source tools/pinned.sh
@@ -12,7 +15,8 @@ Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad N
 Without a part it runs all of them:
   --lint    SwiftLint
   --core    the tests of InventarioCore, on this Mac
-  --unit    the tests of the interface modules, on an iPhone and an iPad simulator
+  --unit    the tests of the interface modules and those that run inside the app, on an iPhone
+            and an iPad simulator
   --ui      the UI tests of both apps, on the same simulators
 
   --iphone NAME, --ipad NAME
@@ -43,7 +47,7 @@ while [[ $# -gt 0 ]]; do
 done
 if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
 
-build="${INVENTARIO_APPLE_BUILD:-$PWD/build}"
+build="${build:-$PWD/build}"
 derived="$build/DerivedData"
 results="$build/results"
 
@@ -95,7 +99,7 @@ run_tests() {
   for target in "$@"; do
     count="$(xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg target "$target" '
       [ .. | objects | select(.name? == $target and (.nodeType? // "" | endswith("test bundle")))
-        | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length')"
+        | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length')" || return 1
     echo "$target: $count passed"
     if [[ "$count" == 0 ]]; then
       echo "$target ran no test." >&2
@@ -112,8 +116,15 @@ fi
 
 if [[ -n "$core" ]]; then
   echo "== InventarioCore on this Mac"
+  mkdir -p "$build"
   # Only this product: the interface modules are for iOS and need not compile for macOS.
-  swift test --package-path InventarioKit --scratch-path "$build/core" --test-product InventarioCoreTests
+  swift test --package-path InventarioKit --scratch-path "$build/core" --test-product InventarioCoreTests 2>&1 |
+    tee "$build/core-tests.log"
+  # swift test succeeds when the target has no test.
+  if ! grep -qE 'Test run with [1-9][0-9]* tests? ' "$build/core-tests.log"; then
+    echo "InventarioCoreTests ran no test." >&2
+    exit 1
+  fi
 fi
 
 if [[ -n "$unit$ui" ]]; then
@@ -132,15 +143,23 @@ if [[ -n "$unit$ui" ]]; then
     rm -rf "$derived"/{Build/Intermediates.noindex,ModuleCache.noindex,Index.noindex}
   fi
 
+  failed=""
   for device in iphone ipad; do
     udid="${!device}"
     for app in Inventario InventarioAdmin; do
       targets=()
       if [[ -n "$unit" ]]; then
-        if [[ "$app" == Inventario ]]; then targets+=(InventarioAppTests); else targets+=(InventarioAdminAppTests); fi
+        case "$app" in
+          Inventario) targets+=(InventarioAppTests InventarioHostedTests) ;;
+          InventarioAdmin) targets+=(InventarioAdminAppTests) ;;
+        esac
       fi
       if [[ -n "$ui" ]]; then targets+=("${app}UITests"); fi
-      run_tests "$app" "$device" "$udid" "${targets[@]}"
+      run_tests "$app" "$device" "$udid" "${targets[@]}" || failed="$failed $app-$device"
     done
   done
+  if [[ -n "$failed" ]]; then
+    echo "Failed:$failed" >&2
+    exit 1
+  fi
 fi

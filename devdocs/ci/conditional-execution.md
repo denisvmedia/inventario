@@ -14,9 +14,9 @@ matrix every time costs developer wait, CI minutes, and ghcr storage churn
 without adding signal.
 
 The existing backend and web checks run on eligible pushes to `master` and
-backend release tags (`v*`). A push that only changes Android files skips
-those workflows. Android releases use `android/v*` and run the standalone
-Android workflow.
+backend release tags (`v*`). A push that only changes files of the Android or
+the Apple apps skips those workflows; each platform has a standalone workflow.
+Android releases use `android/v*` and run the Android workflow.
 
 ## How it works
 
@@ -141,7 +141,8 @@ under `dorny/paths-filter`'s default semantics.
   `apps/apple/tools/install-tools.sh` downloads the versions pinned in
   `apps/apple/mise.toml` and compares them with the checksums it holds, so a
   new version needs a new checksum there.
-- Nothing is signed.
+- Simulator builds are signed ad hoc, which uses no identity. Nothing else is
+  signed.
 
 ## e2e browser-matrix scoping
 
