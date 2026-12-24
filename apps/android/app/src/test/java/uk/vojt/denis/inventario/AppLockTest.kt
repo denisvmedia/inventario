@@ -77,11 +77,6 @@ class AppLockTest {
         assertEquals(30_000, lock(store).wait())
     }
 
-    @Test fun theWaitGrowsToAQuarterOfAnHour() {
-        assertEquals(listOf(0L, 0L, 30_000L, 60_000L, 120_000L, 240_000L, 480_000L, 900_000L, 900_000L),
-            listOf(0, 4, 5, 6, 7, 8, 9, 10, 60).map(AppLock::pause))
-    }
-
     @Test fun aNewPinKeepsTheSettingsAndRemovingItOpensTheApp() {
         val store = Memory()
         val lock = locked(store)
@@ -103,10 +98,5 @@ class AppLockTest {
         val lock = AppLock(store, { error("no key store") }, { now })
         assertFalse(lock.check("2580"))
         assertTrue(lock.locked)
-    }
-
-    @Test fun refusesThePinsAChildTriesFirst() {
-        listOf("1111", "1234", "4321", "012345").forEach { assertTrue(it, AppLock.isEasy(it)) }
-        listOf("2580", "1357", "1123", "9870").forEach { assertFalse(it, AppLock.isEasy(it)) }
     }
 }

@@ -53,6 +53,9 @@ android {
     testOptions {
         unitTests.all {
             it.systemProperty("inventario.swagger", rootProject.file("../../go/docs/swagger.json").absolutePath)
+            val vectors = rootProject.file("../parity/vectors")
+            it.systemProperty("inventario.vectors", vectors.absolutePath)
+            it.inputs.dir(vectors).withPathSensitivity(PathSensitivity.RELATIVE)
         }
     }
 }

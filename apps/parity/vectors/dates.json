@@ -1,0 +1,35 @@
+{
+  "description": "The day that is shown for a value of the server: a date as it is, and a moment as the day it falls on where the person is.",
+  "cases": [
+    {
+      "name": "a date",
+      "input": {"value": "2026-12-22", "zone": "Europe/Prague"},
+      "expect": "2026-12-22"
+    },
+    {
+      "name": "a moment that is on the next day already",
+      "input": {"value": "2026-12-22T23:30:00.157106Z", "zone": "Europe/Prague"},
+      "expect": "2026-12-23"
+    },
+    {
+      "name": "a moment that is on the same day",
+      "input": {"value": "2026-12-22T22:30:00Z", "zone": "Europe/Prague"},
+      "expect": "2026-12-22"
+    },
+    {
+      "name": "a moment that is still on the day before",
+      "input": {"value": "2026-12-22T03:00:00Z", "zone": "America/New_York"},
+      "expect": "2026-12-21"
+    },
+    {
+      "name": "a moment with a time zone of its own",
+      "input": {"value": "2026-12-22T23:30:00-05:00", "zone": "Europe/Prague"},
+      "expect": "2026-12-23"
+    },
+    {
+      "name": "a date that comes with midnight is not moved",
+      "input": {"value": "2026-12-22T00:00:00Z", "zone": "America/New_York"},
+      "expect": "2026-12-22"
+    }
+  ]
+}

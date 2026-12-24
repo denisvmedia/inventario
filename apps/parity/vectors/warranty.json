@@ -1,0 +1,77 @@
+{
+  "description": "The state of a warranty that ends on a day, and whether something due on a day is overdue. today is the day in UTC, as on the server. null means that the item has no state to show.",
+  "cases": [
+    {
+      "name": "it ended yesterday",
+      "rule": "state",
+      "input": {"expires": "2026-12-23", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": "expired"
+    },
+    {
+      "name": "it ends today",
+      "rule": "state",
+      "input": {"expires": "2026-12-24", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": "expiring"
+    },
+    {
+      "name": "it ends in 60 days",
+      "rule": "state",
+      "input": {"expires": "2027-02-22", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": "expiring"
+    },
+    {
+      "name": "it ends in 61 days",
+      "rule": "state",
+      "input": {"expires": "2027-02-23", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": "active"
+    },
+    {
+      "name": "an item without a warranty",
+      "rule": "state",
+      "input": {"expires": "", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": null
+    },
+    {
+      "name": "a day that does not exist",
+      "rule": "state",
+      "input": {"expires": "2027-02-30", "today": "2026-12-24", "status": "in_use", "draft": false},
+      "expect": null
+    },
+    {
+      "name": "an item that is sold",
+      "rule": "state",
+      "input": {"expires": "2027-06-01", "today": "2026-12-24", "status": "sold", "draft": false},
+      "expect": null
+    },
+    {
+      "name": "an item that is a draft",
+      "rule": "state",
+      "input": {"expires": "2027-06-01", "today": "2026-12-24", "status": "in_use", "draft": true},
+      "expect": null
+    },
+    {
+      "name": "it was due yesterday",
+      "rule": "overdue",
+      "input": {"date": "2026-12-23", "today": "2026-12-24"},
+      "expect": true
+    },
+    {
+      "name": "it is due today",
+      "rule": "overdue",
+      "input": {"date": "2026-12-24", "today": "2026-12-24"},
+      "expect": false
+    },
+    {
+      "name": "it is due tomorrow",
+      "rule": "overdue",
+      "input": {"date": "2026-12-25", "today": "2026-12-24"},
+      "expect": false
+    },
+    {
+      "name": "it has no date",
+      "rule": "overdue",
+      "input": {"date": "", "today": "2026-12-24"},
+      "expect": false
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "description": "The file of the insurance report. \"columns\" are its first line, \"row\" is the line of an item that is kept in place, and \"cell\" is one cell. A text that a spreadsheet would take for a formula gets an apostrophe before it.",
+  "cases": [
+    {
+      "name": "the first line",
+      "rule": "columns",
+      "input": {},
+      "expect": "asset_id,item,serial_number,area,quantity,current_price,group_currency,purchase_price,purchase_currency"
+    },
+    {
+      "name": "an item",
+      "rule": "row",
+      "input": {
+        "item": {
+          "name": "Drill",
+          "asset_number": 42,
+          "serial_number": "SN1",
+          "count": 2,
+          "current_price": "1200",
+          "original_price": "49.99",
+          "original_price_currency": "EUR"
+        },
+        "place": "Home / Garage",
+        "currency": "CZK"
+      },
+      "expect": "\"A-0042\",\"Drill\",\"SN1\",\"Home / Garage\",\"2\",\"1200\",\"CZK\",\"49.99\",\"EUR\""
+    },
+    {
+      "name": "an item without a place and prices",
+      "rule": "row",
+      "input": {"item": {"name": "Box"}, "place": "", "currency": "CZK"},
+      "expect": "\"\",\"Box\",\"\",\"\",\"1\",\"\",\"CZK\",\"\",\"\""
+    },
+    {
+      "name": "a text",
+      "rule": "cell",
+      "input": {"text": "Drill"},
+      "expect": "\"Drill\""
+    },
+    {
+      "name": "nothing",
+      "rule": "cell",
+      "input": {"text": ""},
+      "expect": "\"\""
+    },
+    {
+      "name": "a comma",
+      "rule": "cell",
+      "input": {"text": "Drill, blue"},
+      "expect": "\"Drill, blue\""
+    },
+    {
+      "name": "a quote",
+      "rule": "cell",
+      "input": {"text": "6\" nail"},
+      "expect": "\"6\"\" nail\""
+    },
+    {
+      "name": "a line break",
+      "rule": "cell",
+      "input": {"text": "one\ntwo"},
+      "expect": "\"one\ntwo\""
+    },
+    {
+      "name": "an equals sign",
+      "rule": "cell",
+      "input": {"text": "=SUM(A1)"},
+      "expect": "\"'=SUM(A1)\""
+    },
+    {
+      "name": "a plus sign",
+      "rule": "cell",
+      "input": {"text": "+420 123"},
+      "expect": "\"'+420 123\""
+    },
+    {
+      "name": "a minus sign",
+      "rule": "cell",
+      "input": {"text": "-5"},
+      "expect": "\"'-5\""
+    },
+    {
+      "name": "an at sign",
+      "rule": "cell",
+      "input": {"text": "@name"},
+      "expect": "\"'@name\""
+    },
+    {
+      "name": "spaces before a sign",
+      "rule": "cell",
+      "input": {"text": "  =1"},
+      "expect": "\"'  =1\""
+    },
+    {
+      "name": "a sign inside",
+      "rule": "cell",
+      "input": {"text": "1+1"},
+      "expect": "\"1+1\""
+    }
+  ]
+}

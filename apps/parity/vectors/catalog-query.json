@@ -1,0 +1,540 @@
+{
+  "description": "What a list of items asks the server for. A query is an object with the values that differ from the usual list, which shows the items in use: search, area, unassigned, type, status, sort, warranty, lent, place, seller, tags, missing, active (true unless it is said), archived, and other, the conditions without a control as pairs. In an input it can also be the text that a saved view keeps, which is the query of GET /g/{groupSlug}/commodities. start is what the list was opened for. \"parameters\" are the pairs that are sent, in this order. \"read\" reads a text. \"round trip\" writes the text and reads it again. \"filters\" is the number on the filter button. \"archive\" is the query for the archive of a list, or null when it has none. \"subject\" tells whether a list is about one thing. \"narrows\" tells whether a filter is set. \"cleared\" takes the filters away. \"page\" is the area or location whose page shows the same. \"within\" keeps a query inside the list it is chosen in, and \"fits\" tells whether that keeps all of it. \"tagged\" and \"lacking\" choose the tags and the gaps.",
+  "cases": [
+    {
+      "name": "a saved view comes back as it was",
+      "rule": "round trip",
+      "input": {
+        "query": {
+          "search": "drill & bits",
+          "area": "a1",
+          "type": "tools",
+          "status": "in_use",
+          "sort": "-name",
+          "warranty": "expiring",
+          "lent": true,
+          "seller": "s1",
+          "tags": ["work", "home"],
+          "missing": ["no_photo", "no_tags"],
+          "active": false
+        }
+      },
+      "expect": {
+        "search": "drill & bits",
+        "area": "a1",
+        "type": "tools",
+        "status": "in_use",
+        "sort": "-name",
+        "warranty": "expiring",
+        "lent": true,
+        "seller": "s1",
+        "tags": ["work", "home"],
+        "missing": ["no_photo", "no_tags"],
+        "active": false
+      }
+    },
+    {
+      "name": "letters, signs and spaces come back as they were",
+      "rule": "round trip",
+      "input": {"query": {"search": "Příliš žluťoučký & 100 % = велосипед +1"}},
+      "expect": {"search": "Příliš žluťoučký & 100 % = велосипед +1"}
+    },
+    {
+      "name": "the usual list comes back as it was",
+      "rule": "round trip",
+      "input": {"query": {}},
+      "expect": {}
+    },
+    {
+      "name": "the archive of a place comes back as it was",
+      "rule": "round trip",
+      "input": {"query": {"place": "l1", "archived": true}},
+      "expect": {"place": "l1", "archived": true}
+    },
+    {
+      "name": "conditions without a control come back as they were",
+      "rule": "round trip",
+      "input": {"query": "type=tools&type=toys&price_min=100&lent_out=false"},
+      "expect": {
+        "active": false,
+        "other": [["type", "tools"], ["type", "toys"], ["price_min", "100"], ["lent_out", "false"]]
+      }
+    },
+    {
+      "name": "every filter counts once",
+      "rule": "filters",
+      "input": {
+        "query": {
+          "search": "drill & bits",
+          "area": "a1",
+          "type": "tools",
+          "status": "in_use",
+          "sort": "-name",
+          "warranty": "expiring",
+          "lent": true,
+          "seller": "s1",
+          "tags": ["work", "home"],
+          "missing": ["no_photo", "no_tags"],
+          "active": false
+        }
+      },
+      "expect": 10
+    },
+    {
+      "name": "the usual list has no filters",
+      "rule": "filters",
+      "input": {"query": {}},
+      "expect": 0
+    },
+    {
+      "name": "the search and the order are no filters",
+      "rule": "filters",
+      "input": {"query": {"search": "tv", "sort": "-name"}},
+      "expect": 0
+    },
+    {
+      "name": "conditions without a control and the missing limit to items in use count too",
+      "rule": "filters",
+      "input": {"query": "type=tools&type=toys&price_min=100&lent_out=false"},
+      "expect": 5
+    },
+    {
+      "name": "the archive is one filter",
+      "rule": "filters",
+      "input": {"query": {"archived": true}},
+      "expect": 1
+    },
+    {
+      "name": "reads an address of the web app",
+      "rule": "read",
+      "input": {"text": "?q=red+bike&unassigned=true&sort=name&page=3&per_page=50"},
+      "expect": {"search": "red bike", "unassigned": true, "sort": "name", "active": false}
+    },
+    {
+      "name": "the server lists everything unless it is told otherwise",
+      "rule": "read",
+      "input": {"text": ""},
+      "expect": {"active": false}
+    },
+    {
+      "name": "two types are not shown as one",
+      "rule": "read",
+      "input": {"text": "type=tools&type=toys&price_min=100&lent_out=false"},
+      "expect": {
+        "active": false,
+        "other": [["type", "tools"], ["type", "toys"], ["price_min", "100"], ["lent_out", "false"]]
+      }
+    },
+    {
+      "name": "a condition without a value is none",
+      "rule": "read",
+      "input": {"text": "q=&type=&tags=work&include_inactive=false"},
+      "expect": {"tags": ["work"]}
+    },
+    {
+      "name": "the statuses of the archive in another order",
+      "rule": "read",
+      "input": {
+        "text": "status=stolen&status=donated&status=written_off&status=disposed&status=lost&status=sold&include_inactive=false"
+      },
+      "expect": {"archived": true}
+    },
+    {
+      "name": "some of the statuses are not the archive",
+      "rule": "read",
+      "input": {"text": "status=sold&status=lost&include_inactive=false"},
+      "expect": {"other": [["status", "sold"], ["status", "lost"]]}
+    },
+    {
+      "name": "an unknown condition is kept",
+      "rule": "read",
+      "input": {"text": "price_max=500&include_inactive=false"},
+      "expect": {"other": [["price_max", "500"]]}
+    },
+    {
+      "name": "the usual list leaves the archive out",
+      "rule": "parameters",
+      "input": {"query": {}},
+      "expect": [["include_inactive", "false"]]
+    },
+    {
+      "name": "the parameters have one order",
+      "rule": "parameters",
+      "input": {
+        "query": {
+          "search": " drill ",
+          "type": "tools",
+          "status": "in_use",
+          "sort": "-name",
+          "warranty": "expiring",
+          "lent": true,
+          "seller": "s1",
+          "tags": ["work", "home"],
+          "missing": ["no_photo", "no_tags"],
+          "place": "l1",
+          "unassigned": true,
+          "other": [["price_min", "100"]]
+        }
+      },
+      "expect": [
+        ["q", "drill"],
+        ["location_id", "l1"],
+        ["unassigned", "true"],
+        ["type", "tools"],
+        ["status", "in_use"],
+        ["warranty_status", "expiring"],
+        ["seller_id", "s1"],
+        ["tags", "work,home"],
+        ["lent_out", "true"],
+        ["include_inactive", "false"],
+        ["no_photo", "true"],
+        ["no_tags", "true"],
+        ["price_min", "100"],
+        ["sort", "-name"]
+      ]
+    },
+    {
+      "name": "conditions without a control are sent as they came",
+      "rule": "parameters",
+      "input": {"query": "type=tools&type=toys&price_min=100&lent_out=false"},
+      "expect": [["type", "tools"], ["type", "toys"], ["price_min", "100"], ["lent_out", "false"]]
+    },
+    {
+      "name": "the archive asks for every status but in use",
+      "rule": "parameters",
+      "input": {"query": {"area": "a1", "search": "tv", "archived": true}},
+      "expect": [
+        ["q", "tv"],
+        ["area_id", "a1"],
+        ["status", "sold"],
+        ["status", "lost"],
+        ["status", "disposed"],
+        ["status", "written_off"],
+        ["status", "donated"],
+        ["status", "stolen"],
+        ["include_inactive", "false"]
+      ]
+    },
+    {
+      "name": "one status narrows the archive",
+      "rule": "parameters",
+      "input": {"query": {"archived": true, "status": "sold"}},
+      "expect": [["status", "sold"], ["include_inactive", "false"]]
+    },
+    {
+      "name": "the archive of a search in an area",
+      "rule": "archive",
+      "input": {"query": {"area": "a1", "search": "tv"}},
+      "expect": {"area": "a1", "search": "tv", "archived": true}
+    },
+    {
+      "name": "the archive has no archive",
+      "rule": "archive",
+      "input": {"query": {"archived": true}},
+      "expect": null
+    },
+    {
+      "name": "a list of one status shows all of it",
+      "rule": "archive",
+      "input": {"query": {"status": "sold"}},
+      "expect": null
+    },
+    {
+      "name": "a list with all items has no archive",
+      "rule": "archive",
+      "input": {"query": {"active": false}},
+      "expect": null
+    },
+    {
+      "name": "a list of several statuses has no archive",
+      "rule": "archive",
+      "input": {"query": "status=sold&status=lost&include_inactive=false"},
+      "expect": null
+    },
+    {
+      "name": "an area is what a list is about",
+      "rule": "subject",
+      "input": {"query": {"area": "a1"}},
+      "expect": true
+    },
+    {
+      "name": "the archive of a search in an area is what a list is about",
+      "rule": "subject",
+      "input": {"query": {"area": "a1", "search": "tv", "archived": true}},
+      "expect": true
+    },
+    {
+      "name": "the whole archive is what a list is about",
+      "rule": "subject",
+      "input": {"query": {"archived": true}},
+      "expect": true
+    },
+    {
+      "name": "one tag is what a list is about",
+      "rule": "subject",
+      "input": {"query": {"tags": ["work"]}},
+      "expect": true
+    },
+    {
+      "name": "two conditions are filters",
+      "rule": "subject",
+      "input": {"query": {"area": "a1", "type": "tools"}},
+      "expect": false
+    },
+    {
+      "name": "two tags are filters",
+      "rule": "subject",
+      "input": {"query": {"tags": ["work", "home"]}},
+      "expect": false
+    },
+    {
+      "name": "the usual list is about nothing",
+      "rule": "subject",
+      "input": {"query": {}},
+      "expect": false
+    },
+    {
+      "name": "a list is not narrower than itself",
+      "rule": "narrows",
+      "input": {"query": {"area": "a1"}, "start": {"area": "a1"}},
+      "expect": false
+    },
+    {
+      "name": "the search and the order do not narrow a list",
+      "rule": "narrows",
+      "input": {"query": {"area": "a1", "search": "tv", "sort": "-name"}, "start": {"area": "a1"}},
+      "expect": false
+    },
+    {
+      "name": "a type narrows the list of an area",
+      "rule": "narrows",
+      "input": {"query": {"area": "a1", "type": "tools"}, "start": {"area": "a1"}},
+      "expect": true
+    },
+    {
+      "name": "clearing the filters keeps the search and the order",
+      "rule": "cleared",
+      "input": {"query": {"search": "tv", "sort": "-value", "lent": true, "tags": ["x"]}, "start": {}},
+      "expect": {"search": "tv", "sort": "-value"}
+    },
+    {
+      "name": "clearing the filters keeps what the list was opened for",
+      "rule": "cleared",
+      "input": {"query": {"area": "a1", "search": "tv", "type": "tools"}, "start": {"area": "a1"}},
+      "expect": {"area": "a1", "search": "tv"}
+    },
+    {
+      "name": "an area is the page of that area",
+      "rule": "page",
+      "input": {"query": {"area": "a1"}},
+      "expect": ["area", "a1"]
+    },
+    {
+      "name": "a location is the page of that location",
+      "rule": "page",
+      "input": {"query": {"place": "l1"}},
+      "expect": ["location", "l1"]
+    },
+    {
+      "name": "an area with a search is no page",
+      "rule": "page",
+      "input": {"query": {"area": "a1", "search": "tv"}},
+      "expect": null
+    },
+    {
+      "name": "a type is no page",
+      "rule": "page",
+      "input": {"query": {"type": "tools"}},
+      "expect": null
+    },
+    {
+      "name": "a filter keeps the area the list was opened for",
+      "rule": "within",
+      "input": {"query": {"type": "tools"}, "start": {"area": "a1"}},
+      "expect": {"area": "a1", "type": "tools"}
+    },
+    {
+      "name": "a view in the whole list stays as it is",
+      "rule": "within",
+      "input": {"query": "tags=work,home&tag_mode=any", "start": {}},
+      "expect": {"tags": ["work", "home"], "active": false, "other": [["tag_mode", "any"]]}
+    },
+    {
+      "name": "the tag of the list is a condition of its own",
+      "rule": "within",
+      "input": {"query": "tags=work&tag_mode=any", "start": {"tags": ["tools"]}},
+      "expect": {"tags": ["tools", "work"], "active": false}
+    },
+    {
+      "name": "the statuses of a view stay in the archive",
+      "rule": "within",
+      "input": {"query": "status=sold&status=lost", "start": {"archived": true}},
+      "expect": {"archived": true, "active": false, "other": [["status", "sold"], ["status", "lost"]]}
+    },
+    {
+      "name": "the statuses of a view are asked for instead of the whole archive",
+      "rule": "parameters",
+      "input": {"query": {"archived": true, "active": false, "other": [["status", "sold"], ["status", "lost"]]}},
+      "expect": [["status", "sold"], ["status", "lost"]]
+    },
+    {
+      "name": "items without an area are not in the list of an area",
+      "rule": "within",
+      "input": {"query": {"unassigned": true}, "start": {"area": "a1"}},
+      "expect": {"area": "a1"}
+    },
+    {
+      "name": "the whole list takes every view",
+      "rule": "fits",
+      "input": {"query": "tags=work,home&tag_mode=any", "start": {}},
+      "expect": true
+    },
+    {
+      "name": "a list of one tag does not take one of several tags",
+      "rule": "fits",
+      "input": {"query": "tags=work,home&tag_mode=any", "start": {"tags": ["tools"]}},
+      "expect": false
+    },
+    {
+      "name": "a list of one tag takes one more tag",
+      "rule": "fits",
+      "input": {"query": "tags=work&tag_mode=any", "start": {"tags": ["tools"]}},
+      "expect": true
+    },
+    {
+      "name": "the server refuses a tag together with items without tags",
+      "rule": "fits",
+      "input": {"query": "no_tags=true", "start": {"tags": ["tools"]}},
+      "expect": false
+    },
+    {
+      "name": "a list of one tag does not leave that tag out",
+      "rule": "fits",
+      "input": {"query": "tags_exclude=work,tools", "start": {"tags": ["tools"]}},
+      "expect": false
+    },
+    {
+      "name": "a list of one tag does not leave that tag out in a condition of its own",
+      "rule": "fits",
+      "input": {"query": "tags_exclude=work&tags_exclude=tools", "start": {"tags": ["tools"]}},
+      "expect": false
+    },
+    {
+      "name": "a list of one tag can leave another one out",
+      "rule": "fits",
+      "input": {"query": "tags_exclude=work", "start": {"tags": ["tools"]}},
+      "expect": true
+    },
+    {
+      "name": "a list of an area takes a view of the same area",
+      "rule": "fits",
+      "input": {"query": "area_id=garage&type=tool", "start": {"area": "garage"}},
+      "expect": true
+    },
+    {
+      "name": "a list of an area does not take a view of another one",
+      "rule": "fits",
+      "input": {"query": "area_id=attic", "start": {"area": "garage"}},
+      "expect": false
+    },
+    {
+      "name": "a list of an area has no items without an area",
+      "rule": "fits",
+      "input": {"query": "unassigned=true", "start": {"area": "garage"}},
+      "expect": false
+    },
+    {
+      "name": "a list of a location does not take a view of another one",
+      "rule": "fits",
+      "input": {"query": "location_id=office", "start": {"place": "home"}},
+      "expect": false
+    },
+    {
+      "name": "a second type would widen the list",
+      "rule": "fits",
+      "input": {"query": "type=tool&type=book", "start": {"type": "tool"}},
+      "expect": false
+    },
+    {
+      "name": "a list of a seller does not take a view of another one",
+      "rule": "fits",
+      "input": {"query": "seller_id=s2", "start": {"seller": "s1"}},
+      "expect": false
+    },
+    {
+      "name": "the archive has no items in use",
+      "rule": "fits",
+      "input": {"query": "status=in_use", "start": {"archived": true}},
+      "expect": false
+    },
+    {
+      "name": "the archive does not take several statuses with items in use",
+      "rule": "fits",
+      "input": {"query": "status=sold&status=in_use", "start": {"archived": true}},
+      "expect": false
+    },
+    {
+      "name": "the archive takes statuses of its own",
+      "rule": "fits",
+      "input": {"query": "status=sold&status=lost", "start": {"archived": true}},
+      "expect": true
+    },
+    {
+      "name": "items without tags have no tag to look for or to leave out",
+      "rule": "lacking",
+      "input": {
+        "query": "tags=work&tag_mode=any&tags_exclude=old,home&no_photo=true&include_inactive=false",
+        "missing": ["no_photo", "no_tags"]
+      },
+      "expect": {"missing": ["no_photo", "no_tags"]}
+    },
+    {
+      "name": "another gap keeps the tags",
+      "rule": "lacking",
+      "input": {"query": {"tags": ["work"]}, "missing": ["no_photo"]},
+      "expect": {"tags": ["work"], "missing": ["no_photo"]}
+    },
+    {
+      "name": "a tag takes the items without tags away",
+      "rule": "tagged",
+      "input": {"query": "no_tags=true&no_photo=true", "tags": ["work"]},
+      "expect": {"tags": ["work"], "missing": ["no_photo"], "active": false}
+    },
+    {
+      "name": "taking the last tag away changes nothing else",
+      "rule": "tagged",
+      "input": {"query": "no_tags=true&no_photo=true", "tags": []},
+      "expect": {"missing": ["no_photo", "no_tags"], "active": false}
+    },
+    {
+      "name": "a chosen tag is no longer left out",
+      "rule": "tagged",
+      "input": {"query": "tags=work&tag_mode=any&tags_exclude=old,home&no_photo=true", "tags": ["work", "home"]},
+      "expect": {
+        "tags": ["work", "home"],
+        "missing": ["no_photo"],
+        "active": false,
+        "other": [["tag_mode", "any"], ["tags_exclude", "old"]]
+      }
+    },
+    {
+      "name": "the parameters of a view with a chosen tag",
+      "rule": "parameters",
+      "input": {
+        "query": {
+          "tags": ["work", "home"],
+          "missing": ["no_photo"],
+          "active": false,
+          "other": [["tag_mode", "any"], ["tags_exclude", "old"]]
+        }
+      },
+      "expect": [["tags", "work,home"], ["no_photo", "true"], ["tag_mode", "any"], ["tags_exclude", "old"]]
+    },
+    {
+      "name": "the parameters of a view of several tags in the list of a tag",
+      "rule": "parameters",
+      "input": {"query": {"tags": ["tools", "work"], "active": false}},
+      "expect": [["tags", "tools,work"]]
+    }
+  ]
+}

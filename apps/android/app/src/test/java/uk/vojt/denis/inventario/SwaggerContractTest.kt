@@ -46,7 +46,7 @@ class SwaggerContractTest {
             .getJSONObject("items").getString("\$ref").substringAfterLast('/'))
     }
 
-    @Test fun wireFieldsExistAndEditsRetainUnexposedValues() {
+    @Test fun wireFieldsExist() {
         val itemFields = properties("models.Commodity")
         val edited = setOf("name", "brand", "model", "serial_number", "comments", "area_id", "revision")
         assertTrue((Wire.writableItemFields + edited).all(itemFields::has))
@@ -65,27 +65,6 @@ class SwaggerContractTest {
         assertTrue(setOf("access_token", "csrf_token", "expires_in", "user").all(properties("apiserver.LoginResponse")::has))
         assertTrue(setOf("client_key", "values").all(properties("jsonapi.CommodityDraftCreateAttributes")::has))
         assertTrue(setOf("revision", "promotion_key").all(properties("jsonapi.CommodityDraftPromoteMeta")::has))
-        val current = obj("name" to "Old", "status" to "sold", "count" to 3, "sale_price" to 20, "area_id" to "old",
-            "acquisition_price" to 100, "cover_file_id" to "selected-cover")
-        val editedItem = Wire.editAttributes(current, ItemFields("New", "", "", "", "", null))
-        assertTrue(editedItem.isNull("area_id"))
-        assertEquals("sold", editedItem.getString("status"))
-        assertEquals(3, editedItem.getInt("count"))
-        assertEquals(20, editedItem.getInt("sale_price"))
-        assertEquals("selected-cover", editedItem.getString("cover_file_id"))
-        assertFalse(editedItem.has("acquisition_price"))
-        val sold = Wire.item(resource("commodities", obj("name" to "Camera", "sale_price" to 100,
-            "original_price_currency" to "EUR", "acquisition_currency" to "GBP"), "camera"))
-        assertEquals("EUR", sold.purchaseCurrency)
-        val type = Wire.itemType(resource("item_types", obj("slug" to "tools", "name" to "Tools"), "custom-id"))
-        assertEquals("Tools", type.name)
-        assertEquals("tools", Wire.newAttributes(ItemFields("New", "", "", "", "", null), "USD", type.slug).getString("type"))
-        val unassignedDraft = Wire.draftValues(ItemFields("New", "", "", "", "", null), "tools")
-        assertFalse(unassignedDraft.has("area_id"))
-        val assignedDraft = Wire.draftValues(ItemFields("New", "", "", "", "", "area"), "tools")
-        assertEquals("area", assignedDraft.getString("area_id"))
-        val file = Wire.file(obj("id" to "a", "title" to "Receipt", "mime_type" to "application/pdf"))
-        assertEquals("Receipt", file.title)
     }
 
     private fun properties(name: String) = definitions.getJSONObject(name).getJSONObject("properties")

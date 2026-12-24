@@ -1,0 +1,85 @@
+{
+  "description": "The token in what a person pastes to join an inventory: the token itself or the link of an invitation of this server. null means that it is neither, and nothing is sent to the server.",
+  "cases": [
+    {
+      "name": "a token",
+      "input": {"server": "https://home.example/inventory", "value": "ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "spaces around a token",
+      "input": {"server": "https://home.example/inventory", "value": " ewzB8W70oOVLkMI-TCAT8w "},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": "https://home.example/inventory/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "spaces around a link",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": " https://home.example/inventory/invite/ewzB8W70oOVLkMI-TCAT8w\n"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a slash at the end of a link",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": "https://home.example/inventory/invite/ewzB8W70oOVLkMI-TCAT8w/"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link of a server without a path",
+      "input": {"server": "https://home.example", "value": "https://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link of another server",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": "https://other.example/inventory/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": null
+    },
+    {
+      "name": "another page of this server",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": "https://home.example/inventory/items/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": null
+    },
+    {
+      "name": "a link without a token",
+      "input": {"server": "https://home.example/inventory", "value": "https://home.example/inventory/invite"},
+      "expect": null
+    },
+    {
+      "name": "a word",
+      "input": {"server": "https://home.example/inventory", "value": "hello"},
+      "expect": null
+    },
+    {
+      "name": "a token that is too short",
+      "input": {"server": "https://home.example/inventory", "value": "ewzB8W70oOVLkMI-TCA"},
+      "expect": null
+    },
+    {
+      "name": "several words",
+      "input": {"server": "https://home.example/inventory", "value": "please join my inventory"},
+      "expect": null
+    },
+    {
+      "name": "nothing",
+      "input": {"server": "https://home.example/inventory", "value": ""},
+      "expect": null
+    }
+  ]
+}

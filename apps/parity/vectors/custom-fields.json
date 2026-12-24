@@ -1,0 +1,200 @@
+{
+  "description": "The fields an inventory defines itself. \"valid\" tells whether the server takes the values, which are sent by the id of the field; null clears one. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "cases": [
+    {
+      "name": "nothing is filled in",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {}
+      },
+      "expect": true
+    },
+    {
+      "name": "every value fits",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"url": null, "number": "1,5", "text": "anything", "money": {"amount": "10", "currency": "CZK"}}
+      },
+      "expect": true
+    },
+    {
+      "name": "a web address",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"url": "https://shop.example"}
+      },
+      "expect": true
+    },
+    {
+      "name": "a web address that is none",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"url": "not an address"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a number below zero",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"number": "-4"}
+      },
+      "expect": true
+    },
+    {
+      "name": "a number that is none",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"number": "many"}
+      },
+      "expect": false
+    },
+    {
+      "name": "money without a currency",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"money": {"amount": "10", "currency": ""}}
+      },
+      "expect": false
+    },
+    {
+      "name": "money below zero",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"money": {"amount": "-10", "currency": "CZK"}}
+      },
+      "expect": false
+    },
+    {
+      "name": "money that is only a number",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"money": "10"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a renamed choice keeps its id",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["New", "Second-hand", "Broken"]},
+      "expect": [["1", "New"], ["2", "Second-hand"], ["3", "Broken"]]
+    },
+    {
+      "name": "a moved choice keeps its id",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["Broken", "New", "Used"]},
+      "expect": [["3", "Broken"], ["1", "New"], ["2", "Used"]]
+    },
+    {
+      "name": "a line at the end is a new choice",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["New", "Used", "Broken", "Lost"]},
+      "expect": [["1", "New"], ["2", "Used"], ["3", "Broken"], [null, "Lost"]]
+    },
+    {
+      "name": "a removed line gives its id to nobody",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["New", "Sold"]},
+      "expect": [["1", "New"], [null, "Sold"]]
+    },
+    {
+      "name": "a value that is there stays, and a field without a default stays empty",
+      "rule": "defaults",
+      "input": {
+        "fields": [
+          {"id": "color", "templates": [{"item_type_id": "t1", "default_value": "red"}]},
+          {"id": "price", "templates": [{"item_type_id": "t1", "default_value": {"amount": "5", "currency": "CZK"}}]},
+          {"id": "size", "templates": [{"item_type_id": "t1", "default_value": null}]},
+          {"id": "used", "templates": [{"item_type_id": "t1", "default_value": false}]}
+        ],
+        "type": "t1",
+        "values": {"color": "blue", "used": null}
+      },
+      "expect": {"color": "blue", "price": {"amount": "5", "currency": "CZK"}, "used": false}
+    },
+    {
+      "name": "an item without values gets all of the type",
+      "rule": "defaults",
+      "input": {
+        "fields": [
+          {"id": "color", "templates": [{"item_type_id": "t1", "default_value": "red"}]},
+          {"id": "price", "templates": [{"item_type_id": "t1", "default_value": {"amount": "5", "currency": "CZK"}}]},
+          {"id": "size", "templates": [{"item_type_id": "t1", "default_value": null}]},
+          {"id": "used", "templates": [{"item_type_id": "t1", "default_value": false}]}
+        ],
+        "type": "t1",
+        "values": {}
+      },
+      "expect": {"color": "red", "price": {"amount": "5", "currency": "CZK"}, "used": false}
+    },
+    {
+      "name": "another type has no values to start with",
+      "rule": "defaults",
+      "input": {
+        "fields": [
+          {"id": "color", "templates": [{"item_type_id": "t1", "default_value": "red"}]},
+          {"id": "price", "templates": [{"item_type_id": "t1", "default_value": {"amount": "5", "currency": "CZK"}}]},
+          {"id": "size", "templates": [{"item_type_id": "t1", "default_value": null}]},
+          {"id": "used", "templates": [{"item_type_id": "t1", "default_value": false}]}
+        ],
+        "type": "another",
+        "values": {"color": "blue"}
+      },
+      "expect": {"color": "blue"}
+    }
+  ]
+}

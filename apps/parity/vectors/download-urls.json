@@ -1,0 +1,102 @@
+{
+  "description": "Which links to files the app opens. The answer is the whole address, or null when the link leads somewhere else. The session goes only to the API of the server, and a file only comes from its download path.",
+  "cases": [
+    {
+      "name": "a link without a host",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/files/item?sig=example"},
+      "expect": "https://inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+    },
+    {
+      "name": "a whole link of this server",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "https://inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": "https://inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+    },
+    {
+      "name": "a link without a host gets the path of the server",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "link": "/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": "https://inventory.example.org:8443/proxy/api/v1/files/download/files/item?sig=example"
+    },
+    {
+      "name": "a link that has the path of the server already",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "link": "/proxy/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": "https://inventory.example.org:8443/proxy/api/v1/files/download/files/item?sig=example"
+    },
+    {
+      "name": "another port",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "https://inventory.example.org:8444/api/v1/files/download/files/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another host",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "https://other.example.org:8443/api/v1/files/download/files/item"
+      },
+      "expect": null
+    },
+    {
+      "name": "another host without a scheme",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "//other.example.org/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": null
+    },
+    {
+      "name": "no encryption",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "http://inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": null
+    },
+    {
+      "name": "a user name",
+      "input": {
+        "server": "https://inventory.example.org:8443",
+        "link": "https://person@inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": null
+    },
+    {
+      "name": "another operation of the API",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/auth/logout"},
+      "expect": null
+    },
+    {
+      "name": "steps up to another operation",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/../../auth/logout"},
+      "expect": null
+    },
+    {
+      "name": "a fragment",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/files/item#part"},
+      "expect": null
+    },
+    {
+      "name": "a whole link without the path of the server",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "link": "https://inventory.example.org:8443/api/v1/files/download/files/item?sig=example"
+      },
+      "expect": null
+    },
+    {
+      "name": "nothing",
+      "input": {"server": "https://inventory.example.org:8443", "link": ""},
+      "expect": null
+    }
+  ]
+}
