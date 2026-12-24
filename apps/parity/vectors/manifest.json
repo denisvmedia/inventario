@@ -37,27 +37,19 @@
   },
   "download-urls.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "endpoint.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "enums.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "failures.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "file-names.json": {
     "android": "done",
@@ -79,9 +71,7 @@
   },
   "labels.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "lock.json": {
     "android": "done",
@@ -97,9 +87,7 @@
   },
   "roles.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "staged-names.json": {
     "android": "done",
@@ -121,8 +109,6 @@
   },
   "wire.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   }
 }

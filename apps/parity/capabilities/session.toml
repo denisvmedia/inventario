@@ -4,8 +4,8 @@ title = "Every API call carries the bearer token, the refresh cookie set by hand
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Connection.swift#Connection", "Transport.swift#Transport"]
 
 [[capability]]
 id = "session.refresh"
@@ -14,17 +14,17 @@ apps = ["inventory", "admin"]
 operations = ["POST /auth/refresh"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection", "Sessions.kt#Connections"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Connection.swift#Connection"]
 
 [[capability]]
 id = "session.store"
-title = "Session secrets are kept in the platform key store, bound to the server they belong to, and never leave the device in a backup"
+title = "Session secrets are kept in the platform key store, bound to the server they belong to, and a restored backup gives them neither to another device nor to a new installation"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Sessions.kt#KeystoreStore"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["KeychainSessionStore.swift#KeychainSessionStore", "Keychain.swift#Keychain", "Installation.swift#Installation"]
 
 [[capability]]
 id = "session.timeouts"
@@ -32,8 +32,8 @@ title = "A read that gets no answer in 10 seconds is asked once more on a new co
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Call.swift#Patience", "Transport.swift#Transport"]
 
 [[capability]]
 id = "session.failures"
@@ -42,5 +42,5 @@ apps = ["inventory", "admin"]
 vectors = ["failures.json"]
 android.status = "done"
 android.evidence = ["Connection.kt#Failure", "AuthUi.kt#message"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Failure.swift#Failure"]

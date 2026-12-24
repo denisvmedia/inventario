@@ -185,6 +185,14 @@
       "expect": "error_network"
     },
     {
+      "name": "the text of LocalNetworkDenied",
+      "rule": "text",
+      "input": {"failure": "LocalNetworkDenied"},
+      "expect": "error_local_network",
+      "platforms": ["apple"],
+      "reason": "Android has no permission for the local network, so a blocked network cannot be told from an unreachable server."
+    },
+    {
       "name": "the text of Certificate",
       "rule": "text",
       "input": {"failure": "Certificate"},

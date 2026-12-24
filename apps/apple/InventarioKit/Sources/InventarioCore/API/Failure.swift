@@ -1,0 +1,143 @@
+import Foundation
+
+/// What went wrong, as a person reads it. Both mobile apps have the same names, with the exceptions that
+/// `failures.json` lists.
+///
+/// A failure carries nothing else: neither the address nor the answer of the server reach a text or a log.
+public enum Failure: Error, CaseIterable, Sendable {
+    case invalidAddress, network, localNetworkDenied, certificate, unexpected
+    case credentials, wrongCode, expired, forbidden, rateLimited, missing, conflict, lastSignIn, invalidFields, tooLarge
+    case storage, camera, label
+    case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
+    case ssoPendingApproval
+    case exportChanged, batchChanged, scanUnavailable, scanFailed
+    case lastOwner, lastMember, wrongSlug
+    case operatorTwoStep, operatorRole, slugTaken, domainTaken, domainReserved, ownAddress, ownAccount
+    case operatorAccount, userBlocked, tenantStopped, settingsChanged
+}
+
+extension Failure {
+    /// The key of the text that a person sees.
+    public var textKey: String {
+        switch self {
+        case .invalidAddress: "error_address"
+        case .network: "error_network"
+        case .localNetworkDenied: "error_local_network"
+        case .certificate: "error_certificate"
+        case .unexpected: "error_unexpected"
+        case .credentials: "error_credentials"
+        case .wrongCode: "error_wrong_code"
+        case .expired: "error_expired"
+        case .forbidden: "error_forbidden"
+        case .rateLimited: "error_rate"
+        case .missing: "error_missing"
+        case .conflict: "error_conflict"
+        case .lastSignIn: "error_last_sign_in"
+        case .invalidFields: "error_fields"
+        case .tooLarge: "error_size"
+        case .storage: "error_storage"
+        case .camera: "error_camera"
+        case .label: "error_label"
+        case .ssoCanceled: "sso_canceled"
+        case .ssoUnavailable: "sso_unavailable"
+        case .ssoExpired: "sso_expired"
+        case .ssoBrowser: "sso_browser"
+        case .ssoLinkRequired: "sso_link_required"
+        case .ssoTaken: "sso_taken"
+        case .ssoSecondAccount: "sso_second_account"
+        case .ssoPendingApproval: "sso_pending_approval"
+        case .exportChanged: "export_changed"
+        case .batchChanged: "batch_changed"
+        case .scanUnavailable: "scan_unavailable"
+        case .scanFailed: "scan_failed"
+        case .lastOwner: "error_last_owner"
+        case .lastMember: "error_last_member"
+        case .wrongSlug: "error_wrong_slug"
+        case .operatorTwoStep: "error_operator_two_step"
+        case .operatorRole: "error_operator_role"
+        case .slugTaken: "error_slug_taken"
+        case .domainTaken: "error_domain_taken"
+        case .domainReserved: "error_domain_reserved"
+        case .ownAddress: "error_own_address"
+        case .ownAccount: "error_own_account"
+        case .operatorAccount: "error_operator_account"
+        case .userBlocked: "error_user_blocked"
+        case .tenantStopped: "error_tenant_stopped"
+        case .settingsChanged: "error_settings_changed"
+        }
+    }
+}
+
+// MARK: - Answers
+
+extension Failure {
+    /// What an answer with this HTTP status means. The code in its body says more than the status.
+    public init(status: Int, answer: Data) {
+        self = Self.reason(in: answer) ?? Self.meaning(of: status)
+    }
+
+    private static func reason(in answer: Data) -> Failure? {
+        guard let answer = try? JSONValue(json: answer) else { return nil }
+        return reasons[(answer["errors"].list.first ?? answer)["code"].text]
+    }
+
+    private static let reasons: [String: Failure] = [
+        "group.last_owner": .lastOwner,
+        "group.last_member": .lastMember,
+        "backoffice.mfa_not_implemented": .operatorTwoStep,
+        "admin.role_required": .operatorRole,
+        "tenant.slug_taken": .slugTaken,
+        "tenant.domain_taken": .domainTaken,
+        "tenant.domain_reserved": .domainReserved,
+        "admin.tenant.serves_this_host": .ownAddress,
+        "admin.block.self_blocked": .ownAccount,
+        "admin.block.admin_requires_force": .operatorAccount,
+        "admin.impersonate.target_is_admin": .operatorAccount,
+        "admin.impersonate.target_blocked": .userBlocked,
+        "tenant.not_active": .tenantStopped,
+        "admin.tenant.ai_vision_conflict": .settingsChanged
+    ]
+
+    private static func meaning(of status: Int) -> Failure {
+        switch status {
+        case 400, 422: .invalidFields
+        case 401: .credentials
+        case 403: .forbidden
+        case 404: .missing
+        case 409: .conflict
+        case 413: .tooLarge
+        case 429: .rateLimited
+        default: .unexpected
+        }
+    }
+}
+
+// MARK: - Requests without an answer
+
+extension Failure {
+    /// Why a request got no answer.
+    init(_ error: URLError) {
+        self = switch error.code {
+        case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
+            .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
+            .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection:
+            .certificate
+        case .badServerResponse, .cannotParseResponse, .cannotDecodeRawData, .cannotDecodeContentData:
+            .unexpected
+        case .fileDoesNotExist, .cannotOpenFile, .noPermissionsToReadFile:
+            .storage
+        default:
+            Self.isLocalNetworkDenied(error as NSError) ? .localNetworkDenied : .network
+        }
+    }
+
+    /// The system reports a refused permission for the local network as "not connected to the internet". Only the
+    /// description of the network path tells the two apart, and it is in the error itself or in an underlying one.
+    private static func isLocalNetworkDenied(_ error: NSError) -> Bool {
+        if let path = error.userInfo["_NSURLErrorNWPathKey"],
+            String(describing: path).localizedCaseInsensitiveContains("local network prohibited") {
+            return true
+        }
+        return error.underlyingErrors.contains { isLocalNetworkDenied($0 as NSError) }
+    }
+}
