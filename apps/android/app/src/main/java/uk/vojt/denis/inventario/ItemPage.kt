@@ -142,7 +142,8 @@ internal fun ItemPage(
     val list = rememberLazyListState()
     val pictures = remember(extras, item.cover) {
         val all = extras?.photos.orEmpty()
-        val cover = item.cover ?: return@remember all
+        // A file that has become a document is no photo, even while the item still names it as its cover.
+        val cover = item.cover?.takeIf { cover -> extras?.documents.orEmpty().none { it.id == cover.fileId } } ?: return@remember all
         // The cover comes with the item, so it is there before the list of files.
         val first = all.firstOrNull { it.id == cover.fileId } ?: Attachment(cover.fileId, item.name, "image/jpeg", "images",
             urls = AttachmentUrls("", cover.preview(CoverSize.Tile), cover.preview(CoverSize.Detail)))

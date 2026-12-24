@@ -121,6 +121,16 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aSlowBodyIsNotCutOffByTheShortWaitForAnAnswer() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"), firstWait = 300)
+            a.enqueue(response("""{"data":{"id":"i1","attributes":{"name":"Drill"}}}""").setBodyDelay(1200, TimeUnit.MILLISECONDS))
+            assertEquals("Drill", withTimeout(5000) { InventoryApi(connection).item("home", "i1").name })
+            assertEquals(1, a.requestCount)
+            connection.close()
+        }
+    }
+
     @Test fun switchingSameHostPortsCancelsUploadAndDoesNotTransferSession() = runBlocking {
         servers { a, b ->
             val start = endpoint(a)

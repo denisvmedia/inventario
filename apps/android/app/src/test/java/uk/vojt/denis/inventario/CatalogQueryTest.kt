@@ -53,6 +53,23 @@ class CatalogQueryTest {
         assertFalse("two conditions are filters", start.copy(type = "tools").isSubject)
     }
 
+    @Test fun aSavedViewStaysInsideTheListItIsChosenIn() {
+        val tools = CatalogQuery(tags = listOf("tools"))
+        val any = CatalogQuery.parse("tags=work,home&tag_mode=any")
+        assertTrue("the whole list takes every view", any.fits(CatalogQuery()))
+        assertFalse(any.fits(tools))
+        val work = CatalogQuery.parse("tags=work&tag_mode=any")
+        assertTrue(work.fits(tools))
+        assertEquals(listOf("tags" to "tools,work"), work.within(tools).parameters())
+
+        val archive = CatalogQuery(archived = true)
+        assertFalse(CatalogQuery.parse("status=in_use").fits(archive))
+        assertFalse(CatalogQuery.parse("status=sold&status=in_use").fits(archive))
+        val sold = CatalogQuery.parse("status=sold&status=lost")
+        assertTrue(sold.fits(archive))
+        assertEquals(listOf("status" to "sold", "status" to "lost"), sold.within(archive).parameters())
+    }
+
     @Test fun clearingTheFiltersKeepsTheSearchAndTheOrder() {
         assertEquals(CatalogQuery(search = "tv", sort = "-value"),
             CatalogQuery(search = "tv", sort = "-value", lent = true, tags = listOf("x")).withoutFilters())

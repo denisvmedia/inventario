@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +19,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -191,7 +193,8 @@ internal fun FilesScreen(
     refused?.let { BulkFailures(it) { refused = null } }
 }
 
-internal val SetSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })
+/** Saves an empty set as such. A list saver leaves it out, and a state in a [SavedStateHandle] would come back as null. */
+internal val SetSaver = Saver<Set<String>, ArrayList<String>>({ ArrayList(it) }, { it.toSet() })
 
 @Composable
 internal fun FileActions(

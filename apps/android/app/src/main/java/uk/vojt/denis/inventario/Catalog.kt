@@ -2,7 +2,10 @@ package uk.vojt.denis.inventario
 
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
+import androidx.lifecycle.viewmodel.compose.saveable
 import kotlinx.coroutines.delay
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -31,10 +34,18 @@ internal data class CatalogQuery(
         area = start.area.ifEmpty { area }, place = start.place.ifEmpty { place }, type = start.type.ifEmpty { type },
         seller = start.seller.ifEmpty { seller }, tags = (start.tags + tags).distinct(),
         unassigned = unassigned && start.area.isEmpty() && start.place.isEmpty(), archived = start.archived || archived,
+        // The tag of the list is a condition of its own, never one of several to choose from.
+        other = if (start.tags.isEmpty()) other else other - anyTag,
     )
 
+    /** Whether [within] keeps all of this. A list of one tag cannot ask for any of several others, nor an archive for items in use. */
+    fun fits(start: CatalogQuery) = (start.tags.isEmpty() || tags.size < 2 || anyTag !in other) &&
+        (!start.archived || (statuses + status).all { it.isEmpty() || it in gone })
+
+    private val statuses get() = other.filter { it.first == "status" }.map { it.second }
+
     /** The archive of what this query looks through, or null when the query says itself which statuses it wants. */
-    val archive get() = if (status.isNotEmpty() || archived || !active || other.any { it.first == "status" }) null else copy(archived = true)
+    val archive get() = if (status.isNotEmpty() || archived || !active || statuses.isNotEmpty()) null else copy(archived = true)
 
     /** Whether it asks for one place, area, type, seller or tag, or for the archive of one or of everything, and nothing else. */
     val isSubject get() = listOf(area, place, type, seller, tags.singleOrNull().orEmpty()).count(String::isNotEmpty).let { it == 1 || it == 0 && archived } &&
@@ -54,7 +65,7 @@ internal data class CatalogQuery(
         put("location_id", place)
         if (unassigned) add("unassigned" to "true")
         put("type", type)
-        if (status.isEmpty() && archived) gone.forEach { add("status" to it) } else put("status", status)
+        if (status.isEmpty() && statuses.isEmpty() && archived) gone.forEach { add("status" to it) } else put("status", status)
         put("warranty_status", warranty)
         put("seller_id", seller)
         put("tags", tags.joinToString(","))
@@ -71,6 +82,7 @@ internal data class CatalogQuery(
 
     companion object {
         private val gone = ItemStatus.entries.filter { it != ItemStatus.InUse }.map(ItemStatus::code)
+        private val anyTag = "tag_mode" to "any"
         val gaps = listOf("no_photo", "no_purchase_price", "no_purchase_date", "no_tags")
         private val single = setOf("q", "area_id", "location_id", "type", "status", "warranty_status", "seller_id", "tags", "sort")
         val Saver = Saver<CatalogQuery, String>({ it.text() }, ::parse)
@@ -135,18 +147,24 @@ internal class ItemList(
     }
 }
 
-/** Keeps a list that was opened from another page while an item lies over it. */
-internal class OpenedList : ViewModel() {
+/** Keeps a list that was opened from another page while an item lies over it, and its filters also when Android ends the app meanwhile. */
+@OptIn(SavedStateHandleSaveableApi::class)
+internal class OpenedList(private val saved: SavedStateHandle) : ViewModel() {
     private var list: ItemList? = null
     private var owner: InventoryApi? = null
+    private var query: MutableState<CatalogQuery>? = null
+    private val picked = saved.saveable("picked", stateSaver = SetSaver) { mutableStateOf(emptySet<String>()) }
 
     fun of(api: InventoryApi, group: String, wanted: CatalogQuery): ItemList {
         val known = list
         if (known != null && owner === api) return known
         owner = api
+        if (known != null) picked.value = emptySet()
         // Several conditions at once, as in a saved view, stay filters.
         val start = if (wanted.isSubject) wanted.copy(search = "", sort = "") else CatalogQuery()
-        return ItemList(Catalog(api, group), mutableStateOf(known?.query ?: wanted), start = start).also { list = it }
+        val current = query ?: saved.saveable("query", stateSaver = CatalogQuery.Saver) { mutableStateOf(wanted) }.also { query = it }
+        current.value = current.value.within(start)
+        return ItemList(Catalog(api, group), current, picked, start).also { list = it }
     }
 }
 

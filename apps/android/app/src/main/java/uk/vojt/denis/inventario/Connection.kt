@@ -16,6 +16,7 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -159,14 +160,20 @@ internal class Connection(
     private suspend fun <T> send(request: Request, http: OkHttpClient = client, read: (Response) -> T): T {
         if (request.method != "GET") return ask(request, http, http, read)
         val sending = Sending()
-        val reader = http.newBuilder().retryOnConnectionFailure(true).eventListener(sending)
-        val quick = reader.readTimeout(minOf(firstWait, http.readTimeoutMillis.toLong()), TimeUnit.MILLISECONDS).build()
+        fun reader() = http.newBuilder().retryOnConnectionFailure(true).eventListener(sending)
+        val quick = reader().readTimeout(minOf(firstWait, http.readTimeoutMillis.toLong()), TimeUnit.MILLISECONDS)
+            .addNetworkInterceptor { chain ->
+                // The short wait is for the start of the answer. HTTP/1 leaves it on the socket, where it would cut off a slow body.
+                chain.proceed(chain.request()).also {
+                    chain.connection()?.takeIf { it.protocol() == Protocol.HTTP_1_1 }?.socket()?.soTimeout = http.readTimeoutMillis
+                }
+            }.build()
         return try {
             ask(request, quick, http, read)
         } catch (silence: Silence) {
             // Without a connection nothing was sent, and a second try would only take longer to say so.
             if (!sending.started) throw silence.failure
-            ask(request, reader.connectionPool(ConnectionPool(1, 10, TimeUnit.SECONDS))
+            ask(request, reader().connectionPool(ConnectionPool(1, 10, TimeUnit.SECONDS))
                 .readTimeout(http.readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS).build(), http, read)
         }
     }

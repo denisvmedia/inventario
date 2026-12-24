@@ -159,7 +159,19 @@ class UploadQueueTest {
         val filed = server.takeRequest()
         assertEquals("PUT", filed.method)
         val text = filed.body.readUtf8()
-        assertTrue(text, "\"category\":\"documents\"" in text && "\"title\":\"Bike.jpg\"" in text)
+        assertTrue(text, "\"category\":\"documents\"" in text)
+        // The person may have named the file in the meantime.
+        assertFalse(text, "\"title\"" in text || "\"tags\"" in text)
+    }
+
+    @Test fun aServerThatCannotChangeTheCategoryStillTakesTheFile() = queues { server, target, open ->
+        server.enqueue(ok(uploaded))
+        server.enqueue(ok())
+        server.enqueue(MockResponse().setResponseCode(422))
+        val queue = open()
+        queue.add(target.copy(item = "area-1", kind = "area"), listOf(photo().copy(document = true)))
+        until { queue.of(target.account, "home").isEmpty() }
+        assertEquals(3, server.requestCount)
     }
 
     @Test fun aRestartKeepsWhereAFileGoes() = queues { server, target, open ->

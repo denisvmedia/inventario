@@ -40,6 +40,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -526,7 +527,7 @@ private fun InventoryWorkspace(
                         }
                     }
                     composable(LIST) { entry ->
-                        val list = viewModel { OpenedList() }.of(api, group.slug, CatalogQuery.parse(entry.id()))
+                        val list = viewModel { OpenedList(createSavedStateHandle()) }.of(api, group.slug, CatalogQuery.parse(entry.id()))
                         LaunchedEffect(list, list.query, reload) { list.load(reload) }
                         OnConnected { if (list.catalog.failure == Failure.Network) reload++ }
                         Pane(root = true) {
@@ -536,7 +537,7 @@ private fun InventoryWorkspace(
                     composable(PLACE) { entry ->
                         val id = entry.id()
                         val isArea = entry.arguments?.getString("kind") == "area"
-                        val list = viewModel { OpenedList() }.of(api, group.slug, if (isArea) CatalogQuery(area = id) else CatalogQuery(place = id))
+                        val list = viewModel { OpenedList(createSavedStateHandle()) }.of(api, group.slug, if (isArea) CatalogQuery(area = id) else CatalogQuery(place = id))
                         LaunchedEffect(list, list.query, reload) { list.load(reload) }
                         OnConnected { if (list.catalog.failure == Failure.Network) reload++ }
                         val shown = rememberInventoryLayout(shape)

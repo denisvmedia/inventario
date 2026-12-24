@@ -229,7 +229,7 @@ private fun FilterRow(
                         trailingIcon = { GlyphIcon(Glyph.Down, Modifier.size(18.dp)) })
                     DropdownMenu(choosing, { choosing = false }) {
                         lookups.views.forEach { view ->
-                            DropdownMenuItem({ Text(view.text("name")) }, enabled = view.values.isNull("query_error"),
+                            DropdownMenuItem({ Text(view.text("name")) }, enabled = view.values.isNull("query_error") && CatalogQuery.parse(view.text("query")).fits(start),
                                 leadingIcon = { GlyphIcon(if (view.id == current?.id) Glyph.Check else Glyph.Bookmark) },
                                 onClick = { choosing = false; change(CatalogQuery.parse(view.text("query"))) })
                         }

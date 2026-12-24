@@ -228,6 +228,15 @@ internal class InventoryApi(val connection: Connection) {
             obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson(), "category" to category), id))))
             .text("category").let { it.isEmpty() || it == category }
 
+    /** Changes nothing but the category. A server up to version 0.10.0 refuses that, and the file stays where its type puts it. */
+    suspend fun fileUnder(group: String, id: String, category: String) {
+        try {
+            connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files", obj("category" to category), id)))
+        } catch (error: AppError) {
+            if (error.failure != Failure.InvalidFields) throw error
+        }
+    }
+
     suspend fun unlinkFile(group: String, fileId: String, linkId: String) {
         connection.api("g", group, "files", fileId, "links", linkId, method = "DELETE")
     }
