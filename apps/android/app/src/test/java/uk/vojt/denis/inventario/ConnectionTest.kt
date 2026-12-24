@@ -399,6 +399,32 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aRefusedPasswordChangeSaysWhichPasswordIsWrong() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val common = """{"errors":[{"status":"Bad Request","code":"validation_password_common"}]}"""
+            for ((status, body, expected) in listOf(
+                Triple(422, "Current password is incorrect", Failure.WrongPassword), Triple(400, common, Failure.PasswordCommon),
+            )) {
+                a.enqueue(MockResponse().setResponseCode(status).setBody(body))
+                assertEquals(expected, failure { changePassword(InventoryApi(connection), "member@example.org", passwords) })
+            }
+        }
+    }
+
+    @Test fun aRefusedAccountSaysWhy() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val long = "ä".repeat(256)
+            val form = mapOf("name" to " Person ", "email" to " person@example.org ", "password" to "$long ")
+            a.enqueue(MockResponse().setResponseCode(403).setBody("Registrations are currently closed"))
+            assertEquals(Failure.RegistrationClosed, failure { createAccount(connection, form) })
+            assertEquals("nothing cuts a password", "$long ", JSONObject(a.takeRequest().body.readUtf8()).getString("password"))
+            a.enqueue(MockResponse().setResponseCode(400).setBody("""{"errors":[{"code":"validation_password_personal"}]}"""))
+            assertEquals(Failure.PasswordPersonal, failure { createAccount(connection, form) })
+        }
+    }
+
     private val passwords = mapOf("current_password" to "old", "new_password" to "new")
 
     /** The answer to the change is slow, the session ends meanwhile, and somebody signs in: another person or the same one. */

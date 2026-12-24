@@ -127,6 +127,27 @@ final class SignInTests: AppTestCase {
         XCTAssertTrue(server.targets.contains("POST /api/v1/forgot-password"))
     }
 
+    func testARefusedPasswordOfANewAccount() {
+        press(button("create-account"))
+        seeFocus(field("new-name"))
+        field("new-name").typeText("active\n")
+        seeFocus(field("new-email"))
+        field("new-email").typeText("new@example.org\n")
+        app.typeText("short\n")
+        seeFocus(field("invitation"))
+        seeError("Use at least 8 characters.")
+        let create = app.buttons.matching(identifier: "main-action").element(boundBy: 1)
+        XCTAssertFalse(create.isEnabled)
+
+        // The first one is on the page below the sheet.
+        let newPassword = app.secureTextFields.matching(identifier: "password").element(boundBy: 1)
+        replaceText(of: newPassword, with: StubInventario.commonPassword)
+        press(create)
+
+        seeError("This is one of the most common passwords")
+        XCTAssertEqual(field("new-email").value as? String, "new@example.org")
+    }
+
     func testANewAccount() {
         press(button("create-account"))
         seeFocus(field("new-name"))

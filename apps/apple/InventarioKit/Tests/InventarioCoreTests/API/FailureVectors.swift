@@ -27,7 +27,7 @@ final class FailureVectors: VectorRunner {
     }
 
     /// The vectors write the names with a capital letter.
-    private static func name(_ failure: Failure) -> String {
+    static func name(_ failure: Failure) -> String {
         let name = "\(failure)"
         return name.prefix(1).uppercased() + name.dropFirst()
     }

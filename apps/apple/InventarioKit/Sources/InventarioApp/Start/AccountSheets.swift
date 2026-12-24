@@ -133,22 +133,35 @@ struct NewAccountSheet: View {
             Section { person }
             Section {
                 invitation
-                if problems.contains(.invitation) { ErrorRow(.Common.inviteLinkError) }
+                if let invitationError { ErrorRow(invitationError) }
             }
-            if let failure = submission.failure { Section { ErrorRow(failure.text) } }
+            if let failure = submission.failure, refused == nil { Section { ErrorRow(failure.text) } }
         } action: {
             MainButton(.Start.createAccount, isBusy: submission.isBusy, action: create)
                 .disabled(form.account == nil && !submission.isBusy)
         }
         .onAppear { focus = .name }
-        .onChange(of: focus) { problems = form.problems }
+        .onChange(of: focus) { problems = form.problems(in: focus) }
+        .onChange(of: refused) { if let refused { focus = refused } }
         .task(id: form) { await typed() }
     }
 
     private var error: LocalizedStringResource? {
         if problems.contains(.email) { return .Common.emailError }
+        return passwordError ?? invitationError ?? submission.failure?.text
+    }
+
+    /// The field that the server has refused.
+    private var refused: Field? { NewAccountForm.field(of: submission.failure) }
+
+    private var passwordError: LocalizedStringResource? {
+        if problems.contains(.password), let problem = form.passwordProblem { return problem.text }
+        return refused == .password ? submission.failure?.text : nil
+    }
+
+    private var invitationError: LocalizedStringResource? {
         if problems.contains(.invitation) { return .Common.inviteLinkError }
-        return submission.failure?.text
+        return refused == .invitation ? submission.failure?.text : nil
     }
 
     @ViewBuilder private var person: some View {
@@ -164,8 +177,12 @@ struct NewAccountSheet: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier("new-email")
         if problems.contains(.email) { ErrorRow(.Common.emailError) }
-        PasswordRow($form.password, hint: .Common.passwordRules, focus: $focus, .password, next: .invitation)
-            .textContentType(.newPassword)
+        PasswordRow(
+            $form.password, hint: passwordError == nil ? .Common.passwordRules : nil, focus: $focus, .password,
+            next: .invitation
+        )
+        .textContentType(.newPassword)
+        if let passwordError { ErrorRow(passwordError) }
     }
 
     private var invitation: some View {
@@ -186,7 +203,7 @@ struct NewAccountSheet: View {
         submission.reset()
         problems.formIntersection(form.problems)
         guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-        problems = form.problems
+        problems = form.problems(in: focus)
     }
 
     private func create() {

@@ -62,6 +62,8 @@ class ParityVectorsTest {
         }
     }
 
+    @Test fun passwords() = cases("passwords.json").check { newPasswordProblem(text("text").repeat(number("times").toInt()))?.name }
+
     @Test fun enums() = cases("enums.json").check {
         when (text("list")) {
             "item statuses" -> ItemStatus.entries.map(ItemStatus::code)

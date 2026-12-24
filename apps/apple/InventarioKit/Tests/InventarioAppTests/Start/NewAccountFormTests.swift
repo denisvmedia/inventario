@@ -52,6 +52,35 @@ struct NewAccountFormTests {
         #expect(form.account == nil)
     }
 
+    @Test(arguments: [("Seven77", Failure.passwordShort), (String(repeating: "ä", count: 257), .passwordLong)])
+    func aPasswordHasALength(password: String, problem: Failure) throws {
+        var form = try form()
+        form.password = password
+        #expect(form.passwordProblem == problem)
+        #expect(form.problems == [.password])
+        #expect(form.account == nil)
+    }
+
+    @Test
+    func aShortPasswordIsNoProblemWhileItIsTyped() throws {
+        var form = try form()
+        (form.password, form.email) = ("Seven77", "person")
+        #expect(form.problems(in: .password) == [.email])
+        #expect(form.problems(in: .invitation) == [.email, .password])
+        form.password = String(repeating: "a", count: 257)
+        #expect(form.problems(in: .password) == [.email, .password])
+    }
+
+    @Test
+    func aRefusalNamesItsField() {
+        for failure in [Failure.passwordShort, .passwordLong, .passwordCommon, .passwordPersonal, .passwordPattern] {
+            #expect(NewAccountForm.field(of: failure) == .password)
+        }
+        #expect(NewAccountForm.field(of: .registrationClosed) == .invitation)
+        #expect(NewAccountForm.field(of: .network) == nil)
+        #expect(NewAccountForm.field(of: nil) == nil)
+    }
+
     @Test
     func longTextsAreCutButNotThePassword() throws {
         var form = try form()
