@@ -197,6 +197,12 @@ internal fun ItemEditor(
         }
     }
 
+    /** Loads again all that is missing, because the form can show an error in two places. */
+    fun retry() {
+        retries++
+        if (lookups.fieldsFailure != null) lookupsChanged()
+    }
+
     // A type can start the fields of the inventory with a value.
     var filledFor by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(loaded, form.type, itemTypes, lookups.fields) {
@@ -417,7 +423,7 @@ internal fun ItemEditor(
     ) { padding ->
         if (!loaded) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-                if (error == null) CircularProgressIndicator(Modifier.padding(48.dp)) else FailureRow(error, { retries++ })
+                if (error == null) CircularProgressIndicator(Modifier.padding(48.dp)) else FailureRow(error, ::retry)
             }
             return@AppScreen
         }
@@ -449,7 +455,7 @@ internal fun ItemEditor(
                             R.string.quantity_label, editable, false, Modifier.weight(0.55f).focusWhenAsked("quantity"), KeyboardType.Number,
                             problem = R.string.quantity_error.takeIf { quantity <= 0 })
                     }
-                    if (typeError != null) FailureRow(typeError, { retries++ })
+                    if (typeError != null) FailureRow(typeError, ::retry)
                     PickField(areas.firstOrNull { it.id == form.area }?.let { areaName(it, places) }
                         ?: stringResource(if (form.area.isEmpty()) R.string.unassigned else R.string.area),
                         stringResource(R.string.area), Glyph.Place, editable) { picking = "area" }
@@ -468,7 +474,7 @@ internal fun ItemEditor(
                     val itemType = itemTypes.firstOrNull { it.slug == form.type }
                     // Without the list the form cannot show the values it holds.
                     if (customValues.keys().asSequence().any { id -> lookups.fields.none { it.id == id } })
-                        FailureRow(lookups.fieldsFailure, lookupsChanged)
+                        FailureRow(lookups.fieldsFailure, ::retry)
                     CustomInputs(customFields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
                         group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
