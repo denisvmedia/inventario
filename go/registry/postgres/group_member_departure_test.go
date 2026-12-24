@@ -11,6 +11,7 @@ import (
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/registry/postgres"
 	"go.5x5.cz/inventario/services"
 )
 
@@ -177,16 +178,20 @@ func TestGroupMembership_Postgres_RemoveMemberRemovesWhatWasPersonalToTheMember(
 // A token limited to the group that is stored while a member removal holds
 // the group's membership lock waits for the removal, and is refused once the
 // removal commits. Without the wait it could land after the removal revoked
-// the group's tokens and work again after a re-invite.
+// the group's tokens and work again after a re-invite. That holds whatever
+// default_transaction_isolation says, so the create runs on a connection whose
+// default is REPEATABLE READ.
 func TestAPITokens_Postgres_GroupTokenWaitsForAMemberRemoval(t *testing.T) {
 	c := qt.New(t)
 	fx := newFileLinkPGFixture(t)
 	ctx := context.Background()
 	fs := fx.factorySet
 	tenantID := fx.user.TenantID
-	pool, err := getOrCreatePool(skipIfNoPostgreSQL(t))
+	dsn := skipIfNoPostgreSQL(t)
+	pool, err := getOrCreatePool(dsn)
 	c.Assert(err, qt.IsNil)
 	db := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
+	tokens := postgres.NewFactorySet(repeatableReadDB(c, dsn)).APITokenRegistry
 
 	member, err := fs.UserRegistry.Create(ctx, models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},
@@ -217,7 +222,7 @@ func TestAPITokens_Postgres_GroupTokenWaitsForAMemberRemoval(t *testing.T) {
 
 	created := make(chan error, 1)
 	go func() {
-		_, err := fs.APITokenRegistry.Create(ctx, models.APIToken{
+		_, err := tokens.Create(ctx, models.APIToken{
 			TenantUserAwareEntityID: models.WithTenantUserAwareEntityID("", tenantID, member.ID),
 			Name:                    "late",
 			TokenHash:               gen.Hash,
