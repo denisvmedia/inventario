@@ -47,8 +47,8 @@ internal fun PlacePage(
                 Column {
                     Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                     val about = listOfNotNull(
-                        if (area == null) place?.address?.lineSequence()?.firstOrNull()?.ifBlank { null } else place?.name?.takeIf { places.size > 1 },
                         totals[id]?.takeIf { it.items > 0 }?.let { pluralStringResource(R.plurals.item_count, it.items, it.items) },
+                        if (area == null) place?.address?.lineSequence()?.firstOrNull()?.ifBlank { null } else place?.name?.takeIf { places.size > 1 },
                     ).joinToString(" · ")
                     if (about.isNotEmpty()) Text(about, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)

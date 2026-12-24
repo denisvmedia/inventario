@@ -3,8 +3,8 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -61,12 +61,33 @@ internal fun FilesScreen(
         }
     }
     fun toggle(file: Attachment) { picked = if (file.id in picked) picked - file.id else picked + file.id }
+    // Chosen filters stay in sight while the files scroll below them.
+    val pinned = !picking && (category.isNotEmpty() || tagged.isNotEmpty())
+    val filterRow = rememberScrollState()
+    val filters: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
+        Row(Modifier.horizontalScroll(filterRow).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tags.isNotEmpty() || tagged.isNotEmpty()) {
+                val only = tagged.singleOrNull()
+                FilterChip(tagged.isNotEmpty(), { tagging = true }, {
+                    Text(when {
+                        only != null -> tags.firstOrNull { it.text("slug") == only }?.text("label") ?: only
+                        tagged.isEmpty() -> stringResource(R.string.web_tags)
+                        else -> stringResource(R.string.tags_chosen, tagged.size)
+                    })
+                }, leadingIcon = { GlyphIcon(Glyph.Tag, Modifier.size(18.dp)) }, trailingIcon = { GlyphIcon(Glyph.Down, Modifier.size(18.dp)) })
+            }
+            (listOf("" to R.string.all_files) + fileCategories).forEach { (key, label) ->
+                FilterChip(category == key, { category = key; picked = emptySet() }, { Text(stringResource(label)) })
+            }
+        }
+    }
     AppScreen(
         title = {
             if (picking) ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
             else SearchPill(search, { search = it }, stringResource(R.string.search_files), gap = 0.dp) { AccountButton() }
         },
         back = if (picking) ::stop else null, close = picking, hidesOnScroll = !picking,
+        below = { if (pinned) Box(Modifier.padding(bottom = 4.dp)) { filters(16.dp) } },
         actions = {
             if (picking) {
                 IconButton({ several = FilesStep.Tags }) { GlyphIcon(Glyph.Tag, description = stringResource(R.string.change_tags)) }
@@ -86,21 +107,7 @@ internal fun FilesScreen(
         val chips: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
             Column {
                 UploadsRow(uploads, context.uploads)
-                LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("" to R.string.all_files) + fileCategories, key = { it.first }) { (key, label) ->
-                        FilterChip(category == key, { category = key; picked = emptySet() }, { Text(stringResource(label)) })
-                    }
-                    if (tags.isNotEmpty() || tagged.isNotEmpty()) item(key = "tags") {
-                        val only = tagged.singleOrNull()
-                        FilterChip(tagged.isNotEmpty(), { tagging = true }, {
-                            Text(when {
-                                only != null -> tags.firstOrNull { it.text("slug") == only }?.text("label") ?: only
-                                tagged.isEmpty() -> stringResource(R.string.web_tags)
-                                else -> stringResource(R.string.tags_chosen, tagged.size)
-                            })
-                        }, leadingIcon = { GlyphIcon(Glyph.Tag, Modifier.size(18.dp)) }, trailingIcon = { GlyphIcon(Glyph.Down, Modifier.size(18.dp)) })
-                    }
-                }
+                if (!pinned) filters(edge)
             }
         }
         val rows = list.rows.orEmpty()
