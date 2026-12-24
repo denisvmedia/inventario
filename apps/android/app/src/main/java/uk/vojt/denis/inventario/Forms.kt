@@ -50,7 +50,24 @@ internal class FormLine(
 
 private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
 
-internal fun String.isWebAddress() = trim().toHttpUrlOrNull() != null
+private val brokenEscape = Regex("%(?![0-9A-Fa-f]{2})")
+private val unsafeUser = Regex("[^-A-Za-z0-9._:~!$&'()*+,;=%@]")
+private val unsafeHost = Regex("[\\\\ ^`{|}]|%[0-7]")
+
+/**
+ * Whether the server takes this as a web address. OkHttp repairs an address such as "https:/shop.example" while it reads it, and the server
+ * does not. So its parts have to fit as they are written.
+ */
+internal fun String.isWebAddress(): Boolean {
+    val text = trim()
+    val address = text.substringBefore('#')
+    val place = address.substringAfter("://", "").substringBefore('?')
+    val server = place.substringBefore('/')
+    return text.toHttpUrlOrNull() != null && address.substringBefore("://").lowercase() in setOf("http", "https") &&
+        server.isNotEmpty() && unsafeUser !in server.substringBeforeLast('@', "") && unsafeHost !in server.substringAfterLast('@') &&
+        text.none { it < ' ' || it == '\u007f' } &&
+        brokenEscape !in place && brokenEscape !in text.substringAfter('#', "")
+}
 internal fun String.isEmailAddress() = trim().let { '@' in it.drop(1).dropLast(1) && ' ' !in it }
 
 /** The text under a line whose value does not fit, or null. */

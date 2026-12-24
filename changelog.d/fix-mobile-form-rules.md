@@ -54,3 +54,7 @@
   **Save**. Before, a web address or a currency had an error from its first
   letter
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app shows an error under a web address that the server refuses,
+  such as `https:/shop.example` with one slash. Before, the form accepted it and
+  the server refused the item
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
