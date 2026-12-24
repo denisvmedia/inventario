@@ -566,6 +566,16 @@
       "expect": {"money": {"amount": "10", "currency": "CZK"}}
     },
     {
+      "name": "a currency that was cleared stays cleared in a draft",
+      "rule": "draft",
+      "input": {
+        "fields": [{"id": "money", "type": "money"}],
+        "values": {"money": {"amount": "10", "currency": null}},
+        "currency": "CZK"
+      },
+      "expect": {"money": {"amount": "10", "currency": null}}
+    },
+    {
       "name": "a number of a draft with a comma and a space",
       "rule": "draft",
       "input": {

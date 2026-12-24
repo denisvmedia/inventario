@@ -802,7 +802,8 @@ internal fun customValues(fields: List<Record>, values: JSONObject, currency: St
         // Android writes a large number with an exponent.
         val text = (entry.opt(key) as? Number)?.toString()?.toBigDecimalOrNull()?.toPlainString() ?: entry.text(key)
         val flag = if (type == "boolean") text.toBooleanStrictOrNull() else null
-        val code = entry.text("currency").ifBlank { if (key == TYPED) "" else currency }
+        // The web form names no currency until somebody chooses one. Here an empty one has been cleared.
+        val code = entry.text("currency").ifBlank { if (key == "value" || !entry.has("currency")) currency else "" }
         val draft = key != TYPED || entry.optBoolean(DRAFTED)
         put(field.id, flag ?: customValue(type, text, code, draft) ?: JSONObject.NULL)
     }
