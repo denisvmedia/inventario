@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import Testing
 
 @testable import InventarioCore
 
@@ -65,10 +66,20 @@ final class Latch: Sendable {
 }
 
 extension Task {
-    /// The value of a task that a test has started. The time limit of the test ends the task, too.
+    /// The value of a task that a test has started. The time limit of the test cancels the task and does not wait for
+    /// it, because a broken task may never end.
     var limitedValue: Success {
         get async throws {
-            try await withTaskCancellationHandler { try await value } onCancel: { cancel() }
+            let end = Watched<Result<Success, Failure>?>(nil)
+            Task<Void, Never> {
+                let result = await self.result
+                end.change { $0 = result }
+            }
+            return try await withTaskCancellationHandler {
+                try #require(try await end.first { $0 != nil }).get()
+            } onCancel: {
+                cancel()
+            }
         }
     }
 }
