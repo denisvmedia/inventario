@@ -140,6 +140,7 @@
     <string name="apply_filters">Применить</string>
     <string name="change_status">Изменить статус</string>
     <string name="sale_price_label">Цена продажи (%1$s)</string>
+    <string name="search_in">Искать: %1$s</string>
     <string name="search_files">Поиск файлов</string>
     <string name="all_files">Все файлы</string>
     <string name="photo_files">Фото</string>
@@ -185,8 +186,16 @@
     <string name="web_backups">Резервное копирование и восстановление</string>
     <string name="scan_file_for_items">Найти предметы в файле</string>
     <string name="scan_file_confirmation">Начать распознавание в файле «%1$s»? Результаты появятся во входящих.</string>
-    <string name="show_list">Показать список</string>
-    <string name="show_grid">Показать плитки</string>
+    <string name="list_view">Вид</string>
+    <string name="view_as_list">Списком</string>
+    <string name="view_as_tiles">Плиткой</string>
+    <string name="choose_several">Выбрать несколько</string>
+    <string name="tags_chosen">Теги: %1$d</string>
+    <string name="open_named">Открыть «%1$s»</string>
+    <string name="file_category">Вид файла</string>
+    <string name="other_kind">Другое</string>
+    <string name="photograph_document">Сфотографировать документ</string>
+    <string name="photograph_document_hint">Чек, гарантийный талон, инструкция</string>
     <string name="lent_out">Одолжено</string>
     <string name="in_service">В ремонте</string>
     <string name="upcoming">Предстоящие</string>

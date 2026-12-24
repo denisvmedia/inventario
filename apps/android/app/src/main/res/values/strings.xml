@@ -141,6 +141,7 @@
     <string name="apply_filters">Apply</string>
     <string name="change_status">Change status</string>
     <string name="sale_price_label">Sale price (%1$s)</string>
+    <string name="search_in">Search in %1$s</string>
     <string name="search_files">Search files</string>
     <string name="all_files">All files</string>
     <string name="photo_files">Photos</string>
@@ -186,8 +187,16 @@
     <string name="web_backups">Backup and restore</string>
     <string name="scan_file_for_items">Scan for items</string>
     <string name="scan_file_confirmation">Scan %1$s for items. Review the results in Inbox.</string>
-    <string name="show_list">Show list</string>
-    <string name="show_grid">Show tiles</string>
+    <string name="list_view">View</string>
+    <string name="view_as_list">List</string>
+    <string name="view_as_tiles">Tiles</string>
+    <string name="choose_several">Select several</string>
+    <string name="tags_chosen">Tags: %1$d</string>
+    <string name="open_named">Open “%1$s”</string>
+    <string name="file_category">Kind</string>
+    <string name="other_kind">Other</string>
+    <string name="photograph_document">Photograph a document</string>
+    <string name="photograph_document_hint">A receipt, a warranty card, a manual</string>
     <string name="lent_out">Lent out</string>
     <string name="in_service">In service</string>
     <string name="upcoming">Upcoming</string>

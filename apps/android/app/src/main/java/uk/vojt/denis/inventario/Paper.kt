@@ -385,7 +385,7 @@ internal fun InsuranceScreen(
         val side = kotlin.math.sqrt(REPORT_PIXELS / chosen.size.coerceAtLeast(1)).toInt()
         val rows = chosen.map { item ->
             val pictures = when {
-                detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPhoto).take(12)
+                detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPicture).take(12)
                     .mapNotNull { photo -> decodePhoto(photos.original(photo), if (large) 1400 else 700) }
                 item.cover != null -> listOfNotNull(photos.cover(item.cover, if (large) CoverSize.Detail else CoverSize.Tile)?.atMost(side))
                 else -> emptyList()

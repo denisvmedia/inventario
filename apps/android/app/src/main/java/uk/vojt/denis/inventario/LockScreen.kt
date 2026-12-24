@@ -164,9 +164,11 @@ internal fun PinEntry(
                 contentDescription = typed
                 liveRegion = LiveRegionMode.Polite
             }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                repeat(length ?: maxOf(pin.length, AppLock.SHORTEST)) { index ->
+                // A new PIN shows a place for every digit it can have. The small ones may stay empty.
+                repeat(length ?: AppLock.LONGEST) { index ->
                     val color = MaterialTheme.colorScheme.primary
-                    Box(Modifier.size(14.dp).clip(CircleShape).then(if (index < pin.length) Modifier.background(color)
+                    val needed = length != null || index < maxOf(pin.length, AppLock.SHORTEST)
+                    Box(Modifier.align(Alignment.CenterVertically).size(if (needed) 14.dp else 8.dp).clip(CircleShape).then(if (index < pin.length) Modifier.background(color)
                         else Modifier.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)))
                 }
             }

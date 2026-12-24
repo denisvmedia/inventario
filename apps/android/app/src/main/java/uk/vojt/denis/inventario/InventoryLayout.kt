@@ -12,22 +12,33 @@ import androidx.core.content.edit
 /** Rows for a narrow list, cards with more details where there is room, and photo tiles for either. */
 internal enum class ItemsView { Rows, Cards, Tiles }
 
-internal class InventoryLayout(
-    val list: LazyListState, val cards: LazyGridState, val tiles: LazyGridState, showTiles: Boolean, private val save: (Boolean) -> Unit,
-) {
-    var showTiles by mutableStateOf(showTiles)
+/** Whether a kind of list shows picture tiles or rows. Every list of that kind follows it, and the phone remembers it. */
+internal class ListShape(context: Context, private val key: String, usual: Boolean) {
+    private val settings = context.getSharedPreferences("inventory-display", Context.MODE_PRIVATE)
+    var tiles by mutableStateOf(settings.getBoolean(key, usual))
         private set
+
+    fun choose(asTiles: Boolean) {
+        tiles = asTiles
+        settings.edit { putBoolean(key, asTiles) }
+    }
+}
+
+@Composable
+internal fun rememberListShape(key: String, usual: Boolean = false): ListShape {
+    val context = LocalContext.current.applicationContext
+    return remember(context, key) { ListShape(context, key, usual) }
+}
+
+internal class InventoryLayout(
+    val list: LazyListState, val cards: LazyGridState, val tiles: LazyGridState, val shape: ListShape,
+) {
     private var settled by mutableStateOf<ItemsView?>(null)
     private var settledWide = false
     private var settledItem: String? = null
     private var left: Position? = null
 
-    fun view(wide: Boolean): ItemsView = if (showTiles) ItemsView.Tiles else if (wide) ItemsView.Cards else ItemsView.Rows
-
-    fun toggle() {
-        showTiles = !showTiles
-        save(showTiles)
-    }
+    fun view(wide: Boolean): ItemsView = if (shape.tiles) ItemsView.Tiles else if (wide) ItemsView.Cards else ItemsView.Rows
 
     fun first(view: ItemsView): Int = if (view == ItemsView.Rows) list.firstVisibleItemIndex else grid(view).firstVisibleItemIndex
 
@@ -91,15 +102,9 @@ internal class InventoryLayout(
 }
 
 @Composable
-internal fun rememberInventoryLayout(): InventoryLayout {
-    val context = LocalContext.current.applicationContext
+internal fun rememberInventoryLayout(shape: ListShape): InventoryLayout {
     val list = rememberLazyListState()
     val cards = rememberLazyGridState()
     val tiles = rememberLazyGridState()
-    return remember(context, list, cards, tiles) {
-        val settings = context.getSharedPreferences("inventory-display", Context.MODE_PRIVATE)
-        InventoryLayout(list, cards, tiles, settings.getBoolean("grid", false)) { enabled ->
-            settings.edit { putBoolean("grid", enabled) }
-        }
-    }
+    return remember(shape, list, cards, tiles) { InventoryLayout(list, cards, tiles, shape) }
 }

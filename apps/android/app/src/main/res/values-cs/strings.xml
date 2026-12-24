@@ -140,6 +140,7 @@
     <string name="apply_filters">Použít</string>
     <string name="change_status">Změnit stav</string>
     <string name="sale_price_label">Prodejní cena (%1$s)</string>
+    <string name="search_in">Hledat: %1$s</string>
     <string name="search_files">Hledat soubory</string>
     <string name="all_files">Všechny soubory</string>
     <string name="photo_files">Fotografie</string>
@@ -185,8 +186,16 @@
     <string name="web_backups">Zálohování a obnova</string>
     <string name="scan_file_for_items">Vyhledat položky skenováním</string>
     <string name="scan_file_confirmation">Vyhledat položky v souboru %1$s. Výsledky zkontrolujete v doručených.</string>
-    <string name="show_list">Zobrazit seznam</string>
-    <string name="show_grid">Zobrazit dlaždice</string>
+    <string name="list_view">Zobrazení</string>
+    <string name="view_as_list">Seznam</string>
+    <string name="view_as_tiles">Dlaždice</string>
+    <string name="choose_several">Vybrat více</string>
+    <string name="tags_chosen">Štítky: %1$d</string>
+    <string name="open_named">Otevřít „%1$s“</string>
+    <string name="file_category">Druh</string>
+    <string name="other_kind">Ostatní</string>
+    <string name="photograph_document">Vyfotit dokument</string>
+    <string name="photograph_document_hint">Účtenka, záruční list, návod</string>
     <string name="lent_out">Půjčeno</string>
     <string name="in_service">V servisu</string>
     <string name="upcoming">Nadcházející</string>

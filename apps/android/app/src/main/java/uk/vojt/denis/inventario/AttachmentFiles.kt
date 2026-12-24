@@ -23,8 +23,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A file on this device that waits for its upload. */
-internal data class StagedFile(val file: File, val title: String, val mime: String) {
+internal data class StagedFile(val file: File, val title: String, val mime: String, val document: Boolean = false) {
     val isPhoto get() = mime.startsWith("image/")
+    /** A photo of a receipt or a manual belongs to the documents. */
+    val isPicture get() = isPhoto && !document
 }
 
 private const val SCAN_FILE_LIMIT = 10L * 1024 * 1024

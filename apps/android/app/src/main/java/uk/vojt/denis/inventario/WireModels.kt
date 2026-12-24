@@ -57,7 +57,7 @@ internal data class Item(
 internal data class Page<T>(
     val entries: List<T>, val hasMore: Boolean, val total: Int? = null, val selectionDigest: String? = null,
 )
-internal data class AttachmentLink(val id: String, val entityType: String, val entityId: String, val bucket: String)
+internal data class AttachmentLink(val id: String, val entityType: String, val entityId: String, val bucket: String, val name: String = "")
 internal data class AttachmentUrls(val original: String, val preview: String, val large: String = "") {
     fun address(thumbnail: Boolean, wide: Boolean = false): String = when {
         !thumbnail -> original
@@ -71,10 +71,14 @@ internal data class Attachment(
     val urls: AttachmentUrls? = null,
 ) {
     val isPhoto get() = mime.startsWith("image/")
+    /** A photo of the thing itself. A photo of a receipt or a manual is a document. */
+    val isPicture get() = isPhoto && category != "documents"
     val isPdf get() = mime == "application/pdf"
     val isText get() = mime.startsWith("text/") || mime == "application/json"
     /** The server attaches no backup to an item and keeps none in Trash. */
     val isBackup get() = links.any { it.entityType == "export" }
+    /** The items, areas and locations it is attached to. */
+    val owners get() = links.filter { it.entityType in setOf("commodity", "area", "location") && it.name.isNotBlank() }
 }
 internal data class Reference(val id: String, val title: String, val url: String)
 internal data class Draft(val id: String, val revision: Long, val values: JSONObject = JSONObject())
@@ -206,7 +210,7 @@ internal object Wire {
 
     fun file(row: JSONObject, urls: JSONObject? = null) = (row.optJSONObject("attributes") ?: row).let {
         val links = it.optJSONArray("links")?.objects().orEmpty().map { link ->
-            AttachmentLink(link.getString("id"), link.text("entity_type"), link.text("entity_id"), link.text("meta"))
+            AttachmentLink(link.getString("id"), link.text("entity_type"), link.text("entity_id"), link.text("meta"), link.text("entity_name"))
         }
         Attachment(row.getString("id"), it.text("title").ifBlank { it.text("path") }, it.text("mime_type"),
             it.text("category"), links, urls?.let(::attachmentUrls))

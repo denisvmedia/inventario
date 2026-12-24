@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.EventListener
@@ -25,6 +26,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlin.coroutines.resumeWithException
@@ -99,6 +101,9 @@ private class Sending(private val begin: () -> Unit = {}) : EventListener() {
     }
 }
 
+/** No answer came in time. */
+private class Silence(cause: IOException) : IOException(cause)
+
 internal class Connection(
     val endpoint: Endpoint,
     initialSession: Session? = null,
@@ -106,6 +111,7 @@ internal class Connection(
     private val refreshStarting: (Connection) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val plane: Plane = Plane.Inventory,
+    private val firstWait: Long = 10_000,
 ) {
     private val lock = Any()
     private val refreshLock = Mutex()
@@ -146,11 +152,26 @@ internal class Connection(
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
 
-    private suspend fun <T> send(
-        request: Request, http: OkHttpClient = client, read: (Response) -> T,
+    /**
+     * A kept connection can be dead without a sign of it, for example after the phone slept or left the Wi-Fi. So a read that gets
+     * no answer soon is asked one more time, on a new connection and with the usual patience. Only a read is safe to repeat.
+     */
+    private suspend fun <T> send(request: Request, http: OkHttpClient = client, read: (Response) -> T): T {
+        if (request.method != "GET") return ask(request, http, http, read)
+        val reader = http.newBuilder().retryOnConnectionFailure(true)
+        val quick = reader.readTimeout(minOf(firstWait, http.readTimeoutMillis.toLong()), TimeUnit.MILLISECONDS).build()
+        return try {
+            ask(request, quick, http, read)
+        } catch (_: Silence) {
+            ask(request, reader.connectionPool(ConnectionPool(1, 10, TimeUnit.SECONDS))
+                .readTimeout(http.readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS).build(), http, read)
+        }
+    }
+
+    /** [caller] waits for the answer, and [http] knows how long its content may take. */
+    private suspend fun <T> ask(
+        request: Request, caller: OkHttpClient, http: OkHttpClient, read: (Response) -> T,
     ): T = suspendCancellableCoroutine { result ->
-        // A kept connection can be dead when it is used again, for example after the phone slept. Only a read is safe to repeat.
-        val caller = if (request.method == "GET") http.newBuilder().retryOnConnectionFailure(true).build() else http
         synchronized(lock) {
             if (closed || !result.isActive) {
                 result.cancel()
@@ -160,11 +181,12 @@ internal class Connection(
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    if (result.isActive) result.resumeWithException(e)
+                    if (result.isActive) result.resumeWithException(if (e is SocketTimeoutException && caller !== http) Silence(e) else e)
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     try {
+                        response.body.source().timeout().timeout(http.readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
                         val value = response.use(read)
                         if (closed) result.cancel()
                         else if (result.isActive) result.resume(value)

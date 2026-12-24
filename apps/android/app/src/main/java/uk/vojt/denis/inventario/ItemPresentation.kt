@@ -37,7 +37,7 @@ private fun marks(item: Item, activity: ItemActivity?): List<Pair<Int, Boolean>>
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.pressable(open: () -> Unit, hold: (() -> Unit)?): Modifier {
+internal fun Modifier.pressable(open: () -> Unit, hold: (() -> Unit)?): Modifier {
     val haptics = LocalHapticFeedback.current
     return combinedClickable(
         onLongClick = hold?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } },

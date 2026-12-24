@@ -16,9 +16,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,8 +54,8 @@ internal data class ItemExtras(
     val files: List<Attachment>, val links: List<Reference>, val care: List<CareRecord>,
     val filesFailure: Failure? = null, val careFailed: Boolean = false,
 ) {
-    val photos get() = files.filter(Attachment::isPhoto)
-    val documents get() = files.filterNot(Attachment::isPhoto)
+    val photos get() = files.filter(Attachment::isPicture)
+    val documents get() = files.filterNot(Attachment::isPicture)
 }
 
 private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtras = coroutineScope {
@@ -510,11 +513,17 @@ private fun PhotoTiles(pictures: List<Attachment>, photos: Photos, open: (Int) -
 
 @Composable
 internal fun AttachmentRow(
-    file: Attachment, photos: Photos, hold: (() -> Unit)? = null, picked: Boolean? = null, menu: (@Composable () -> Unit)? = null, open: () -> Unit,
+    file: Attachment, photos: Photos, hold: (() -> Unit)? = null, picked: Boolean? = null, menu: (@Composable () -> Unit)? = null,
+    owner: (() -> Unit)? = null, open: () -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(file.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(fileKind(file)) },
+        supportingContent = {
+            Column {
+                Text(fileKind(file))
+                OwnerLine(file, owner)
+            }
+        },
         leadingContent = {
             Box {
                 Thumbnail(photos.rememberPreview(file, CoverSize.Row), when {
@@ -531,6 +540,53 @@ internal fun AttachmentRow(
         modifier = Modifier.testTag("inventory-attachment-row").combinedClickable(onLongClick = hold, onClick = open),
     )
 }
+
+/** A file as a picture with its name and the thing it belongs to below. */
+@Composable
+internal fun FileTile(
+    file: Attachment, photos: Photos, picked: Boolean?, hold: (() -> Unit)?, owner: (() -> Unit)?, menu: (() -> Unit)?, open: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.testTag("file-tile").semantics { selected = picked == true }.clip(shape)
+            .background(if (picked == true) colors.secondaryContainer else colors.surface).pressable(open, hold).padding(bottom = 6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(colors.surfaceContainer), contentAlignment = Alignment.Center) {
+            val photo = photos.rememberPreview(file, CoverSize.Tile)
+            if (photo != null) Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlyphIcon(if (file.isPhoto) Glyph.Photo else Glyph.Document, Modifier.size(36.dp), tint = colors.onSurfaceVariant)
+                if (!file.isPhoto) Text(fileKind(file), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            else if (menu != null) Box(Modifier.align(Alignment.TopEnd).size(44.dp).clickable(onClick = menu), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(colors.surface.copy(alpha = 0.82f)), contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.More, Modifier.size(18.dp), stringResource(R.string.attachment_actions))
+                }
+            }
+        }
+        Text(file.title, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), style = MaterialTheme.typography.labelLarge,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        OwnerLine(file, owner, Modifier.padding(horizontal = 4.dp))
+    }
+}
+
+/** The item or the place a file belongs to. A tap on it opens it. */
+@Composable
+private fun OwnerLine(file: Attachment, open: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val first = file.owners.firstOrNull() ?: return
+    val more = file.owners.size - 1
+    Row(modifier.then(if (open == null) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.open_named, first.name), onClick = open)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        GlyphIcon(first.glyph, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(first.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (more > 0) Text("+$more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+internal val AttachmentLink.glyph get() = if (entityType == "commodity") Glyph.Box else Glyph.Place
 
 @Composable
 internal fun fileKind(file: Attachment): String = when {

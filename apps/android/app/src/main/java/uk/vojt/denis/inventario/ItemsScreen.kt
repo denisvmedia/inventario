@@ -13,8 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,22 +24,27 @@ import kotlinx.coroutines.flow.filter
 
 @Composable
 internal fun ItemsScreen(
-    modifier: Modifier, group: Group, catalog: Catalog, query: CatalogQuery, change: (CatalogQuery) -> Unit,
-    areas: List<Area>, places: List<Place>, types: List<ItemType>, layout: InventoryLayout, photos: Photos,
-    wide: Boolean, selected: String?, refresh: () -> Unit, open: (String) -> Unit, picked: Set<String>, pick: (Set<String>) -> Unit,
+    modifier: Modifier, group: Group, list: ItemList, areas: List<Area>, places: List<Place>, types: List<ItemType>, layout: InventoryLayout, photos: Photos,
+    wide: Boolean, selected: String?, refresh: () -> Unit, open: (String) -> Unit,
     act: (ItemTask) -> Unit, movable: Boolean, lookups: ItemLookups, saveView: () -> Unit, manageViews: () -> Unit,
-    add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?,
+    add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?, back: (() -> Unit)? = null,
 ) {
-    val picking = picked.isNotEmpty()
+    val catalog = list.catalog
+    val query = list.query
+    val start = list.start
+    val picked = list.picked
+    fun pick(items: Set<String>) { list.picked = items }
+    fun change(next: CatalogQuery) = list.search(next, layout)
+    val picking = picked.isNotEmpty() || list.choosing
     fun toggle(id: String) = pick(if (id in picked) picked - id else picked + id)
     fun tap(id: String) = if (picking) toggle(id) else open(id)
-    BackHandler(enabled = picking) { pick(emptySet()) }
+    fun stop() { list.choosing = false; pick(emptySet()) }
+    BackHandler(enabled = picking) { stop() }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var pulled by remember { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
     LaunchedEffect(catalog.loading) { if (!catalog.loading) pulled = false }
-    BackHandler(enabled = !picking && selected == null && (query.search.isNotEmpty() || query.filters > 0)) {
-        change(if (query.search.isNotEmpty()) query.copy(search = "") else query.withoutFilters())
+    BackHandler(enabled = !picking && selected == null && (query.search.isNotEmpty() || query.narrows(start))) {
+        change(if (query.search.isNotEmpty()) query.copy(search = "") else query.withoutFilters(start))
     }
     val rows = catalog.rows
     val noArea = stringResource(R.string.unassigned)
@@ -52,18 +55,20 @@ internal fun ItemsScreen(
     SideEffect { layout.settle(view, wide, selected) }
 
     AppScreen(
-        modifier = modifier, atTop = { atTop }, back = if (picking) { { pick(emptySet()) } } else null, close = picking, hidesOnScroll = !picking, fill = true,
+        modifier = modifier, atTop = { atTop }, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
+            else ListMenu(layout.shape, if (group.canWrite && !rows.isNullOrEmpty()) { { list.choosing = true } } else null)
         },
         title = {
             if (picking) {
                 ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
                 return@AppScreen
             }
-            val placeholder = catalog.total?.takeIf { it > 0 && query == query.copy(search = "").withoutFilters() }
+            val subject = subject(start, areas, places, types, lookups)
+            val placeholder = if (subject != null) stringResource(R.string.search_in, subject) else catalog.total?.takeIf { it > 0 && query == query.copy(search = "").withoutFilters() }
                 ?.let { pluralStringResource(R.plurals.search_item_count, it, it) } ?: stringResource(R.string.search)
-            SearchPill(query.search, { change(query.copy(search = it)) }, placeholder) {
+            SearchPill(query.search, { change(query.copy(search = it)) }, placeholder, gap = 0.dp) {
                 if (query.search.isEmpty() && scanLabel != null) IconButton(onClick = scanLabel) {
                     GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
                 }
@@ -82,16 +87,13 @@ internal fun ItemsScreen(
             }
         },
     ) { padding ->
-        val start = padding.calculateStartPadding(LocalLayoutDirection.current)
-        val spacing = PaddingValues(start = start, top = padding.calculateTopPadding(),
+        val edge = padding.calculateStartPadding(LocalLayoutDirection.current)
+        val spacing = PaddingValues(start = edge, top = padding.calculateTopPadding(),
             bottom = padding.calculateBottomPadding() + if (group.canWrite) 144.dp else 16.dp)
-        val narrowed = query.search.isNotEmpty() || query.filters > 0
+        val narrowed = query.search.isNotEmpty() || query.narrows(start)
         val filters: @Composable () -> Unit = {
             Column {
-                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, change, areas, types, lookups, places, view, openFilters = { filtering = true }, saveView, manageViews, toggle = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    layout.toggle()
-                })
+                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, start, ::change, areas, types, lookups, places, view, openFilters = { filtering = true }, saveView, manageViews)
                 if (catalog.loading && !pulled && rows != null) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                 FailureRow(catalog.failure, refresh)
                 when {
@@ -106,7 +108,7 @@ internal fun ItemsScreen(
         Refreshable(catalog.loading && pulled, { pulled = true; refresh() }, padding.calculateTopPadding()) {
             if (view != ItemsView.Rows) LazyVerticalGrid(
                 if (view == ItemsView.Tiles) PhotoColumns else CardColumns, Modifier.fillMaxSize(), layout.grid(view), contentPadding = PaddingValues(
-                    start = 16.dp + start, end = 16.dp, top = spacing.calculateTopPadding(), bottom = spacing.calculateBottomPadding()),
+                    start = 16.dp + edge, end = 16.dp, top = spacing.calculateTopPadding(), bottom = spacing.calculateBottomPadding()),
                 horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
             ) {
                 item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { filters() }
@@ -143,7 +145,7 @@ internal fun ItemsScreen(
             }.distinctUntilChanged().filter { (count, more, near) -> count > 0 && more && near }.collect { catalog.more() }
         }
     }
-    if (filtering) CatalogFilters(query, catalog.total, types, areas, places, lookups, change) { filtering = false }
+    if (filtering) CatalogFilters(query, start, catalog.total, types, areas, places, lookups, ::change) { filtering = false }
 }
 
 @Composable
@@ -155,15 +157,15 @@ private fun MoreItems(catalog: Catalog, layout: InventoryLayout) {
 
 @Composable
 private fun FilterRow(
-    query: CatalogQuery, change: (CatalogQuery) -> Unit, areas: List<Area>, types: List<ItemType>, lookups: ItemLookups, places: List<Place>,
-    view: ItemsView, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit, toggle: () -> Unit,
+    query: CatalogQuery, start: CatalogQuery, change: (CatalogQuery) -> Unit, areas: List<Area>, types: List<ItemType>, lookups: ItemLookups, places: List<Place>,
+    view: ItemsView, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit,
 ) {
     var views by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = if (view == ItemsView.Rows) 16.dp else 0.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "filters") {
-                FilterChip(query.filters > 0 || query.sort.isNotEmpty(), openFilters,
+                FilterChip(query.narrows(start) || query.sort.isNotEmpty(), openFilters,
                     label = { Text(stringResource(R.string.filters)) },
                     leadingIcon = { GlyphIcon(Glyph.Filter, Modifier.size(18.dp)) })
             }
@@ -187,15 +189,15 @@ private fun FilterRow(
                     }
                 }
             }
-            val area = areas.firstOrNull { it.id == query.area }
-            val place = places.firstOrNull { it.id == query.place }
-            val type = types.firstOrNull { it.slug == query.type }
-            val seller = lookups.sellers.firstOrNull { it.id == query.seller }
+            val area = areas.firstOrNull { it.id == query.area && it.id != start.area }
+            val place = places.firstOrNull { it.id == query.place && it.id != start.place }
+            val type = types.firstOrNull { it.slug == query.type && it.slug != start.type }
+            val seller = lookups.sellers.firstOrNull { it.id == query.seller && it.id != start.seller }
             if (area != null) item(key = "area") { ActiveFilter(area.name) { change(query.copy(area = "")) } }
             if (place != null) item(key = "place") { ActiveFilter(place.name) { change(query.copy(place = "")) } }
             if (type != null) item(key = "type") { ActiveFilter(itemTypeLabel(type)) { change(query.copy(type = "")) } }
             if (seller != null) item(key = "seller") { ActiveFilter(seller.text("name")) { change(query.copy(seller = "")) } }
-            items(query.tags, key = { "tag-$it" }) { tag -> ActiveFilter(lookups.tagLabel(tag)) { change(query.copy(tags = query.tags - tag)) } }
+            items(query.tags - start.tags, key = { "tag-$it" }) { tag -> ActiveFilter(lookups.tagLabel(tag)) { change(query.copy(tags = query.tags - tag)) } }
             items(query.missing.toList(), key = { it }) { gap ->
                 ActiveFilter(stringResource(gapLabel(gap))) { change(query.copy(missing = query.missing - gap)) }
             }
@@ -217,17 +219,20 @@ private fun FilterRow(
                 FilterChip(on, { change(query.copy(warranty = if (on) "" else WarrantyState.Expiring.code)) },
                     label = { Text(stringResource(R.string.warranty_expiring)) })
             }
-            item(key = "unassigned") {
+            if (start.area.isEmpty() && start.place.isEmpty()) item(key = "unassigned") {
                 FilterChip(query.unassigned, { change(query.copy(unassigned = !query.unassigned, area = "", place = "")) },
                     label = { Text(stringResource(R.string.unassigned)) })
             }
         }
-        IconButton(onClick = toggle, modifier = Modifier.padding(end = if (view == ItemsView.Rows) 8.dp else 0.dp)) {
-            GlyphIcon(if (view == ItemsView.Tiles) Glyph.List else Glyph.Grid,
-                description = stringResource(if (view == ItemsView.Tiles) R.string.show_list else R.string.show_grid))
-        }
     }
 }
+
+/** What the list was opened for, or null for the list of everything. */
+@Composable
+internal fun subject(start: CatalogQuery, areas: List<Area>, places: List<Place>, types: List<ItemType>, lookups: ItemLookups): String? =
+    areas.firstOrNull { it.id == start.area }?.name ?: places.firstOrNull { it.id == start.place }?.name
+        ?: types.firstOrNull { it.slug == start.type }?.let { itemTypeLabel(it) }
+        ?: lookups.sellers.firstOrNull { it.id == start.seller }?.text("name") ?: start.tags.firstOrNull()?.let(lookups::tagLabel)
 
 internal fun gapLabel(gap: String) = when (gap) {
     "no_photo" -> R.string.gap_photo

@@ -34,7 +34,7 @@ private const val WHOLE_PLACE = "place:"
 /** Every choice applies at once, so the list behind the sheet and the count on the button follow it. */
 @Composable
 internal fun CatalogFilters(
-    query: CatalogQuery, total: Int?, types: List<ItemType>, areas: List<Area>, places: List<Place>, lookups: ItemLookups,
+    query: CatalogQuery, start: CatalogQuery, total: Int?, types: List<ItemType>, areas: List<Area>, places: List<Place>, lookups: ItemLookups,
     change: (CatalogQuery) -> Unit, close: () -> Unit,
 ) {
     var pickingArea by rememberSaveable { mutableStateOf(false) }
@@ -43,7 +43,7 @@ internal fun CatalogFilters(
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             ChipGroup(R.string.sort_items, sortings.map { (key, label) -> key to stringResource(label) }, query.sort,
                 required = true) { change(query.copy(sort = it)) }
-            ListItem(
+            if (start.area.isEmpty()) ListItem(
                 headlineContent = {
                     Text(when {
                         query.unassigned -> stringResource(R.string.unassigned)
@@ -56,7 +56,7 @@ internal fun CatalogFilters(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable { pickingArea = true }.padding(horizontal = 8.dp),
             )
-            ChipGroup(R.string.filter_type, types.map { it.slug to itemTypeLabel(it) }, query.type) { change(query.copy(type = it)) }
+            if (start.type.isEmpty()) ChipGroup(R.string.filter_type, types.map { it.slug to itemTypeLabel(it) }, query.type) { change(query.copy(type = it)) }
             ChipGroup(R.string.filter_status, ItemStatus.entries.map { it.code to stringResource(it.label) }, query.status) {
                 change(query.copy(status = it))
             }
@@ -66,7 +66,7 @@ internal fun CatalogFilters(
             if (lookups.tags.isNotEmpty()) ToggleGroup(R.string.web_tags, lookups.tags.map { it.text("slug") to it.text("label") }, query.tags) {
                 change(query.copy(tags = it))
             }
-            if (lookups.sellers.isNotEmpty()) ListItem(
+            if (lookups.sellers.isNotEmpty() && start.seller.isEmpty()) ListItem(
                 headlineContent = {
                     Text(lookups.sellers.firstOrNull { it.id == query.seller }?.text("name") ?: stringResource(R.string.any_seller))
                 },
@@ -84,7 +84,7 @@ internal fun CatalogFilters(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { change(CatalogQuery(search = query.search)) }, enabled = query.filters > 0 || query.sort.isNotEmpty()) {
+            OutlinedButton(onClick = { change(start.copy(search = query.search)) }, enabled = query.narrows(start) || query.sort.isNotEmpty()) {
                 Text(stringResource(R.string.reset_filters))
             }
             Button(onClick = close, modifier = Modifier.weight(1f)) {
@@ -93,10 +93,11 @@ internal fun CatalogFilters(
         }
     }
     if (pickingArea) AreaSheet(
-        areas, places, listOf(Choice("", stringResource(R.string.all_areas), Glyph.Rooms),
-            Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)) +
+        areas.filter { start.place.isEmpty() || it.locationId == start.place }, places,
+        listOf(Choice("", stringResource(R.string.all_areas), Glyph.Rooms)) + if (start.place.isNotEmpty()) emptyList()
+        else listOf(Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)) +
             places.map { Choice(WHOLE_PLACE + it.id, stringResource(R.string.whole_place, it.name), Glyph.Place) },
-        if (query.unassigned) NO_AREA else if (query.place.isNotEmpty()) WHOLE_PLACE + query.place else query.area, { pickingArea = false },
+        if (query.unassigned) NO_AREA else if (query.place.isNotEmpty() && start.place.isEmpty()) WHOLE_PLACE + query.place else query.area, { pickingArea = false },
     ) { key ->
         val clean = query.copy(area = "", place = "", unassigned = false)
         change(when {

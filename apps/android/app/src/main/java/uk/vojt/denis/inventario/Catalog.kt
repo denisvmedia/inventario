@@ -2,6 +2,8 @@ package uk.vojt.denis.inventario
 
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.delay
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -18,7 +20,21 @@ internal data class CatalogQuery(
     val filters get() = listOf(area.isNotEmpty() || unassigned || place.isNotEmpty(), type.isNotEmpty(), status.isNotEmpty(),
         warranty.isNotEmpty(), lent, seller.isNotEmpty(), tags.isNotEmpty(), active).count { it } + missing.size + other.size
 
-    fun withoutFilters() = CatalogQuery(search = search, sort = sort)
+    /** Whether something narrows the list that was opened for [start]. */
+    fun narrows(start: CatalogQuery) = copy(search = "", sort = "") != start.copy(search = "", sort = "")
+
+    fun withoutFilters(start: CatalogQuery = CatalogQuery()) = start.copy(search = search, sort = sort)
+
+    /** The same query, still limited to what the list was opened for. */
+    fun within(start: CatalogQuery) = if (start == CatalogQuery()) this else copy(
+        area = start.area.ifEmpty { area }, place = start.place.ifEmpty { place }, type = start.type.ifEmpty { type },
+        seller = start.seller.ifEmpty { seller }, tags = (start.tags + tags).distinct(),
+        unassigned = unassigned && start.area.isEmpty() && start.place.isEmpty(),
+    )
+
+    /** Whether it asks for one place, area, type, seller or tag and nothing else. */
+    val isSubject get() = listOf(area, place, type, seller, tags.singleOrNull().orEmpty()).count(String::isNotEmpty) == 1 &&
+        !narrows(CatalogQuery(area = area, place = place, type = type, seller = seller, tags = tags.take(1)))
 
     fun parameters(): List<Pair<String, String>> = buildList {
         fun put(key: String, value: String) { if (value.isNotBlank()) add(key to value) }
@@ -69,6 +85,56 @@ internal data class CatalogQuery(
     }
 }
 
+/**
+ * One list of items: what it looks for, what came back, and what is picked in it. [start] is what the list was opened for. It is
+ * the subject of the screen, so it is no filter that the user can take away.
+ */
+internal class ItemList(
+    val catalog: Catalog, query: MutableState<CatalogQuery>, picked: MutableState<Set<String>> = mutableStateOf(emptySet()),
+    val start: CatalogQuery = CatalogQuery(),
+) {
+    var query by query
+        private set
+    var picked by picked
+    /** Whether taps pick items, also before the first one is picked. */
+    var choosing by mutableStateOf(false)
+    private var read: Pair<CatalogQuery, Int>? = null
+
+    fun search(next: CatalogQuery, layout: InventoryLayout) {
+        val limited = next.within(start)
+        if (limited == query) return
+        layout.resetScroll()
+        // An action on several items never includes one that is out of sight.
+        picked = emptySet()
+        choosing = false
+        query = limited
+    }
+
+    /** Loads the list, unless it is here already: a page that was covered by another one comes back as it was. */
+    suspend fun load(reload: Int) {
+        val wanted = query to reload
+        if (wanted == read && catalog.failure == null) return
+        if (query.search != catalog.shownSearch) delay(250)
+        catalog.load(query)
+        read = wanted
+    }
+}
+
+/** Keeps a list that was opened from another page while an item lies over it. */
+internal class OpenedList : ViewModel() {
+    private var list: ItemList? = null
+    private var owner: InventoryApi? = null
+
+    fun of(api: InventoryApi, group: String, wanted: CatalogQuery): ItemList {
+        val known = list
+        if (known != null && owner === api) return known
+        owner = api
+        // Several conditions at once, as in a saved view, stay filters.
+        val start = if (wanted.isSubject) wanted.copy(search = "", sort = "") else CatalogQuery()
+        return ItemList(Catalog(api, group), mutableStateOf(known?.query ?: wanted), start = start).also { list = it }
+    }
+}
+
 /** Items loaded for the current query. It outlives the list screen, so going back shows the list as it was. */
 internal class Catalog(private val api: InventoryApi, private val group: String) {
     var rows by mutableStateOf<List<Item>?>(null)
@@ -93,7 +159,10 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
 
     val shownSearch get() = query?.search.orEmpty()
 
-    fun find(id: String): Item? = rows?.firstOrNull { it.id == id }
+    /** The item as a list last showed it, until its page has loaded. */
+    fun find(id: String): Item? = rows?.firstOrNull { it.id == id } ?: met?.takeIf { it.id == id }
+    fun meet(item: Item?) { met = item }
+    private var met: Item? = null
 
     private suspend fun page(query: CatalogQuery, number: Int) = api.itemPage(group, query.parameters(), number)
 

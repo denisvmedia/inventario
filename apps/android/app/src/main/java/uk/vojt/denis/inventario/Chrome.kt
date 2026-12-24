@@ -203,12 +203,12 @@ internal fun Refreshable(
 /** The search field that takes the place of an app bar title. */
 @Composable
 internal fun SearchPill(
-    value: String, change: (String) -> Unit, placeholder: String, trailing: @Composable RowScope.() -> Unit = {},
+    value: String, change: (String) -> Unit, placeholder: String, gap: Dp = 12.dp, trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
     Surface(
-        Modifier.fillMaxWidth().padding(end = 12.dp).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
+        Modifier.fillMaxWidth().padding(end = gap).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.Search, tint = colors.onSurfaceVariant)
@@ -230,6 +230,30 @@ internal fun SearchPill(
                 GlyphIcon(Glyph.Close, description = stringResource(R.string.clear_search))
             }
             trailing()
+        }
+    }
+}
+
+/** What a list offers beside its search: how it looks, and picking several entries. */
+@Composable
+internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { GlyphIcon(Glyph.More, description = stringResource(R.string.more_actions)) }
+        DropdownMenu(open, { open = false }) {
+            Text(stringResource(R.string.list_view), Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            listOf(false to R.string.view_as_list, true to R.string.view_as_tiles).forEach { (tiles, label) ->
+                val chosen = shape.tiles == tiles
+                DropdownMenuItem({ Text(stringResource(label)) }, { open = false; shape.choose(tiles) }, Modifier.semantics { selected = chosen },
+                    leadingIcon = { GlyphIcon(if (tiles) Glyph.Grid else Glyph.List) },
+                    trailingIcon = if (chosen) { { GlyphIcon(Glyph.Check) } } else null)
+            }
+            if (choose != null) {
+                HorizontalDivider()
+                DropdownMenuItem({ Text(stringResource(R.string.choose_several)) }, { open = false; choose() },
+                    leadingIcon = { GlyphIcon(Glyph.Select) })
+            }
         }
     }
 }
