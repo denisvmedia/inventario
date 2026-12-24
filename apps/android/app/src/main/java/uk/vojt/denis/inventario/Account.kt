@@ -328,8 +328,10 @@ internal fun SecretRow(label: String, value: String, message: SnackbarHostState)
 
 /** "Chrome, Windows" from the text a browser or an app sends about itself. */
 internal fun deviceName(agent: String): String {
-    val program = listOf("Inventario" to "Inventario", "okhttp" to "Inventario Android", "Edg/" to "Edge", "OPR/" to "Opera", "Firefox/" to "Firefox",
-        "Chrome/" to "Chrome", "Safari/" to "Safari").firstOrNull { it.first in agent }?.second
+    // Browsers on a phone have names of their own, and most also name Chrome or Safari, so those two come last.
+    val program = listOf("Inventario" to "Inventario", "okhttp" to "Inventario Android", "Edg/" to "Edge", "EdgA/" to "Edge", "EdgiOS/" to "Edge",
+        "OPR/" to "Opera", "Firefox/" to "Firefox", "FxiOS/" to "Firefox", "CriOS/" to "Chrome", "Chrome/" to "Chrome", "Safari/" to "Safari")
+        .firstOrNull { it.first in agent }?.second
     val system = listOf("Android" to "Android", "iPhone" to "iPhone", "iPad" to "iPad", "Windows" to "Windows", "Mac OS X" to "macOS",
         "Linux" to "Linux").firstOrNull { it.first in agent }?.second
     return listOfNotNull(program, system.takeUnless { program?.contains(it.orEmpty()) == true }).joinToString(", ").ifBlank { agent.take(60) }

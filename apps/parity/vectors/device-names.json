@@ -56,6 +56,41 @@
       "expect": "Safari, iPad"
     },
     {
+      "name": "Chrome on an iPhone",
+      "input": {
+        "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1"
+      },
+      "expect": "Chrome, iPhone"
+    },
+    {
+      "name": "Chrome on an iPad",
+      "input": {
+        "agent": "Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1"
+      },
+      "expect": "Chrome, iPad"
+    },
+    {
+      "name": "Firefox on an iPhone",
+      "input": {
+        "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/146.0 Mobile/15E148 Safari/605.1.15"
+      },
+      "expect": "Firefox, iPhone"
+    },
+    {
+      "name": "Edge on an iPhone",
+      "input": {
+        "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/143.0.3650.75 Mobile/15E148 Safari/604.1"
+      },
+      "expect": "Edge, iPhone"
+    },
+    {
+      "name": "Edge on Android",
+      "input": {
+        "agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 EdgA/143.0.0.0"
+      },
+      "expect": "Edge, Android"
+    },
+    {
       "name": "the Android app",
       "input": {"agent": "okhttp/5.1.0"},
       "expect": "Inventario Android"
