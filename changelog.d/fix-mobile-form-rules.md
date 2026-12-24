@@ -23,3 +23,6 @@
   Before, it showed their stored form instead of the values, and the draft could
   not be turned into an item
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When an item is marked as sold in the Android app, a sale price that is not a
+  number has a message under it
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

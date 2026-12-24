@@ -46,6 +46,7 @@ internal fun StatusEditor(
                 if (sale) OutlinedTextField(
                     price, { price = it }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text(stringResource(R.string.sale_price_label, currency)) }, isError = !validPrice,
+                    supportingText = if (validPrice) null else { { Text(stringResource(R.string.amount_error)) } },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                 )
