@@ -49,15 +49,11 @@
   },
   "enums.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "failures.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "file-names.json": {
     "android": "done",
@@ -97,9 +93,7 @@
   },
   "roles.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "staged-names.json": {
     "android": "done",
@@ -121,8 +115,6 @@
   },
   "wire.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   }
 }
