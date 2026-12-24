@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Checks and tests the Apple apps. Run with --help for the options.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=tools/pinned.sh
+source tools/pinned.sh
+
+usage() {
+  cat <<'EOF'
+Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
+
+Without a part it runs all of them:
+  --lint    SwiftLint
+  --core    the tests of InventarioCore, on this Mac
+  --unit    the tests of the interface modules, on an iPhone and an iPad simulator
+  --ui      the UI tests of both apps, on the same simulators
+
+  --iphone NAME, --ipad NAME
+            the simulator to use, by name or UDID. The default is the first one of the newest
+            installed iOS runtime.
+
+INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
+apps/apple/build.
+EOF
+}
+
+lint="" core="" unit="" ui="" iphone="" ipad=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --lint) lint=1 ;;
+    --core) core=1 ;;
+    --unit) unit=1 ;;
+    --ui) ui=1 ;;
+    --iphone | --ipad)
+      [[ $# -ge 2 ]] || { usage >&2; exit 2; }
+      if [[ "$1" == --iphone ]]; then iphone="$2"; else ipad="$2"; fi
+      shift
+      ;;
+    --help | -h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
+
+build="${INVENTARIO_APPLE_BUILD:-$PWD/build}"
+derived="$build/DerivedData"
+results="$build/results"
+
+# Prints the UDID of a simulator. FAMILY is "iPhone" or "iPad"; NAME is a name, a UDID or empty.
+simulator() {
+  local family="$1" name="$2"
+  xcrun simctl list devices available --json | jq -er --arg family "$family" --arg name "$name" '
+    [ .devices | to_entries[]
+      | (.key | capture("\\.iOS-(?<version>[0-9-]+)$").version | split("-") | map(tonumber)) as $version
+      | .value | to_entries[]
+      | select(if $name == "" then .value.name | startswith($family)
+               else .value.name == $name or .value.udid == $name end)
+      | { order: [$version, -.key], udid: .value.udid } ]
+    | max_by(.order).udid' || {
+    echo "No available iOS simulator for ${name:-$family}. See: xcrun simctl list devices available" >&2
+    return 1
+  }
+}
+
+# The Release configuration has no App Transport Security exception.
+check_release_plists() {
+  local app plist
+  for app in Inventario InventarioAdmin; do
+    plist="$(xcodebuild -project Inventario.xcodeproj -scheme "$app" -configuration Release \
+      -destination 'generic/platform=iOS' -derivedDataPath "$derived" -showBuildSettings -json |
+      jq -er --arg app "$app" '.[] | select(.target == $app).buildSettings.INFOPLIST_FILE')"
+    plutil -lint -s "$plist"
+    if plutil -extract NSAppTransportSecurity xml1 -o /dev/null "$plist" >/dev/null 2>&1; then
+      echo "$plist, the Info.plist of $app in Release, has an App Transport Security exception." >&2
+      return 1
+    fi
+  done
+}
+
+# Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure.
+run_tests() {
+  local scheme="$1" device="$2" udid="$3" target count bundle only=()
+  shift 3
+  for target in "$@"; do only+=("-only-testing:$target"); done
+  bundle="$results/$scheme-$device.xcresult"
+  rm -rf "$bundle"
+  echo "== $* on $device"
+  xcodebuild test-without-building -quiet -project Inventario.xcodeproj -scheme "$scheme" \
+    -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${only[@]}" || {
+    xcrun xcresulttool get test-results summary --path "$bundle" --compact |
+      jq -r '.testFailures[]? | "\(.targetName) \(.testName): \(.failureText)"' >&2
+    return 1
+  }
+  for target in "$@"; do
+    count="$(xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg target "$target" '
+      [ .. | objects | select(.name? == $target and (.nodeType? // "" | endswith("test bundle")))
+        | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length')"
+    echo "$target: $count passed"
+    if [[ "$count" == 0 ]]; then
+      echo "$target ran no test." >&2
+      return 1
+    fi
+  done
+}
+
+if [[ -n "$lint" ]]; then
+  echo "== SwiftLint"
+  require_pinned swiftlint
+  swiftlint lint --strict --quiet
+fi
+
+if [[ -n "$core" ]]; then
+  echo "== InventarioCore on this Mac"
+  # Only this product: the interface modules are for iOS and need not compile for macOS.
+  swift test --package-path InventarioKit --scratch-path "$build/core" --test-product InventarioCoreTests
+fi
+
+if [[ -n "$unit$ui" ]]; then
+  iphone="$(simulator iPhone "$iphone")"
+  ipad="$(simulator iPad "$ipad")"
+  tools/generate.sh
+  check_release_plists
+
+  for scheme in Inventario InventarioAdmin; do
+    echo "== Build $scheme"
+    xcodebuild build-for-testing -quiet -project Inventario.xcodeproj -scheme "$scheme" \
+      -destination "id=$iphone" -derivedDataPath "$derived" COMPILER_INDEX_STORE_ENABLE=NO
+  done
+  if [[ -n "${CI:-}" ]]; then
+    # A runner has little free disk, and the tests need the built products only.
+    rm -rf "$derived"/{Build/Intermediates.noindex,ModuleCache.noindex,Index.noindex}
+  fi
+
+  for device in iphone ipad; do
+    udid="${!device}"
+    for app in Inventario InventarioAdmin; do
+      targets=()
+      if [[ -n "$unit" ]]; then
+        if [[ "$app" == Inventario ]]; then targets+=(InventarioAppTests); else targets+=(InventarioAdminAppTests); fi
+      fi
+      if [[ -n "$ui" ]]; then targets+=("${app}UITests"); fi
+      run_tests "$app" "$device" "$udid" "${targets[@]}"
+    done
+  done
+fi
