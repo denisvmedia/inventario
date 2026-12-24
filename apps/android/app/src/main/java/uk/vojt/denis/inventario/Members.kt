@@ -76,7 +76,7 @@ internal fun MembersScreen(
                     supportingContent = { Text(user?.text("email").orEmpty()) },
                     leadingContent = { Avatar(name, 40.dp, "", own = own) },
                     trailingContent = { Text(roleName(member.text("role")), style = MaterialTheme.typography.labelLarge) },
-                    modifier = Modifier.clickable(enabled = editable) { step = ""; chosen = member },
+                    modifier = Modifier.clickable(enabled = editable) { mutation.reset(); step = ""; chosen = member },
                 )
             }
             if (!invites.isNullOrEmpty()) item { SectionLabel(stringResource(R.string.pending_invites)) }
@@ -107,6 +107,7 @@ internal fun MembersScreen(
             }
         }
         member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close) { role ->
+            step = ""
             mutation.run({ finish(R.string.changes_saved) }) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))
@@ -118,8 +119,9 @@ internal fun MembersScreen(
             mutation.run({ finish(R.string.member_removed) }) { api.remove("groups", group.id, "members", member.text("member_user_id")) }
         }
         member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name")) {
-            SheetAction(Glyph.Key, stringResource(R.string.change_role), roleName(member.text("role"))) { step = "role" }
-            SheetAction(Glyph.Delete, stringResource(R.string.remove_member), danger = true) { step = "remove" }
+            Box(Modifier.padding(horizontal = 24.dp)) { ErrorText(mutation.failure) }
+            SheetAction(Glyph.Key, stringResource(R.string.change_role), roleName(member.text("role")), enabled = !mutation.busy) { mutation.reset(); step = "role" }
+            SheetAction(Glyph.Delete, stringResource(R.string.remove_member), danger = true, enabled = !mutation.busy) { mutation.reset(); step = "remove" }
         }
         invite != null -> AppSheet(::close, stringResource(R.string.invite)) {
             val record = invite!!

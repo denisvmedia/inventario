@@ -389,11 +389,12 @@ class ConnectionTest {
             val connection = Connection(endpoint(a), session("A"))
             fun refuse(status: Int, body: String) = a.enqueue(response(body).setResponseCode(status))
             refuse(422, """{"errors":[{"status":"422","code":"group.last_owner"}]}""")
+            refuse(403, """{"errors":[{"status":"Forbidden","code":"group.owner_required"}]}""")
             refuse(501, """{"code":"backoffice.mfa_not_implemented"}""")
             refuse(409, """{"errors":[{"status":"409","code":"something.new"}]}""")
             refuse(409, "not an object")
-            assertEquals(listOf(Failure.LastOwner, Failure.OperatorTwoStep, Failure.Conflict, Failure.Conflict),
-                List(4) { failure { connection.api("groups") } })
+            assertEquals(listOf(Failure.LastOwner, Failure.OwnerRole, Failure.OperatorTwoStep, Failure.Conflict, Failure.Conflict),
+                List(5) { failure { connection.api("groups") } })
         }
     }
 

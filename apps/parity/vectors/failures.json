@@ -14,6 +14,12 @@
       "expect": "LastMember"
     },
     {
+      "name": "a change that only an owner can make",
+      "rule": "refusal",
+      "input": {"status": 403, "answer": {"errors": [{"status": "Forbidden", "code": "group.owner_required"}]}},
+      "expect": "OwnerRole"
+    },
+    {
       "name": "an operator without the role",
       "rule": "refusal",
       "input": {"status": 403, "answer": {"errors": [{"code": "admin.role_required"}]}},
@@ -357,6 +363,12 @@
       "rule": "text",
       "input": {"failure": "LastMember"},
       "expect": "error_last_member"
+    },
+    {
+      "name": "the text of OwnerRole",
+      "rule": "text",
+      "input": {"failure": "OwnerRole"},
+      "expect": "error_owner_role"
     },
     {
       "name": "the text of WrongSlug",

@@ -38,7 +38,7 @@ internal enum class Failure {
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
-    LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
+    LastOwner, LastMember, OwnerRole, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
 }
 internal class AppError(val failure: Failure) : IOException()
@@ -46,6 +46,7 @@ internal class AppError(val failure: Failure) : IOException()
 /** The reasons a server names itself. For the others the HTTP status has to do. */
 private val refusals = mapOf(
     "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
+    "group.owner_required" to Failure.OwnerRole,
     "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
     "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
     "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
