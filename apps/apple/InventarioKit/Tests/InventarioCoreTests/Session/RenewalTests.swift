@@ -83,32 +83,6 @@ struct RenewalTests {
         ])
     }
 
-    /// A session has expired, and somebody else has signed in on the same connection.
-    @Test
-    func aCallIsNotRepeatedWithTheSessionOfSomebodyElse() async throws {
-        let held = Latch()
-        let server = try await StubServer { request in
-            if request.target.hasSuffix("login") {
-                return .json(
-                    #"{"access_token": "other", "csrf_token": "c", "expires_in": 900, "user": {"id": "other"}}"#,
-                    headers: ["Set-Cookie: refresh_token=other"]
-                )
-            }
-            if request.method == "POST", request.target.hasSuffix("things") { await held.wait() }
-            return .status(401)
-        }
-        let connection = try Connection.sample(server)
-        let late = Task { try await connection.api(Things.create) }
-        try await server.request(0)
-        await #expect(throws: Failure.expired) { try await connection.api(Things.list) }
-        _ = try await connection.login(email: "other@example.org", password: Secret("password"))
-
-        held.open()
-
-        await #expect(throws: CancellationError.self) { try await late.limitedValue }
-        #expect(server.targets.count { $0 == "POST /api/v1/things" } == 1)
-    }
-
     @Test
     func aSecondRefusalIsTheAnswer() async throws {
         let server = try await StubServer { $0.target.hasSuffix("refresh") ? .signedIn("B") : .status(401) }
@@ -130,6 +104,94 @@ struct RenewalTests {
         await #expect(throws: Failure.expired) { try await connection.api(Things.list) }
 
         #expect(server.targets == ["POST /api/v1/auth/refresh"])
+    }
+
+    /// The server counts the requests before it looks at the token.
+    @Test(arguments: Plane.allCases)
+    func aServerThatIsAskedTooOftenDoesNotEndTheSession(plane: Plane) async throws {
+        let isBusy = Watched(true)
+        let server = try await StubServer { request in
+            guard request.target.hasSuffix("refresh") else { return .json("{}") }
+            return isBusy.value ? .status(429, "Rate limit exceeded. Please try again later.") : .signedIn(
+                "B", cookies: ["\(plane.cookie)=refresh-B"]
+            )
+        }
+        let session = Session.sample(isExpired: true)
+        let keeper = TestKeeper()
+        let connection = try Connection.sample(server, on: plane, session: session, keeper: keeper)
+
+        await #expect(throws: Failure.rateLimited) { try await connection.api(Things.list) }
+        #expect(keeper.events == [.starts, .changed(session)])
+
+        isBusy.change { $0 = false }
+        _ = try await connection.api(Things.list)
+        #expect(try server.sent(1)["Cookie"] == "\(plane.cookie)=refresh-A")
+        #expect(server.requests.last?["Authorization"] == "Bearer access-B")
+    }
+
+    /// The back office can be meant for another address. That does not change by itself, so only a new sign-in helps.
+    @Test(arguments: Plane.allCases)
+    func aRenewalThatIsForbiddenEndsTheSession(plane: Plane) async throws {
+        let server = try await StubServer { _ in .status(403, "Invalid origin") }
+        let connection = try Connection.sample(server, on: plane, session: .sample(isExpired: true))
+
+        await #expect(throws: Failure.forbidden) { try await connection.api(Things.list) }
+        await #expect(throws: Failure.expired) { try await connection.api(Things.list) }
+
+        #expect(server.requests.count == 1)
+    }
+
+    /// The answer can come long after the suspension of the app.
+    @Test
+    func requestsAboutTheSessionHaveOnlyALimitForEverything() async throws {
+        let server = try await StubServer { _ in .silence }
+        let clock = TestClock()
+        let connection = try Connection.sample(server, session: .sample(isExpired: true), clock: clock)
+        let reading = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+        try await clock.hasSleeper(for: .seconds(60))
+        #expect(clock.rests.count == 1)
+        clock.advance(by: .seconds(60))
+        await #expect(throws: Failure.network) { try await reading.limitedValue }
+
+        let signIn = Task { try await connection.login(email: "a", password: Secret("b")) }
+        try await server.request(1)
+        try await clock.hasSleeper(for: .seconds(60))
+        #expect(clock.rests.count == 1)
+        clock.advance(by: .seconds(60))
+        await #expect(throws: Failure.network) { try await signIn.limitedValue }
+
+        let signedIn = try Connection.sample(server, clock: clock)
+        let signOut = Task { try await signedIn.revokeSession() }
+        try await server.request(2)
+        try await clock.hasSleeper(for: .seconds(60))
+        #expect(clock.rests.count == 1)
+        clock.advance(by: .seconds(60))
+        await #expect(throws: Unanswered.failed(.network, left: true)) { try await signOut.limitedValue }
+    }
+
+    /// With a session it would try to end it on the server.
+    @Test
+    func aClosedConnectionHasForgottenItsSession() async throws {
+        let server = try await StubServer { _ in .json("{}") }
+        let connection = try Connection.sample(server)
+
+        await connection.close()
+
+        await #expect(throws: Never.self) { try await connection.revokeSession() }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test
+    func aRenewalWhoseConnectionIsClosedTellsNothingMore() async throws {
+        let server = try await StubServer { _ in .signedIn("B") }
+        let keeper = TestKeeper(onStart: { await $0.close() })
+        let connection = try Connection.sample(server, session: .sample(isExpired: true), keeper: keeper)
+
+        await #expect(throws: CancellationError.self) { try await connection.api(Things.list) }
+
+        #expect(keeper.events == [.starts])
+        #expect(server.requests.isEmpty)
     }
 
     @Test

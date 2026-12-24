@@ -71,6 +71,50 @@ struct StoredRenewalTests {
         _ = try await connections.connection.api(Things.list)
         #expect(server.targets == ["POST /api/v1/auth/refresh", "GET /api/v1/things"])
         #expect(try server.sent(1)["Cookie"] == "refresh_token=refresh-B")
+        #expect(store.read()?.session == nil)
+
+        store.refuse(.nothing)
+        _ = try await connections.connection.api(Things.list)
+        #expect(store.read()?.session?.refresh == Secret("refresh-B"))
+        #expect(server.requests.count == 3)
+    }
+
+    /// The server has not used the token, so the old session goes back into the store.
+    @Test
+    func anOldSessionThatCannotBePutBackIsStoredLater() async throws {
+        let isRefused = Watched(true)
+        let server = try await StubServer { request in
+            request.target.hasSuffix("refresh") ? .status(429) : isRefused.value ? .status(401) : .json("{}")
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, store: store)
+        let session = store.read()?.session
+        store.refuse(.sessions)
+
+        await #expect(throws: Failure.rateLimited) { try await connections.connection.api(Things.list) }
+        #expect(store.read()?.session == nil)
+
+        store.refuse(.nothing)
+        isRefused.change { $0 = false }
+        _ = try await connections.connection.api(Things.list)
+        #expect(session != nil)
+        #expect(store.read()?.session == session)
+    }
+
+    /// A screen can hold a connection longer than anybody holds the connections.
+    @Test
+    func aRenewalIsAlsoStoredWhenNobodyHoldsTheConnections() async throws {
+        let server = try await StubServer { $0.target.hasSuffix("refresh") ? .signedIn("B") : .json("{}") }
+        let store = TestStore()
+        func open() async throws -> Connection {
+            try await Connections.sample(server, session: .sample(isExpired: true), store: store).connection
+        }
+        let connection = try await open()
+
+        _ = try await connection.api(Things.list)
+
+        #expect(store.read()?.session?.refresh == Secret("refresh-B"))
+        await connection.close()
     }
 
     @Test

@@ -16,6 +16,23 @@ public actor Connection {
         case open, signingOut, closed
     }
 
+    /// A session and the sign-in that it goes back to. A renewal gives another session of the same sign-in.
+    private struct SignedIn: Equatable {
+        let session: Session
+        /// Counts the sign-ins on this connection.
+        let signIn: Int
+    }
+
+    private struct Renewal {
+        let old: SignedIn
+        let task: Task<SignedIn, any Error>
+    }
+
+    /// The server has not used the refresh token, so it is still good.
+    private struct TokenIsGood: Error {
+        let failure: Failure
+    }
+
     /// A session with less time left is renewed before the next call.
     private static let shortestRest: TimeInterval = 15
 
@@ -23,11 +40,19 @@ public actor Connection {
     public nonisolated let plane: Plane
     private let transport: Transport
     private let now: @Sendable () -> Date
-    private weak var keeper: (any SessionKeeper)?
-    private var session: Session?
+    /// Strong until `close`: a renewal whose result nobody stores would leave a used token in the store.
+    private var keeper: (any SessionKeeper)?
+    private var signedIn: SignedIn?
+    private var signIns = 0
+    /// False when the last attempt to store the session has failed.
+    private var isStored = true
     private var phase = Phase.open
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
-    private var renewal: Task<Session, any Error>?
+    private var renewal: Renewal?
+    /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
+    /// the other. And a renewal during a sign-in can send a token that the server has ended, for example with a change
+    /// of the password. The server then ends every session of the account, the new one included.
+    let turn = Gate(limit: 1)
 
     init(
         to endpoint: Endpoint, on plane: Plane, client: AppClient, session: Session? = nil,
@@ -36,7 +61,7 @@ public actor Connection {
     ) {
         self.endpoint = endpoint
         self.plane = plane
-        self.session = session
+        signedIn = session.map { SignedIn(session: $0, signIn: 0) }
         self.keeper = keeper
         self.now = now
         transport = Transport(to: endpoint, client: client, clock: clock)
@@ -45,7 +70,8 @@ public actor Connection {
     /// Forgets the session and cancels everything that is under way.
     func close() async {
         phase = .closed
-        session = nil
+        signedIn = nil
+        keeper = nil
         await transport.close()
     }
 }
@@ -87,24 +113,29 @@ extension Connection {
     }
 
     private func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
-        let call = Call(
-            method: operation.method, url: try endpoint.api(operation), body: .json(body), patience: .session
+        let url = try endpoint.api(operation)
+        guard await turn.enter() else { throw CancellationError() }
+        defer { Task { [turn] in await turn.leave() } }
+        guard phase == .open else { throw CancellationError() }
+        let (value, response) = try await json(
+            Call(method: operation.method, url: url, body: .json(body), patience: .session)
         )
-        let (value, response) = try await json(call)
         if value[Session.StepField.isNeeded].flag == true {
             return .needsCode(Secret(try value.needed(Session.StepField.token)))
         }
-        let new = try Session(value, response, on: plane, of: endpoint, now: now())
+        let session = try Session(value, response, on: plane, of: endpoint, now: now())
         guard phase == .open else { throw CancellationError() }
-        let old = session
-        session = new
+        signIns += 1
+        let (old, new) = (signedIn, SignedIn(session: session, signIn: signIns))
+        signedIn = new
         do {
-            try await keeper?.sessionChanged(of: self, to: new)
+            try await keeper?.sessionChanged(of: self, to: session)
         } catch {
-            if session == new { session = old }
+            if signedIn == new { signedIn = old }
             throw error
         }
-        return .signedIn(new.account)
+        isStored = true
+        return .signedIn(session.account)
     }
 }
 
@@ -123,16 +154,25 @@ extension Connection {
     }
 
     /// Sends files as a form. `recognizes` is for an operation that lets a model look at them.
+    ///
+    /// `starts` runs right before each attempt to send them. From then on the server can have the files, whatever the
+    /// upload ends with. An error in it stops the upload.
     public func upload(
-        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false
+        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false,
+        starts: @Sendable () async throws -> Void = {}
     ) async throws -> JSONValue {
         let url = try endpoint.api(operation, parameters)
+        // Copying the files takes a while, and somebody else can sign in until it is done.
+        let start = try current()
         let form = try await MultipartForm.write(files)
         defer { form.remove() }
         let call = Call(
             method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
         )
-        return try await authorized { try await self.json(call, as: $0).value }
+        return try await authorized(as: start) { session in
+            try await starts()
+            return try await self.json(call, as: session).value
+        }
     }
 
     /// Saves the content of an address that the server gave out, and returns its type, such as `image/jpeg`. The
@@ -149,25 +189,39 @@ extension Connection {
         }
         let call = Call(method: .get, url: link.url, patience: .transfer)
         let target = Target(file: file, limit: limit)
-        if link.isSigned { return try await save(call, to: target, as: try current(), bearer: false) }
+        if link.isSigned { return try await save(call, to: target, as: try current().session, bearer: false) }
         return try await authorized { try await self.save(call, to: target, as: $0) }
     }
 
-    private func current() throws -> Session {
+    private func current() throws -> SignedIn {
         guard phase == .open else { throw CancellationError() }
-        guard let session else { throw Failure.expired }
-        return session
+        guard let signedIn else { throw Failure.expired }
+        return signedIn
     }
 
+    /// What `old` has become, because another call can have renewed it. After the end of a sign-in somebody can sign in
+    /// here again, and their session is not for a call of before.
+    private func latest(of old: SignedIn) throws -> SignedIn {
+        let present = try current()
+        guard present.signIn == old.signIn else { throw Failure.expired }
+        return present
+    }
+
+    /// Does `work` with the session, and once more with a new one when the server refuses it. `start` is the session
+    /// that the call has begun with, when that was earlier.
     private func authorized<Result: Sendable>(
-        _ work: (Session) async throws -> Result
+        as start: SignedIn? = nil, _ work: (Session) async throws -> Result
     ) async throws -> Result {
-        var session = try current()
-        if session.expiresAt.timeIntervalSince(now()) < Self.shortestRest { session = try await renewed(session) }
+        let start = try start ?? current()
+        if !isStored { await storeAgain() }
+        var present = try latest(of: start)
+        if present.session.expiresAt.timeIntervalSince(now()) < Self.shortestRest {
+            present = try await renewed(present)
+        }
         do {
-            return try await work(session)
+            return try await work(present.session)
         } catch Failure.credentials {
-            return try await work(try await renewed(session))
+            return try await work(try await renewed(present).session)
         }
     }
 }
@@ -176,63 +230,92 @@ extension Connection {
 
 extension Connection {
     /// The session that follows `old`, from the renewal that is under way, or that another call has got already.
-    private func renewed(_ old: Session) async throws -> Session {
-        let present = try current()
-        guard present == old else {
-            // After the end of a session somebody else can sign in here. Their session is not for a call of before.
-            guard present.account.id == old.account.id else { throw CancellationError() }
-            return present
+    private func renewed(_ old: SignedIn) async throws -> SignedIn {
+        let present = try latest(of: old)
+        guard present == old else { return present }
+        let task: Task<SignedIn, any Error>
+        if let renewal, renewal.old == old {
+            task = renewal.task
+        } else {
+            task = Task { try await renew(old) }
+            renewal = Renewal(old: old, task: task)
         }
-        let renewal = renewal ?? Task { try await renew(old) }
-        self.renewal = renewal
-        let new = try await renewal.value
+        let new = try await task.value
         guard phase == .open, !Task.isCancelled else { throw CancellationError() }
         return new
     }
 
-    private func renew(_ old: Session) async throws -> Session {
-        defer { renewal = nil }
-        guard old.refresh != nil else {
+    private func renew(_ old: SignedIn) async throws -> SignedIn {
+        defer { if renewal?.old == old { renewal = nil } }
+        guard await turn.enter() else { throw CancellationError() }
+        defer { Task { [turn] in await turn.leave() } }
+        try expectActive(old)
+        guard old.session.refresh != nil else {
             try await end()
             throw Failure.expired
         }
         try await keeper?.refreshStarts(of: self)
-        let new: Session
+        let session: Session
         do {
-            new = try await refresh(old)
-        } catch Unanswered.canceled {
-            throw CancellationError()
-        } catch Unanswered.failed(let failure, left: false) {
-            // The server has not seen the old token, so it is still good.
-            try await keeper?.sessionChanged(of: self, to: old)
-            throw failure
+            session = try await refresh(old.session)
         } catch {
-            // Nobody knows whether the server has consumed the old token, and it ends every session of an account
-            // that sends a consumed one.
-            try await end()
-            throw switch error {
-            case Unanswered.failed(let failure, _): failure
-            case Failure.credentials: Failure.expired
-            default: error
+            try expectActive(old)
+            if let error = error as? TokenIsGood {
+                try? await store(old.session)
+                throw error.failure
             }
+            // Nobody knows whether the server has used the old token, and it ends every session of an account that
+            // sends a used one.
+            try await end()
+            throw if case Failure.credentials = error { Failure.expired } else { error }
         }
-        guard phase != .closed else { throw CancellationError() }
+        try expectActive(old)
         // The new token stays in memory even when it cannot be stored.
-        session = new
-        try await keeper?.sessionChanged(of: self, to: new)
+        let new = SignedIn(session: session, signIn: old.signIn)
+        signedIn = new
+        try await store(session)
         return new
+    }
+
+    /// The result of a renewal is only for the session that it has begun with.
+    private func expectActive(_ old: SignedIn) throws {
+        guard phase != .closed else { throw CancellationError() }
+        guard signedIn == old else { throw Failure.expired }
     }
 
     private func refresh(_ old: Session) async throws -> Session {
         var call = Call(method: plane.refresh.method, url: try endpoint.api(plane.refresh), patience: .session)
         call.headers = headers(for: call.method, as: old, bearer: false)
-        let answer = try await transport.sendAlone(call)
+        let answer: Answer
+        do {
+            answer = try await transport.sendAlone(call)
+        } catch Unanswered.failed(let failure, let left) {
+            throw left ? failure : TokenIsGood(failure: failure)
+        } catch {
+            throw CancellationError()
+        }
+        // The server counts the requests before it looks at the token.
+        if answer.response.statusCode == 429 { throw TokenIsGood(failure: answer.failure) }
         return try Session(try answer.content(), answer.response, on: plane, of: endpoint, now: now())
     }
 
     private func end() async throws {
-        session = nil
-        try await keeper?.sessionChanged(of: self, to: nil)
+        signedIn = nil
+        try await store(nil)
+    }
+
+    /// Stores the session, or leaves it to the next call to try again.
+    private func store(_ session: Session?) async throws {
+        isStored = false
+        try await keeper?.sessionChanged(of: self, to: session)
+        isStored = true
+    }
+
+    /// A session that is only in memory is lost when the app ends. A call can do its work without this.
+    private func storeAgain() async {
+        guard await turn.enter() else { return }
+        defer { Task { [turn] in await turn.leave() } }
+        if !isStored, let signedIn { try? await store(signedIn.session) }
     }
 }
 
@@ -250,8 +333,8 @@ extension Connection {
 
     /// Ends the session on the server. A renewal has to finish first, because only its token is good after it.
     func revokeSession() async throws {
-        _ = await renewal?.result
-        guard let session else { return }
+        _ = await renewal?.task.result
+        guard let session = signedIn?.session else { return }
         var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
         call.headers = headers(for: call.method, as: session)
         // Nobody would notice that it was lost on a dead connection.

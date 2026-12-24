@@ -114,10 +114,10 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
 | Type | What it does |
 | --- | --- |
 | `Endpoint` | A server address that the app may use, and every address that is built from it |
-| `Connections` | The server in use. `restore()` at the start, then `check`, `select` and `signOut` |
+| `Connections` | The server in use. An app gets it from `stored(on:client:)` and calls `restore()` at the start, then `check`, `select` and `signOut` |
 | `Connection` | The session on one server: `login`, `verify`, `ask`, `api`, `upload` and `fetch` |
 | `Failure` | What went wrong, with the key of its text |
-| `SessionStore` | Where the server and the session are kept: `KeychainSessionStore`, or `MemorySessionStore` in tests |
+| `SessionStore` | Where the server and the session are kept: in the Keychain, or in a `MemorySessionStore` for tests |
 
 The rules, in short:
 
@@ -130,22 +130,33 @@ The rules, in short:
   The system keeps no cookie, cache or password.
 - **Waiting.** A read that gets no answer within 10 seconds is asked once more on a
   new connection, if the first request had left. A write is never repeated. A
-  transfer has no limit for its whole length.
+  transfer has no limit for its whole length. A sign-in, a renewal and a sign-out
+  have only a limit for everything, 60 seconds, because the system counts the time in
+  which the app is suspended as silence.
 - **Renewal.** A session is renewed 15 seconds before it ends and after a 401, once
   for all calls that wait. The stored session is deleted first, because the server
   ends every session of an account that uses a refresh token twice. A renewal that
-  never left the device keeps the session. A renewal without a readable answer ends
-  it.
+  never left the device, or that the server refused with 429, keeps the session. A
+  renewal without a readable answer ends it. A session that the Keychain did not take
+  is stored by a later call.
+- **Order.** One sign-in or renewal runs at a time. A call belongs to the sign-in it
+  was made under: after another sign-in it ends with `Failure.expired`, also for the
+  same account.
 - **Sign-out and another server.** The device forgets the session first, then the old
   server has 2.5 seconds to end it. If the device cannot store the change, nothing
   is sent and the session goes on. Everything that is kept for a server goes under
   `Connections.Active.scope`, which is new after each of the two.
-- **Storage.** The session is in the Keychain, readable after the first unlock, on
-  this device only, and only for the server it was made with. The first launch after
-  an installation deletes every Keychain item of the app.
-- **Secrets.** A type with a password, a token or an answer of the server conforms to
-  `Confidential`, so its description and its mirror are empty of content. A
-  `Failure` has no associated values.
+- **Storage.** The server, the scope and the session are one Keychain item, readable
+  after the first unlock and on this device only. An item that cannot be read is
+  `Failure.storage` and never an app without a server. `Connections.reset()` forgets
+  it, after a question to the person.
+- **First launch.** Keychain items outlive the app, and an encrypted backup brings them
+  back to the same device. The file `installation` in Application Support does
+  neither. An app without this file deletes every Keychain item it has, and creates
+  the file. If the app cannot tell whether the file is there, it deletes nothing.
+- **Secrets.** A type with a password, a token, an email address or an answer of the
+  server conforms to `Confidential`, so its description and its mirror are empty of
+  content. A `Failure` has no associated values.
 
 Every operation of the server is a constant in `API/Operations/`.
 `SwaggerContractTests` compares these constants, and the fields that a `WireModel`
