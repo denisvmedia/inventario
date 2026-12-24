@@ -288,8 +288,9 @@ internal class Connection(
     suspend fun probe() {
         val response = try {
             json(endpoint.api("feature-flags"), "GET").json
-        } catch (_: AppError) {
-            throw AppError(Failure.Unexpected)
+        } catch (error: AppError) {
+            // The address can be right although the server, or the proxy in front of it, has a problem.
+            throw if (error.failure == Failure.Server) error else AppError(Failure.Unexpected)
         }
         if (response.opt("public_scan") !is Boolean || response.opt("plans") !is Boolean) {
             throw AppError(Failure.Unexpected)
