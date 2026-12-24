@@ -142,8 +142,7 @@ internal class Connection(
     private val firstWait: Long = 10_000,
 ) {
     private val lock = Any()
-    /** Held while a session takes the place of another one, also where it is stored. */
-    private val replacing = Any()
+    /** Held while the session is renewed or somebody signs in, so the result of a renewal never meets a newer session. */
     private val refreshLock = Mutex()
     private val client = OkHttpClient.Builder()
         .cookieJar(CookieJar.NO_COOKIES)
@@ -173,19 +172,11 @@ internal class Connection(
         session = value
     }
 
-    private fun replaceSession(value: Session?, refreshed: Boolean = false) = synchronized(replacing) {
+    private fun replaceSession(value: Session?, refreshed: Boolean = false) {
         if (closed) throw CancellationException()
         if (refreshed) assignSession(value)
         sessionChanged(this, value, refreshed)
         if (!refreshed) assignSession(value)
-    }
-
-    /** Runs a step of the renewal of [old]. Somebody can sign in again during a renewal, and then it changes nothing any more. */
-    private fun renewing(old: Session, step: () -> Unit) = synchronized(replacing) {
-        val active = session
-        if (closed) throw CancellationException()
-        if (active !== old) throw AppError(Failure.Expired)
-        step()
     }
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
@@ -329,10 +320,10 @@ internal class Connection(
         }
     }
 
-    suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult {
+    suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult = signingIn {
         val url = endpoint.api("auth", "oauth", "mobile", "exchange")
         val body = obj("grant" to grant, "code_verifier" to verifier).body()
-        val payload = send(request(url, "POST", body, auth = null, access = false)) { response ->
+        send(request(url, "POST", body, auth = null, access = false)) { response ->
             when (response.code) {
                 401 -> throw AppError(Failure.SsoExpired)
                 403 -> when (runCatching { JSONObject(response.body.string()).optString("error") }.getOrNull()) {
@@ -344,15 +335,20 @@ internal class Connection(
             requireSuccess(response)
             Payload(JSONObject(response.body.string()), Cookie.parseAll(url, response.headers))
         }
-        return loginResult(payload)
     }
 
     private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult =
-        loginResult(json(endpoint.api(*plane.path, *path), "POST", data.body()))
+        signingIn { json(endpoint.api(*plane.path, *path), "POST", data.body()) }
 
-    private fun loginResult(payload: Payload): LoginResult {
-        if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
-        return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
+    /**
+     * Signs in with the answer to [ask]. A change of the password ends every session on the server, and a renewal of the one before
+     * would end the new session too. So a renewal that is under way ends first, and a new one waits until the sign-in is over.
+     */
+    private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
+        if (signingOut) throw CancellationException()
+        val payload = ask()
+        if (payload.json.optBoolean("mfa_required")) LoginResult.Challenge(payload.json.getString("mfa_token"))
+        else LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
     }
 
     private fun decodeSession(payload: Payload, signIn: SignIn = SignIn()): Session {
@@ -406,12 +402,12 @@ internal class Connection(
         val active = following(old)
         if (active !== old) return@withLock active
         if (old.refresh.isEmpty()) {
-            renewing(old) { replaceSession(null, refreshed = true) }
+            replaceSession(null, refreshed = true)
             throw AppError(Failure.Expired)
         }
         // The server can consume the old token even if the initiating screen goes away.
         withContext(NonCancellable) {
-            renewing(old) { refreshStarting(this@Connection) }
+            refreshStarting(this@Connection)
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
@@ -422,16 +418,16 @@ internal class Connection(
             } catch (error: Exception) {
                 // Without a connection nothing was sent, so the old token is still good.
                 if (error is IOException && error !is AppError && !sending.started) {
-                    renewing(old) { replaceSession(old, refreshed = true) }
+                    replaceSession(old, refreshed = true)
                     throw error
                 }
                 // A missing response cannot tell us whether the old token was consumed.
-                renewing(old) { replaceSession(null, refreshed = true) }
+                replaceSession(null, refreshed = true)
                 throw if (error is AppError && error.failure == Failure.Credentials)
                     AppError(Failure.Expired) else error
             }
             // Keep the new token in memory even if saving it fails.
-            renewing(old) { replaceSession(rotated, refreshed = true) }
+            replaceSession(rotated, refreshed = true)
             rotated
         }
     }

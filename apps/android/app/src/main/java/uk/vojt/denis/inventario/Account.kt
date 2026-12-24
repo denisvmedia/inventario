@@ -139,12 +139,20 @@ internal fun AccountScreen(
             FormLine("new_password", R.string.new_password, Input.Password, required = true, hint = R.string.password_rules),
         ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
             mutation.run({ finish(R.string.password_changed) }) {
-                api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
-                // The server has ended every session. A second factor is asked for on the sign-in screen.
-                attempt({}) { api.connection.login(me?.text("email").orEmpty(), values["new_password"].orEmpty()) }
+                changePassword(api, me?.text("email").orEmpty(), values)
             }
         }
     }
+}
+
+/**
+ * Changes the password and signs in again. Both go to their end when the screen goes away, because it does so as soon as the server
+ * refuses the session before.
+ */
+internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
+    api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+    // The server has ended every session. A second factor is asked for on the sign-in screen.
+    attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
 }
 
 /** The profile photo of the signed-in user, or null while there is none. */
