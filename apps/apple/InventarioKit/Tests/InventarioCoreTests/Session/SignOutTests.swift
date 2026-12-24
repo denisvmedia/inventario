@@ -91,6 +91,30 @@ struct SignOutTests {
         #expect(await connections.active?.account == nil)
     }
 
+    /// A renewal can fail in the middle of a sign-out. The person has asked for the end, so nothing has to explain it.
+    @Test
+    func aSessionThatEndsDuringASignOutHasNotEndedByItself() async throws {
+        let held = Latch()
+        let server = try await StubServer { _ in
+            await held.wait()
+            return .status(204)
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, store: store)
+        let active = try #require(await connections.active)
+        let end = Task { try await connections.signOut(of: active) }
+        try await server.request(0)
+
+        try await connections.sessionChanged(of: active.connection, to: nil)
+
+        #expect(await connections.active?.account == nil)
+        #expect(await connections.active?.hasEnded == false)
+        #expect(store.read()?.hasEnded == false)
+        held.open()
+        try await end.limitedValue
+        #expect(await connections.active?.hasEnded == false)
+    }
+
     @Test
     func cancelingTheCallerDoesNotStopASignOut() async throws {
         let held = Latch()

@@ -39,6 +39,38 @@ struct ConnectionsTests {
         #expect(server.requests.last?["Authorization"] == "Bearer access-A")
     }
 
+    @Test(arguments: [Plane.inventory, .operator])
+    func anEndedSessionIsKnownUntilTheNextSignIn(plane: Plane) async throws {
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("login") {
+                return .signedIn("B", cookies: ["\(plane.cookie)=refresh-B; Path=/api/v1; HttpOnly"])
+            }
+            return request.target.hasSuffix("logout") ? .status(204) : .status(401)
+        }
+        let store = TestStore()
+        try store.write(SavedConnection(server, session: .sample()))
+        func start() async throws -> Connections {
+            let connections = Connections(plane: plane, client: .sample, store: store, clock: TestClock())
+            try await connections.restore()
+            return connections
+        }
+        let first = try await start()
+        #expect(await first.active?.hasEnded == false)
+        await #expect(throws: Failure.expired) { try await first.connection.api(Things.list) }
+        #expect(await first.active?.hasEnded == true)
+
+        let second = try await start()
+        #expect(await second.active?.hasEnded == true)
+        _ = try await second.connection.login(email: "person@example.org", password: Secret("password"))
+        #expect(await second.active?.hasEnded == false)
+        #expect(try await start().active?.hasEnded == false)
+
+        try await second.signOut(of: try #require(await second.active))
+        #expect(await second.active?.account == nil)
+        #expect(await second.active?.hasEnded == false)
+        #expect(try await start().active?.hasEnded == false)
+    }
+
     @Test
     func aStoreThatCannotBeReadIsNotTakenForAnEmptyOne() async throws {
         let store = LockedStore()

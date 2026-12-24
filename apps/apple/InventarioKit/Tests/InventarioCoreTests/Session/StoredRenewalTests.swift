@@ -16,12 +16,13 @@ struct StoredRenewalTests {
         let reading = Task { try await connection.api(Things.list) }
 
         try await server.request(0)
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         held.open()
         _ = try await reading.limitedValue
 
         #expect(store.read()?.session?.refresh == Secret("refresh-B"))
         #expect(store.read()?.scope == "scope")
+        #expect(store.read()?.hasEnded == false)
     }
 
     @Test
@@ -126,7 +127,7 @@ struct StoredRenewalTests {
 
         _ = try await reading.limitedValue
         #expect(try server.sent(3)["Authorization"] == "Bearer access-B")
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         held.open()
         await #expect(throws: Failure.credentials) { try await writing.limitedValue }
         #expect(store.read()?.session?.refresh == Secret("refresh-C"))
@@ -214,9 +215,10 @@ struct StoredRenewalTests {
 
         await #expect(throws: Failure.network) { try await connections.connection.api(Things.list) }
 
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         let active = try #require(await connections.active)
         #expect(active.account == nil)
+        #expect(active.hasEnded)
         #expect(active.scope == "scope")
     }
 

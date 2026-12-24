@@ -12,9 +12,13 @@ public actor Connections {
         /// Nil when nobody is signed in.
         public let account: Account?
         public let scope: String
+        /// Whether nobody is signed in because the session is over. It is false after a sign-out, and it is still true
+        /// after a restart of the app.
+        public let hasEnded: Bool
 
         public static func == (left: Active, right: Active) -> Bool {
             left.connection === right.connection && left.account == right.account && left.scope == right.scope
+                && left.hasEnded == right.hasEnded
         }
     }
 
@@ -115,7 +119,9 @@ public actor Connections {
         let connection = Connection(
             to: saved.endpoint, on: plane, client: client, session: saved.session, keeper: self, clock: clock, now: now
         )
-        return Active(connection: connection, account: saved.session?.account, scope: saved.scope)
+        return Active(
+            connection: connection, account: saved.session?.account, scope: saved.scope, hasEnded: saved.hasEnded
+        )
     }
 }
 
@@ -210,7 +216,11 @@ extension Connections: SessionKeeper {
 
     func sessionChanged(of connection: Connection, to session: Session?) throws {
         let scope = try scope(of: connection)
-        let next = State.active(Active(connection: connection, account: session?.account, scope: scope))
+        // A connection that is being replaced ends with a sign-out.
+        let hasEnded = session == nil && connection !== leaving
+        let next = State.active(
+            Active(connection: connection, account: session?.account, scope: scope, hasEnded: hasEnded)
+        )
         // A session that has ended is over even when the store cannot say so.
         if session == nil { state = next }
         try save(session, of: connection)
@@ -220,7 +230,9 @@ extension Connections: SessionKeeper {
     private func save(_ session: Session?, of connection: Connection) throws {
         let scope = try scope(of: connection)
         guard connection !== leaving else { return }
-        try store.write(SavedConnection(endpoint: connection.endpoint, scope: scope, session: session))
+        try store.write(
+            SavedConnection(endpoint: connection.endpoint, scope: scope, session: session, hasEnded: session == nil)
+        )
     }
 
     private func scope(of connection: Connection) throws -> String {
