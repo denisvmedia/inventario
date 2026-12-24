@@ -82,4 +82,12 @@ class MobileSignInTest {
         server.enqueue(response("""{"provider":"oidc","email":"me@example.com"}"""))
         assertEquals(MobileSignInStatus.Idle, ended())
     }
+
+    @Test fun aNewAccountTakesOnlyAnInvitationOfItsServer() {
+        val line = invitationLine(Endpoint.parse("https://home.example"))
+        assertEquals(null, line.problem(""))
+        assertEquals(null, line.problem("https://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"))
+        assertEquals(R.string.invite_link_error, line.problem("https://home.example:8443/invite/ewzB8W70oOVLkMI-TCAT8w"))
+        assertEquals(R.string.web_address_error, line.problem("hello"))
+    }
 }

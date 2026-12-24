@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -119,13 +120,11 @@ internal fun NewInventorySheet(api: InventoryApi, currency: String, close: () ->
 
 /** The token of an invitation link of this server, or of a bare token. */
 internal fun Endpoint.invitation(value: String): String? {
+    val token = Regex("[A-Za-z0-9_-]{20,}")
     val text = value.trim()
-    if (Regex("[A-Za-z0-9_-]{20,}").matches(text)) return text
-    val url = runCatching { java.net.URI(text) }.getOrNull() ?: return null
-    val parts = url.path.orEmpty().split('/').filter(String::isNotEmpty)
-    val site = java.net.URI(site().toString())
-    if (url.host != site.host || parts.size < 2 || parts[parts.size - 2] != "invite") return null
-    return parts.last()
+    if (token.matches(text)) return text
+    val parts = text.toHttpUrlOrNull()?.takeIf(::shares)?.pathSegments.orEmpty().filter(String::isNotEmpty)
+    return parts.lastOrNull()?.takeIf { parts.dropLast(1).lastOrNull() == "invite" && token.matches(it) }
 }
 
 @Composable

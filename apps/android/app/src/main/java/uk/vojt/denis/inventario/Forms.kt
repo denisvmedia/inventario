@@ -31,11 +31,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 /** [Input.Code] is a short name for machines: small letters without spaces. */
 internal enum class Input { Text, Notes, Code, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
 
-/** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. */
+/** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong value. */
 internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
     val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
-    val shown: (Map<String, String>) -> Boolean = { true },
+    val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
 )
 
 private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
@@ -51,7 +51,7 @@ internal fun FormLine.problem(value: String): Int? = when {
     input == Input.Money && !value.isAmount() -> R.string.amount_error
     input == Input.Number && (value.toIntOrNull() ?: 0) < 1 -> R.string.amount_error
     input == Input.Currency && value.length != 3 -> R.string.currency_error
-    else -> null
+    else -> check(value)
 }
 
 internal fun formIsValid(lines: List<FormLine>, values: Map<String, String>) = lines.filter { it.shown(values) }.all { line ->

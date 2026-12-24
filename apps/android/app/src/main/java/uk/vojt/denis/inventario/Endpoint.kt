@@ -25,6 +25,15 @@ internal data class Endpoint private constructor(val base: HttpUrl) {
         url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
             url.encodedUsername.isEmpty() && url.encodedPassword.isEmpty()
 
+    /**
+     * Whether [url] can be a link that people of this server share. The port tells the servers of one host apart. The scheme does not:
+     * the address in the settings of the server can start with http when a proxy adds https.
+     */
+    fun shares(url: HttpUrl): Boolean =
+        url.host == base.host && (url.port == base.port || url.hasDefaultPort() && base.hasDefaultPort())
+
+    private fun HttpUrl.hasDefaultPort() = port == HttpUrl.defaultPort(scheme)
+
     fun download(value: String): HttpUrl? {
         val address = if (prefix.isNotEmpty() && value.startsWith("/api/v1/files/download/"))
             "/" + prefix.joinToString("/") + value else value
