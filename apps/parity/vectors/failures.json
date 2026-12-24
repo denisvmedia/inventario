@@ -146,12 +146,18 @@
       "name": "an error of the server",
       "rule": "refusal",
       "input": {"status": 500, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
-      "expect": "Unexpected"
+      "expect": "Server"
     },
     {
       "name": "an error on the way",
       "rule": "refusal",
       "input": {"status": 502, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
+      "expect": "Server"
+    },
+    {
+      "name": "an answer that no Inventario server gives",
+      "rule": "refusal",
+      "input": {"status": 418, "answer": {}},
       "expect": "Unexpected"
     },
     {
@@ -203,6 +209,12 @@
       "rule": "text",
       "input": {"failure": "Certificate"},
       "expect": "error_certificate"
+    },
+    {
+      "name": "the text of Server",
+      "rule": "text",
+      "input": {"failure": "Server"},
+      "expect": "error_server"
     },
     {
       "name": "the text of Unexpected",

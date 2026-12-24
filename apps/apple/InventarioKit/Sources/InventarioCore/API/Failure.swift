@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A failure carries nothing else: neither the address nor the answer of the server reach a text or a log.
 public enum Failure: Error, CaseIterable, Sendable {
-    case invalidAddress, network, localNetworkDenied, certificate, unexpected
+    case invalidAddress, network, localNetworkDenied, certificate, server, unexpected
     case credentials, wrongCode, expired, forbidden, rateLimited, missing, conflict, lastSignIn, invalidFields, tooLarge
     case storage, camera, label
     case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
@@ -24,6 +24,7 @@ extension Failure {
         case .network: "error_network"
         case .localNetworkDenied: "error_local_network"
         case .certificate: "error_certificate"
+        case .server: "error_server"
         case .unexpected: "error_unexpected"
         case .credentials: "error_credentials"
         case .wrongCode: "error_wrong_code"
@@ -109,6 +110,7 @@ extension Failure {
         case 409: .conflict
         case 413: .tooLarge
         case 429: .rateLimited
+        case 500...599: .server
         default: .unexpected
         }
     }

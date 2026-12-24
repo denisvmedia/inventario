@@ -44,7 +44,7 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.resume
 
 internal enum class Failure {
-    InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
+    InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
@@ -83,6 +83,7 @@ internal fun refusal(status: Int, body: String): Failure {
         409 -> Failure.Conflict
         413 -> Failure.TooLarge
         429 -> Failure.RateLimited
+        in 500..599 -> Failure.Server
         else -> Failure.Unexpected
     }
 }
@@ -287,8 +288,9 @@ internal class Connection(
     suspend fun probe() {
         val response = try {
             json(endpoint.api("feature-flags"), "GET").json
-        } catch (_: AppError) {
-            throw AppError(Failure.Unexpected)
+        } catch (error: AppError) {
+            // The address can be right although the server, or the proxy in front of it, has a problem.
+            throw if (error.failure == Failure.Server) error else AppError(Failure.Unexpected)
         }
         if (response.opt("public_scan") !is Boolean || response.opt("plans") !is Boolean) {
             throw AppError(Failure.Unexpected)

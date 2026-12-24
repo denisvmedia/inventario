@@ -63,6 +63,7 @@
     <string name="error_address">Zadejte adresu HTTPS serveru nebo API Inventaria.</string>
     <string name="error_network">Server není dostupný. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="error_certificate">Certifikát serveru se nepodařilo ověřit. Zkontrolujte adresu a certifikát.</string>
+    <string name="error_server">Na serveru nastala chyba. Zkuste to později.</string>
     <string name="error_unexpected">Server vrátil neočekávanou odpověď. Ověřte, zda jde o server Inventaria.</string>
     <string name="error_wrong_code">Kód je chybný nebo jeho platnost vypršela. Zadejte aktuální kód, nebo přihlášení zrušte a začněte znovu.</string>
     <string name="error_credentials">Server nepřijal vaše přihlašovací údaje.</string>
