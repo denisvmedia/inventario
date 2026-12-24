@@ -9,7 +9,7 @@ apple.issue = 3480
 
 [[capability]]
 id = "session.refresh"
-title = "The session renews itself shortly before expiry and after a 401, once for all waiting calls; a renewal that never left the device, or that the server refused before it read the token, keeps the session; a lost answer ends it"
+title = "The session renews itself shortly before expiry and after a 401, once for all waiting calls; a renewal that never left the device, or that met the rate limit, keeps the session; a lost answer ends it"
 apps = ["inventory", "admin"]
 operations = ["POST /auth/refresh"]
 android.status = "done"
