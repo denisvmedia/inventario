@@ -8,8 +8,10 @@
   "adminOnlyHelp": "Role měnit, členy odebírat a pozvánky spravovat mohou pouze správci a vlastníci.",
   "empty": "Tato skupina zatím nemá žádné členy.",
   "errors": {
+    "adminRequired": "Už nejste správcem této skupiny.",
     "lastMember": "Nelze odebrat. Skupina by zůstala prázdná — místo toho ji smažte.",
-    "lastOwner": "Nelze odebrat. Jde o posledního vlastníka — nejprve povyšte jiného člena na vlastníka."
+    "lastOwner": "Nelze odebrat. Jde o posledního vlastníka — nejprve povyšte jiného člena na vlastníka.",
+    "ownerRequired": "Povýšit někoho na vlastníka, změnit roli vlastníka nebo ho odebrat může jen vlastník."
   },
   "invite": {
     "actions": {

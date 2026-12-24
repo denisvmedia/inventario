@@ -258,6 +258,29 @@ describe("<MembersPage />", () => {
     expect(removeBtn).not.toBeDisabled()
   })
 
+  it("offers an admin no menu on an owner's row and no owner role on the others", async () => {
+    const user = userEvent.setup()
+    server.use(
+      groupsHandler,
+      userMe(),
+      msw.get(api("/groups/g1/members"), () =>
+        HttpResponse.json({
+          data: [
+            memberRow({ id: "m1", userId: "u1", role: "admin", name: "Alex Doe" }),
+            memberRow({ id: "m2", userId: "u2-owner", role: "owner", name: "Bea Smith" }),
+            memberRow({ id: "m3", userId: "u3-other", role: "user", name: "Cyril Novak" }),
+          ],
+        })
+      ),
+      msw.get(api("/groups/g1/invites"), () => HttpResponse.json({ data: [] }))
+    )
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u3-other"))
+    expect(await screen.findByTestId("member-role-u3-other-admin")).toBeInTheDocument()
+    expect(screen.queryByTestId("member-role-u3-other-owner")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("member-actions-u2-owner")).not.toBeInTheDocument()
+  })
+
   it("admin can open the invite dialog, pick a role, and send an email invite", async () => {
     let createCalls = 0
     const lastCreateBody = capture<{ email?: string; role?: string }>()

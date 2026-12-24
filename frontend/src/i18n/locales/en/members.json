@@ -8,8 +8,10 @@
   "adminOnlyHelp": "Only admins and owners can change roles, remove members, or manage invites.",
   "empty": "This group has no members yet.",
   "errors": {
+    "adminRequired": "You're no longer an administrator of this group.",
     "lastMember": "Couldn't remove. That would leave the group empty — delete the group instead.",
-    "lastOwner": "Couldn't remove. They're the last owner — promote another member to owner first."
+    "lastOwner": "Couldn't remove. They're the last owner — promote another member to owner first.",
+    "ownerRequired": "Only an owner can make someone an owner, change an owner's role, or remove an owner."
   },
   "invite": {
     "actions": {

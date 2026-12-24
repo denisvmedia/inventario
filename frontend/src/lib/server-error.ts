@@ -66,6 +66,22 @@ export function isAccountDisabledError(err: unknown): boolean {
   )
 }
 
+// The plain-text bodies of the 403 the BE answers a caller whose role in the
+// group is below administrator, or who is not in the group anymore
+// (requireGroupRole and groupCtx in go/apiserver/groups.go).
+const GROUP_ADMIN_REQUIRED_BODIES = ["Group admin access required", "Group membership required"]
+
+// isGroupAdminRequiredError reports whether err is that 403, so a page for
+// administrators of the group can show its own translated message.
+export function isGroupAdminRequiredError(err: unknown): boolean {
+  return (
+    err instanceof HttpError &&
+    err.status === 403 &&
+    typeof err.data === "string" &&
+    GROUP_ADMIN_REQUIRED_BODIES.includes(err.data.trim())
+  )
+}
+
 // Returns a user-facing message. Pass `fallback` for the copy to use when no
 // useful detail can be extracted (e.g. a 5xx with a stringified HTML page).
 export function parseServerError(err: unknown, fallback: string): string {

@@ -230,3 +230,62 @@ describe("<MembersPage /> typed error toasts (#1652)", () => {
     expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/last owner/i)
   })
 })
+
+// The page offers an admin neither the owner role nor a menu on an owner's
+// row, so these answers arrive when a role changed after the page loaded.
+describe("<MembersPage /> refusals by the caller's role", () => {
+  it("says that an owner has to do it when PATCH returns group.owner_required", async () => {
+    server.use(
+      groupsHandler,
+      userMeHandler,
+      twoMemberRoster,
+      invitesEmpty,
+      msw.patch(api("/groups/g1/members/u2-other"), () =>
+        HttpResponse.json(
+          { errors: [{ code: "group.owner_required", status: "Forbidden" }] },
+          { status: 403 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u2-other"))
+    await user.click(await screen.findByTestId("member-role-u2-other-owner"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/only an owner can/i)
+  })
+
+  it.each([
+    [
+      "group.admin_required",
+      () =>
+        HttpResponse.json(
+          { errors: [{ code: "group.admin_required", status: "Forbidden" }] },
+          { status: 403 }
+        ),
+    ],
+    [
+      "a 403 without a code",
+      () => new HttpResponse("Group admin access required\n", { status: 403 }),
+    ],
+  ])("says that the caller is no longer an admin when DELETE returns %s", async (_name, answer) => {
+    server.use(
+      groupsHandler,
+      userMeHandler,
+      twoMemberRoster,
+      invitesEmpty,
+      msw.delete(api("/groups/g1/members/u2-other"), answer)
+    )
+    const user = userEvent.setup()
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u2-other"))
+    await user.click(await screen.findByTestId("remove-member-btn-u2-other"))
+    await user.click(await screen.findByTestId("confirm-accept"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(
+      /no longer an administrator/i
+    )
+  })
+})
