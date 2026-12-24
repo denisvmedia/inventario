@@ -78,13 +78,17 @@ internal enum class Plane(val cookie: String, vararg val path: String) {
     Operator("backoffice_refresh_token", "backoffice", "auth"),
 }
 
-/** An empty [refresh] marks a session that the server does not renew. */
+/**
+ * An empty [refresh] marks a session that the server does not renew. All sessions of one sign-in have the same [signIn]: a renewed
+ * one takes it over from the one before.
+ */
 internal class Session(
     val user: Account,
     val access: String,
     val refresh: String,
     val csrf: String,
     val expiresAt: Long,
+    val signIn: Any = Any(),
 )
 internal sealed interface LoginResult {
     data class Accepted(val session: Session) : LoginResult
@@ -336,13 +340,13 @@ internal class Connection(
         return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
     }
 
-    private fun decodeSession(payload: Payload): Session {
+    private fun decodeSession(payload: Payload, signIn: Any = Any()): Session {
         val data = payload.json
         val refresh = payload.cookies.lastOrNull {
             it.name == plane.cookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
         }?.value ?: throw AppError(Failure.Unexpected)
         return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
-            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000)
+            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000, signIn)
     }
 
     /** False once the session is ending or over. */
@@ -366,9 +370,21 @@ internal class Connection(
         }
     }
 
-    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
+    /** The session for a new call. */
+    private fun current(): Session {
         if (signingOut) throw CancellationException()
-        val active = session ?: throw AppError(Failure.Expired)
+        return session ?: throw AppError(Failure.Expired)
+    }
+
+    /**
+     * What the session [old] has become, because another call can have renewed it. Once it is over, somebody else can sign in on
+     * this connection. Their session is not for an earlier call.
+     */
+    private fun following(old: Session): Session =
+        current().takeIf { it.signIn === old.signIn } ?: throw AppError(Failure.Expired)
+
+    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
+        val active = following(old)
         if (active !== old) return@withLock active
         if (old.refresh.isEmpty()) {
             replaceSession(null, refreshed = true)
@@ -381,7 +397,7 @@ internal class Connection(
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
                 // parity-ops: POST /auth/refresh, POST /backoffice/auth/refresh
-                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http))
+                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http), old.signIn)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -402,7 +418,7 @@ internal class Connection(
     }
 
     private suspend fun <T> authorized(work: suspend (Session) -> T): T {
-        val current = session ?: throw AppError(Failure.Expired)
+        val current = current()
         val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
         if (signingOut) throw CancellationException()
         return try {

@@ -1,11 +1,13 @@
 package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -271,6 +273,68 @@ class ConnectionTest {
                 assertEquals("csrf-B", write.getHeader("X-CSRF-Token"))
             }
             assertEquals(3, a.requestCount)
+        }
+    }
+
+    /** The session of A turns out to be over, and B signs in. Only then the server refuses a call that A has sent before. */
+    @Test fun aCallIsRepeatedOnlyForTheAccountThatSentIt() = runBlocking {
+        val calls = listOf<suspend (Connection) -> Unit>(
+            { it.api("g", "home", "tags", method = "POST", body = obj("label" to "of A")) },
+        )
+        for (call in calls) servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when {
+                    request.path == "/api/v1/auth/login" -> loginReply("B")
+                    request.path in setOf("/api/v1/auth/me", "/api/v1/auth/refresh") -> MockResponse().setResponseCode(401)
+                    else -> {
+                        arrived.countDown()
+                        release.await(10, TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(401)
+                    }
+                }
+            }
+            val late = async(Dispatchers.IO) { failure { call(connection) } }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(5, TimeUnit.SECONDS) })
+                assertEquals(Failure.Expired, failure { connection.api("auth", "me") })
+                connection.login("other@example.org", "fixture")
+            } finally { release.countDown() }
+            assertEquals(Failure.Expired, late.await())
+            val sent = List(a.requestCount) { nextRequest(a) }
+            assertEquals(listOf("/api/v1/auth/me", "/api/v1/auth/refresh", "/api/v1/auth/login"), sent.map { it.path }.takeLast(3))
+            assertEquals(4, sent.size)
+        }
+    }
+
+    @Test fun aRefusalAfterARenewalUsesTheRenewedSession() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when {
+                    request.path == "/api/v1/auth/refresh" -> loginReply("A2")
+                    request.getHeader("Authorization") == "Bearer access-A2" -> response("{}")
+                    request.path == "/api/v1/groups" -> {
+                        arrived.countDown()
+                        release.await(10, TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(401)
+                    }
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            val late = async(Dispatchers.IO) { connection.api("groups") }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(5, TimeUnit.SECONDS) })
+                connection.api("auth", "me")
+            } finally { release.countDown() }
+            late.await()
+            val paths = List(a.requestCount) { nextRequest(a).path }
+            assertEquals(1, paths.count { it == "/api/v1/auth/refresh" })
+            assertEquals(5, paths.size)
         }
     }
 
