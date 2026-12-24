@@ -4236,6 +4236,13 @@ type UserPurger interface {
 	// given tenant/user pair. Implementations must be idempotent — a second
 	// call on the same user after a partial failure must succeed and leave the
 	// database in the same state.
+	//
+	// It returns ErrLastOwner and changes nothing when the user is the only
+	// owner of a group that has other members. The owners are counted under
+	// the locks that DeleteWithMemberInvariants and
+	// UpdateRoleWithMemberInvariants take, so an owner who leaves meanwhile
+	// counts. A group the user is alone in does not stop the purge, and stays
+	// without members.
 	PurgeUserDependents(ctx context.Context, tenantID, userID string) error
 }
 

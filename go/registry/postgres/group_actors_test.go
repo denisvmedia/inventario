@@ -51,6 +51,13 @@ func TestGroupActorContract_Postgres(t *testing.T) {
 	})
 }
 
+func TestUserPurgeOwnerContract_Postgres(t *testing.T) {
+	registrytest.RunUserPurgeOwnerContract(t, func(t *testing.T) (registrytest.GroupActorEnv, *registry.FactorySet) {
+		env, fs, _ := newGroupActorEnv(t)
+		return env, fs
+	})
+}
+
 // A role that changes while a request waits for the lock of the group counts
 // as it is when the request gets the lock, for the caller and for the member
 // the request is about. That holds whatever default_transaction_isolation
@@ -116,11 +123,7 @@ func TestGroupMemberRoles_Postgres_RoleChangesWhileARequestWaits(t *testing.T) {
 
 			answer := make(chan error, 1)
 			go func() { answer <- tc.request(ctx, svc, groupID, m) }()
-			select {
-			case err := <-answer:
-				c.Fatalf("the request did not wait for the lock of the group (err=%v)", err)
-			case <-time.After(300 * time.Millisecond):
-			}
+			waitForLockWaiters(c, db, 1, answer)
 
 			c.Assert(change.Commit(), qt.IsNil)
 			select {

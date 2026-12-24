@@ -121,6 +121,9 @@ var userDeleteByUserID = []func(t store.TableNames) string{
 // Idempotent: a second call after a clean purge is a no-op (every statement
 // affects zero rows).
 //
+// It returns ErrLastOwner and changes nothing when the user is the only
+// owner of a group that has other members, see lockGroupsOfUser.
+//
 // PRECONDITION (not enforced here): the user no longer has a row in a
 // deletionBlocks table, other than in groups that are deleted before the
 // users row. The purger does not touch those rows, so the final DELETE FROM
@@ -137,6 +140,7 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 	return store.DoAsBackgroundWorker(ctx, r.dbx, func(ctx context.Context, tx *sqlx.Tx) error {
 		handed := handOvers{}
 		inTenant := []func(context.Context, *sqlx.Tx, string, string) error{
+			r.lockGroupsOfUser,
 			// Thumbnail chain (#2117 parity): user_concurrency_slots.job_id
 			// -> thumbnail_generation_jobs (NO ACTION) and
 			// thumbnail_generation_jobs.user_id -> users (NO ACTION).
@@ -183,6 +187,47 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 		//                 *operator* doesn't drop someone else's grant.
 		return r.purgeSystemAdminGrants(ctx, tx, userID)
 	})
+}
+
+// lockGroupsOfUser takes the membership lock of every group the user is in,
+// so that no member of them leaves or changes role until tx ends, and returns
+// ErrLastOwner when the user is the only owner of one that has other members:
+// removing the user would leave those without an owner. The groups are locked
+// in the order of their lock keys, so two purges with several groups in
+// common wait for each other in turn. The check sees what committed before
+// the locks only under READ COMMITTED, so this sets it and has to be the
+// first query of tx.
+func (r *UserPurger) lockGroupsOfUser(ctx context.Context, tx *sqlx.Tx, tenantID, userID string) error {
+	if err := readCommitted(ctx, tx); err != nil {
+		return err
+	}
+	memberships := r.tableNames.GroupMemberships()
+	var groupIDs []string
+	groups := fmt.Sprintf(
+		`SELECT group_id FROM %s WHERE tenant_id = $1 AND member_user_id = $2 ORDER BY hashtext(group_id)`, memberships)
+	if err := tx.SelectContext(ctx, &groupIDs, groups, tenantID, userID); err != nil {
+		return errxtrace.Wrap("failed to list the groups of the user", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	for _, groupID := range groupIDs {
+		if err := lockGroupMemberships(ctx, tx, groupID); err != nil {
+			return err
+		}
+	}
+
+	var soleOwned []string
+	alone := fmt.Sprintf(`
+		SELECT own.group_id FROM %[1]s own
+		WHERE own.tenant_id = $1 AND own.member_user_id = $2 AND own.role = $3
+		  AND EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2)
+		  AND NOT EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2 AND o.role = $3)
+		LIMIT 1`, memberships)
+	if err := tx.SelectContext(ctx, &soleOwned, alone, tenantID, userID, string(models.GroupRoleOwner)); err != nil {
+		return errxtrace.Wrap("failed to count the other owners of the user's groups", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	if len(soleOwned) > 0 {
+		return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", soleOwned[0], "user_id", userID))
+	}
+	return nil
 }
 
 // purgeByUserID deletes the user's rows from every userDeleteByUserID table.

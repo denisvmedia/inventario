@@ -250,6 +250,41 @@ func (r *GroupMembershipRegistry) deleteWithMemberInvariants(actor registry.Grou
 	return target, nil
 }
 
+// deleteUser deletes every membership of the user in the tenant, or none of
+// them and returns ErrLastOwner when the user is the only owner of a group
+// that has other members.
+func (r *GroupMembershipRegistry) deleteUser(tenantID, userID string) error {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	var ids []string
+	owned := map[string]bool{}
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		m := pair.Value
+		if m.MemberUserID == userID && m.TenantID == tenantID {
+			ids = append(ids, m.ID)
+			owned[m.GroupID] = m.Role == models.GroupRoleOwner
+		}
+	}
+	others, otherOwners := map[string]bool{}, map[string]bool{}
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		m := pair.Value
+		if owned[m.GroupID] && m.MemberUserID != userID {
+			others[m.GroupID] = true
+			otherOwners[m.GroupID] = otherOwners[m.GroupID] || m.Role == models.GroupRoleOwner
+		}
+	}
+	for groupID := range others {
+		if !otherOwners[groupID] {
+			return registry.ErrLastOwner
+		}
+	}
+	for _, id := range ids {
+		r.items.Delete(id)
+	}
+	return nil
+}
+
 // actorRoleLocked returns the role actor has in the group, or "" when they
 // are not a member of it. The caller holds r.lock.
 func (r *GroupMembershipRegistry) actorRoleLocked(actor registry.GroupActor, groupID string) models.GroupRole {

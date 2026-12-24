@@ -491,8 +491,10 @@ func (r *GroupMembershipRegistry) CountByGroups(ctx context.Context, groupIDs []
 }
 
 // lockGroupMemberships takes the per-group lock that serializes removing a
-// member, changing a role and creating an API token limited to the group,
-// until tx ends.
+// member, changing a role, purging a user who is a member and creating an API
+// token limited to the group, until tx ends. A transaction that locks several
+// groups takes them in the order of hashtext(group_id), as lockGroupsOfUser
+// does.
 func lockGroupMemberships(ctx context.Context, tx *sqlx.Tx, groupID string) error {
 	if _, err := tx.ExecContext(ctx,
 		`SELECT pg_advisory_xact_lock(hashtext('group_membership_leave'), hashtext($1))`,

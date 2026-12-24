@@ -50,7 +50,7 @@ type UserPurger struct {
 	passwordReset registry.PasswordResetRegistry
 	emailVerif    registry.EmailVerificationRegistry
 	magicLink     registry.MagicLinkTokenRegistry
-	memberships   registry.GroupMembershipRegistry
+	memberships   *GroupMembershipRegistry
 	adminGrants   registry.SystemAdminGrantRegistry
 	inviteAudit   registry.GroupInviteAuditRegistry
 	reminders     registry.CommodityReminderRegistryFactory
@@ -140,7 +140,7 @@ func NewUserPurger(
 	passwordReset registry.PasswordResetRegistry,
 	emailVerif registry.EmailVerificationRegistry,
 	magicLink registry.MagicLinkTokenRegistry,
-	memberships registry.GroupMembershipRegistry,
+	memberships *GroupMembershipRegistry,
 	adminGrants registry.SystemAdminGrantRegistry,
 	inviteAudit registry.GroupInviteAuditRegistry,
 	reminders registry.CommodityReminderRegistryFactory,
@@ -172,6 +172,8 @@ func NewUserPurger(
 
 // PurgeUserDependents hard-deletes the user's auth/identity rows. Idempotent:
 // a second call after a clean purge is a no-op (every step matches zero rows).
+// It returns ErrLastOwner before it changes anything when the user is the only
+// owner of a group that has other members, as on postgres.
 //
 // PRECONDITION (matching postgres): the user must no longer OWN shared content
 // — those rows carry NOT NULL user_id + NOT NULL created_by columns that
@@ -193,6 +195,9 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 		return r.reattributeGroupConfiguration(ctx, store, table, handed, tenantID, userID)
 	}
 	steps := []step{
+		// First, because it can refuse the purge. The hand-overs below pick
+		// from the other members of a group.
+		{"group_memberships", func() error { return r.memberships.deleteUser(tenantID, userID) }},
 		{"refresh_tokens", func() error { return r.purgeRefreshTokens(ctx, userID) }},
 		{"api_tokens", func() error { return r.apiTokens.DeleteByUserID(ctx, userID) }},
 		{"personal_data_exports", func() error {
@@ -249,7 +254,6 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 			return handOver(deliveredDrafts{drafts}, "commodity_drafts")
 		}},
 		{"hand_over_audit", func() error { return r.recordHandOvers(ctx, handed, tenantID, userID) }},
-		{"group_memberships", func() error { return r.purgeMemberships(ctx, tenantID, userID) }},
 		{"group_invites", func() error {
 			if r.invites != nil {
 				r.invites.deleteForUser(ctx, tenantID, userID)
@@ -358,27 +362,6 @@ func (r *UserPurger) purgeGroupInvitesAudit(ctx context.Context, userID string) 
 			continue
 		}
 		if err := r.inviteAudit.Delete(ctx, row.GetID()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// purgeMemberships deletes every membership where the user is the MEMBER.
-// ListByUser filters by member_user_id; Delete(id) bypasses the last-owner
-// invariant on purpose — a hard user purge isn't subject to the interactive
-// "can't remove last owner" guard; the orchestration layer transfers ownership
-// first.
-func (r *UserPurger) purgeMemberships(ctx context.Context, tenantID, userID string) error {
-	memberships, err := r.memberships.ListByUser(ctx, tenantID, userID)
-	if err != nil {
-		return err
-	}
-	for _, m := range memberships {
-		if m == nil {
-			continue
-		}
-		if err := r.memberships.Delete(ctx, m.GetID()); err != nil {
 			return err
 		}
 	}
