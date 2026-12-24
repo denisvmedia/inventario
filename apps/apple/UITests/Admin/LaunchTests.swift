@@ -1,11 +1,14 @@
 import XCTest
 
-final class LaunchTests: XCTestCase {
-    @MainActor
-    func testShowsTheNameOfTheApp() {
-        let app = XCUIApplication()
-        app.launch()
+final class LaunchTests: AppTestCase {
+    func testAsksForAServerFirst() async throws {
+        let server = try await StubInventario.start()
+        launch()
 
-        XCTAssertTrue(app.staticTexts["Inventario Admin"].waitForExistence(timeout: 30))
+        see("Connect to a server")
+        type(server.address, into: field("address"))
+        press(button("main-action"))
+
+        see(server.address)
     }
 }
