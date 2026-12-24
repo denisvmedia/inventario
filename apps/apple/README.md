@@ -46,6 +46,7 @@ project itself. Options pick a part or a simulator:
 tools/test.sh
 tools/test.sh --lint --core
 tools/test.sh --ui --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
+tools/test.sh --unit --only ipad
 ```
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name

@@ -126,12 +126,13 @@ under `dorny/paths-filter`'s default semantics.
 ## Apple build
 
 - `apple.yml` runs on pull requests and pushes to `master` that change
-  `apps/apple/**` or the workflow itself. Its two jobs run on GitHub's
+  `apps/apple/**` or the workflow itself. Its jobs run on GitHub's
   `xcode-27` image and select Xcode 27.2, because the default Xcode of the
-  image is another version. `unit` runs SwiftLint, the core tests, and the
-  unit tests of the interface modules. `launch` starts both apps on an iPhone
-  and an iPad simulator. Both call `apps/apple/tools/test.sh`, which runs the
-  same checks on a developer's Mac.
+  image is another version. `checks` runs SwiftLint and the core tests.
+  `device` runs the unit and UI tests of both apps, once on an iPhone and once
+  on an iPad simulator, each on a runner of its own: two simulators on one
+  runner slow each other down until a UI test gives up. All jobs call
+  `apps/apple/tools/test.sh`, which runs the same checks on a developer's Mac.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
   `apple.yml` out. A push to `master` with only such changes skips their

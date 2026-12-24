@@ -11,6 +11,7 @@ source tools/pinned.sh
 usage() {
   cat <<'EOF'
 Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
+                     [--only iphone|ipad]
 
 Without a part it runs all of them:
   --lint    SwiftLint
@@ -22,13 +23,15 @@ Without a part it runs all of them:
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
             installed iOS runtime.
+  --only iphone|ipad
+            run the tests of --unit and --ui on this simulator only
 
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build.
 EOF
 }
 
-lint="" core="" unit="" ui="" iphone="" ipad=""
+lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad)
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --lint) lint=1 ;;
@@ -38,6 +41,13 @@ while [[ $# -gt 0 ]]; do
     --iphone | --ipad)
       [[ $# -ge 2 ]] || { usage >&2; exit 2; }
       if [[ "$1" == --iphone ]]; then iphone="$2"; else ipad="$2"; fi
+      shift
+      ;;
+    --only)
+      case "${2:-}" in
+        iphone | ipad) devices=("$2") ;;
+        *) usage >&2; exit 2 ;;
+      esac
       shift
       ;;
     --help | -h) usage; exit 0 ;;
@@ -128,15 +138,19 @@ if [[ -n "$core" ]]; then
 fi
 
 if [[ -n "$unit$ui" ]]; then
-  iphone="$(simulator iPhone "$iphone")"
-  ipad="$(simulator iPad "$ipad")"
+  for device in "${devices[@]}"; do
+    case "$device" in
+      iphone) iphone="$(simulator iPhone "$iphone")" ;;
+      ipad) ipad="$(simulator iPad "$ipad")" ;;
+    esac
+  done
   tools/generate.sh
   check_release_plists
 
   for scheme in Inventario InventarioAdmin; do
     echo "== Build $scheme"
     xcodebuild build-for-testing -quiet -project Inventario.xcodeproj -scheme "$scheme" \
-      -destination "id=$iphone" -derivedDataPath "$derived" COMPILER_INDEX_STORE_ENABLE=NO
+      -destination "id=${!devices[0]}" -derivedDataPath "$derived" COMPILER_INDEX_STORE_ENABLE=NO
   done
   if [[ -n "${CI:-}" ]]; then
     # A runner has little free disk, and the tests need the built products only.
@@ -144,8 +158,13 @@ if [[ -n "$unit$ui" ]]; then
   fi
 
   failed=""
-  for device in iphone ipad; do
+  for device in "${devices[@]}"; do
     udid="${!device}"
+    if [[ -n "${CI:-}" ]]; then
+      # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
+      echo "== Start the $device"
+      xcrun simctl bootstatus "$udid" -b >/dev/null
+    fi
     for app in Inventario InventarioAdmin; do
       targets=()
       if [[ -n "$unit" ]]; then
