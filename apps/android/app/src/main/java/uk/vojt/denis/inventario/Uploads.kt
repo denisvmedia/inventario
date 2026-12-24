@@ -3,7 +3,9 @@ package uk.vojt.denis.inventario
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -11,6 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
@@ -276,6 +282,38 @@ internal fun arrivedCopy(files: List<JSONObject>, sha256: String, tried: Instant
 
 internal val Context.uploads get() = (applicationContext as InventarioApplication).uploads
 
+/** How many of [files] are on their way, or are not uploaded yet. */
+@Composable
+private fun uploadsText(files: List<Upload>): String {
+    val failed = files.count { it.failure != null }
+    return if (failed == 0) pluralStringResource(R.plurals.uploading_files, files.size, files.size)
+        else pluralStringResource(R.plurals.files_not_uploaded, failed, failed)
+}
+
+/** Says the same as [UploadsRow] in one line, where files are added out of its sight. [show] leads to it. */
+@Composable
+internal fun UploadsLine(files: List<Upload>, show: () -> Unit) {
+    if (files.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = show).padding(horizontal = 16.dp).heightIn(min = 48.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(Glyph.Upload, tint = MaterialTheme.colorScheme.primary)
+        Text(uploadsText(files), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Goes to the [UploadsRow] at the top of [grid] when files are added, also from the middle of the list. */
+@Composable
+internal fun ShowNewUploads(files: List<Upload>, grid: LazyGridState) {
+    var before by remember { mutableIntStateOf(files.size) }
+    LaunchedEffect(files.size) {
+        if (files.size > before) grid.requestScrollToItem(0)
+        before = files.size
+    }
+}
+
 /** The files that are on their way, or why they are not. */
 @Composable
 internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modifier = Modifier) {
@@ -285,14 +323,14 @@ internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modif
     val note = failed.firstOrNull()?.note()
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (note == null) {
-            Text(pluralStringResource(R.plurals.uploading_files, files.size, files.size), style = MaterialTheme.typography.bodyMedium)
+            Text(uploadsText(files), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     GlyphIcon(Glyph.Upload, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
-                        Text(pluralStringResource(R.plurals.files_not_uploaded, failed.size, failed.size), style = MaterialTheme.typography.titleSmall)
+                        Text(uploadsText(files), style = MaterialTheme.typography.titleSmall)
                         Text(stringResource(note),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -348,4 +386,4 @@ internal fun SessionEnded(current: Active) {
 /** A paragraph about what signing out does to the files that are not on the server yet, or nothing when there are none. */
 @Composable
 internal fun unsentText(queue: UploadQueue): String =
-    if (queue.size == 0) "" else " " + pluralStringResource(R.plurals.unsent_files_deleted, queue.size, queue.size)
+    if (queue.size == 0) "" else "\n\n" + pluralStringResource(R.plurals.unsent_files_deleted, queue.size, queue.size)

@@ -32,16 +32,16 @@ apple.issue = 3488
 
 [[capability]]
 id = "uploads.status"
-title = "A row shows files on their way, or how many did not arrive and why, with Try again and Delete; the Files tab carries a badge"
+title = "A row shows files on their way, or how many did not arrive and why, with Try again and Delete; where files are added out of its sight, a line says the same and leads to it, or the list goes to the row; the Files tab carries a badge"
 apps = ["inventory"]
 android.status = "done"
-android.evidence = ["Uploads.kt#UploadsRow"]
+android.evidence = ["Uploads.kt#UploadsRow", "Uploads.kt#UploadsLine", "Uploads.kt#ShowNewUploads"]
 apple.status = "pending"
 apple.issue = 3488
 
 [[capability]]
 id = "uploads.resume"
-title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns, also after the rate limit, and after the next sign-in when the session has ended. After a 500, 502, 503, or 504, a file other than a backup is tried again after 30 seconds, 2 minutes, and 8 minutes"
+title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns, also after the rate limit, and after the next sign-in when the session has ended. After a 500, 502, 503, or 504, a file other than a backup is tried again after 30 seconds, 2 minutes, and 8 minutes; a new sign-in starts this anew, with a try at once"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "AppUi.kt#SignedIn"]

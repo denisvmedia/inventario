@@ -25,6 +25,18 @@
   the Android app tries the photo or file again by itself a few times, and it
   does not send a file twice
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When the session has ended, the sign-in page of the Android app says so and
+  shows how many files wait on the phone. They upload right after you sign in to
+  the same account
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- After you add photos or documents at the bottom of an item's page in the
+  Android app, a line there shows that they are uploading or not uploaded yet.
+  Tap it to see the details
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When you add files from the middle of the list of files in the Android app, on
+  the page of a place or in **Files**, the list goes to the top, where the app
+  shows the upload
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - When the server asks the Android app to slow down, waiting files stay on the
   phone and upload by themselves a little later
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
