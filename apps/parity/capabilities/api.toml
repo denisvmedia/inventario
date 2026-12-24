@@ -5,5 +5,5 @@ apps = ["inventory", "admin"]
 vectors = ["enums.json", "wire.json"]
 android.status = "done"
 android.evidence = ["InventoryApi.kt#InventoryApi", "WireModels.kt#Wire"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["APIOperation.swift#APIOperation", "WireModel.swift#WireSchema"]

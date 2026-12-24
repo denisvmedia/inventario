@@ -94,7 +94,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 | `InventarioKit/Sources/InventarioApp/` | The interface of the inventory app |
 | `InventarioKit/Sources/InventarioAdminApp/` | The interface of the administration |
 | `InventarioKit/Tests/` | Unit tests of the three modules |
-| `HostedTests/` | Unit tests that run inside the app `Inventario`, such as the one of the Keychain |
+| `HostedTests/` | Unit tests that run inside the app `Inventario`, such as those of the Keychain |
 | `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
 | `tools/` | Scripts for generating, testing and CI |
 
@@ -106,6 +106,54 @@ A Debug build has the bundle identifier of the app with `.debug` at the end and
 installs next to a Release build. Its Info.plist has App Transport Security
 exceptions for `localhost` and `127.0.0.1`, for a server on the Mac that runs the
 simulator. A Release build has none, and `tools/test.sh` checks that.
+
+## Connection
+
+`InventarioCore` does everything that involves a server. A screen uses these types:
+
+| Type | What it does |
+| --- | --- |
+| `Endpoint` | A server address that the app may use, and every address that is built from it |
+| `Connections` | The server in use. `restore()` at the start, then `check`, `select` and `signOut` |
+| `Connection` | The session on one server: `login`, `verify`, `ask`, `api`, `upload` and `fetch` |
+| `Failure` | What went wrong, with the key of its text |
+| `SessionStore` | Where the server and the session are kept: `KeychainSessionStore`, or `MemorySessionStore` in tests |
+
+The rules, in short:
+
+- **Address.** HTTPS is meant when no scheme is typed. Plain HTTP works only in a
+  Debug build and only for `localhost` and `127.0.0.1`. `Endpoint` refuses the rest
+  itself, because the simulator lets every plain connection through.
+- **Requests.** Nothing goes to another scheme, host or port, and no redirect is
+  followed. The refresh cookie is set by hand on every request with a session, reads
+  included, because the server binds file links to it. Writes carry the CSRF token.
+  The system keeps no cookie, cache or password.
+- **Waiting.** A read that gets no answer within 10 seconds is asked once more on a
+  new connection, if the first request had left. A write is never repeated. A
+  transfer has no limit for its whole length.
+- **Renewal.** A session is renewed 15 seconds before it ends and after a 401, once
+  for all calls that wait. The stored session is deleted first, because the server
+  ends every session of an account that uses a refresh token twice. A renewal that
+  never left the device keeps the session. A renewal without a readable answer ends
+  it.
+- **Sign-out and another server.** The device forgets the session first, then the old
+  server has 2.5 seconds to end it. If the device cannot store the change, nothing
+  is sent and the session goes on. Everything that is kept for a server goes under
+  `Connections.Active.scope`, which is new after each of the two.
+- **Storage.** The session is in the Keychain, readable after the first unlock, on
+  this device only, and only for the server it was made with. The first launch after
+  an installation deletes every Keychain item of the app.
+- **Secrets.** A type with a password, a token or an answer of the server conforms to
+  `Confidential`, so its description and its mirror are empty of content. A
+  `Failure` has no associated values.
+
+Every operation of the server is a constant in `API/Operations/`.
+`SwaggerContractTests` compares these constants, and the fields that a `WireModel`
+reads, with `go/docs/swagger.json`.
+
+The tests in `Tests/InventarioCoreTests/` talk to `StubServer`, a real server on this
+Mac: `URLProtocol` gives no metrics, and the rules for lost answers depend on them.
+Time is a `TestClock` that a test moves forward.
 
 ## Conventions
 
