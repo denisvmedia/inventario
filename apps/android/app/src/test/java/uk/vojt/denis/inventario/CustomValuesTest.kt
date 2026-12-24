@@ -31,6 +31,33 @@ class CustomValuesTest {
         assertEquals(R.string.currency_short, money.problem(cleared))
     }
 
+    @Test fun anUnclearAmountOfADraftStaysUnclearWhenItsCurrencyChanges() {
+        fun amount(held: JSONObject) = values(obj("money" to held)).getJSONObject("money").run { text("amount") to text("currency") }
+        val changed = withCurrency(obj("value" to "1,200", "currency" to "CZK"), "1,200", "EU")
+        assertEquals("1,200" to "EU", amount(changed))
+        assertEquals("1,200" to "EUR", amount(withCurrency(changed, "1,200", "EUR")))
+        assertEquals(R.string.amount_error, money.problem(values(obj("money" to changed))))
+        assertEquals("1.200" to "EUR", amount(withCurrency(obj("typed" to "1,200", "currency" to "CZK"), "1,200", "EUR")))
+    }
+
+    @Test fun typedValuesAreConvertedWithoutTheListOfFields() {
+        val held = obj("a" to obj("typed" to "1 200"), "b" to obj("typed" to "1 200,5", "currency" to "EUR"), "c" to obj("typed" to "", "currency" to "EUR"),
+            "d" to withCurrency(obj("amount" to "1,200", "currency" to "CZK"), "1,200", "EUR"), "e" to obj("typed" to "1 2"),
+            "f" to obj("value" to "kept", "currency" to ""), "g" to "a text", "number" to obj("typed" to "5"))
+        val sent = customValues(listOf(number), held, "CZK")
+        assertEquals("1200", sent.get("a"))
+        assertEquals("1200.5" to "EUR", sent.getJSONObject("b").run { text("amount") to text("currency") })
+        assertTrue(sent.isNull("c"))
+        assertEquals("1,200", sent.getJSONObject("d").text("amount"))
+        assertEquals("kept", sent.getJSONObject("f").text("value"))
+        assertEquals(listOf("a text", "5"), listOf(sent.get("g"), sent.get("number")))
+        assertFalse(sent.toString().contains("typed") || sent.toString().contains("drafted"))
+        // The form shows an input for each of them, so that a wrong one can be corrected.
+        val missing = missingFields(listOf(number), held)
+        assertEquals(mapOf("a" to "number", "b" to "money", "c" to "money", "d" to "money", "e" to "number"), missing.associate { it.id to it.text("type") })
+        assertEquals(setOf("d", "e"), missing.filter { it.problem(sent) != null }.map { it.id }.toSet())
+    }
+
     @Test fun theLimitsOfLongTextsAndAddresses() {
         fun problem(type: String, text: String) = Record.of(obj("id" to type, "type" to type)).problem(obj(type to text))
         val address = "https://shop.example/".padEnd(2048, 'a')

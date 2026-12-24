@@ -145,6 +145,7 @@ internal fun ItemEditor(
     var recognition by rememberSaveable { mutableStateOf(if (files.any { it.staged.canScan() }) Recognition.Running else Recognition.Off) }
     var recognitionFailure by remember { mutableStateOf<Failure?>(null) }
     var products by remember { mutableStateOf<List<ScannedProduct>>(emptyList()) }
+    val customFields = lookups.fields + missingFields(lookups.fields, JSONObject(form.custom))
     fun custom() = customValues(lookups.fields, JSONObject(form.custom), group.currency)
 
     LaunchedEffect(id, resumeDraft, retries) {
@@ -305,7 +306,7 @@ internal fun ItemEditor(
         form.name.isBlank() -> "name"
         savedItemId.isEmpty() && !promotionPending && itemTypes.none { it.slug == form.type } -> "type"
         quantity <= 0 -> "quantity"
-        else -> customProblem(lookups.fields, customValues) ?: when {
+        else -> customProblem(customFields, customValues) ?: when {
             !priceFits -> "price"
             form.price.isNotBlank() && form.currency.length != 3 -> "currency"
             !valueFits || needsValue -> "value"
@@ -465,7 +466,10 @@ internal fun ItemEditor(
                     PickField(form.tags.lines().filter(String::isNotBlank).joinToString(", ") { lookups.tagLabel(it) },
                         stringResource(R.string.web_tags), Glyph.Tag, editable) { picking = "tags" }
                     val itemType = itemTypes.firstOrNull { it.slug == form.type }
-                    CustomInputs(lookups.fields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
+                    // Without the list the form cannot show the values it holds.
+                    if (customValues.keys().asSequence().any { id -> lookups.fields.none { it.id == id } })
+                        FailureRow(lookups.fieldsFailure, lookupsChanged)
+                    CustomInputs(customFields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
                         group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
                 PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, priceFits, valueFits,
@@ -760,23 +764,41 @@ internal fun customValue(type: String, typed: String, currency: String, draft: B
 /** The key of a number or an amount as it was written in this form. It stays so until it is saved, because "1 2" can become "1 200". */
 private const val TYPED = "typed"
 
+/** Marks an amount that comes from a draft while the person has changed only its currency. */
+private const val DRAFTED = "drafted"
+
+/** What the form holds for an amount after a change of its currency. [held] is what it held before. */
+internal fun withCurrency(held: JSONObject?, amount: String, currency: String): JSONObject =
+    obj(TYPED to amount, "currency" to currency, DRAFTED to (held?.has(TYPED) != true || held.optBoolean(DRAFTED)))
+
+/**
+ * Stands in for the [fields] that the form has typed values for and that are not in the list, because it is still loading or could not be
+ * loaded. Only numbers and amounts are held as they were typed.
+ */
+internal fun missingFields(fields: List<Record>, held: JSONObject): List<Record> =
+    held.keys().asSequence().filter { id -> held.optJSONObject(id)?.has(TYPED) == true && fields.none { it.id == id } }.map { id ->
+        Record.of(obj("id" to id, "type" to if (held.getJSONObject(id).has("currency")) "money" else "number"))
+    }.toList()
+
 /**
  * The values of the form as the server gets them. The web form saves the text of an input with a currency, {value, currency}, in a draft, and
- * nobody checks a draft. A text that does not fit its field stays, and so does the value of a field that is not among [fields].
+ * nobody checks a draft. A text that does not fit its field stays, and so does the value of a field that is not among [fields], unless it was
+ * typed in this form.
  */
 internal fun customValues(fields: List<Record>, values: JSONObject, currency: String): JSONObject = JSONObject(values.toString()).apply {
-    fields.filter { !isNull(it.id) }.forEach { field ->
+    (fields + missingFields(fields, values)).filter { !isNull(it.id) }.forEach { field ->
         val held = get(field.id)
         val entry = held as? JSONObject ?: obj("value" to held)
         val key = listOf(TYPED, "value", "amount").firstOrNull(entry::has)
-        // An item can have an empty text.
-        if (key == null || held is JSONArray || (held as? String)?.isBlank() == true) return@forEach
         val type = field.text("type")
+        // An item can have an empty text. For the other types a blank text is no value.
+        if (key == null || held is JSONArray || (held as? String)?.isBlank() == true && type in setOf("text", "long_text")) return@forEach
         // Android writes a large number with an exponent.
         val text = (entry.opt(key) as? Number)?.toString()?.toBigDecimalOrNull()?.toPlainString() ?: entry.text(key)
         val flag = if (type == "boolean") text.toBooleanStrictOrNull() else null
         val code = entry.text("currency").ifBlank { if (key == TYPED) "" else currency }
-        put(field.id, flag ?: customValue(type, text, code, draft = key != TYPED) ?: JSONObject.NULL)
+        val draft = key != TYPED || entry.optBoolean(DRAFTED)
+        put(field.id, flag ?: customValue(type, text, code, draft) ?: JSONObject.NULL)
     }
 }
 
@@ -791,7 +813,7 @@ private fun CustomInputs(
         val value = values.text(field.id)
         // A null clears the value on the server; a missing key leaves it as it is.
         fun set(next: Any?) = change(JSONObject(held.toString()).put(field.id, next ?: JSONObject.NULL))
-        val name = field.text("name")
+        val name = field.text("name").ifBlank { stringResource(R.string.web_custom_fields) }
         val type = field.text("type")
         val typed = held.optJSONObject(field.id)?.takeIf { it.has(TYPED) }
         val problem = field.problem(values)
@@ -819,7 +841,7 @@ private fun CustomInputs(
                     }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text,
                         Modifier.weight(0.5f).focusWhenAsked(currencyOf(field.id)), support.takeIf { short }) {
-                        set(obj(TYPED to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
+                        set(withCurrency(held.optJSONObject(field.id), amount, it.filter(Char::isLetter).uppercase().take(3)))
                     }
                 }
             }

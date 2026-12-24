@@ -891,6 +891,18 @@
       "rule": "can become valid",
       "input": {"type": "text", "typed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
       "expect": false
+    },
+    {
+      "name": "an address that a library would repair",
+      "rule": "problem",
+      "input": {"field": {"id": "url", "type": "url"}, "values": {"url": "https:/shop.example"}},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a blank text is a value only for a text and a long text",
+      "rule": "draft",
+      "input": {"fields": [{"id": "text", "type": "text"}, {"id": "long_text", "type": "long_text"}, {"id": "number", "type": "number"}, {"id": "money", "type": "money"}, {"id": "date", "type": "date"}, {"id": "boolean", "type": "boolean"}, {"id": "select", "type": "select"}, {"id": "url", "type": "url"}, {"id": "item_link", "type": "item_link"}], "values": {"text": "", "long_text": "", "number": "", "money": "", "date": "", "boolean": "", "select": "", "url": "", "item_link": ""}, "currency": "CZK"},
+      "expect": {"text": "", "long_text": "", "number": null, "money": null, "date": null, "boolean": null, "select": null, "url": null, "item_link": null}
     }
   ]
 }

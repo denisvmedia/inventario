@@ -29,7 +29,7 @@ import org.json.JSONObject
 /** Names behind the IDs an item keeps: tags, sellers and the inventory's own fields. */
 internal data class ItemLookups(
     val tags: List<Record> = emptyList(), val sellers: List<Record> = emptyList(), val fields: List<Record> = emptyList(),
-    val views: List<Record> = emptyList(), val movable: Boolean = false,
+    val views: List<Record> = emptyList(), val movable: Boolean = false, val fieldsFailure: Failure? = null,
 ) {
     fun tagLabel(slug: String) = tags.firstOrNull { it.text("slug") == slug }?.text("label") ?: slug
 }
