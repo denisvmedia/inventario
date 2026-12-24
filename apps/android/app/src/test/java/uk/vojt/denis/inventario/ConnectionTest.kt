@@ -137,6 +137,7 @@ class ConnectionTest {
         }
     }
 
+    // parity:S13
     @Test fun switchingSameHostPortsCancelsUploadAndDoesNotTransferSession() = runBlocking {
         servers { a, b ->
             val start = endpoint(a)

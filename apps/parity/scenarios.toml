@@ -1,0 +1,208 @@
+# The scenarios that the UI tests of both apps go through against a real server. README.md in this directory explains
+# them, and tools/oracle.py checks what each one leaves on the server.
+#
+# The server has the data of go/debug/seeddata. "The owner" is admin@test-org.com, "the teammate" is
+# teammate@test-org.com, and "the operator" is operator@backoffice.test.
+
+[[scenario]]
+id = "S01"
+title = "About and licenses is readable before a server is chosen"
+app = "inventory"
+steps = [
+  "Start the app as it is after its installation.",
+  "Open About and licenses, and read the license and the third-party notices.",
+]
+leaves = "The data of the seed."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
+
+[[scenario]]
+id = "S02"
+title = "Connect to the server and sign in with a password"
+app = "inventory"
+steps = [
+  "Enter the address of the server and connect.",
+  "Sign in as the owner with the password.",
+]
+leaves = "A sign-in of the owner with a password."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
+
+[[scenario]]
+id = "S03"
+title = "Add an item by hand, with a name that survives a restart of the screen"
+app = "inventory"
+steps = [
+  "As the owner, add an item by hand. Its name contains \"smoke drill\" and something that no other run has.",
+  "Restart the screen. The name is still in the field.",
+  "Save. The page of the item opens.",
+]
+leaves = "An item with that name in the inventory of the owner, which is no draft."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[scenario]]
+id = "S04"
+title = "Attach a photo from the library to an item"
+app = "inventory"
+steps = [
+  "Add a photo from the photo library of the device to the item of S03.",
+  "The photo shows on the page of the item.",
+]
+leaves = "One photo on that item, with a content that can be downloaded."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[scenario]]
+id = "S05"
+title = "A change made on the web shows after a refresh"
+app = "inventory"
+steps = [
+  "Open an item that has a photo: the one of S03, or a seeded one while no item can be added.",
+  "On the web, move the item to another area and give the photo another title (oracle.py act S05).",
+  "Refresh the page of the item. The new area and the photo show.",
+]
+leaves = "The item is in the first area of the inventory, and the title of its photo is the name of the item and \"attachment\"."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[scenario]]
+id = "S06"
+title = "A viewer sees an item with its area and photo, and no control that changes them"
+app = "inventory"
+steps = [
+  "On the web, make the teammate a viewer of the inventory of the owner (oracle.py act S06).",
+  "Sign in as the teammate and open the item of S05. Its area and its photo show.",
+  "There is no control to edit the item or to add something to it.",
+]
+leaves = "The teammate is a viewer, has signed in, and can read the item and its photo."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[scenario]]
+id = "S07"
+title = "The search and the tile view survive a restart of the screen"
+app = "inventory"
+steps = [
+  "Search for an item, and show the items as tiles.",
+  "Restart the screen. The search and the tiles are still there.",
+]
+leaves = "Nothing new. The search of the server finds the seeded Bicycle, and only that."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[scenario]]
+id = "S08"
+title = "Activity shows the lent item under \"Lent out\""
+app = "inventory"
+steps = [
+  "Open Activity, and there the items that are lent out.",
+  "The seeded Camera Lens is in the list.",
+]
+leaves = "Nothing new. The loan of the Camera Lens is open."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[scenario]]
+id = "S09"
+title = "Switching the inventory keeps the open tab"
+app = "inventory"
+steps = [
+  "As the owner, open another tab than Items.",
+  "Switch to the other inventory of the owner and back. The tab stays open.",
+]
+leaves = "Nothing new. The owner still has both inventories, one as its owner and one as a member."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[scenario]]
+id = "S10"
+title = "Settings: read About, then sign out after a question"
+app = "inventory"
+steps = [
+  "Open Settings, and there About and licenses.",
+  "Sign out and confirm it. The sign-in screen appears.",
+]
+leaves = "The server has ended a session at the request of the app."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[scenario]]
+id = "S11"
+title = "Wide screen: a place page, its items, and Back to Places"
+app = "inventory"
+steps = [
+  "On a wide screen, open Places and an area that has an item. No item is selected.",
+  "Open the item, and go back to the items of the area, and back again to Places.",
+]
+leaves = "Nothing new. The first area of the inventory has an item."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[scenario]]
+id = "S12"
+title = "Wide screen: the list stays beside the opened item, also after a rotation"
+app = "inventory"
+steps = [
+  "On a wide screen, search for an item and open it. The list stays beside it.",
+  "Turn the device. Both are still there.",
+]
+leaves = "Nothing new. The seeded items are all there."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[scenario]]
+id = "S13"
+title = "Another server gets nothing of the first one"
+app = "inventory"
+steps = [
+  "On server A, open an item and start to upload a photo to it.",
+  "Change to server B, which is on another port of the same host and has the same inventory slug and item id. Nothing of A shows.",
+  "Sign in on B, and restart the app. B is still selected.",
+]
+leaves = "B has a sign-in, no upload, and no request that it had to refuse, such as one with a credential of A. Check the address of B."
+android.status = "unit"
+android.tests = ["ConnectionTest.kt", "UploadQueueTest.kt"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[scenario]]
+id = "A01"
+title = "Admin: open a tenant and a user, sign in as the user, and sign out"
+app = "admin"
+steps = [
+  "Connect to the server and sign in as the operator.",
+  "Open the seeded tenant, its users, and the teammate.",
+  "Sign in as the teammate and confirm it. The items of the teammate show.",
+  "End it. The page of the teammate is back.",
+  "Sign out.",
+]
+leaves = "One sign-in as a user for each one that ended, a sign-out of the operator, and a teammate who is not blocked."
+android.status = "done"
+android.tests = ["AdminSmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3505
