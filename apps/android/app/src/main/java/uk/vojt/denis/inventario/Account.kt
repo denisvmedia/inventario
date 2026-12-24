@@ -150,9 +150,11 @@ internal fun AccountScreen(
  * refuses the session before.
  */
 internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
-    api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
-    // The server has ended every session. A second factor is asked for on the sign-in screen.
-    attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
+    api.connection.inOneSignIn {
+        api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+        // The server has ended every session. A second factor is asked for on the sign-in screen.
+        attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
+    }
 }
 
 /** The profile photo of the signed-in user, or null while there is none. */

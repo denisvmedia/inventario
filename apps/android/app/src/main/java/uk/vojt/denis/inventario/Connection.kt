@@ -3,6 +3,12 @@ package uk.vojt.denis.inventario
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -165,8 +171,13 @@ internal class Connection(
     // The length of a transfer depends on the file. It ends when the other side goes silent.
     private val transfers = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
     @Volatile private var closed = false
-    @Volatile private var signingOut = false
+    /** Whether the session is ending. A question to the person who signs in ends then, too. */
+    private val leaving = MutableStateFlow(false)
+    private var signingOut by leaving::value
     @Volatile private var session = initialSession
+
+    /** Why the last renewal that left the session as it was has failed. */
+    @Volatile private var notRenewed: Exception? = null
 
     fun close() = synchronized(lock) {
         closed = true
@@ -351,21 +362,26 @@ internal class Connection(
     /**
      * Signs in with the answer to [ask]. A change of the password ends every session on the server, and a renewal of the one before
      * would end the new session too. So a renewal that is under way ends first, and a new one waits until the sign-in is over.
+     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in.
      */
     private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
         if (signingOut) throw CancellationException()
+        val before = currentCoroutineContext()[SignIn]
+        if (before != null && session.let { it != null && it.signIn !== before }) return@withLock LoginResult.Declined
         val payload = ask()
         if (payload.json.optBoolean("mfa_required")) return@withLock LoginResult.Challenge(payload.json.getString("mfa_token"))
         val next = decodeSession(payload)
-        var admitted = false
+        var kept = false
         try {
-            admitted = admits(this, next.user)
+            // Nobody signs in any more on a connection that is being left, whatever the answer is.
+            val admitted = merge(flow { emit(admits(this@Connection, next.user)) }, leaving.filter { it }.map { false }).first()
+            if (!admitted) return@withLock LoginResult.Declined
+            replaceSession(next)
+            kept = true
+            LoginResult.Accepted(next)
         } finally {
-            if (!admitted) withContext(NonCancellable) { attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { end(next) } } }
+            if (!kept) withContext(NonCancellable) { attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { end(next) } } }
         }
-        if (!admitted) return@withLock LoginResult.Declined
-        replaceSession(next)
-        LoginResult.Accepted(next)
     }
 
     private fun decodeSession(payload: Payload, signIn: SignIn = SignIn()): Session {
@@ -416,15 +432,24 @@ internal class Connection(
     private suspend fun following(old: Session): Session =
         current().takeIf { it.signIn === old.signIn } ?: throw AppError(Failure.Expired)
 
-    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
-        val active = following(old)
-        if (active !== old) return@withLock active
+    /** Renews the session [old]. Calls that wait for a renewal share its result, also when it fails and the session stays. */
+    private suspend fun refresh(old: Session): Session {
+        val earlier = notRenewed
+        return refreshLock.withLock {
+            val active = following(old)
+            if (active !== old) return@withLock active
+            notRenewed?.let { if (it !== earlier) throw it }
+            renew(old)
+        }
+    }
+
+    private suspend fun renew(old: Session): Session {
         if (old.refresh.isEmpty()) {
             replaceSession(null, refreshed = true)
             throw AppError(Failure.Expired)
         }
         // The server can consume the old token even if the initiating screen goes away.
-        withContext(NonCancellable) {
+        return withContext(NonCancellable) {
             refreshStarting(this@Connection)
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
@@ -437,6 +462,7 @@ internal class Connection(
                 // The old token is still good when nothing was sent, or when the server counts the requests and did not read this one.
                 val unused = if (error is AppError) error.failure == Failure.RateLimited else error is IOException && !sending.started
                 if (unused) {
+                    notRenewed = error
                     replaceSession(old, refreshed = true)
                     throw error
                 }

@@ -1,6 +1,6 @@
 [[capability]]
 id = "session.requests"
-title = "Every API call carries the bearer token, the refresh cookie set by hand and, on writes, the CSRF token; redirects and foreign origins are refused"
+title = "Every API call carries the bearer token, the refresh cookie set by hand and, on writes, the CSRF token; redirects and foreign origins are refused; a request is repeated only within the sign-in that sent it; a signed file link that the server refuses is asked for once more, without a renewal"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection"]
@@ -9,7 +9,7 @@ apple.issue = 3480
 
 [[capability]]
 id = "session.refresh"
-title = "The session renews itself shortly before expiry and after a 401, once for all waiting calls; a renewal that never left the device, or that met the rate limit, keeps the session; a lost answer ends it"
+title = "The session renews itself shortly before expiry and after a 401, once for all waiting calls, which share its failure, too; a renewal that never left the device, or that met the rate limit, keeps the session; a lost answer ends it"
 apps = ["inventory", "admin"]
 operations = ["POST /auth/refresh"]
 android.status = "done"
