@@ -97,9 +97,9 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         run()
     }
 
-    /** Tries again what failed because of the connection or the session. */
+    /** Tries again what failed because of the connection, the session or the rate limit. */
     fun resume() {
-        entries.filter { it.failure in setOf(Failure.Network, Failure.Expired) }.forEach { it.queued = true }
+        entries.filter { it.failure in setOf(Failure.Network, Failure.Expired, Failure.RateLimited) }.forEach { it.queued = true }
         run()
     }
 
@@ -151,8 +151,13 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
             while (true) {
                 val current = active()?.takeIf { it.account != null } ?: break
                 val next = entries.firstOrNull { it.queued && it.target.account == current.mediaKey() } ?: break
+                var limited = false
                 try {
-                    attempt({ next.failure = it }) {
+                    attempt({
+                        limited = it == Failure.RateLimited
+                        // Whatever has ended the session, the file goes on with the next one.
+                        next.failure = if (active()?.mediaKey() == next.target.account) it else Failure.Expired
+                    }) {
                         // The file belongs to one account, and it is on its way for longer than one call.
                         current.connection.inOneSignIn { send(current.connection, next) }
                         discard(listOf(next))
@@ -164,10 +169,12 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
                     break
                 }
                 next.queued = false
-                if (fresh && entries.none { it.queued && it.target == next.target }) {
+                if (fresh && (limited || entries.none { it.queued && it.target == next.target })) {
                     fresh = false
                     finished++
                 }
+                // The other files wait, too, until the next [resume].
+                if (limited) break
             }
         }
     }
@@ -264,7 +271,7 @@ internal class OtherAccount(private val queue: () -> UploadQueue) {
         if (files == 0) return true
         val question = Question(files)
         asked.value = question
-        return try { question.wait() } finally { asked.value = null }
+        return try { question.wait() } finally { asked.compareAndSet(question, null) }
     }
 }
 

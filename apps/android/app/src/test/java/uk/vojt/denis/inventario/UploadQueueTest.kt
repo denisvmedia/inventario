@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +27,7 @@ import org.junit.rules.TemporaryFolder
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.DelicateCoroutinesApi::class)
@@ -265,12 +267,13 @@ class UploadQueueTest {
         }
     }
 
-    /** The session of A is over, and two files of A wait on this phone. */
-    private fun waiting(work: suspend CoroutineScope.(MockWebServer, OtherAccount, Connections, UploadQueue) -> Unit) = runBlocking {
+    /** Two files of A wait on this phone. The session of A is over, unless there is a [session]. */
+    private fun waiting(session: Session? = null, prepare: (MockWebServer) -> Unit = {}, work: suspend CoroutineScope.(MockWebServer, OtherAccount, Connections, UploadQueue) -> Unit) = runBlocking {
         MockWebServer().use { server ->
+            prepare(server)
             var queue: UploadQueue? = null
             val asker = OtherAccount { queue!! }
-            val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", null)), admits = asker::admits)
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", session)), admits = asker::admits)
             queue = UploadQueue(temporary.root, this) { connections.active.value }
             queue.add(UploadTarget("scope-A", "home", "item-1"), listOf(photo(), photo()))
             work(server, asker, connections, queue)
@@ -318,6 +321,82 @@ class UploadQueueTest {
         assertNull(connections.active.value!!.account)
         assertEquals(listOf("/api/v1/auth/login", "/api/v1/auth/logout"), List(2) { nextRequest(server).path })
         assertEquals(2, queue.size)
+    }
+
+    @Test fun aServerChangeEndsTheQuestionAndTheNewSession() = waiting { server, asker, connections, _ ->
+        server.enqueue(loginReply("B"))
+        server.enqueue(ok())
+        val signIn = async { connections.active.value!!.connection.login("other@example.org", "fixture") }
+        withTimeout(PATIENCE * 1000) { asker.question.first { it != null } }
+        connections.select(Endpoint.parse(server.url("/other").toString(), true))
+        assertNull(asker.question.value)
+        assertEquals(LoginResult.Declined, withTimeout(PATIENCE * 1000) { signIn.await() })
+        assertEquals("/api/v1/auth/login", nextRequest(server).path)
+        val end = nextRequest(server)
+        assertEquals("/api/v1/auth/logout", end.path)
+        assertEquals("Bearer access-B", end.getHeader("Authorization"))
+    }
+
+    @Test fun anOldQuestionDoesNotRemoveANewerOne() = waiting { _, asker, connections, _ ->
+        fun ask(id: String) = async(start = CoroutineStart.UNDISPATCHED) { asker.admits(connections.active.value!!.copy(account = session(id).user)) }
+        val old = ask("B")
+        val newer = ask("C")
+        val question = asker.question.value!!
+        old.cancelAndJoin()
+        assertSame(question, asker.question.value)
+        question.answer(true)
+        assertTrue(newer.await())
+        assertNull(asker.question.value)
+    }
+
+    /** Answers a renewal with [status] once, and refuses the session until then or until somebody signs in. */
+    private fun renewalFails(server: MockWebServer, status: Int, paths: MutableList<String>) {
+        val valid = AtomicReference(false)
+        val renewals = AtomicInteger()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                paths += request.path!!
+                return when {
+                    request.path == "/api/v1/auth/login" -> loginReply("A").also { valid.set(true) }
+                    request.path == "/api/v1/auth/refresh" ->
+                        if (renewals.incrementAndGet() == 1) MockResponse().setResponseCode(status) else loginReply("A").also { valid.set(true) }
+                    request.path == "/api/v1/forgot-password" -> ok()
+                    !valid.get() -> MockResponse().setResponseCode(401)
+                    request.path!!.contains("/files?") -> ok("""{"data":[]}""")
+                    request.path!!.endsWith("/uploads/file") -> ok(uploaded)
+                    else -> ok()
+                }
+            }
+        }
+    }
+
+    @Test fun filesGoOnByThemselvesAfterTheNextSignIn() {
+        for (status in listOf(401, 403, 500, 502)) {
+            val paths = CopyOnWriteArrayList<String>()
+            waiting(session("A"), { renewalFails(it, status, paths) }) { _, _, connections, queue ->
+                until { queue.of("scope-A").any { it.failure != null } }
+                assertNull(connections.active.value!!.account)
+                queue.resume()
+                connections.active.value!!.connection.login("member@example.org", "fixture")
+                queue.resume()
+                until { queue.size == 0 }
+                assertEquals("$status", 1, paths.count { it == "/api/v1/auth/refresh" })
+            }
+        }
+    }
+
+    @Test fun filesGoOnByThemselvesAfterTheRateLimit() {
+        val paths = CopyOnWriteArrayList<String>()
+        waiting(session("A"), { renewalFails(it, 429, paths) }) { _, _, connections, queue ->
+            until { queue.of("scope-A").any { it.failure != null } }
+            // Another file that does not wait is on its way now, ahead of these two.
+            repeat(2) { connections.active.value!!.connection.ask("forgot-password", obj()) }
+            assertEquals("the other file waits, too", listOf("g/home/uploads/file", "auth/refresh", "forgot-password", "forgot-password"),
+                paths.map { it.removePrefix("/api/v1/") })
+            assertEquals("A", connections.active.value!!.account?.id)
+            queue.resume()
+            until { queue.size == 0 }
+        }
     }
 
     @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->

@@ -1,6 +1,6 @@
 [[capability]]
 id = "uploads.queue"
-title = "Files wait on the device until the server has them, also across an app restart; they go one at a time, and one bad file does not stop the others"
+title = "Files wait on the device until the server has them, also across an app restart; they go one at a time, and one bad file does not stop the others; all calls of one upload belong to the sign-in it started with"
 apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/uploads/file"]
 vectors = ["staged-names.json"]
@@ -41,7 +41,7 @@ apple.issue = 3488
 
 [[capability]]
 id = "uploads.resume"
-title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns"
+title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns, also after the rate limit, and after the next sign-in when the session has ended"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "AppUi.kt#SignedIn"]
