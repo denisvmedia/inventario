@@ -22,7 +22,7 @@ from checker.config import PLATFORMS  # noqa: E402
 from checker.facts import gather  # noqa: E402
 from checker.problem import ToolError  # noqa: E402
 from checker.rules import floors  # noqa: E402
-from checker.tree import SWAGGER  # noqa: E402
+from checker.tree import SWAGGER, VECTORS  # noqa: E402
 from parity import load, today  # noqa: E402
 
 
@@ -107,7 +107,8 @@ def _references(part: Any) -> set[str]:
 
 
 def is_app_change(name: str, app: App) -> bool:
-    if name in (app.workflow, ROUTER):
+    # The unit tests of both apps read the shared vectors.
+    if name in (app.workflow, ROUTER) or name.startswith(f"{VECTORS}/"):
         return True
     return (name.startswith(app.directory) and not name.startswith(f"{app.directory}screenshots/")
             and not name.endswith((".md", ".gitignore")))

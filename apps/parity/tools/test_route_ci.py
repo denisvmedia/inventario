@@ -39,6 +39,11 @@ class ChangedFiles(unittest.TestCase):
             "apps/parity/tools/route_ci.py",
         ], (True, False))
 
+    def test_the_shared_vectors_run_both_apps(self) -> None:
+        for app in router.APPS.values():
+            self.assertTrue(router.is_app_change("apps/parity/vectors/endpoint.json", app))
+        self.expect(["apps/parity/vectors/endpoint.json", "apps/parity/vectors/manifest.json"], (True, False))
+
     def test_documents_and_pictures_do_not_run_the_app(self) -> None:
         self.expect([
             "apps/android/README.md",
@@ -161,6 +166,11 @@ class ChangedFiles(unittest.TestCase):
 
 
 class Workflow(unittest.TestCase):
+    def test_the_shared_vectors_start_both_workflows(self) -> None:
+        for app in router.APPS.values():
+            workflow = (ROOT / app.workflow).read_text("utf-8")
+            self.assertIn("      - 'apps/parity/vectors/**'\n", workflow.split("\n  push:\n")[0], app.workflow)
+
     def test_reads_the_filters_as_github_does(self) -> None:
         sources = router.server_files("""\
 on:
