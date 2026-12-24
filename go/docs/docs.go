@@ -8598,7 +8598,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "update file metadata",
+                "description": "Update file metadata. A field that the request leaves out keeps its value.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -20319,6 +20319,9 @@ const docTemplate = `{
         "jsonapi.FileUpdateRequestFileData": {
             "type": "object",
             "properties": {
+                "category": {
+                    "$ref": "#/definitions/models.FileCategory"
+                },
                 "description": {
                     "type": "string"
                 },

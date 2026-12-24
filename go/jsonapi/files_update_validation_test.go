@@ -33,7 +33,7 @@ func TestFileUpdateRequestValidate_Passes(t *testing.T) {
 		{
 			name: "metadata-only edit: title + tags, no path",
 			attrs: jsonapi.FileUpdateRequestFileData{
-				Title: "Invoice 2026",
+				Title: new("Invoice 2026"),
 				Tags:  []string{"invoice"},
 			},
 		},
@@ -46,7 +46,7 @@ func TestFileUpdateRequestValidate_Passes(t *testing.T) {
 		{
 			// 255 characters, 510 bytes in UTF-8: the limit counts characters.
 			name:  "title of 255 Cyrillic characters",
-			attrs: jsonapi.FileUpdateRequestFileData{Title: strings.Repeat("ж", 255)},
+			attrs: jsonapi.FileUpdateRequestFileData{Title: new(strings.Repeat("ж", 255))},
 		},
 	}
 
@@ -71,15 +71,15 @@ func TestFileUpdateRequestValidate_Rejects(t *testing.T) {
 	}{
 		{
 			name:  "title over 255 characters",
-			attrs: jsonapi.FileUpdateRequestFileData{Title: strings.Repeat("t", 256)},
+			attrs: jsonapi.FileUpdateRequestFileData{Title: new(strings.Repeat("t", 256))},
 		},
 		{
 			name:  "title over 255 Czech characters",
-			attrs: jsonapi.FileUpdateRequestFileData{Title: strings.Repeat("ř", 256)},
+			attrs: jsonapi.FileUpdateRequestFileData{Title: new(strings.Repeat("ř", 256))},
 		},
 		{
 			name:  "description over 1000 characters",
-			attrs: jsonapi.FileUpdateRequestFileData{Description: strings.Repeat("d", 1001)},
+			attrs: jsonapi.FileUpdateRequestFileData{Description: new(strings.Repeat("d", 1001))},
 		},
 		{
 			name:  "path over 1024 characters",

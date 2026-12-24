@@ -3864,6 +3864,8 @@ definitions:
     type: object
   jsonapi.FileUpdateRequestFileData:
     properties:
+      category:
+        $ref: '#/definitions/models.FileCategory'
       description:
         type: string
       path:
@@ -14903,7 +14905,8 @@ paths:
     put:
       consumes:
       - application/vnd.api+json
-      description: update file metadata
+      description: Update file metadata. A field that the request leaves out keeps
+        its value.
       parameters:
       - description: Group slug
         in: path

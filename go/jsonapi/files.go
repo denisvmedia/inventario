@@ -299,14 +299,18 @@ func (fd *FileUpdateRequestData) ValidateWithContext(ctx context.Context) error 
 	return validation.ValidateStructWithContext(ctx, fd, fields...)
 }
 
-// FileUpdateRequestFileData contains the attributes for updating a file. The
+// FileUpdateRequestFileData contains the attributes for updating a file. A
+// field that the request leaves out keeps its value, and an empty value clears
+// it, except for the path. The file type comes from the MIME type and cannot
+// be changed, but the category can: a photo of a receipt is a document. The
 // file's attachments are not part of it: POST /files/{id}/links and
 // DELETE /files/{id}/links/{linkID} change them.
 type FileUpdateRequestFileData struct {
-	Title       string   `json:"title"`
-	Description string   `json:"description"`
-	Tags        []string `json:"tags"`
-	Path        string   `json:"path"` // User-editable filename
+	Title       *string             `json:"title,omitempty"`
+	Description *string             `json:"description,omitempty"`
+	Tags        []string            `json:"tags"`
+	Path        string              `json:"path"` // User-editable filename
+	Category    models.FileCategory `json:"category,omitempty"`
 }
 
 func (fur FileUpdateRequestFileData) Validate() error {
@@ -317,6 +321,10 @@ func (fur FileUpdateRequestFileData) Validate() error {
 // not required: a client that edits only the title or tags omits it, and the
 // handler keeps the persisted path. Only its length is bounded.
 func (fur FileUpdateRequestFileData) ValidateWithContext(ctx context.Context) error {
+	categories := make([]any, 0, len(models.ValidFileCategories))
+	for _, category := range models.ValidFileCategories {
+		categories = append(categories, category)
+	}
 	return validation.ValidateStructWithContext(ctx, &fur,
 		// Title is optional. Its limit counts characters, not UTF-8 bytes: a
 		// Czech or Russian title takes two bytes for most letters.
@@ -324,6 +332,7 @@ func (fur FileUpdateRequestFileData) ValidateWithContext(ctx context.Context) er
 		validation.Field(&fur.Description, validation.RuneLength(0, 1000)),
 		validation.Field(&fur.Path, validation.RuneLength(0, 1024)),
 		validation.Field(&fur.Tags, validation.Length(0, 100)), // Allow up to 100 tags
+		validation.Field(&fur.Category, validation.In(categories...)),
 	)
 }
 

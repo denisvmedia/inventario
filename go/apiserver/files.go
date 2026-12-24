@@ -437,7 +437,7 @@ func (api *filesAPI) apiGetFile(w http.ResponseWriter, r *http.Request) {
 
 // updateFile updates a file's metadata.
 // @Summary Update a file
-// @Description update file metadata
+// @Description Update file metadata. A field that the request leaves out keeps its value.
 // @Tags files
 // @Accept json-api
 // @Produce json-api
@@ -477,20 +477,30 @@ func (api *filesAPI) updateFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Update the editable fields (file type is auto-detected from MIME type and cannot be changed manually)
-	file.Title = input.Data.Attributes.Title
-	file.Description = input.Data.Attributes.Description
-	tagSlugs, terr := api.tagService.NormalizeAndEnsureSlugs(r.Context(), models.TagKindFile, input.Data.Attributes.Tags)
-	if terr != nil {
-		renderEntityError(w, r, terr)
-		return
+	// Update the editable fields that the request names (file type is auto-detected from MIME type and cannot be changed manually)
+	attrs := input.Data.Attributes
+	if attrs.Title != nil {
+		file.Title = *attrs.Title
 	}
-	file.Tags = models.StringSlice(tagSlugs)
+	if attrs.Description != nil {
+		file.Description = *attrs.Description
+	}
+	if attrs.Category != "" {
+		file.Category = attrs.Category
+	}
+	if attrs.Tags != nil {
+		tagSlugs, terr := api.tagService.NormalizeAndEnsureSlugs(r.Context(), models.TagKindFile, attrs.Tags)
+		if terr != nil {
+			renderEntityError(w, r, terr)
+			return
+		}
+		file.Tags = models.StringSlice(tagSlugs)
+	}
 	// Preserve the persisted path when the client omits it: blanking it would
 	// orphan the file's display name and break the download filename
 	// (file.Path+file.Ext). Only overwrite when the client actually supplied a
 	// new filename. (#2033)
-	if cleaned := textutils.CleanFilename(input.Data.Attributes.Path); cleaned != "" {
+	if cleaned := textutils.CleanFilename(attrs.Path); cleaned != "" {
 		file.Path = cleaned
 	}
 

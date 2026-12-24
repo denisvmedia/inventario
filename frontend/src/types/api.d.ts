@@ -10065,7 +10065,7 @@ export type paths = {
         };
         /**
          * Update a file
-         * @description update file metadata
+         * @description Update file metadata. A field that the request leaves out keeps its value.
          */
         put: {
             parameters: {
@@ -20032,6 +20032,7 @@ export type components = {
             type?: "files";
         };
         "jsonapi.FileUpdateRequestFileData": {
+            category?: components["schemas"]["models.FileCategory"];
             description?: string;
             /** @description User-editable filename */
             path?: string;
