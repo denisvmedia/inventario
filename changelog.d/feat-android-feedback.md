@@ -27,8 +27,8 @@
 
 ### Fixed
 
-- **Move to…** in Files changes the category of the selected files. Before, the
-  category stayed as it was and the files lost their title, description and tags
+- **Move to…** in Files changes the category of the selected files. The server
+  refused the change for every file
   ([#3475](https://github.com/denisvmedia/inventario/pull/3475)).
 - `PUT /files/{id}` keeps the title, description and tags that the request does
   not name
