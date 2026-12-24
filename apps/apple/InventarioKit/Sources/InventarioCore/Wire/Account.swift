@@ -14,6 +14,16 @@ public struct Account: Sendable, Hashable {
     }
 }
 
+extension Account {
+    /// The name, or the email of an account without one.
+    public var displayName: String { name.isBlank ? email : name }
+
+    /// Up to two letters that stand in for a picture.
+    public var initials: String {
+        displayName.split { " .@".contains($0) }.prefix(2).map { $0.prefix(1).uppercased() }.joined()
+    }
+}
+
 /// The email address of a person has no place in a log.
 extension Account: Confidential {}
 
