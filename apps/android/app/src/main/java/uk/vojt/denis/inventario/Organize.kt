@@ -274,12 +274,12 @@ private fun TypeSheet(group: Group, api: InventoryApi, type: Record?, all: List<
         }
         if (inUse) ChoiceSheet(stringResource(R.string.move_type_items, shownName), all.filter { it.id != type.id }.map {
             Choice(it.id, itemTypeLabel(ItemType(it.text("slug"), it.text("name"))), typeIcons[it.text("icon")] ?: itemGlyph(it.text("slug")))
-        }, null, { removing = false }) { remove(it) }
+        }, null, { removing = false }, mutation) { remove(it) }
         else ConfirmInventoryAction(R.string.delete, stringResource(R.string.delete_named_confirmation, shownName), mutation.busy,
             mutation.failure, { removing = false }) { remove(null) }
         return
     }
-    AppSheet({ if (!mutation.busy) close() }, stringResource(if (type == null) R.string.add_type else R.string.edit_type)) {
+    AppSheet(close, stringResource(if (type == null) R.string.add_type else R.string.edit_type), mutation.busy) {
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(name, { name = it.takeRunes(50) }, Modifier.fillMaxWidth(), enabled = !mutation.busy, singleLine = true,
                 label = { Text(stringResource(R.string.type_name)) }, shape = MaterialTheme.shapes.medium)

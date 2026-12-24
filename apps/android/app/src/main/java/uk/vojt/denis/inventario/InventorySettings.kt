@@ -157,7 +157,7 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
     val problem = shownProblem(R.string.invite_link_error.takeIf { link.isNotBlank() && (token == null || unknown) }, field, asked) {
         token == null && link.canBecome(endpoint.invitationSample) { endpoint.invitation(it) != null }
     }
-    AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.join_inventory)) {
+    AppSheet(close, stringResource(R.string.join_inventory), mutation.busy) {
         SheetForm(failure.takeUnless { unknown }, actions = {
             Button({
                 if (token == null) asked = Asked("link")

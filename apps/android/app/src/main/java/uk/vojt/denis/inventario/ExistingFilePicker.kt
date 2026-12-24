@@ -19,7 +19,7 @@ internal fun ExistingFilePicker(
     val list = rememberPaged(api, search, reload = 0, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
         api.groupFiles(group.slug, search, "", page, picker = true)
     }
-    AppSheet(close, stringResource(R.string.attach_existing_file)) {
+    AppSheet(close, stringResource(R.string.attach_existing_file), busy = false) {
         Box(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 8.dp)) { SearchPill(search, { search = it }, stringResource(R.string.search_files)) }
         LazyColumn(Modifier.fillMaxHeight(0.75f)) {
             paged(list, Attachment::id, { EmptyInventory(Glyph.Documents, stringResource(R.string.no_files)) }) { attachment ->

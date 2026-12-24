@@ -44,7 +44,7 @@ internal fun AccountButton(modifier: Modifier = Modifier, menu: AccountMenu? = L
 internal fun InventorySheet(
     groups: List<Group>, open: String, account: Account?, failure: Failure?, retry: () -> Unit, dismiss: () -> Unit,
     choose: (String) -> Unit, create: () -> Unit, join: () -> Unit, settings: (() -> Unit)?,
-) = AppSheet(dismiss, if (settings == null || account == null) stringResource(R.string.choose_group) else null) {
+) = AppSheet(dismiss, if (settings == null || account == null) stringResource(R.string.choose_group) else null, busy = false) {
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         if (settings != null && account != null) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),

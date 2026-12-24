@@ -16,7 +16,7 @@ internal fun AttachMenu(
     var choosing by rememberSaveable { mutableStateOf(false) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { if (it.isNotEmpty()) picked(it, true) }
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) picked(it, false) }
-    if (open) AppSheet(close, stringResource(R.string.add_photos_and_documents)) {
+    if (open) AppSheet(close, stringResource(R.string.add_photos_and_documents), busy = false) {
         SheetAction(Glyph.Camera, stringResource(R.string.take_photo)) { close(); camera(false) }
         SheetAction(Glyph.Receipt, stringResource(R.string.photograph_document), stringResource(R.string.photograph_document_hint)) {
             close()

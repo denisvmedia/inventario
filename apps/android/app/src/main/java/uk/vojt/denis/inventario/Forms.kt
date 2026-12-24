@@ -260,7 +260,7 @@ internal fun FormSheet(
 ) {
     var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
     var asked by remember { mutableStateOf<Asked?>(null) }
-    AppSheet({ if (!mutation.busy) close() }, title) {
+    AppSheet(close, title, mutation.busy) {
         SheetForm(mutation.failure, actions = {
             if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {

@@ -592,7 +592,7 @@ private fun RecognitionNotice(state: Recognition, failure: Failure?, products: I
 private fun ProductSheet(
     products: List<ScannedProduct>, canReviewAll: Boolean, dismiss: () -> Unit, reviewAll: () -> Unit, choose: (ScannedProduct) -> Unit,
 ) {
-    AppSheet(dismiss, stringResource(R.string.choose_product)) {
+    AppSheet(dismiss, stringResource(R.string.choose_product), busy = false) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             products.forEach { product ->
                 val values = product.values
@@ -889,7 +889,7 @@ internal fun ItemPickSheet(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val list = rememberPaged(api, search, reload = 0, key = Item::id, wait = if (search.isBlank()) 0 else 250) { page -> api.items(group, search, page = page) }
-    AppSheet(close, stringResource(R.string.choose_item)) {
+    AppSheet(close, stringResource(R.string.choose_item), busy = false) {
         OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp), singleLine = true,
             label = { Text(stringResource(R.string.search)) }, shape = MaterialTheme.shapes.medium)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {

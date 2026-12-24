@@ -61,3 +61,10 @@
 - When an invitation link changes while the Android app still checks the one
   before it, the app checks the new link, too. Before, **Join** could stay
   disabled ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- A form at the bottom of the screen stays open in the Android apps while it
+  saves. Before, a swipe, a tap beside it or **Back** hid it, the page took no
+  taps until the server answered, and nobody saw the error when saving failed
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app says so when it cannot change the role of a member or move the
+  items of a deleted type to another type
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

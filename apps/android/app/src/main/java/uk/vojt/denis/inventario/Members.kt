@@ -106,7 +106,7 @@ internal fun MembersScreen(
                 if (values["email"].orEmpty().isBlank()) shareText(context, link(made))
             }
         }
-        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close) { role ->
+        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close, mutation) { role ->
             mutation.run({ finish(R.string.changes_saved) }) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))
@@ -117,11 +117,11 @@ internal fun MembersScreen(
             mutation.busy, mutation.failure, ::close) {
             mutation.run({ finish(R.string.member_removed) }) { api.remove("groups", group.id, "members", member.text("member_user_id")) }
         }
-        member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name")) {
+        member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name"), busy = false) {
             SheetAction(Glyph.Key, stringResource(R.string.change_role), roleName(member.text("role"))) { step = "role" }
             SheetAction(Glyph.Delete, stringResource(R.string.remove_member), danger = true) { step = "remove" }
         }
-        invite != null -> AppSheet(::close, stringResource(R.string.invite)) {
+        invite != null -> AppSheet(::close, stringResource(R.string.invite), mutation.busy) {
             val record = invite!!
             SheetAction(Glyph.Share, stringResource(R.string.share_link)) { shareText(context, link(record)); close() }
             if (record.text("invitee_email").isNotBlank()) SheetAction(Glyph.Mail, stringResource(R.string.resend_invite), enabled = !mutation.busy) {

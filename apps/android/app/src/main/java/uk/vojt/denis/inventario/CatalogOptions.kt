@@ -39,7 +39,7 @@ internal fun CatalogFilters(
 ) {
     var pickingArea by rememberSaveable { mutableStateOf(false) }
     var pickingSeller by rememberSaveable { mutableStateOf(false) }
-    AppSheet(close, stringResource(R.string.filters_and_sort)) {
+    AppSheet(close, stringResource(R.string.filters_and_sort), busy = false) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             ChipGroup(R.string.sort_items, sortings.map { (key, label) -> key to stringResource(label) }, query.sort,
                 required = true) { change(query.copy(sort = it)) }

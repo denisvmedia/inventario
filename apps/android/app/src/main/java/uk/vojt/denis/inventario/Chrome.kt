@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -284,13 +285,25 @@ internal fun ListMenu(shape: ListShape, choose: (() -> Unit)?, archive: (() -> U
     }
 }
 
+/**
+ * A sheet over the page. It cannot be dismissed while it is [busy], so that the person sees the answer of the server. Material hides a sheet
+ * before it calls onDismissRequest, and a hidden sheet still takes every tap. So a check in [dismiss] comes too late, and each caller has to
+ * say whether its sheet is busy.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AppSheet(dismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun AppSheet(dismiss: () -> Unit, title: String?, busy: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    val working by rememberUpdatedState(busy)
+    // The state is made anew for another function, and the sheet would slide in again.
+    val mayHide = remember { { value: SheetValue -> value != SheetValue.Hidden || !working } }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = mayHide)
     ModalBottomSheet(
-        onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        onDismissRequest = { if (!working) dismiss() }, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        // Without this, the back gesture makes the sheet smaller and leaves it so.
+        BackHandler(busy) {}
+        // The work can begin while the sheet is on its way out.
+        LaunchedEffect(busy) { if (busy && state.hasExpandedState) state.show() }
         if (title != null) Text(title, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge)
         content()
@@ -316,23 +329,29 @@ internal fun SheetAction(
 internal data class Choice(val key: String, val label: String, val glyph: Glyph? = null, val description: String? = null)
 
 @Composable
-internal fun ChoiceRow(choice: Choice, chosen: Boolean, indent: Boolean = false, click: () -> Unit) {
+internal fun ChoiceRow(choice: Choice, chosen: Boolean, indent: Boolean = false, enabled: Boolean = true, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     ListItem(
         headlineContent = { Text(choice.label) },
         supportingContent = choice.description?.let { { Text(it) } },
         leadingContent = choice.glyph?.let { { GlyphIcon(it, tint = if (chosen) colors.primary else colors.onSurfaceVariant) } },
         trailingContent = if (chosen) { { GlyphIcon(Glyph.Check, tint = colors.primary) } } else null,
-        modifier = Modifier.semantics { selected = chosen }.clickable(onClick = click)
+        modifier = Modifier.semantics { selected = chosen }.clickable(enabled = enabled, onClick = click)
             .padding(start = if (indent) 20.dp else 8.dp, end = 8.dp),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
+/** [change] is the request that a choice sends while the sheet is open. Without it, [choose] closes the sheet. */
 @Composable
-internal fun ChoiceSheet(title: String, choices: List<Choice>, chosen: String?, dismiss: () -> Unit, choose: (String) -> Unit) {
-    AppSheet(dismiss, title) {
-        LazyColumn { items(choices, key = Choice::key) { ChoiceRow(it, it.key == chosen) { choose(it.key) } } }
+internal fun ChoiceSheet(
+    title: String, choices: List<Choice>, chosen: String?, dismiss: () -> Unit, change: Mutation? = null, choose: (String) -> Unit,
+) {
+    val busy = change?.busy == true
+    AppSheet(dismiss, title, busy) {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+        Box(Modifier.padding(horizontal = 24.dp)) { ErrorText(change?.failure) }
+        LazyColumn { items(choices, key = Choice::key) { ChoiceRow(it, it.key == chosen, enabled = !busy) { choose(it.key) } } }
     }
 }
 
@@ -341,7 +360,7 @@ internal fun ChoiceSheet(title: String, choices: List<Choice>, chosen: String?, 
 internal fun AreaSheet(
     areas: List<Area>, places: List<Place>, extra: List<Choice>, chosen: String?, dismiss: () -> Unit, choose: (String) -> Unit,
 ) {
-    AppSheet(dismiss, stringResource(R.string.area)) {
+    AppSheet(dismiss, stringResource(R.string.area), busy = false) {
         LazyColumn {
             items(extra, key = Choice::key) { ChoiceRow(it, it.key == chosen) { choose(it.key) } }
             places.forEach { place ->

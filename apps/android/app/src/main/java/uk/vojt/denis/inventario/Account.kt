@@ -114,7 +114,7 @@ internal fun AccountScreen(
         }
     }
     when (step) {
-        "photo" -> AppSheet(::close, stringResource(R.string.profile_photo)) {
+        "photo" -> AppSheet(::close, stringResource(R.string.profile_photo), busy = false) {
             SheetAction(Glyph.Photo, stringResource(R.string.choose_photo)) {
                 step = ""
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

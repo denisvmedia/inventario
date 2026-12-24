@@ -132,7 +132,7 @@ internal fun LinkDocumentSheet(busy: Boolean, failure: Failure?, close: () -> Un
     var title by rememberSaveable { mutableStateOf("") }
     var url by rememberSaveable { mutableStateOf("") }
     val valid = url.trim().toHttpUrlOrNull() != null
-    AppSheet({ if (!busy) close() }, stringResource(R.string.link_document)) {
+    AppSheet(close, stringResource(R.string.link_document), busy) {
         SheetForm(failure, actions = {
             Button(enabled = !busy && valid, onClick = { save(title, url) }, modifier = Modifier.weight(1f)) {
                 Text(stringResource(if (busy) R.string.saving else R.string.save))

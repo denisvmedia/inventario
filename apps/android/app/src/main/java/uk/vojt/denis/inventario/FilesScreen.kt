@@ -147,7 +147,7 @@ internal fun FilesScreen(
             }
         }
     }
-    if (tagging) AppSheet({ tagging = false }, stringResource(R.string.web_tags)) {
+    if (tagging) AppSheet({ tagging = false }, stringResource(R.string.web_tags), busy = false) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             ToggleGroup(R.string.show_only, tags.map { it.text("slug") to it.text("label") }, tagged.toList()) {
                 tagged = it.toSet()
@@ -214,7 +214,7 @@ internal fun FileActions(
     // One key per opened menu, so a repeated tap does not start a second scan.
     val scanKey = rememberSaveable(file.id) { UUID.randomUUID().toString() }
     when (step) {
-        FileStep.Menu -> AppSheet(close, file.title) {
+        FileStep.Menu -> AppSheet(close, file.title, busy = false) {
             file.owners.filter { it.id != here?.id }.forEach { owner ->
                 SheetAction(owner.glyph, stringResource(R.string.open_named, owner.name)) { close(); openOwner(owner) }
             }
@@ -281,7 +281,7 @@ private fun EditFileSheet(
         return
     }
     val enabled = current != null && !mutation.busy
-    AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.edit_file)) {
+    AppSheet(close, stringResource(R.string.edit_file), mutation.busy) {
         SheetForm(mutation.failure, actions = {
             Button({
                 var whole = true

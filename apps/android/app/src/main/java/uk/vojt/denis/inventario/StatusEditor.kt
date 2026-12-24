@@ -34,7 +34,7 @@ internal fun StatusEditor(
         price.canBecome(valid = String::isAmount)
     }
 
-    AppSheet({ if (!busy) close() }, stringResource(R.string.change_status)) {
+    AppSheet(close, stringResource(R.string.change_status), busy) {
         SheetForm(failure, actions = {
             Button(enabled = !busy && selected != null, modifier = Modifier.weight(1f), onClick = {
                 if (sale && !price.isAmount()) asked = Asked("price")
