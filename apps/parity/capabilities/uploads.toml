@@ -41,7 +41,7 @@ apple.issue = 3488
 
 [[capability]]
 id = "uploads.resume"
-title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns, also after the rate limit, and after the next sign-in when the session has ended"
+title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns, also after the rate limit, and after the next sign-in when the session has ended. After a 500, 502, 503, or 504, a file other than a backup is tried again after 30 seconds, 2 minutes, and 8 minutes"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "AppUi.kt#SignedIn"]

@@ -962,6 +962,7 @@
         <item quantity="other">Включён, осталось %d резервного кода</item>
     </plurals>
     <string name="upload_waits">Хранится на этом телефоне, пока сервер недоступен.</string>
+    <string name="upload_again">Хранится на этом телефоне. Приложение скоро попробует снова.</string>
     <string name="upload_offline">Нет связи. Файлы хранятся на этом телефоне.</string>
     <string name="icon">Картинка</string>
     <string name="field_default">Значение по умолчанию · %1$s</string>

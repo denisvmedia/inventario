@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 80d8dbb5b1405cc40bbb7239e83342ae5026371f
+sourceHash: d517c785dd9aaa0bda43b5d03cc822c6e7d83c69
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -121,7 +121,9 @@ skenováním** v nabídce souboru rozpozná jeho obsah. Výsledky najdete v čá
 Fotky a soubory můžete přidávat i bez připojení. Čekají v telefonu, i když
 aplikaci zavřete, a nahrají se, jakmile bude server zase dostupný. Do té doby
 položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit znovu**
-a **Smazat**.
+a **Smazat**. Když server odpoví chybou, otevřená aplikace zkusí fotku nebo soubor
+nahrát sama ještě třikrát, přibližně během 10 minut. Potom soubor čeká, dokud
+neklepnete na **Zkusit znovu** nebo aplikaci znovu nespustíte.
 
 Pokud se v telefonu přihlásí jiný účet dřív, než se tyto soubory nahrají,
 aplikace se zeptá, jestli je má smazat, a řekne, kolik jich je. Klepnutím na

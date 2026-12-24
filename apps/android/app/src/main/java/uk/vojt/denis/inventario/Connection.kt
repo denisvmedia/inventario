@@ -51,7 +51,8 @@ internal enum class Failure {
     LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
 }
-internal class AppError(val failure: Failure) : IOException()
+/** [status] is the HTTP status of the answer, or 0 when there is none to tell. */
+internal class AppError(val failure: Failure, val status: Int = 0) : IOException()
 
 /** The reasons a server names itself. For the others the HTTP status has to do. */
 private val refusals = mapOf(
@@ -613,6 +614,6 @@ internal class Connection(
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return
-        throw AppError(refusal(response.code, runCatching { response.peekBody(16_384).string() }.getOrDefault("")))
+        throw AppError(refusal(response.code, runCatching { response.peekBody(16_384).string() }.getOrDefault("")), response.code)
     }
 }

@@ -35,6 +35,9 @@ class UploadQueueTest {
     @get:Rule val temporary = TemporaryFolder()
     private val uploaded = """{"id":"file-1","type":"files","attributes":{"path":"photo","mime_type":"image/jpeg","type":"image"}}"""
 
+    /** The time that the queues of [queues] see, in milliseconds. */
+    private var clock = 0L
+
     /** Runs [work] on one thread, as the app does. */
     private fun queues(work: suspend (server: MockWebServer, target: UploadTarget, open: () -> UploadQueue) -> Unit) = runBlocking {
         MockWebServer().use { server ->
@@ -45,7 +48,7 @@ class UploadQueueTest {
                 val scope = CoroutineScope(SupervisorJob() + main)
                 try {
                     withContext(main) {
-                        work(server, UploadTarget(active.mediaKey(), "home", "item-1")) { UploadQueue(temporary.root, scope) { active } }
+                        work(server, UploadTarget(active.mediaKey(), "home", "item-1")) { UploadQueue(temporary.root, scope, { clock }) { active } }
                     }
                 } finally { scope.cancel() }
             }
@@ -376,6 +379,7 @@ class UploadQueueTest {
             waiting(session("A"), { renewalFails(it, status, paths) }) { _, _, connections, queue ->
                 until { queue.of("scope-A").any { it.failure != null } }
                 assertNull(connections.active.value!!.account)
+                assertEquals(Failure.Expired.message(), queue.of("scope-A").firstNotNullOf { it.note() })
                 queue.resume()
                 connections.active.value!!.connection.login("member@example.org", "fixture")
                 queue.resume()
@@ -394,9 +398,74 @@ class UploadQueueTest {
             assertEquals("the other file waits, too", listOf("g/home/uploads/file", "auth/refresh", "forgot-password", "forgot-password"),
                 paths.map { it.removePrefix("/api/v1/") })
             assertEquals("A", connections.active.value!!.account?.id)
+            assertEquals("all files say the same", List(2) { R.string.upload_again }, queue.of("scope-A").map { it.note() })
             queue.resume()
             until { queue.size == 0 }
         }
+    }
+
+    @Test fun aServerErrorIsTriedAgainAFewTimes() {
+        for (status in listOf(500, 502, 503, 504)) queues { server, target, open ->
+            val sent = AtomicInteger()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = if (request.path!!.contains("/files?")) ok("""{"data":[]}""")
+                    else MockResponse().setResponseCode(status).also { sent.incrementAndGet() }
+            }
+            val queue = open()
+            queue.add(target, listOf(photo()))
+            val upload = queue.of(target.account).single()
+            until { !upload.queued }
+            for ((tries, pause) in listOf(30, 120, 480).withIndex()) {
+                assertEquals(tries + 1, sent.get())
+                assertEquals(R.string.upload_again, upload.note())
+                clock += pause * 1000 - 1
+                queue.resume()
+                assertFalse("the pause of $pause seconds is not over", upload.queued)
+                clock += 1
+                queue.resume()
+                assertTrue(upload.queued)
+                until { !upload.queued }
+            }
+            assertEquals(4, sent.get())
+            assertEquals("now it is up to the user", Failure.Unexpected.message(), upload.note())
+            clock += 86_400_000
+            queue.resume()
+            assertFalse(upload.queued)
+
+            queue.retry(listOf(upload))
+            until { !upload.queued }
+            assertEquals(5, sent.get())
+            assertEquals(R.string.upload_again, upload.note())
+            queue.discard(listOf(upload))
+        }
+    }
+
+    @Test fun aFileThatArrivedDespiteAServerErrorIsNotSentAgain() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(504))
+        val queue = open()
+        queue.add(target, listOf(photo()))
+        until { queue.of(target.account).single().failure != null }
+        server.takeRequest()
+        server.enqueue(ok("""{"data":[{"id":"arrived","attributes":{"sha256":"$picture","created_at":"${java.time.Instant.now()}"}}]}"""))
+        server.enqueue(ok())
+        clock += 30_000
+        queue.resume()
+        until { queue.finished == 1 }
+        assertTrue(server.takeRequest().path!!.contains("/files?"))
+        assertTrue(server.takeRequest().path!!.endsWith("/files/arrived/links"))
+    }
+
+    /** Nothing tells whether a backup has arrived, and each try sends all of it. */
+    @Test fun aBackupIsNotTriedAgainByItself() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(502))
+        val queue = open()
+        queue.add(target.copy(item = "", backup = true), listOf(photo()))
+        val upload = queue.of(target.account).single()
+        until { !upload.queued }
+        clock += 86_400_000
+        queue.resume()
+        assertFalse(upload.queued)
+        assertEquals(Failure.Unexpected.message(), upload.note())
     }
 
     @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->

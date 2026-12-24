@@ -305,11 +305,10 @@ private fun InventoryWorkspace(
         queue.resume()
         if (home.catalog.failure == Failure.Network || placeError == Failure.Network) reload++
     }
-    val stuck = uploads.firstNotNullOfOrNull(Upload::failure)
+    val stuck = uploads.firstNotNullOfOrNull { it.note(R.string.upload_offline) }
     LaunchedEffect(stuck) {
         // An item page and the list of files say it themselves.
-        if (stuck != null && route != ITEM && route != Tab.Files.route)
-            message.showSnackbar(resources.getString(if (stuck == Failure.Network) R.string.upload_offline else stuck.message()))
+        if (stuck != null && route != ITEM && route != Tab.Files.route) message.showSnackbar(resources.getString(stuck))
     }
     LaunchedEffect(photos) { photos.trim() }
     LaunchedEffect(home, home.query, reload) { home.load(reload) }

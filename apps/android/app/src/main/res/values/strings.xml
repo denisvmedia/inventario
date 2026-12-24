@@ -925,6 +925,7 @@
         <item quantity="other">On, %d backup codes left</item>
     </plurals>
     <string name="upload_waits">Kept on this phone until the server can be reached.</string>
+    <string name="upload_again">Kept on this phone. The app tries again soon.</string>
     <string name="upload_offline">No connection. The files are kept on this phone.</string>
     <string name="icon">Picture</string>
     <string name="field_default">Default value · %1$s</string>

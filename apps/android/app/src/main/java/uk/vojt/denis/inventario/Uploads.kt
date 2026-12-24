@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,13 +40,38 @@ internal class Upload(val id: String, val target: UploadTarget, file: StagedFile
     var file by mutableStateOf(file)
     var failure by mutableStateOf<Failure?>(null)
     var queued = file != null
+
+    /** When the queue tries this file again after an error of the server. Null when it does not. */
+    var again by mutableStateOf<Long?>(null)
+
+    /** How many such errors there were since the user last asked for a try. */
+    var errors = 0
+
+    /** Why the file is not on the server yet. [offline] is the text for a server that cannot be reached. */
+    @StringRes
+    fun note(offline: Int = R.string.upload_waits): Int? = failure?.let {
+        when {
+            it == Failure.Network -> offline
+            it == Failure.RateLimited || again != null -> R.string.upload_again
+            else -> it.message()
+        }
+    }
 }
+
+/** The answers of a server, or of a proxy in front of it, that a restart can explain. */
+private val SERVER_ERRORS = setOf(500, 502, 503, 504)
+
+/** The pauses before a file is tried again after such an answer. There are few, because each try can send the whole file. */
+private val PAUSES = listOf(30_000L, 120_000L, 480_000L)
 
 /**
  * Sends files while the user does something else. A file stays on this phone until the server has it or the user discards it,
  * also when the app is closed in between.
  */
-internal class UploadQueue(private val folder: File, private val scope: CoroutineScope, private val active: () -> Active?) {
+internal class UploadQueue(
+    private val folder: File, private val scope: CoroutineScope,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val active: () -> Active?,
+) {
     private val entries = mutableStateListOf<Upload>()
     private var worker: Job? = null
 
@@ -93,13 +119,16 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
     }
 
     fun retry(files: List<Upload>) {
-        files.filter { it.file != null }.forEach { it.failure = null; it.queued = true }
+        files.filter { it.file != null }.forEach { it.failure = null; it.again = null; it.errors = 0; it.queued = true }
         run()
     }
 
-    /** Tries again what failed because of the connection, the session or the rate limit. */
+    /** Tries again what failed because of the connection, the session or the rate limit, and what has waited long enough after an error. */
     fun resume() {
-        entries.filter { it.failure in setOf(Failure.Network, Failure.Expired, Failure.RateLimited) }.forEach { it.queued = true }
+        entries.filter {
+            val again = it.again
+            it.failure in setOf(Failure.Network, Failure.Expired, Failure.RateLimited) || again != null && again <= now()
+        }.forEach { it.queued = true }
         run()
     }
 
@@ -151,15 +180,23 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
             while (true) {
                 val current = active()?.takeIf { it.account != null } ?: break
                 val next = entries.firstOrNull { it.queued && it.target.account == current.mediaKey() } ?: break
-                var limited = false
+                var status = 0
                 try {
                     attempt({
-                        limited = it == Failure.RateLimited
                         // Whatever has ended the session, the file goes on with the next one.
-                        next.failure = if (active()?.mediaKey() == next.target.account) it else Failure.Expired
+                        val signedIn = active()?.mediaKey() == next.target.account
+                        next.failure = if (signedIn) it else Failure.Expired
+                        // Nothing tells whether a backup has arrived, so it is not sent again by itself.
+                        val repeats = signedIn && status in SERVER_ERRORS && !next.target.backup
+                        next.again = if (repeats) PAUSES.getOrNull(next.errors++)?.let { pause -> now() + pause } else null
                     }) {
                         // The file belongs to one account, and it is on its way for longer than one call.
-                        current.connection.inOneSignIn { send(current.connection, next) }
+                        try {
+                            current.connection.inOneSignIn { send(current.connection, next) }
+                        } catch (error: AppError) {
+                            status = error.status
+                            throw error
+                        }
                         discard(listOf(next))
                         fresh = true
                     }
@@ -169,12 +206,14 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
                     break
                 }
                 next.queued = false
-                if (fresh && (limited || entries.none { it.queued && it.target == next.target })) {
+                // The rate limit is for the whole account, so its files wait together until the next [resume].
+                if (status == 429 && next.failure == Failure.RateLimited)
+                    entries.filter { it.queued && it.target.account == next.target.account }
+                        .forEach { it.failure = Failure.RateLimited; it.queued = false }
+                if (fresh && entries.none { it.queued && it.target == next.target }) {
                     fresh = false
                     finished++
                 }
-                // The other files wait, too, until the next [resume].
-                if (limited) break
             }
         }
     }
@@ -229,9 +268,9 @@ internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modif
     if (files.isEmpty()) return
     var discarding by remember { mutableStateOf(false) }
     val failed = files.filter { it.failure != null }
-    val failure = failed.firstOrNull()?.failure
+    val note = failed.firstOrNull()?.note()
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (failure == null) {
+        if (note == null) {
             Text(pluralStringResource(R.plurals.uploading_files, files.size, files.size), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         } else Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -240,7 +279,7 @@ internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modif
                     GlyphIcon(Glyph.Upload, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
                         Text(pluralStringResource(R.plurals.files_not_uploaded, failed.size, failed.size), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(if (failure == Failure.Network) R.string.upload_waits else failure.message()),
+                        Text(stringResource(note),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

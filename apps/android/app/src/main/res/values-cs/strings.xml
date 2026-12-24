@@ -962,6 +962,7 @@
         <item quantity="other">Zapnuto, zbývá %d záložních kódů</item>
     </plurals>
     <string name="upload_waits">Zůstává v tomto telefonu, dokud nebude server dostupný.</string>
+    <string name="upload_again">Zůstává v tomto telefonu. Aplikace to brzy zkusí znovu.</string>
     <string name="upload_offline">Bez připojení. Soubory zůstávají v tomto telefonu.</string>
     <string name="icon">Obrázek</string>
     <string name="field_default">Výchozí hodnota · %1$s</string>

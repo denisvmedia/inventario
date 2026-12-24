@@ -21,6 +21,13 @@
 - Files that wait in the Android app upload by themselves after you sign in
   again, also when the session ended because the server was restarting
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When the server answers an upload with an error, for example during a restart,
+  the Android app tries the photo or file again by itself a few times, and it
+  does not send a file twice
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When the server asks the Android app to slow down, waiting files stay on the
+  phone and upload by themselves a little later
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - The Android app says how many files are not on the server yet before you
   delete your account, or sign out where you choose an inventory
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
