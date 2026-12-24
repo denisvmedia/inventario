@@ -297,13 +297,15 @@ internal fun AppSheet(dismiss: () -> Unit, title: String?, busy: Boolean, conten
     // The state is made anew for another function, and the sheet would slide in again.
     val mayHide = remember { { value: SheetValue -> value != SheetValue.Hidden || !working } }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = mayHide)
+    val scope = rememberCoroutineScope()
     ModalBottomSheet(
         onDismissRequest = { if (!working) dismiss() }, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         // Without this, the back gesture makes the sheet smaller and leaves it so.
         BackHandler(busy) {}
-        // The work can begin while the sheet is on its way out.
-        LaunchedEffect(busy) { if (busy && state.hasExpandedState) state.show() }
+        // The work can begin while the sheet is on its way out. The way back must not be cancelled when the work ends: Material leaves a new
+        // height of the content to the animation that runs, so without it the last rows stay below the edge of the screen.
+        LaunchedEffect(busy) { if (busy && state.hasExpandedState && state.targetValue == SheetValue.Hidden) scope.launch { state.show() } }
         if (title != null) Text(title, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() },
             style = MaterialTheme.typography.titleLarge)
         content()
