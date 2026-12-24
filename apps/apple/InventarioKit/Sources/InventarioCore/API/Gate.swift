@@ -12,13 +12,17 @@ actor Gate {
         free = limit
     }
 
+    /// False when nobody can go through now. Otherwise `leave` has to follow.
+    func enterNow() -> Bool {
+        guard free > 0 else { return false }
+        free -= 1
+        return true
+    }
+
     /// False when the task was canceled before its turn. Otherwise `leave` has to follow.
     func enter() async -> Bool {
         guard !Task.isCancelled else { return false }
-        if free > 0 {
-            free -= 1
-            return true
-        }
+        if enterNow() { return true }
         let id = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { waiting.append((id, $0)) }

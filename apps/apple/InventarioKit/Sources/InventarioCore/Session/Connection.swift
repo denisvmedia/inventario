@@ -115,7 +115,7 @@ extension Connection {
     private func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
         let url = try endpoint.api(operation)
         guard await turn.enter() else { throw CancellationError() }
-        defer { Task { [turn] in await turn.leave() } }
+        defer { await turn.leave() }
         guard phase == .open else { throw CancellationError() }
         let (value, response) = try await json(
             Call(method: operation.method, url: url, body: .json(body), patience: .session)
@@ -248,8 +248,10 @@ extension Connection {
     private func renew(_ old: SignedIn) async throws -> SignedIn {
         defer { if renewal?.old == old { renewal = nil } }
         guard await turn.enter() else { throw CancellationError() }
-        defer { Task { [turn] in await turn.leave() } }
-        try expectActive(old)
+        defer { await turn.leave() }
+        try expectOpen()
+        // Another sign-in can have had its turn before.
+        guard signedIn == old else { throw Failure.expired }
         guard old.session.refresh != nil else {
             try await end()
             throw Failure.expired
@@ -259,7 +261,7 @@ extension Connection {
         do {
             session = try await refresh(old.session)
         } catch {
-            try expectActive(old)
+            try expectOpen()
             if let error = error as? TokenIsGood {
                 try? await store(old.session)
                 throw error.failure
@@ -269,7 +271,7 @@ extension Connection {
             try await end()
             throw if case Failure.credentials = error { Failure.expired } else { error }
         }
-        try expectActive(old)
+        try expectOpen()
         // The new token stays in memory even when it cannot be stored.
         let new = SignedIn(session: session, signIn: old.signIn)
         signedIn = new
@@ -277,10 +279,11 @@ extension Connection {
         return new
     }
 
-    /// The result of a renewal is only for the session that it has begun with.
-    private func expectActive(_ old: SignedIn) throws {
+    /// During its turn a renewal has the session for itself, and only `close` can come in between. After it nobody
+    /// wants to hear of a failure, and no token may come back into memory. No test covers the two checks after the
+    /// answer: `close` would have to come between the answer and the next step of the renewal.
+    private func expectOpen() throws {
         guard phase != .closed else { throw CancellationError() }
-        guard signedIn == old else { throw Failure.expired }
     }
 
     private func refresh(_ old: Session) async throws -> Session {
@@ -311,10 +314,11 @@ extension Connection {
         isStored = true
     }
 
-    /// A session that is only in memory is lost when the app ends. A call can do its work without this.
+    /// A session that is only in memory is lost when the app ends. A call can do its work without this, so it does not
+    /// wait for a sign-in or a renewal. And during a renewal the token of the session may not get into the store.
     private func storeAgain() async {
-        guard await turn.enter() else { return }
-        defer { Task { [turn] in await turn.leave() } }
+        guard await turn.enterNow() else { return }
+        defer { await turn.leave() }
         if !isStored, let signedIn { try? await store(signedIn.session) }
     }
 }

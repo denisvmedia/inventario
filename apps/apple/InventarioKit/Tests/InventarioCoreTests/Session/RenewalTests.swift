@@ -182,6 +182,23 @@ struct RenewalTests {
         #expect(server.requests.isEmpty)
     }
 
+    /// The two would otherwise hold each other in memory for good.
+    @Test
+    func aClosedConnectionLetsGoOfItsKeeper() async throws {
+        let connection: Connection
+        weak var held: TestKeeper?
+        do {
+            let keeper = TestKeeper()
+            held = keeper
+            connection = try Connection.sample(try await StubServer(), keeper: keeper)
+        }
+        #expect(held != nil)
+
+        await connection.close()
+
+        #expect(held == nil)
+    }
+
     @Test
     func aRenewalWhoseConnectionIsClosedTellsNothingMore() async throws {
         let server = try await StubServer { _ in .signedIn("B") }

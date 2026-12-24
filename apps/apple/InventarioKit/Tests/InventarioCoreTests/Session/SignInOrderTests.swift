@@ -97,6 +97,47 @@ struct SignInOrderTests {
         #expect(server.targets.count { $0.hasSuffix("refresh") } == 1)
     }
 
+    /// The end of the old renewal is not the end of the new one.
+    @Test
+    func theRenewalOfANewSessionServesLaterCalls() async throws {
+        let (answered, stored, renewed) = (Latch(), Latch(), Latch())
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("refresh") {
+                await renewed.wait()
+                return .signedIn("D")
+            }
+            guard request.target.hasSuffix("login") else {
+                return request["Authorization"] == "Bearer access-D" ? .json("{}") : .status(401)
+            }
+            await answered.wait()
+            // This session has to be renewed before its first call.
+            return .signedIn("C", lifetime: 1)
+        }
+        let keeper = TestKeeper(onChange: { await stored.wait() })
+        let connection = try Connection.sample(server, keeper: keeper)
+        let signIn = Task { try await login(connection) }
+        try await server.request(0)
+        let late = Task { try await connection.api(Things.list) }
+        try await connection.turn.hasLine(longerThan: 0)
+        answered.open()
+        try await keeper.hears()
+        let first = Task { try await connection.api(Things.list) }
+        try await connection.turn.hasLine(longerThan: 1)
+        stored.open()
+        _ = try await signIn.limitedValue
+        await #expect(throws: Failure.expired) { try await late.limitedValue }
+        try await server.request(2)
+
+        let second = Task.immediate { try await connection.api(Things.list) }
+        // The connection takes this after the call, which has joined a renewal by then.
+        await connection.cancelSignOut()
+        renewed.open()
+
+        _ = try await first.limitedValue
+        _ = try await second.limitedValue
+        #expect(server.targets.count { $0.hasSuffix("refresh") } == 1)
+    }
+
     @Test
     func aRenewalGoesOnAfterASignInThatIsRefused() async throws {
         let held = Latch()

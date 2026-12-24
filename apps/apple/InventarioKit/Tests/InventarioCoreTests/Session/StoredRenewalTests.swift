@@ -101,6 +101,59 @@ struct StoredRenewalTests {
         #expect(store.read()?.session == session)
     }
 
+    /// The token of the session is used up then, and the server ends every session of an account that sends it again.
+    @Test
+    func aCallDuringARenewalStoresNothing() async throws {
+        let held = Latch()
+        let server = try await StubServer { request in
+            guard request.target.hasSuffix("refresh") else {
+                return request.method == "GET" ? .json("{}") : .status(401)
+            }
+            if request["Cookie"] == "refresh_token=refresh-A" { return .signedIn("B") }
+            await held.wait()
+            return .signedIn("C")
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, session: .sample(isExpired: true), store: store)
+        let connection = try await connections.connection
+        store.refuse(.sessions)
+        await #expect(throws: Failure.storage) { try await connection.api(Things.list) }
+        let writing = Task { try await connection.api(Things.create) }
+        try await server.request(2)
+        store.refuse(.nothing)
+
+        let reading = Task { try await connection.api(Things.list) }
+
+        _ = try await reading.limitedValue
+        #expect(try server.sent(3)["Authorization"] == "Bearer access-B")
+        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        held.open()
+        await #expect(throws: Failure.credentials) { try await writing.limitedValue }
+        #expect(store.read()?.session?.refresh == Secret("refresh-C"))
+    }
+
+    @Test
+    func aCallDoesNotWaitForASignInToStoreTheSession() async throws {
+        let held = Latch()
+        defer { held.open() }
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("login") { await held.wait() }
+            return request.target.hasSuffix("refresh") ? .signedIn("B") : .json("{}")
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, session: .sample(isExpired: true), store: store)
+        let connection = try await connections.connection
+        store.refuse(.sessions)
+        await #expect(throws: Failure.storage) { try await connection.api(Things.list) }
+        let signIn = Task { try await connection.login(email: "person@example.org", password: Secret("password")) }
+        try await server.request(1)
+
+        let reading = Task { try await connection.api(Things.list) }
+
+        _ = try await reading.limitedValue
+        signIn.cancel()
+    }
+
     /// A screen can hold a connection longer than anybody holds the connections.
     @Test
     func aRenewalIsAlsoStoredWhenNobodyHoldsTheConnections() async throws {
