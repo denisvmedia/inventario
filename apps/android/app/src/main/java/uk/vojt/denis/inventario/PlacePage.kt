@@ -72,7 +72,7 @@ internal fun PlacePage(
         PlaceTab.Areas -> AppScreen(
             title = head.title, back = back, actions = { ActionMenu(stringResource(R.string.more_actions), head.actions) }, hidesOnScroll = true, fill = true, below = head.tabs,
             fab = {
-                if (group.canManagePlaces) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { GlyphIcon(Glyph.Add) }, text = { Text(stringResource(R.string.add_area)) })
+                if (group.canManagePlaces) ExtendedFloatingActionButton(onClick = { adding = true }, icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.add_area)) }, text = { Text(stringResource(R.string.add_area)) })
             },
         ) { padding ->
             LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
@@ -117,7 +117,7 @@ private fun PlaceFiles(
     AppScreen(
         title = head.title, back = back, actions = { ActionMenu(stringResource(R.string.more_actions), head.actions) }, hidesOnScroll = true, fill = true, below = head.tabs,
         fab = {
-            if (group.canWrite) ExtendedFloatingActionButton(onClick = { attaching = true }, icon = { GlyphIcon(Glyph.Attach) }, text = { Text(stringResource(R.string.add_files)) })
+            if (group.canWrite) ExtendedFloatingActionButton(onClick = { attaching = true }, icon = { GlyphIcon(Glyph.Attach, description = stringResource(R.string.add_files)) }, text = { Text(stringResource(R.string.add_files)) })
         },
     ) { padding ->
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
@@ -130,7 +130,8 @@ private fun PlaceFiles(
                     EmptyInventory(Glyph.Documents, stringResource(R.string.no_files), if (group.canWrite) stringResource(R.string.no_place_files_hint) else null)
                 }) { file ->
                     val menu = { step = FileStep.Menu; chosen = file }
-                    FileTile(file, photos, null, null, null, if (group.canWrite) menu else null) { list.rows.orEmpty().let { view(it, it.indexOf(file)) } }
+                    // Its other owners are news here, and this place is not.
+                    FileTile(file.copy(links = file.links.filterNot { it.entityType == kind && it.entityId == id }), photos, null, null, null, if (group.canWrite) menu else null) { list.rows.orEmpty().let { view(it, it.indexOf(file)) } }
                 }
             }
         }

@@ -184,7 +184,11 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         }
         if (backup) api.act("exports", obj("description" to staged.title, "source_file_name" to staged.title, "source_file_path" to upload.sent),
             "g", group, "exports", "import")
-        else if (item.isNotEmpty()) api.attach(group, upload.sent, item, staged.isPicture, kind)
+        else if (item.isNotEmpty()) {
+            api.attach(group, upload.sent, item, staged.isPicture, kind)
+            // An item keeps its documents apart, so the server files a photo of one there by itself. A place has one set of files.
+            if (kind != "commodity" && staged.isPhoto && staged.document) api.editFile(group, upload.sent, staged.title, "", emptyList(), "documents")
+        }
     }
 
     private companion object {

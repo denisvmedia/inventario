@@ -105,6 +105,22 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aReadWithoutAnAnswerIsAskedAgainAndAWriteIsNot() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"), firstWait = 300)
+            a.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            a.enqueue(response("""{"data":{"id":"i1","attributes":{"name":"Drill"}}}"""))
+            assertEquals("Drill", withTimeout(5000) { InventoryApi(connection).item("home", "i1").name })
+            assertEquals(2, a.requestCount)
+            a.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+            val write = async { runCatching { connection.api("g", "home", "tags", method = "POST", body = JSONObject()) } }
+            delay(1500)
+            assertEquals("a write is sent one time", 3, a.requestCount)
+            connection.close()
+            write.cancel()
+        }
+    }
+
     @Test fun switchingSameHostPortsCancelsUploadAndDoesNotTransferSession() = runBlocking {
         servers { a, b ->
             val start = endpoint(a)

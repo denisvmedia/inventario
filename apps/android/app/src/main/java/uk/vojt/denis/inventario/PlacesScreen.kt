@@ -60,7 +60,7 @@ internal fun PlacesScreen(
         fab = {
             if (group.canManagePlaces && places != null) ExtendedFloatingActionButton(
                 onClick = { if (places.isEmpty()) edit(false) else adding = true },
-                text = { Text(stringResource(if (places.isEmpty()) R.string.add_location else R.string.add)) }, icon = { GlyphIcon(Glyph.Add) },
+                text = { Text(stringResource(if (places.isEmpty()) R.string.add_location else R.string.add)) }, icon = { GlyphIcon(Glyph.Add, description = stringResource(if (places.isEmpty()) R.string.add_location else R.string.add)) },
             )
         },
     ) { padding ->
@@ -85,12 +85,13 @@ internal fun PlacesScreen(
                 places.orEmpty().forEach { place ->
                     item(key = place.id, span = FullRow) {
                         Row(Modifier.animateItem(fadeInSpec = null).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             PlaceIcon(place.icon)
                             Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
-                                Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                                Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                                 listOfNotNull(place.description.ifBlank { null }, place.address.ifBlank { null }, totalText(totals[place.id], group.currency)).forEach { line ->
-                                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             ActionMenu(stringResource(R.string.actions_for, place.name), listOfNotNull(

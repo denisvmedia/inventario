@@ -93,6 +93,7 @@ internal fun AppScreen(
     fab: @Composable () -> Unit = {},
     hidesOnScroll: Boolean = back == null,
     atTop: (() -> Boolean)? = null,
+    shown: Any? = null,
     fill: Boolean = back == null,
     below: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
@@ -108,6 +109,8 @@ internal fun AppScreen(
             animate(behavior.state.heightOffset, 0f) { value, _ -> behavior.state.heightOffset = value }
         }
     }
+    // Neither is a change of what the page shows.
+    LaunchedEffect(shown) { behavior.state.heightOffset = 0f }
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = colors.surface,

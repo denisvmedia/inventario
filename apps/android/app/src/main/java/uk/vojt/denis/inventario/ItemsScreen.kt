@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -54,7 +55,8 @@ internal fun ItemsScreen(
     }
     val rows = catalog.rows
     val noArea = stringResource(R.string.unassigned)
-    fun location(item: Item): String? =
+    // The page of an area or a location already says where its items are.
+    fun location(item: Item): String? = if (start.area.isNotEmpty()) null else if (start.place.isNotEmpty()) areas.firstOrNull { it.id == item.areaId }?.name else
         areas.firstOrNull { it.id == item.areaId }?.let { areaName(it, places) } ?: if (item.areaId == null) noArea else null
     val view = layout.view(wide)
     val atTop by remember(view) { derivedStateOf { layout.first(view) == 0 } }
@@ -68,7 +70,7 @@ internal fun ItemsScreen(
     val archive = query.archive?.takeIf { catalog.archived > 0 && !picking && !catalog.loading && catalog.failure == null }
 
     AppScreen(
-        modifier = modifier, atTop = { atTop }, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
+        modifier = modifier, atTop = { atTop }, shown = query, back = if (picking) ::stop else back, close = picking, hidesOnScroll = !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
             else {
@@ -209,7 +211,8 @@ private fun FilterRow(
     query: CatalogQuery, start: CatalogQuery, change: (CatalogQuery) -> Unit, areas: List<Area>, types: List<ItemType>, lookups: ItemLookups, places: List<Place>,
     margin: Dp, along: LazyListState, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit,
 ) {
-    var views by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    val filtered = query.narrows(start)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f), along, contentPadding = PaddingValues(start = margin, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,26 +221,26 @@ private fun FilterRow(
                     label = { Text(stringResource(R.string.filters)) },
                     leadingIcon = { GlyphIcon(Glyph.Filter, Modifier.size(18.dp)) })
             }
-            val current = lookups.views.firstOrNull { query.filters > 0 && CatalogQuery.parse(it.text("query")) == query }
-            if (lookups.views.isNotEmpty() || query.filters > 0) item(key = "views") {
+            val current = lookups.views.firstOrNull { filtered && CatalogQuery.parse(it.text("query")) == query }
+            val views: LazyListScope.() -> Unit = { if (start == CatalogQuery() && lookups.views.isNotEmpty() || filtered) item(key = "views") {
                 Box {
-                    FilterChip(current != null, { views = true }, label = { Text(current?.text("name") ?: stringResource(R.string.views)) },
+                    FilterChip(current != null, { choosing = true }, label = { Text(current?.text("name") ?: stringResource(R.string.views)) },
                         leadingIcon = { GlyphIcon(Glyph.Bookmark, Modifier.size(18.dp)) },
                         trailingIcon = { GlyphIcon(Glyph.Down, Modifier.size(18.dp)) })
-                    DropdownMenu(views, { views = false }) {
+                    DropdownMenu(choosing, { choosing = false }) {
                         lookups.views.forEach { view ->
                             DropdownMenuItem({ Text(view.text("name")) }, enabled = view.values.isNull("query_error"),
                                 leadingIcon = { GlyphIcon(if (view.id == current?.id) Glyph.Check else Glyph.Bookmark) },
-                                onClick = { views = false; change(CatalogQuery.parse(view.text("query"))) })
+                                onClick = { choosing = false; change(CatalogQuery.parse(view.text("query"))) })
                         }
                         if (lookups.views.isNotEmpty()) HorizontalDivider()
-                        if (query.filters > 0 && current == null) DropdownMenuItem({ Text(stringResource(R.string.save_view)) },
-                            leadingIcon = { GlyphIcon(Glyph.Add) }, onClick = { views = false; saveView() })
+                        if (filtered && current == null) DropdownMenuItem({ Text(stringResource(R.string.save_view)) },
+                            leadingIcon = { GlyphIcon(Glyph.Add) }, onClick = { choosing = false; saveView() })
                         if (lookups.views.isNotEmpty()) DropdownMenuItem({ Text(stringResource(R.string.manage_views)) },
-                            leadingIcon = { GlyphIcon(Glyph.Settings) }, onClick = { views = false; manageViews() })
+                            leadingIcon = { GlyphIcon(Glyph.Settings) }, onClick = { choosing = false; manageViews() })
                     }
                 }
-            }
+            } }
             val area = areas.firstOrNull { it.id == query.area && it.id != start.area }
             val place = places.firstOrNull { it.id == query.place && it.id != start.place }
             val type = types.firstOrNull { it.slug == query.type && it.slug != start.type }
@@ -261,18 +264,18 @@ private fun FilterRow(
             WarrantyState.entries.firstOrNull { it.code == query.warranty && it != WarrantyState.Expiring }?.let { state ->
                 item(key = "warranty") { ActiveFilter(stringResource(state.label)) { change(query.copy(warranty = "")) } }
             }
-            item(key = "lent") {
-                FilterChip(query.lent, { change(query.copy(lent = !query.lent)) },
-                    label = { Text(stringResource(R.string.lent_out)) })
+            // The quick filters that are on stand with the chosen ones, and the rest follow.
+            val quick = buildList<Triple<Int, Boolean, CatalogQuery>> {
+                val expiring = query.warranty == WarrantyState.Expiring.code
+                add(Triple(R.string.lent_out, query.lent, query.copy(lent = !query.lent)))
+                add(Triple(R.string.warranty_expiring, expiring, query.copy(warranty = if (expiring) "" else WarrantyState.Expiring.code)))
+                if (start.area.isEmpty() && start.place.isEmpty())
+                    add(Triple(R.string.unassigned, query.unassigned, query.copy(unassigned = !query.unassigned, area = "", place = "")))
             }
-            item(key = "expiring") {
-                val on = query.warranty == WarrantyState.Expiring.code
-                FilterChip(on, { change(query.copy(warranty = if (on) "" else WarrantyState.Expiring.code)) },
-                    label = { Text(stringResource(R.string.warranty_expiring)) })
-            }
-            if (start.area.isEmpty() && start.place.isEmpty()) item(key = "unassigned") {
-                FilterChip(query.unassigned, { change(query.copy(unassigned = !query.unassigned, area = "", place = "")) },
-                    label = { Text(stringResource(R.string.unassigned)) })
+            items(quick.filter { it.second }, key = { it.first }) { (label, _, next) -> ActiveFilter(stringResource(label)) { change(next) } }
+            views()
+            items(quick.filterNot { it.second }, key = { it.first }) { (label, _, next) ->
+                FilterChip(false, { change(next) }, label = { Text(stringResource(label)) })
             }
         }
         if (query.narrows(start)) TextButton({ change(query.withoutFilters(start)) }, Modifier.padding(end = 4.dp)) {

@@ -152,10 +152,11 @@ internal class InventoryApi(val connection: Connection) {
             entry.title, returned.ifBlank { entry.date }, label, kind.glyph, entry.late, Wire.itemCover(item?.optJSONObject("cover")), entry)
     }
 
+    // Counts the items in use, which are the ones a list of the place shows.
     private fun placeValues(values: JSONObject, key: String) = values.optJSONArray(key)?.objects().orEmpty().map {
         PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO,
-            listOf("valued_count", "unvalued_count", "draft_count", "inactive_count").sumOf { key -> it.optInt(key) })
-    }.sortedByDescending(PlaceValue::value)
+            it.optInt("valued_count") + it.optInt("unvalued_count"))
+    }.filter { it.items > 0 }.sortedByDescending(PlaceValue::value)
 
     /** What is in every location and area, by its id. */
     suspend fun placeTotals(group: String): Map<String, PlaceValue> {
