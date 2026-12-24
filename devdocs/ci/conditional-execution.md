@@ -124,7 +124,9 @@ under `dorny/paths-filter`'s default semantics.
   skips the backend and web workflows through `paths-ignore`. On a pull
   request the `ci` filter leaves `mobile-parity.yml` out.
 - The unit tests of both apps read `apps/parity/vectors/**`, so a change there
-  also runs `android.yml` with the published backend, and `apple.yml`.
+  also runs `android.yml` with the published backend, and `apple.yml`. When only
+  the Apple values in `manifest.json` change, the router skips the Android jobs.
+  `apple.yml` has no router and starts for every change of the folder.
 
 ## Android build and release
 

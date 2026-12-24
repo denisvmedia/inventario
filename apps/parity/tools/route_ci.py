@@ -22,7 +22,7 @@ from checker.config import PLATFORMS  # noqa: E402
 from checker.facts import gather  # noqa: E402
 from checker.problem import ToolError  # noqa: E402
 from checker.rules import floors  # noqa: E402
-from checker.tree import SWAGGER, VECTORS  # noqa: E402
+from checker.tree import MANIFEST, SWAGGER, VECTORS  # noqa: E402
 from parity import load, today  # noqa: E402
 
 
@@ -114,9 +114,17 @@ def is_app_change(name: str, app: App) -> bool:
             and not name.endswith((".md", ".gitignore")))
 
 
+def vector_states(app: str, ref: str) -> dict[str, dict[str, Any]]:
+    """The manifest of the shared vectors without what it says about the other apps."""
+    manifest = json.loads(git("show", f"{ref}:{MANIFEST}"))
+    return {file: {name: state for name, state in states.items() if name == app or name not in APPS} for file, states in manifest.items()}
+
+
 def route(app: str, base: str, head: str) -> tuple[bool, bool]:
     changed = set(git("diff", "--no-renames", "--name-only", "-z", base, head).decode().split("\0")) - {""}
-    own = any(is_app_change(name, APPS[app]) for name in changed)
+    own = any(is_app_change(name, APPS[app]) for name in changed - {MANIFEST})
+    if not own and MANIFEST in changed:
+        own = vector_states(app, base) != vector_states(app, head)
     sources = server_files(Path(APPS[app].workflow).read_text("utf-8"))
     server = any(sources.fullmatch(name) for name in changed)
     if not server and SWAGGER in changed:

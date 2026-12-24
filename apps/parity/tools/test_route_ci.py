@@ -42,7 +42,7 @@ class ChangedFiles(unittest.TestCase):
     def test_the_shared_vectors_run_both_apps(self) -> None:
         for app in router.APPS.values():
             self.assertTrue(router.is_app_change("apps/parity/vectors/endpoint.json", app))
-        self.expect(["apps/parity/vectors/endpoint.json", "apps/parity/vectors/manifest.json"], (True, False))
+        self.expect(["apps/parity/vectors/endpoint.json"], (True, False))
 
     def test_documents_and_pictures_do_not_run_the_app(self) -> None:
         self.expect([
@@ -224,6 +224,42 @@ on:
     def test_a_workflow_without_the_list_is_an_error(self) -> None:
         with self.assertRaises(router.ToolError):
             router.server_files("on:\n  pull_request:\n    paths:\n      - 'apps/apple/**'\n")
+
+
+class Manifest(unittest.TestCase):
+    BEFORE = {"csv.json": {"android": "done", "apple": {"pending": 3502}}, "lock.json": {"android": "done", "apple": "done"}}
+
+    def route(self, after: object, *others: str, before: object = BEFORE) -> tuple[bool, bool]:
+        changed = "\0".join([router.MANIFEST, *others, ""]).encode()
+        with patch.object(router, "git", side_effect=[changed, json.dumps(before).encode(), json.dumps(after).encode()]):
+            return router.route("android", "base", "head")
+
+    def test_the_value_of_the_other_app_does_not_run_this_one(self) -> None:
+        self.assertEqual(self.route(self.BEFORE | {"csv.json": {"android": "done", "apple": "done"}}), (False, False))
+        self.assertEqual(self.route(self.BEFORE | {"csv.json": {"android": "done", "apple": {"pending": 1}}}, "apps/apple/a.swift"), (False, False))
+
+    def test_any_other_change_runs_it(self) -> None:
+        apple_done = self.BEFORE | {"csv.json": {"android": "done", "apple": "done"}}
+        self.assertEqual(self.route(self.BEFORE | {"csv.json": {"android": {"pending": 1}, "apple": {"pending": 3502}}}), (True, False))
+        self.assertEqual(self.route(self.BEFORE | {"new.json": {"android": "done", "apple": "done"}}), (True, False))
+        self.assertEqual(self.route({"csv.json": self.BEFORE["csv.json"]}), (True, False))
+        self.assertEqual(self.route(self.BEFORE | {"csv.json": {"android": "done", "apple": "done", "windows": "done"}}), (True, False))
+        self.assertEqual(self.route(apple_done, "apps/parity/vectors/csv.json"), (True, False))
+
+    def test_the_value_of_the_app_itself_runs_it(self) -> None:
+        states = [json.dumps(self.BEFORE).encode(), json.dumps(self.BEFORE | {"csv.json": {"android": "done", "apple": "done"}}).encode()]
+        with patch.object(router, "git", side_effect=states):
+            self.assertNotEqual(router.vector_states("apple", "base"), router.vector_states("apple", "head"))
+
+    def test_a_manifest_that_cannot_be_compared_runs_it(self) -> None:
+        missing = subprocess.CalledProcessError(128, ["git", "show"])
+        for before in (missing, b"{", b"[]", b'{"csv.json": "done"}'):
+            changed = f"{router.MANIFEST}\0".encode()
+            with self.subTest(before=before), tempfile.TemporaryDirectory() as directory, contextlib.redirect_stdout(io.StringIO()), \
+                    patch.object(router, "git", side_effect=[changed, before, json.dumps(self.BEFORE).encode()]), \
+                    patch.object(sys, "argv", ["route_ci.py", "--app", "android", "--base", "base", "--output", f"{directory}/out"]):
+                router.main()
+                self.assertIn("run=true\n", Path(directory, "out").read_text("utf-8"))
 
 
 class Renames(unittest.TestCase):

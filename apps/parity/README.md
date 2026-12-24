@@ -352,7 +352,8 @@ needs all of them.
 `tools/route_ci.py` decides whether a change runs the CI of an app, and whether
 the app is tested with the server of that change. It says yes when
 
-- the app, its workflow, the router, or a file in `vectors/` changed,
+- the app, its workflow, the router, or a file in `vectors/` changed. In
+  `manifest.json` only what it says about this app counts,
 - a Go file changed that matches a `go/` entry in the `paths` of the workflow of
   the app, or
 - an operation that the app calls changed in `swagger.json`, or a schema it uses.
