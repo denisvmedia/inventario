@@ -26,3 +26,6 @@
 - When an item is marked as sold in the Android app, a sale price that is not a
   number has a message under it
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app drops a space from a price or another number only when it
+  separates thousands. Before, it saved a price of `10 20` as 1020
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

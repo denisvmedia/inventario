@@ -89,8 +89,12 @@ private data class FormValues(
     }
 }
 
-/** A typed number in the form that the server reads. Spaces of any width can group its digits. */
-internal fun String.asAmount() = trim().filterNot { it.category == CharCategory.SPACE_SEPARATOR }.replace(',', '.')
+private val groupedDigits = Regex("[-+]?[0-9]{1,3}(\\p{Zs}[0-9]{3})+([.,][0-9]*)?")
+
+/** A typed number in the form that the server reads. Spaces of any width go only from between groups of three digits. */
+internal fun String.asAmount() = trim().let { text ->
+    if (groupedDigits.matches(text)) text.filterNot { it.category == CharCategory.SPACE_SEPARATOR } else text
+}.replace(',', '.')
 internal fun String.isAmount() = isBlank() || asAmount().isSentAmount()
 private fun String.isSentAmount() = toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
 private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toString() }.getOrDefault("")
