@@ -414,6 +414,38 @@ class ConnectionTest {
         }
     }
 
+    /** The server counts the requests before it reads the token, so the token is still good. */
+    @Test fun aServerThatAsksToSlowDownDoesNotEndTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            a.enqueue(MockResponse().setResponseCode(429).addHeader("Retry-After", "1").setBody("Rate limit exceeded. Please try again later."))
+            assertEquals(Failure.RateLimited, failure { connection.api("auth", "me") })
+            assertEquals("A", connections.active.value?.account?.id)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+
+            a.enqueue(loginReply("B"))
+            a.enqueue(response("{}"))
+            connection.api("auth", "me")
+            assertEquals(listOf("/api/v1/auth/refresh", "/api/v1/auth/refresh", "/api/v1/auth/me"), List(3) { nextRequest(a).path })
+        }
+    }
+
+    /** The server refuses the renewal for an account whose organization is stopped, and that is final. */
+    @Test fun aRenewalThatTheServerForbidsEndsTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            a.enqueue(MockResponse().setResponseCode(403))
+            assertEquals(Failure.Forbidden, failure { connections.active.value!!.connection.api("auth", "me") })
+            assertNull(connections.active.value?.account)
+            assertNull(store.read()?.session)
+        }
+    }
+
     @Test fun aRefusalAfterARenewalUsesTheRenewedSession() = runBlocking {
         servers { a, _ ->
             val connection = Connection(endpoint(a), session("A"), firstWait = 45_000)

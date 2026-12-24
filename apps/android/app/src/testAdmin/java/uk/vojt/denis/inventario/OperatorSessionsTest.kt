@@ -12,6 +12,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OperatorSessionsTest {
+    /** The server checks the address before it reads the token, so the token is still good. */
+    @Test fun aRenewalFromAnotherAddressDoesNotEndTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store, Plane.Operator)
+            a.enqueue(MockResponse().setResponseCode(403).setBody("Invalid origin"))
+            assertEquals(Failure.Forbidden, failure { connections.active.value!!.connection.api("backoffice", "auth", "me") })
+            assertEquals("A", connections.active.value?.account?.id)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+        }
+    }
+
     @Test fun theOperatorSignsInOnTheBackOfficeAndStaysSignedIn() = runBlocking {
         servers { a, _ ->
             val store = MemoryStore(SavedConnection(endpoint(a), "scope", null))

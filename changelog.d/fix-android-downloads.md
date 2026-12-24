@@ -12,3 +12,5 @@
 - After you change your password in the Android app, you stay signed in on the
   phone also when the app was just renewing the session
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app no longer signs you out when the server asks it to slow down
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

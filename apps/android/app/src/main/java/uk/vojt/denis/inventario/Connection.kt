@@ -398,6 +398,13 @@ internal class Connection(
     private suspend fun following(old: Session): Session =
         current().takeIf { it.signIn === old.signIn } ?: throw AppError(Failure.Expired)
 
+    /**
+     * Whether the server refused a renewal before it read the token. It counts the requests first, and for an operator it checks the
+     * address they come from. A user is forbidden to renew the session only after that, when their organization is stopped.
+     */
+    private fun refusedUnread(failure: Failure) =
+        failure == Failure.RateLimited || plane == Plane.Operator && failure == Failure.Forbidden
+
     private suspend fun refresh(old: Session): Session = refreshLock.withLock {
         val active = following(old)
         if (active !== old) return@withLock active
@@ -416,8 +423,9 @@ internal class Connection(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                // Without a connection nothing was sent, so the old token is still good.
-                if (error is IOException && error !is AppError && !sending.started) {
+                // The old token is still good when nothing was sent, or when the server has not read it.
+                val unused = if (error is AppError) refusedUnread(error.failure) else error is IOException && !sending.started
+                if (unused) {
                     replaceSession(old, refreshed = true)
                     throw error
                 }
