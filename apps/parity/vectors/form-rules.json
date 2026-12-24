@@ -272,6 +272,18 @@
         "values": {"name": "Shop", "repeat": "false", "days": "0"}
       },
       "expect": true
+    },
+    {
+      "name": "a number below zero",
+      "rule": "problem",
+      "input": {"kind": "decimal", "value": "-1 200,5"},
+      "expect": null
+    },
+    {
+      "name": "a word is no decimal number",
+      "rule": "problem",
+      "input": {"kind": "decimal", "value": "many"},
+      "expect": "amount_error"
     }
   ]
 }

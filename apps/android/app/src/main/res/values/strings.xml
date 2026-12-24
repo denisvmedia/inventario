@@ -240,6 +240,7 @@
     <string name="allow_camera">Allow camera</string>
     <string name="amount_error">Enter a number</string>
     <string name="digits_error">Too many digits: at most %1$d before the point and %2$d after it</string>
+    <string name="length_error">Too long. Character limit: %1$d</string>
     <string name="choice_error">Choose a valid value</string>
     <string name="by_hand">By hand</string>
     <string name="camera_item">Photo</string>

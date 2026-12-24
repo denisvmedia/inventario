@@ -39,3 +39,13 @@
 - The form of the Android app shows a custom amount of ten million or more with
   all its digits. Before, it showed `1.23456785E7`
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app no longer reads `1,234` as 1.234 in the price of a draft from
+  the web, where it can also mean 1234. The text stays, with an error under it,
+  until somebody corrects it
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- In the Android app, the default value of a custom number or amount can be below
+  zero. Before, the form refused it
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app shows an error under a custom text or web address that is
+  longer than the server allows. Before, the server refused the item
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

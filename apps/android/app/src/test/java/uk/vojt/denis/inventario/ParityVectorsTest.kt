@@ -111,7 +111,13 @@ class ParityVectorsTest {
         }
     }
 
-    @Test fun amounts() = cases("amounts.json").check { text("text").run { if (isAmount()) asAmount() else null } }
+    @Test fun amounts() = cases("amounts.json").check {
+        when (rule) {
+            "" -> text("text").run { if (isAmount()) asAmount() else null }
+            "draft" -> text("text").run { mapOf("fits" to isAmount(draft = true), "saved" to asNumber(draft = true)) }
+            else -> unknown()
+        }
+    }
 
     @Test fun formRules() = cases("form-rules.json").check {
         when (rule) {
@@ -130,6 +136,7 @@ class ParityVectorsTest {
         when (rule) {
             "valid" -> customValid(rawRows("fields").map(Record::of), raw("values"))
             "problem" -> Record.of(raw("field")).problem(raw("values"))?.let(::textKey)
+            "limits" -> limitsOf(text("type"))
             "draft" -> customValues(rawRows("fields").map(Record::of), raw("values"), text("currency"))
             "sent" -> customValue(text("type"), text("typed"), text("currency", ""))
             "options" -> keepOptions(pairs("before"), texts("written"))

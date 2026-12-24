@@ -4,7 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The form keeps a number and an amount as they were typed. How a draft holds them is in custom-fields.json. */
+/** What the form does while a person types. The rules for a value that is there are in custom-fields.json. */
 class CustomValuesTest {
     private val number = Record.of(obj("id" to "number", "type" to "number"))
     private val money = Record.of(obj("id" to "money", "type" to "money"))
@@ -29,5 +29,14 @@ class CustomValuesTest {
         val cleared = values(obj("money" to obj("typed" to "10", "currency" to "")))
         assertTrue(cleared.getJSONObject("money").isNull("currency"))
         assertEquals(R.string.currency_short, money.problem(cleared))
+    }
+
+    @Test fun theLimitsOfLongTextsAndAddresses() {
+        fun problem(type: String, text: String) = Record.of(obj("id" to type, "type" to type)).problem(obj(type to text))
+        val address = "https://shop.example/".padEnd(2048, 'a')
+        assertNull(problem("long_text", "a".repeat(10_000)))
+        assertEquals(R.string.length_error, problem("long_text", "a".repeat(10_000) + " "))
+        assertNull(problem("url", " $address "))
+        assertEquals(R.string.length_error, problem("url", address + "a"))
     }
 }

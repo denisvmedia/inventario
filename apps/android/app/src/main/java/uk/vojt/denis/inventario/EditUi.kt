@@ -95,7 +95,9 @@ private val groupedDigits = Regex("[-+]?[0-9]{1,3}(\\p{Zs}[0-9]{3})+([.,][0-9]*)
 internal fun String.asAmount() = trim().let { text ->
     if (groupedDigits.matches(text)) text.filterNot { it.category == CharCategory.SPACE_SEPARATOR } else text
 }.replace(',', '.')
-internal fun String.isAmount() = isBlank() || asAmount().isSentAmount()
+
+/** Whether this can be sent as a price. [draft] marks a text that comes from a draft. */
+internal fun String.isAmount(draft: Boolean = false) = isBlank() || asNumber(draft).isSentAmount()
 private fun String.isSentAmount() = toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
 private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toString() }.getOrDefault("")
 
@@ -110,6 +112,8 @@ internal fun ItemEditor(
     var form by rememberSaveable(stateSaver = FormValues.Saver) { mutableStateOf(FormValues(currency = group.currency, area = area)) }
     // Prices as they came from the server; while they are unchanged the stored conversion stays valid.
     var original by rememberSaveable { mutableStateOf(listOf("", "", "")) }
+    // The prices of a draft that nobody has changed in this form yet.
+    var drafted by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var suggested by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var files by rememberSaveable(stateSaver = FormFilesSaver) {
         mutableStateOf(if (id == null && resumeDraft == null) captured.map { FormFile(it.file.path, it.title, it.mime) } else emptyList())
@@ -164,6 +168,7 @@ internal fun ItemEditor(
                         values.strings("tags").joinToString("\n"), values.text("seller_id"), values.text("warranty_notes"),
                         values.strings("extra_serial_numbers").joinToString("\n"), values.strings("part_numbers").joinToString("\n"),
                         Wire.webAddresses(values).joinToString("\n"), (values.optJSONObject("custom_fields") ?: JSONObject()).toString())
+                    drafted = listOf("price", "value")
                     draftRevision = draft.revision
                     draftValues = values.toString()
                 }
@@ -260,6 +265,7 @@ internal fun ItemEditor(
     }
 
     fun edit(next: FormValues, key: String? = null) {
+        drafted = drafted.filter { if (it == "price") next.price == form.price else next.value == form.value }
         form = next
         if (key != null && key in suggested) suggested = suggested - key
         dirty = true
@@ -288,6 +294,8 @@ internal fun ItemEditor(
     val foreign = form.price.isNotBlank() && form.currency != group.currency
     val pricesKept = listOf(form.price, form.currency) == original.take(2)
     val needsValue = foreign && form.value.isBlank() && !pricesKept
+    val priceFits = form.price.isAmount("price" in drafted)
+    val valueFits = form.value.isAmount("value" in drafted)
     val addressesValid = form.addresses.lines().all { it.isBlank() || it.isWebAddress() }
     val customValues = custom()
     // The first field that stops the item from being saved.
@@ -296,9 +304,9 @@ internal fun ItemEditor(
         savedItemId.isEmpty() && !promotionPending && itemTypes.none { it.slug == form.type } -> "type"
         quantity <= 0 -> "quantity"
         else -> customProblem(lookups.fields, customValues) ?: when {
-            !form.price.isAmount() -> "price"
+            !priceFits -> "price"
             form.price.isNotBlank() && form.currency.length != 3 -> "currency"
-            !form.value.isAmount() || needsValue -> "value"
+            !valueFits || needsValue -> "value"
             !addressesValid -> "addresses"
             else -> null
         }
@@ -306,8 +314,8 @@ internal fun ItemEditor(
     var asked by remember { mutableStateOf<Asked?>(null) }
 
     fun fields() = ItemFields(form.name, form.brand, form.model, form.serial, form.notes, form.area.ifBlank { null },
-        form.type.ifBlank { null }, form.quantity.toIntOrNull(), PurchaseFields(form.price.asAmount(), form.currency, form.value.asAmount(),
-            form.purchased, form.warranty, keepConversion = pricesKept), form.more(custom()))
+        form.type.ifBlank { null }, form.quantity.toIntOrNull(), PurchaseFields(form.price.asNumber("price" in drafted), form.currency,
+            form.value.asNumber("value" in drafted), form.purchased, form.warranty, keepConversion = pricesKept), form.more(custom()))
     fun baseValues() = JSONObject(draftValues)
 
     suspend fun attachAll(entity: String, draft: Boolean) {
@@ -457,7 +465,7 @@ internal fun ItemEditor(
                     CustomInputs(lookups.fields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
                         group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
-                PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, needsValue,
+                PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, priceFits, valueFits, needsValue,
                     group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(), { picking = "seller" }, ::edit)
                 MoreSection(moreOpen, { moreOpen = !moreOpen }, form, editable, addressesValid, ::edit)
                 if (savedItemId.isBlank() && !promotionPending) OutlinedButton(
@@ -594,8 +602,8 @@ private fun ProductSheet(
 
 @Composable
 private fun PurchaseSection(
-    open: Boolean, toggle: () -> Unit, form: FormValues, suggested: List<String>, enabled: Boolean, several: Boolean, needsValue: Boolean,
-    groupCurrency: String, seller: String, pickSeller: () -> Unit, edit: (FormValues, String?) -> Unit,
+    open: Boolean, toggle: () -> Unit, form: FormValues, suggested: List<String>, enabled: Boolean, several: Boolean,
+    priceFits: Boolean, valueFits: Boolean, needsValue: Boolean, groupCurrency: String, seller: String, pickSeller: () -> Unit, edit: (FormValues, String?) -> Unit,
 ) {
     Column(Modifier.animateContentSize()) {
         ListItem(
@@ -608,14 +616,14 @@ private fun PurchaseSection(
             FieldRow {
                 FormField(form.price, { edit(form.copy(price = it.take(20)), "original_price") }, R.string.purchase_price, enabled,
                     "original_price" in suggested, Modifier.weight(1f).focusWhenAsked("price"), KeyboardType.Decimal,
-                    problem = R.string.amount_error.takeIf { !form.price.isAmount() })
+                    problem = R.string.amount_error.takeUnless { priceFits })
                 FormField(form.currency, { edit(form.copy(currency = it.filter(Char::isLetter).uppercase().take(3)), "original_price_currency") },
                     R.string.currency, enabled, false, Modifier.weight(0.5f).focusWhenAsked("currency"),
                     problem = R.string.currency_short.takeIf { form.price.isNotBlank() && form.currency.length != 3 })
             }
             FormField(form.value, { edit(form.copy(value = it.take(20)), null) }, R.string.current_value, enabled, false,
                 Modifier.fillMaxWidth().focusWhenAsked("value"), KeyboardType.Decimal, suffix = groupCurrency, detail = groupCurrency,
-                problem = if (!form.value.isAmount()) R.string.amount_error else R.string.value_needed.takeIf { needsValue })
+                problem = if (valueFits) R.string.value_needed.takeIf { needsValue } else R.string.amount_error)
             DateField(form.purchased, R.string.purchase_date, enabled, suggested = "purchase_date" in suggested) {
                 edit(form.copy(purchased = it), "purchase_date")
             }
@@ -675,8 +683,15 @@ private fun Record.shownFor(type: ItemType?, values: JSONObject): Boolean {
     return types.isEmpty() || type?.id in types || !values.isNull(id)
 }
 
-/** The digits before and after the decimal point that the server takes for a field of this type. */
-private fun digitsOf(type: String) = if (type == "money") 13 to 2 else 15 to 10
+/** The most that the server takes for a field of this type: digits before and after the decimal point, or characters. */
+internal fun limitsOf(type: String): List<Int> = when (type) {
+    "number" -> listOf(15, 10)
+    "money" -> listOf(13, 2)
+    "text" -> listOf(200)
+    "long_text" -> listOf(10_000)
+    "url" -> listOf(2048)
+    else -> emptyList()
+}
 
 private fun Record.options() = values.optJSONArray("options")?.objects().orEmpty()
 
@@ -687,11 +702,15 @@ internal fun Record.problem(values: JSONObject): Int? {
     val value = values.text(id)
     fun digits(text: String): Int? {
         val number = text.toBigDecimalOrNull()?.stripTrailingZeros() ?: return R.string.amount_error
-        val (whole, decimals) = digitsOf(type)
+        val (whole, decimals) = limitsOf(type)
         return R.string.digits_error.takeIf { number.scale() > decimals || number.precision() - number.scale() > whole }
     }
+    fun length(text: String) = R.string.length_error.takeIf { text.codePointCount(0, text.length) > limitsOf(type).single() }
     return when (type) {
-        "url" -> R.string.web_address_error.takeUnless { value.isWebAddress() }
+        // The spaces around a text do not count, those of a long text do.
+        "text" -> length(value.trim())
+        "long_text" -> length(value)
+        "url" -> if (value.isWebAddress()) length(value.trim()) else R.string.web_address_error
         "number" -> digits(value)
         "money" -> values.optJSONObject(id).let { money ->
             digits(money?.text("amount").orEmpty()) ?: R.string.currency_short.takeIf { money?.text("currency")?.length != 3 }
@@ -713,11 +732,11 @@ private fun customProblem(fields: List<Record>, values: JSONObject): String? = f
 /** The name of the input for the currency of a money field. */
 private fun currencyOf(field: String) = "$field.currency"
 
-/** One comma before three digits can separate thousands as well as decimals. */
-private val unclearComma = Regex("[-+]?[0-9]*,[0-9]{3}")
+/** One comma between up to three digits and three more can separate thousands as well as decimals. */
+private val unclearComma = Regex("[-+]?[1-9][0-9]{0,2},[0-9]{3}")
 
 /** A text that is no number stays as it is, so that the person can correct it. So does one in a [draft] that can mean two numbers. */
-private fun String.asNumber(draft: Boolean) =
+internal fun String.asNumber(draft: Boolean) =
     asAmount().takeIf { it.toBigDecimalOrNull() != null && !(draft && unclearComma.matches(trim())) } ?: this
 
 /** What the server gets for the text [typed] into a field of this [type], or found in a [draft]. A null clears the value. */
@@ -766,8 +785,7 @@ private fun CustomInputs(
         val type = field.text("type")
         val typed = held.optJSONObject(field.id)?.takeIf { it.has(TYPED) }
         val problem = field.problem(values)
-        val (whole, decimals) = digitsOf(type)
-        val support = problem?.let { stringResource(it, whole, decimals) }
+        val support = problem?.let { stringResource(it, *limitsOf(type).toTypedArray()) }
         val modifier = Modifier.fillMaxWidth().focusWhenAsked(field.id)
         when (type) {
             "date" -> DateField(value, R.string.status_date, enabled, modifier, name = name, problem = support) { set(it.ifBlank { null }) }

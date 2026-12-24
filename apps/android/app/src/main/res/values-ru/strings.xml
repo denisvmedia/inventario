@@ -239,6 +239,7 @@
     <string name="allow_camera">Разрешить камеру</string>
     <string name="amount_error">Введите число</string>
     <string name="digits_error">Слишком много цифр: не больше %1$d до запятой и %2$d после неё</string>
+    <string name="length_error">Слишком длинный текст. Максимум символов: %1$d</string>
     <string name="choice_error">Выберите допустимое значение</string>
     <string name="by_hand">Вручную</string>
     <string name="camera_item">Фото</string>

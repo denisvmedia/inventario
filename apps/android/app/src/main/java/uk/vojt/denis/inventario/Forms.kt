@@ -28,14 +28,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** [Input.Code] is a short name for machines: small letters without spaces. */
-internal enum class Input { Text, Notes, Code, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
+/** [Input.Code] is a short name for machines: small letters without spaces. [Input.Decimal] can be below zero, [Input.Money] cannot. */
+internal enum class Input { Text, Notes, Code, Email, Url, Number, Decimal, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
 
-/** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong value. */
+/**
+ * One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong
+ * value, and [details] what that text names.
+ */
 internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
     val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
-    val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
+    val details: List<Any> = emptyList(), val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
 )
 
 private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
@@ -49,6 +52,7 @@ internal fun FormLine.problem(value: String): Int? = when {
     input == Input.Url && !value.isWebAddress() -> R.string.web_address_error
     input == Input.Email && !value.isEmailAddress() -> R.string.email_error
     input == Input.Money && !value.isAmount() -> R.string.amount_error
+    input == Input.Decimal && value.asAmount().toBigDecimalOrNull() == null -> R.string.amount_error
     input == Input.Number && (value.toIntOrNull() ?: 0) < 1 -> R.string.amount_error
     input == Input.Currency && value.length != 3 -> R.string.currency_error
     else -> check(value)
@@ -104,7 +108,7 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                     },
                     Modifier.fillMaxWidth(), enabled = enabled, label = { Text(name) },
                     singleLine = line.input != Input.Notes, minLines = if (line.input == Input.Notes) 3 else 1,
-                    isError = problem != null, supportingText = support?.let { { Text(stringResource(it)) } },
+                    isError = problem != null, supportingText = support?.let { { Text(stringResource(it, *line.details.toTypedArray())) } },
                     shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
                         capitalization = if (line.input in setOf(Input.Text, Input.Notes)) KeyboardCapitalization.Sentences
@@ -113,7 +117,7 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                             Input.Email -> KeyboardType.Email
                             Input.Url -> KeyboardType.Uri
                             Input.Number -> KeyboardType.Number
-                            Input.Money -> KeyboardType.Decimal
+                            Input.Decimal, Input.Money -> KeyboardType.Decimal
                             else -> KeyboardType.Text
                         },
                     ),

@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"problem\" gives the key of the text under a field whose value does not fit, or null. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft or an item: the web form saves {value, currency} with the text of the input in a draft, the mobile apps save the value as an item has it, and nobody checks a draft. A text that does not fit its field, or that can mean two numbers, is kept, so that nothing is lost or changed when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"problem\" gives the key of the text under a field whose value does not fit, or null. \"limits\" gives the most that the server takes for a type: digits before and after the decimal point, or characters. They count as the server counts them: a sign outside the basic plane is one character, and so is a space inside a text, but the spaces around a text do not count, except in a long text. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft or an item: the web form saves {value, currency} with the text of the input in a draft, the mobile apps save the value as an item has it, and nobody checks a draft. A text that does not fit its field, or that can mean two numbers, is kept, so that nothing is lost or changed when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -795,6 +795,66 @@
         "values": {"color": "blue"}
       },
       "expect": {"color": "blue"}
+    },
+    {
+      "name": "a text of 200 characters",
+      "rule": "problem",
+      "input": {"field": {"id": "text", "type": "text"}, "values": {"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🔧"}},
+      "expect": null
+    },
+    {
+      "name": "a text of 201 characters",
+      "rule": "problem",
+      "input": {"field": {"id": "text", "type": "text"}, "values": {"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🔧"}},
+      "expect": "length_error"
+    },
+    {
+      "name": "spaces around a text do not count",
+      "rule": "problem",
+      "input": {"field": {"id": "text", "type": "text"}, "values": {"text": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  "}},
+      "expect": null
+    },
+    {
+      "name": "a long text of more than 200 characters",
+      "rule": "problem",
+      "input": {"field": {"id": "long_text", "type": "long_text"}, "values": {"long_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+      "expect": null
+    },
+    {
+      "name": "the digits of a number",
+      "rule": "limits",
+      "input": {"type": "number"},
+      "expect": [15, 10]
+    },
+    {
+      "name": "the digits of an amount",
+      "rule": "limits",
+      "input": {"type": "money"},
+      "expect": [13, 2]
+    },
+    {
+      "name": "the characters of a text",
+      "rule": "limits",
+      "input": {"type": "text"},
+      "expect": [200]
+    },
+    {
+      "name": "the characters of a long text",
+      "rule": "limits",
+      "input": {"type": "long_text"},
+      "expect": [10000]
+    },
+    {
+      "name": "the characters of a web address",
+      "rule": "limits",
+      "input": {"type": "url"},
+      "expect": [2048]
+    },
+    {
+      "name": "a comma of a draft that can only separate decimals",
+      "rule": "draft",
+      "input": {"fields": [{"id": "number", "type": "number"}, {"id": "money", "type": "money"}], "values": {"number": {"value": "0,500", "currency": ""}, "money": {"value": "1234,567", "currency": "EUR"}}, "currency": "CZK"},
+      "expect": {"number": "0.500", "money": {"amount": "1234.567", "currency": "EUR"}}
     }
   ]
 }

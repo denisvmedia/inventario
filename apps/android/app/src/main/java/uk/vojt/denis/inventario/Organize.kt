@@ -351,17 +351,21 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
         val defaults = types.flatMap { type ->
             val title = stringResource(R.string.field_default, itemTypeLabel(type))
             fieldTypes.keys.filter { kind -> kind != "item_link" && (if (field == null) kind != "select" else kind == field.text("type")) }.map { kind ->
+                // A default value follows the rules of the field.
+                val itself = Record.of(obj("id" to kind, "type" to kind))
                 FormLine(defaultKey(kind, type.id), R.string.field_default, when (kind) {
                     "long_text" -> Input.Notes
-                    "number", "money" -> Input.Money
+                    "number", "money" -> Input.Decimal
                     "date" -> Input.Date
                     "url" -> Input.Url
                     "boolean", "select" -> Input.Choice
                     else -> Input.Text
-                }, limit = 2000, title = title, glyph = Glyph.Fields, choices = when (kind) {
+                }, limit = 10_000, title = title, glyph = Glyph.Fields, details = limitsOf(kind), choices = when (kind) {
                     "boolean" -> listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no)))
                     "select" -> listOf(none) + options.map { Choice(it.text("id"), it.text("label")) }
                     else -> emptyList()
+                }, check = { text ->
+                    if (kind in setOf("boolean", "select")) null else itself.problem(obj(kind to customValue(kind, text, group.currency)))
                 }) { it["type"] == kind && type.id in it["templates"].orEmpty().lines() }
             }
         }
@@ -403,7 +407,8 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
             stringResource(if (field == null) R.string.add_field else R.string.edit_field), lines,
             mapOf("name" to field?.text("name").orEmpty(), "type" to (field?.text("type") ?: "text"),
                 "options" to options.joinToString("\n") { it.text("label") }, "templates" to templates.joinToString("\n") { it.text("item_type_id") }) + templates.associate {
-                    defaultKey(field!!.text("type"), it.text("item_type_id")) to (it.optJSONObject("default_value")?.text("amount") ?: it.text("default_value"))
+                    val value = customValues(listOf(field!!), obj(field.id to it.opt("default_value")), group.currency)
+                    defaultKey(field.text("type"), it.text("item_type_id")) to (value.optJSONObject(field.id)?.text("amount") ?: value.text(field.id))
                 },
             mutation, ::close, field?.let { pluralStringResource(R.plurals.delete_field_confirmation, used, it.text("name"), used) },
             {
