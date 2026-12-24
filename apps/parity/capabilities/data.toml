@@ -1,9 +1,9 @@
 [[capability]]
 id = "data.isolation"
-title = "Captured photos, cached files, drafts and queued uploads of another server or account are deleted from the device"
+title = "Captured photos, cached files, drafts and queued uploads of another server or account are deleted from the device; before another account signs in, the app says how many queued uploads that deletes and can cancel the sign-in"
 apps = ["inventory"]
 android.status = "done"
-android.evidence = ["AppUi.kt#KeepOnlyFilesOf"]
+android.evidence = ["AppUi.kt#KeepOnlyFilesOf", "Uploads.kt#OtherAccount"]
 apple.status = "pending"
 apple.issue = 3483
 

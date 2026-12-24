@@ -983,6 +983,7 @@
         <item quantity="many">Zavřít fotoaparát a smazat %d fotky?</item>
         <item quantity="other">Zavřít fotoaparát a smazat %d fotek?</item>
     </plurals>
+    <string name="other_account_before">Předtím tu byl přihlášený jiný účet.</string>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d soubor, který ještě není na serveru, bude smazán.</item>
         <item quantity="few">%d soubory, které ještě nejsou na serveru, budou smazány.</item>

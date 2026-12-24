@@ -14,3 +14,7 @@
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - The Android app no longer signs you out when the server asks it to slow down
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- When you sign in to the Android app with another account while files of the
+  account before are not on the server yet, the app says how many it would
+  delete, and you can cancel
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

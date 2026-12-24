@@ -4,8 +4,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -259,6 +263,61 @@ class UploadQueueTest {
                 } finally { scope.cancel() }
             }
         }
+    }
+
+    /** The session of A is over, and two files of A wait on this phone. */
+    private fun waiting(work: suspend CoroutineScope.(MockWebServer, OtherAccount, Connections, UploadQueue) -> Unit) = runBlocking {
+        MockWebServer().use { server ->
+            var queue: UploadQueue? = null
+            val asker = OtherAccount { queue!! }
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", null)), admits = asker::admits)
+            queue = UploadQueue(temporary.root, this) { connections.active.value }
+            queue.add(UploadTarget("scope-A", "home", "item-1"), listOf(photo(), photo()))
+            work(server, asker, connections, queue)
+        }
+    }
+
+    @Test fun anotherAccountSignsInOnlyAfterTheLossOfFilesIsAccepted() = waiting { server, asker, connections, queue ->
+        val connection = connections.active.value!!.connection
+        repeat(2) { server.enqueue(loginReply("B")); server.enqueue(ok()) }
+        val declined = async { connection.login("other@example.org", "fixture") }
+        val question = withTimeout(PATIENCE * 1000) { asker.question.first { it != null }!! }
+        assertEquals(2, question.files)
+        assertNull("nobody is signed in before the answer", connections.active.value!!.account)
+        question.answer(false)
+        assertEquals(LoginResult.Declined, declined.await())
+        assertNull(connections.active.value!!.account)
+        assertNull(asker.question.value)
+        assertEquals("the files wait for A", 2, queue.size)
+        assertEquals("/api/v1/auth/login", nextRequest(server).path)
+        val end = nextRequest(server)
+        assertEquals("/api/v1/auth/logout", end.path)
+        assertEquals("Bearer access-B", end.getHeader("Authorization"))
+
+        val accepted = async { connection.login("other@example.org", "fixture") }
+        withTimeout(PATIENCE * 1000) { asker.question.first { it != null }!! }.answer(true)
+        assertTrue(accepted.await() is LoginResult.Accepted)
+        assertEquals("B", connections.active.value!!.account?.id)
+        assertEquals("B is still signed in on the server", 3, server.requestCount)
+    }
+
+    @Test fun theAccountOfTheWaitingFilesSignsInWithoutAQuestion() = waiting { server, asker, connections, queue ->
+        server.enqueue(loginReply("A"))
+        assertTrue(connections.active.value!!.connection.login("member@example.org", "fixture") is LoginResult.Accepted)
+        assertNull(asker.question.value)
+        assertEquals(2, queue.size)
+    }
+
+    @Test fun aSignInScreenThatGoesAwayLeavesNoQuestionAndNoSession() = waiting { server, asker, connections, queue ->
+        server.enqueue(loginReply("B"))
+        server.enqueue(ok())
+        val screen = launch { connections.active.value!!.connection.login("other@example.org", "fixture") }
+        withTimeout(PATIENCE * 1000) { asker.question.first { it != null } }
+        screen.cancelAndJoin()
+        assertNull(asker.question.value)
+        assertNull(connections.active.value!!.account)
+        assertEquals(listOf("/api/v1/auth/login", "/api/v1/auth/logout"), List(2) { nextRequest(server).path })
+        assertEquals(2, queue.size)
     }
 
     @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->

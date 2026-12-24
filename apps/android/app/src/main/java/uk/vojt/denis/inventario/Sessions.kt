@@ -96,9 +96,13 @@ internal data class Active(val connection: Connection, val account: Account?, va
     val borrowed get() = until > 0
 }
 
-/** [signedOut] runs after signing out, not after a session expires. */
+/**
+ * [signedOut] runs after signing out, not after a session expires. [admits] has the last word on who signs in, before the phone
+ * keeps the new session.
+ */
 internal class Connections(
-    private val store: ConnectionStore, val plane: Plane = Plane.Inventory, private val signedOut: () -> Unit = {},
+    private val store: ConnectionStore, val plane: Plane = Plane.Inventory,
+    private val admits: suspend (Active) -> Boolean = { true }, private val signedOut: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
@@ -108,7 +112,8 @@ internal class Connections(
     private var leaving: Connection? = null
 
     private fun open(value: SavedConnection) = Active(
-        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane), value.session?.user, value.scope,
+        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane,
+            admits = { owner, account -> admits(Active(owner, account, value.scope)) }), value.session?.user, value.scope,
     )
 
     // Closing a pooled TLS socket can write a close notification to the network.
@@ -152,7 +157,7 @@ internal class Connections(
         }
         try {
             // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
-            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
+            attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { previous?.revokeSession() } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 synchronized(this@Connections) {

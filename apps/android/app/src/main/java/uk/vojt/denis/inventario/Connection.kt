@@ -7,6 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -57,6 +58,9 @@ private val refusals = mapOf(
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
 )
 
+/** How long the app waits for the server to end a session, in milliseconds. */
+internal const val SIGN_OUT_WAIT = 2500L
+
 /** What an answer with this HTTP [status] means. The code in its [body] says more than the status. */
 internal fun refusal(status: Int, body: String): Failure {
     val reason = runCatching {
@@ -98,6 +102,9 @@ internal class Session(
 internal sealed interface LoginResult {
     data class Accepted(val session: Session) : LoginResult
     data class Challenge(val token: String) : LoginResult
+
+    /** The person changed their mind, and nobody is signed in. */
+    data object Declined : LoginResult
 }
 
 private val jsonType = "application/json".toMediaType()
@@ -140,6 +147,7 @@ internal class Connection(
     private val now: () -> Long = System::currentTimeMillis,
     private val plane: Plane = Plane.Inventory,
     private val firstWait: Long = 10_000,
+    private val admits: suspend (Connection, Account) -> Boolean = { _, _ -> true },
 ) {
     private val lock = Any()
     /** Held while the session is renewed or somebody signs in, so the result of a renewal never meets a newer session. */
@@ -347,8 +355,17 @@ internal class Connection(
     private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
         if (signingOut) throw CancellationException()
         val payload = ask()
-        if (payload.json.optBoolean("mfa_required")) LoginResult.Challenge(payload.json.getString("mfa_token"))
-        else LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
+        if (payload.json.optBoolean("mfa_required")) return@withLock LoginResult.Challenge(payload.json.getString("mfa_token"))
+        val next = decodeSession(payload)
+        var admitted = false
+        try {
+            admitted = admits(this, next.user)
+        } finally {
+            if (!admitted) withContext(NonCancellable) { attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { end(next) } } }
+        }
+        if (!admitted) return@withLock LoginResult.Declined
+        replaceSession(next)
+        LoginResult.Accepted(next)
     }
 
     private fun decodeSession(payload: Payload, signIn: SignIn = SignIn()): Session {
@@ -374,11 +391,12 @@ internal class Connection(
     }
 
     suspend fun revokeSession() {
-        refreshLock.withLock {
-            val current = session ?: return
-            // parity-ops: POST /auth/logout, POST /backoffice/auth/logout
-            json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
-        }
+        refreshLock.withLock { end(session ?: return) }
+    }
+
+    private suspend fun end(session: Session) {
+        // parity-ops: POST /auth/logout, POST /backoffice/auth/logout
+        json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, session)
     }
 
     /** The session for a new call. Inside [inOneSignIn] it is one of that sign-in. */

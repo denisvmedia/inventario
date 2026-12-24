@@ -19,7 +19,7 @@ import org.json.JSONObject
 /** The app for the people who run a server. Its account is an operator, who is not a user of the inventories. */
 private class AdminEdition(private val app: InventarioApplication) : Edition {
     private val store = OperatorStore(KeystoreStore(app)) { app.lock.enabled }
-    override val connections = Connections(store, Plane.Operator, app::signedOut)
+    override val connections = Connections(store, Plane.Operator, signedOut = app::signedOut)
     private val acting = Acting(connections)
     override val shown get() = acting.active.value
 

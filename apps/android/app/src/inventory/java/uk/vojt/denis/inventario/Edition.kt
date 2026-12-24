@@ -5,7 +5,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** The app for the inventories of one account. */
 private class InventoryEdition(private val app: InventarioApplication) : Edition {
-    override val connections = Connections(KeystoreStore(app), signedOut = app::signedOut)
+    private val otherAccount = OtherAccount { app.uploads }
+    override val connections = Connections(KeystoreStore(app), admits = otherAccount::admits, signedOut = app::signedOut)
     override val shown get() = connections.active.value
 
     override suspend fun signOut() {
@@ -18,6 +19,7 @@ private class InventoryEdition(private val app: InventarioApplication) : Edition
         ServerGate(connections, { active, changeServer -> SignIn(active, app.mobileSignIn, changeServer) }) { active, changeServer ->
             SignedIn(active, { connections.signOut(active) }, changeServer)
         }
+        OtherAccountQuestion(otherAccount)
     }
 }
 

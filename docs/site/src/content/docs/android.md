@@ -120,6 +120,10 @@ after you close the app, and upload when the server can be reached again. Until
 then, the item and **Files** show how many are waiting, with **Try again** and
 **Delete**.
 
+If another account signs in on the phone before these files are uploaded, the app
+says how many of them it would delete. Tap **Cancel** to keep them, and sign in
+with the account they belong to.
+
 ### Lend, repair, and maintain
 
 The buttons under an item's name record a loan, a repair, maintenance, a

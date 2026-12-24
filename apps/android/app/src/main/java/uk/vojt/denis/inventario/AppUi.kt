@@ -60,6 +60,9 @@ import org.json.JSONObject
 
 internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
+/** Whether files under the [mediaKey] of an account stay on this phone. While nobody is signed in, they wait for their account. */
+internal fun Active.keeps(key: String) = if (account == null) key.startsWith(scope.asFileName()) else key == mediaKey()
+
 /** Files of another server or account than the ones in [kept] do not stay on this phone. [lost] gets the number of files that were not sent. */
 @Composable
 internal fun KeepOnlyFilesOf(kept: List<Active>, lost: (Int) -> Unit = {}) {
@@ -71,7 +74,7 @@ internal fun KeepOnlyFilesOf(kept: List<Active>, lost: (Int) -> Unit = {}) {
             mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
-        lost(context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } })
+        lost(context.uploads.keepOnly { key -> kept.any { it.keeps(key) } })
     }
 }
 

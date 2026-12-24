@@ -252,6 +252,8 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                     code = ""
                     if (result is LoginResult.Challenge) challenge = result.token
                     else mobileSignIn.cancel()
+                    // The server takes the token of the second step only once.
+                    if (result == LoginResult.Declined) challenge = ""
                 }
             } finally { busy = false }
         }

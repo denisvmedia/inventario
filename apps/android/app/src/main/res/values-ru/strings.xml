@@ -983,6 +983,7 @@
         <item quantity="many">Закрыть камеру и удалить %d фото?</item>
         <item quantity="other">Закрыть камеру и удалить %d фото?</item>
     </plurals>
+    <string name="other_account_before">Раньше здесь был другой аккаунт.</string>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d файл, которого ещё нет на сервере, будет удалён.</item>
         <item quantity="few">%d файла, которых ещё нет на сервере, будут удалены.</item>

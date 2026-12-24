@@ -149,7 +149,7 @@ internal class MobileSignIn(
                         }
                         val login = attempt.connection.exchangeSignIn(result.value, attempt.verifier)
                         report(attempt, when (login) {
-                            is LoginResult.Accepted -> MobileSignInStatus.Idle
+                            is LoginResult.Accepted, LoginResult.Declined -> MobileSignInStatus.Idle
                             is LoginResult.Challenge -> MobileSignInStatus.Challenge(attempt.connection, login.token)
                         })
                     } catch (e: CancellationException) {

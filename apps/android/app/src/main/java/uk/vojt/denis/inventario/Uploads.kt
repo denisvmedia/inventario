@@ -10,14 +10,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -107,6 +111,9 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
 
     /** Files of another server or account do not stay on this phone. Returns how many were deleted. */
     fun keepOnly(account: (String) -> Boolean): Int = entries.filterNot { account(it.target.account) }.also(::discard).size
+
+    /** How many files do not stay on this phone when [next] signs in. */
+    fun lostTo(next: Active): Int = entries.count { !next.keeps(it.target.account) }
 
     private fun record(upload: Upload) = File(folder, "${upload.id}.json")
 
@@ -239,6 +246,34 @@ internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modif
     }
     if (discarding) ConfirmInventoryAction(R.string.delete, pluralStringResource(R.plurals.discard_files, failed.size, failed.size), false, null,
         { discarding = false }) { discarding = false; queue.discard(failed) }
+}
+
+/** Asks before another account signs in, because the files that still wait for the one before are deleted then. */
+internal class OtherAccount(private val queue: () -> UploadQueue) {
+    class Question(val files: Int) {
+        private val answer = CompletableDeferred<Boolean>()
+        fun answer(signIn: Boolean) { answer.complete(signIn) }
+        suspend fun wait() = answer.await()
+    }
+
+    private val asked = MutableStateFlow<Question?>(null)
+    val question = asked.asStateFlow()
+
+    suspend fun admits(next: Active): Boolean {
+        val files = queue().lostTo(next)
+        if (files == 0) return true
+        val question = Question(files)
+        asked.value = question
+        return try { question.wait() } finally { asked.value = null }
+    }
+}
+
+@Composable
+internal fun OtherAccountQuestion(asker: OtherAccount) {
+    val question = asker.question.collectAsStateWithLifecycle().value ?: return
+    ConfirmInventoryAction(R.string.sign_in, stringResource(R.string.other_account_before) + " " +
+        pluralStringResource(R.plurals.unsent_files_deleted, question.files, question.files), false, null,
+        { question.answer(false) }) { question.answer(true) }
 }
 
 /** What signing out does to the files that are not on the server yet, or nothing when there are none. */
