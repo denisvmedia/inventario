@@ -65,6 +65,6 @@
   saves. Before, a swipe, a tap beside it or **Back** hid it, the page took no
   taps until the server answered, and nobody saw the error when saving failed
   ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
-- The Android app says so when it cannot change the role of a member or move the
-  items of a deleted type to another type
+- The Android app says so when it cannot move the items of a deleted type to
+  another type
   ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
