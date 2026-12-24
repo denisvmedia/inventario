@@ -948,8 +948,8 @@
         <item quantity="other">If you sign in, %d files that are not on the server yet will be deleted.</item>
     </plurals>
     <plurals name="unsent_files_deleted">
-        <item quantity="one">%d file that is not on the server yet is deleted.</item>
-        <item quantity="other">%d files that are not on the server yet are deleted.</item>
+        <item quantity="one">%d file that is not on the server yet will be deleted.</item>
+        <item quantity="other">%d files that are not on the server yet will be deleted.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: this value is cleared on %2$d item.</item>

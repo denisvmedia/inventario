@@ -989,13 +989,13 @@
     <plurals name="other_account_files">
         <item quantity="one">Если вы войдёте, будет удалён %d файл, которого ещё нет на сервере.</item>
         <item quantity="few">Если вы войдёте, будут удалены %d файла, которых ещё нет на сервере.</item>
-        <item quantity="many">Если вы войдёте, будут удалены %d файлов, которых ещё нет на сервере.</item>
+        <item quantity="many">Если вы войдёте, будет удалено %d файлов, которых ещё нет на сервере.</item>
         <item quantity="other">Если вы войдёте, будут удалены %d файла, которых ещё нет на сервере.</item>
     </plurals>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d файл, которого ещё нет на сервере, будет удалён.</item>
         <item quantity="few">%d файла, которых ещё нет на сервере, будут удалены.</item>
-        <item quantity="many">%d файлов, которых ещё нет на сервере, будут удалены.</item>
+        <item quantity="many">%d файлов, которых ещё нет на сервере, будет удалено.</item>
         <item quantity="other">%d файла, которых ещё нет на сервере, будут удалены.</item>
     </plurals>
     <plurals name="removed_options">
