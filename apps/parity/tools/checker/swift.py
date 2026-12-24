@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 
-from .android_calls import Calls, Site
+from .android_calls import MARK, Calls, Site
 from .config import Config
 from .problem import Problem
 from .server import METHODS, server
@@ -16,10 +16,15 @@ from .tree import CONFIG, SWAGGER, Tree, inside
 
 _DECLARATION = re.compile(r"\b(?:struct|class|enum|actor|protocol|func|typealias|extension|static\s+let|static\s+var)\s+(?:[\w.]+\.)?(\w+|`\w+`)")
 _TYPE = re.compile(r"\b(?:struct|class|enum|actor|extension)\s+([\w.]+)[^{}\n]*(?:\n[^{}\n]*)?\{")
-_OPERATION = re.compile(r"\bAPIOperation\s*(?=\()")
-_HIDDEN_OPERATION = re.compile(r"\bAPIOperation\s*\.\s*init\b|\bAPIOperation\s*\]?\s*=\s*\[?\s*\.init\b")
-_CONSTANT = re.compile(r"\bstatic\s+let\s+(\w+)(?:\s*:\s*APIOperation)?\s*=\s*$")
-_RAW_CLIENT = re.compile(r"\bURLRequest\s*(?=\()|\bURLSession\s*(?=\(|\.\s*shared\b)|\bNWConnection\b")
+_GENERIC = r"(?:\s*<[^(){}=]*>)?"  # APIOperation can have the type of its answer
+_OPERATION = re.compile(rf"\bAPIOperation{_GENERIC}\s*(?=\()")
+_HIDDEN_OPERATION = re.compile(
+    rf"\bAPIOperation{_GENERIC}\s*\.\s*init\b|\bAPIOperation{_GENERIC}\s*\]?\s*=\s*\[?\s*\.init\b"
+    r"|\btypealias\s+\w+[^=\n]*=\s*(?:\w+\s*\.\s*)*APIOperation\b")
+_CONSTANT = re.compile(rf"\bstatic\s+let\s+(\w+)(?:\s*:\s*APIOperation{_GENERIC})?\s*=\s*$")
+_RAW_CLIENT = re.compile(r"\b(?:URLRequest|URLSession|NWConnection)\b")
+# These load a file as well as an address, so a comment can say that no request is sent.
+_LOADER = re.compile(r"\b[A-Z]\w*\s*\(\s*contentsOf\s*:|\bAsyncImage\b|\bWKWebView\b")
 
 
 @dataclass(frozen=True)
@@ -104,11 +109,12 @@ def read_apple_calls(tree: Tree, config: Config) -> Calls:
             for m in _RAW_CLIENT.finditer(file.code):
                 wrong("E-OP-UNREADABLE", file, m.start(), f"`{m.group()}` sends a request that the checker cannot follow.",
                       f"Send it with an operation constant through {', '.join(apple.network)}.")
+            _loaders(file, wrong, apple.network)
 
     for name in tree.under([apple.root], ".swift"):
         if not inside(name, [*apple.sources, *apple.tests]):
             file = swift(name, tree.files[name])
-            for m in [*_OPERATION.finditer(file.code), *_RAW_CLIENT.finditer(file.code)]:
+            for m in [*_OPERATION.finditer(file.code), *_RAW_CLIENT.finditer(file.code), *_LOADER.finditer(file.code)]:
                 wrong("E-OP-UNREADABLE", file, m.start(), f"`{m.group().strip()}` is outside the directories that the checker reads.",
                       f"Move the code, or add its directory to apple.sources in {CONFIG}.")
 
@@ -136,6 +142,23 @@ def read_apple_calls(tree: Tree, config: Config) -> Calls:
                 "E-OP-UNUSED", constant.path, constant.line, f"{name} ({constant.operation}) is declared and never used.",
                 f"Use it as {name}, or remove it until a screen calls it."))
     return calls
+
+
+def _loaders(file: SwiftFile, wrong: Callable[[str, SwiftFile, int, str, str], None], network: Iterable[str]) -> None:
+    """Every loader needs the comment `// parity-ops: none, <reason>` right above it, and every such comment a loader."""
+    used = set()
+    for m in _LOADER.finditer(file.code):
+        line = file.line(m.start())
+        used.add(line - 1)
+        comment = file.comments.get(line - 1, "")
+        if not re.fullmatch(rf"{MARK}\s*none\b[\s,:.]*[^\s,:.].*", comment):
+            wrong("E-OP-UNREADABLE", file, m.start(), f"`{' '.join(m.group().split())}` can load an address of the server, which the checker cannot follow.",
+                  f"Load it with an operation constant through {', '.join(network)}.\n"
+                  f"If it only opens a local file, write on the line above: // {MARK} none, and the reason")
+    for line, text in file.comments.items():
+        if MARK in text and line not in used:
+            wrong("E-OP-UNREADABLE", file, file.offset(line), f"This {MARK} comment stands above nothing that loads a file.",
+                  "Remove it. The operations of a Swift file are the constants it uses.")
 
 
 def _declared(file: SwiftFile, wrong: Callable[[str, SwiftFile, int, str, str], None]) -> list[Declared]:

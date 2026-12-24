@@ -45,6 +45,7 @@ class Config:
     apple: Platform
     floors: Mapping[str, int]
     languages: Mapping[str, tuple[str, ...]]  # the plural categories of each language, the source language first
+    removed: Mapping[str, str]  # by id, why a capability is no longer in the catalog
 
     def platform(self, name: str) -> Platform:
         return self.android if name == "android" else self.apple
@@ -111,9 +112,16 @@ def read_config(text: str) -> Config:
         languages = {name: tuple(categories) for name, categories in data["languages"].items()}
         if unknown := set(data["floors"]) - {f"{platform}_{what}" for platform in PLATFORMS for what in FLOORS}:
             raise ValueError(f"[floors] has {', '.join(sorted(unknown))}")
-        return Config(android, apple, data["floors"], languages)
+        for floor in (f"{platform.name}_{what}" for platform in (android, apple) if platform.complete for what in FLOORS):
+            if not data["floors"].get(floor, 0) > 0:
+                raise ValueError(f"[floors] needs {floor}, because the platform is complete and an empty result would pass without it. "
+                                 "Take the number that the report shows, less a tenth")
+        removed = data.get("removed", {})
+        if empty := [name for name, reason in removed.items() if not isinstance(reason, str) or not reason.strip()]:
+            raise ValueError(f'[removed] has no reason for {", ".join(empty)}. Write "area.name" = "the reason"')
+        return Config(android, apple, data["floors"], languages, removed)
     except (KeyError, TypeError, ValueError) as error:
-        raise ToolError(f"{CONFIG} cannot be read: {error!r}") from error
+        raise ToolError(f"{CONFIG} cannot be read: {error if isinstance(error, ValueError) else repr(error)}.") from error
 
 
 def _platform(name: str, table: Mapping[str, Any]) -> Platform:

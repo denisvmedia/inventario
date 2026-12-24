@@ -9,7 +9,7 @@ does not is a problem, never a skipped line.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import groupby
@@ -27,8 +27,12 @@ INHERITED = ("the method the caller gives",)
 LIBRARY_NAMES = frozenset({"remove", "send"})
 _RAW_CLIENT = re.compile(
     r"\bRequest\.Builder\(|\bOkHttpClient\b|\bHttp(?:s)?URLConnection\b|\bHttpClient\b|\bDownloadManager\b"
-    r"|\.(?:newCall|newWebSocket|openConnection|openStream|loadUrl)\(")
+    r"|\bURL\(|\.(?:newCall|newWebSocket|openConnection|openStream|loadUrl)\(")
 _SENT_ADDRESS = re.compile(r"\bbase\.(?:resolve|newBuilder)\(|\bendpoint\.download\(")
+_SCOPE = re.compile(r"\bwith\s*(?=\()|\??\.\s*(?:run|apply)\s*(?=\{)")
+_UNKNOWN_TYPE = "?"
+# What stands before a dot or `::`: a word, or an expression when the group is empty.
+_RECEIVER = re.compile(r"(?:(\w+)|(?<=[)\]}\"]))(?:\s*(?:!!)?\s*\??\.\s*|(?:!!)?::)$")
 _IF = re.compile(r"if\s*(?=\()")
 _METHOD_AFTER = re.compile(r'\s*,\s*(?=")')
 _COMMENT_STEP = "put a comment on the line above the call that names every operation it reaches:"
@@ -79,6 +83,11 @@ class Sender:
             return None
         literal = method.default and self.file.literal(method.default.start, method.default.end)
         return (literal.value,) if literal and literal.value in METHODS else ()
+
+
+def _takes(function: Function, arguments: list[Argument], trailing: bool) -> bool:
+    parameters, given = function.parameters, len(arguments) + trailing
+    return sum(not p.default and not p.vararg for p in parameters) <= given and (given <= len(parameters) or any(p.vararg for p in parameters))
 
 
 class _Unreadable(Exception):
@@ -186,10 +195,15 @@ class AndroidCalls:
         return found
 
     @cached_property
-    def _other_names(self) -> frozenset[str]:
-        """Names that some other function of the sources has as well."""
+    def _namesakes(self) -> dict[str, list[tuple[KotlinFile, Function]]]:
+        """The functions of the sources that have the name of a sending function and are none."""
         senders = {(s.file.path, s.function.offset) for s in self.functions}
-        return frozenset(f.name for file in self.files for f in file.functions if (file.path, f.offset) not in senders)
+        found: dict[str, list[tuple[KotlinFile, Function]]] = {}
+        for file in self.files:
+            for f in file.functions:
+                if f.name in self._by_name and (file.path, f.offset) not in senders:
+                    found.setdefault(f.name, []).append((file, f))
+        return found
 
     @cached_property
     def _types(self) -> dict[str, set[str]]:
@@ -229,7 +243,7 @@ class AndroidCalls:
         options = [s for s in self._by_name[name] if not s.function.private or s.file is file]
         kind = self._receiver(file, offset)
         if kind is None:
-            around = {f.receiver for f in file.around(offset)} | set(file.classes_around(offset))
+            around = {f.receiver for f in file.around(offset)} | set(file.classes_around(offset)) | self._scopes(file, offset)
             typed = [s for s in options if not s.owner or s.owner in around]
         elif kind:
             typed = [s for s in options if s.owner in kind]
@@ -237,12 +251,25 @@ class AndroidCalls:
             typed = []
         if typed:
             overloaded = any(f.name == name and f != typed[0].function for f in typed[0].file.functions)
-            return None if overloaded and not self._takes(typed[0], arguments, trailing) else typed[0]
+            return None if overloaded and not _takes(typed[0].function, arguments, trailing) else typed[0]
         options = [s for s in options if s.owner]
-        plain = name in LIBRARY_NAMES or name in self._other_names
-        if not options or (plain and not any(self._looks_like_path(file, s, arguments) for s in options)):
-            return None
-        return options[0]
+        if self._means_another(file, offset, name, lambda f: _takes(f, arguments, trailing)):
+            options = [s for s in options if self._starts_like_a_path(file, s, arguments)]
+        return options[0] if options else None
+
+    def _means_another(self, file: KotlinFile, offset: int, name: str, fits: Callable[[Function], bool]) -> bool:
+        """Whether something else with this name can be meant at the offset. When nothing else is known, it is a call to read."""
+        if name in LIBRARY_NAMES:
+            return True
+        namesakes = self._namesakes.get(name, [])
+        receiver = _RECEIVER.search(file.code, max(0, offset - 80), offset)
+        if receiver and receiver.group(1) != "this":
+            return any(receiver.group(1) in other.classes_around(f.offset) for other, f in namesakes)
+        if _UNKNOWN_TYPE in self._scopes(file, offset):
+            return False
+        if re.search(rf"\b{name}\s*:\s*(?:@\w+\s+)*(?:suspend\s*)?\(|\bva[lr]\s+{name}\b", file.code):
+            return True  # a parameter or a variable that holds a function
+        return any(other is file and fits(f) for other, f in namesakes)
 
     def _receiver(self, file: KotlinFile, offset: int) -> set[str] | None:
         """The sending types the receiver of a call can have. None without a receiver, empty when it is not known."""
@@ -260,18 +287,37 @@ class AndroidCalls:
         made = re.search(r"(\w+)$", file.code[max(0, opening - 80):opening])
         return {made.group(1)} & {s.owner for s in self.senders} if made else set()
 
-    @staticmethod
-    def _takes(sender: Sender, arguments: list[Argument], trailing: bool) -> bool:
-        parameters = sender.function.parameters
-        needed = sum(not p.default for p in parameters)
-        return len(arguments) + trailing >= needed and (any(p.vararg for p in parameters) or len(arguments) + trailing <= len(parameters))
+    def _scopes(self, file: KotlinFile, offset: int) -> set[str]:
+        """The types that the blocks around a call give it: `with(api) { ... }`, `api.run { ... }`, `api.apply { ... }`."""
+        found: set[str] = set()
+        for m in _SCOPE.finditer(file.code, 0, offset):
+            subject, block = m.start(), m.end()
+            if file.code[block] == "(":
+                block = file.arguments(block)[1]
+                subject = block - 1
+            if re.compile(r"\s*\{").match(file.code, block) and block <= offset < file.closed(block):
+                word = re.search(r"(\w+)[\s!]*$", file.code[max(0, subject - 80):subject])
+                found |= self._types.get(word.group(1) if word else "", {_UNKNOWN_TYPE})
+        return found
 
-    def _looks_like_path(self, file: KotlinFile, sender: Sender, arguments: list[Argument]) -> bool:
-        plain = [a for a in arguments if a.name is None][sender.index:]
-        if any(file.code[a.start] == "*" for a in plain):
+    def _starts_like_a_path(self, file: KotlinFile, sender: Sender, arguments: list[Argument]) -> bool:
+        """Whether the arguments of a call that can mean something else are a path of the server.
+
+        One computed value in the first place is not taken for a path. For `remove` it is the key of a map, and the server
+        deletes nothing at a path of one segment.
+        """
+        if any(a.name == sender.path.name for a in arguments):
             return True
-        first = file.literal(plain[0].start, plain[0].end) if len(plain) > 1 else None
-        return first is not None and first.value in self.server.roots
+        plain = [a for a in arguments if a.name is None]
+        given = plain[sender.index:] if sender.path.vararg else plain[sender.index:sender.index + 1]
+        if not given:
+            return False
+        first = file.literal(given[0].start, given[0].end)
+        if first and first.value is not None:
+            return first.value in self.server.roots
+        # The functions of libraries have one parameter, so an argument after others is not theirs.
+        after_others = sender.index > 0 and sender.function.name in LIBRARY_NAMES
+        return after_others or len(given) > 1 or file.code[given[0].start] == "*"
 
     # ---- reading one call
 
@@ -435,14 +481,14 @@ class AndroidCalls:
         return found
 
     def _forgotten(self, file: KotlinFile, line: int, unclear: list[Request], named: set[str]) -> None:
-        """Looks for a word that the file has for a variable of the call and that the comment leaves out."""
+        """Looks for an operation the comment leaves out, although the file has a text for every variable of the call."""
         paths = [(call.offset, call.end) for call in self._calls(file)]
         texts = {text.value: text.start for text in file.literals.values() if not any(start <= text.start < end for start, end in paths)}
         for request in unclear:
             for operation in sorted(self.server.matching(request, Match.ANY) - named):
                 parts = operation.split("/")[1:]
-                words = [part for part, segment in zip(parts, request.segments, strict=False) if segment is Unknown.NAME and part in texts]
-                if words and len(parts) == len(request.segments):
+                words = [part for part, segment in zip(parts, request.segments, strict=False) if segment is Unknown.NAME and not part.startswith("{")]
+                if words and len(parts) == len(request.segments) and all(word in texts for word in words):
                     self._unreadable(
                         file, line, f'The {MARK} comment does not name {operation}, and line {file.line(texts[words[0]])} has the text "{words[0]}".',
                         "Add the operation to the comment if this call can send it. If it cannot, write the word in the call as a literal.")
@@ -517,13 +563,15 @@ class AndroidCalls:
         """Ways to reach the server that leave no call to read."""
         names = "|".join(sorted(self._by_name))
         owners = {s.owner for s in self.senders}
-        for m in re.finditer(rf"::\s*({names})\b(?!\()", file.code):
-            receiver = re.split(r"\W", file.code[max(0, m.start() - 80):m.start()].rstrip())[-1]
-            if receiver and receiver != "this":
+        for m in re.finditer(rf"::({names})\b(?!\()", file.code):
+            before = _RECEIVER.search(file.code, max(0, m.start() - 80), m.start(1))
+            receiver = (before.group(1) or "") if before else ""
+            if before and receiver != "this":
                 types = {receiver} & owners | self._types.get(receiver, set())
             else:
-                types = {*file.classes_around(m.start()), *(f.receiver for f in file.around(m.start()))}
-            if any(s.owner in types for s in self._by_name[m.group(1)] if not s.function.private or s.file is file):
+                types = {*file.classes_around(m.start()), *(f.receiver for f in file.around(m.start())), *self._scopes(file, m.start())}
+            sends = any(s.owner in types for s in self._by_name[m.group(1)] if not s.function.private or s.file is file)
+            if sends or not self._means_another(file, m.start(1), m.group(1), lambda _: True):
                 self._unreadable(file, file.line(m.start()), f"`{receiver}{m.group()}` hands the function on without its path.",
                                  "Call it in a lambda, with the path in the call.")
         if not any(f"/{file.path}".endswith(f"/{name}") for name in self.config.network):

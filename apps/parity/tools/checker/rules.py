@@ -135,6 +135,8 @@ def ids(facts: Facts) -> Iterator[Problem]:
         seen.setdefault(c.id, c)
         if not ID.fullmatch(c.id):
             yield Problem("E-ID", c.path, c.line, f'"{c.id}" is not an id.', "Write area.name in lower case, with - between words, as in item.photo-upload.")
+        elif c.id in facts.config.removed:
+            yield Problem("E-ID", c.path, c.line, f"{c.id} is under [removed] in {CONFIG}, and it is in the catalog.", "Remove one of them.")
         elif (area := c.id.removeprefix("apple.").split(".")[0]) != c.area:
             yield Problem("E-ID", c.path, c.line, f"{c.id} is in the file of another area.", f"Move it to {CAPABILITIES}/{area}.toml.")
 

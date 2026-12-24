@@ -53,7 +53,7 @@ network = ["InventarioCore/API/Transport.swift"]
 operations = "apps/apple/InventarioKit/Sources/InventarioCore/API/Operations"
 
 # Fewer than this means that the reading is broken, not that the app shrank. Raise a floor when the number in the
-# report has grown by a tenth.
+# report has grown by a tenth. A platform that is complete needs all four.
 [floors]
 android_call_sites = 150
 android_operations = 190
@@ -65,3 +65,6 @@ android_routes = 45
 en = ["one", "other"]
 cs = ["one", "few", "many", "other"]
 ru = ["one", "few", "many", "other"]
+
+# Capabilities that went out of the catalog, by id, with the reason or the new id. Lines of earlier changes can go.
+[removed]

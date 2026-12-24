@@ -114,7 +114,8 @@ def _read_resources(found: Texts, table: Table, tree: Tree, path: str, language:
     except ElementTree.ParseError as error:
         found.problems.append(Problem("E-TEXT-UNREADABLE", path, error.position[0], f"This is not valid XML: {error}.", "Fix the file."))
         return
-    lines = {m.group(1): text.count("\n", 0, m.start()) + 1 for m in re.finditer(r'<(?:string|plurals)\b[^>]*?\bname="([^"]+)"', text)}
+    lines = {(m.group(1), m.group(2)): text.count("\n", 0, m.start()) + 1
+             for m in re.finditer(r'<(string|plurals)\b[^>]*?\bname="([^"]+)"', text)}
     for element in root:
         key = element.get("name", "")
         if element.tag == "string":
@@ -131,7 +132,12 @@ def _read_resources(found: Texts, table: Table, tree: Tree, path: str, language:
             found.problems.append(Problem("E-TEXT-UNREADABLE", path, 0, f'These are texts in "{language}", a language the checker does not know.',
                                           f"Add the language with its plural categories to [languages] in {CONFIG}."))
             return
-        table.texts.setdefault(key, {})[language] = Text(forms, path, lines.get(key, 0))
+        read = Text(forms, path, lines.get((element.tag, key), 0))
+        if other := table.texts.setdefault(key, {}).get(language):
+            found.problems.append(Problem("E-TEXT-UNREADABLE", path, read.line,
+                                          f'The name "{key}" is there twice in "{language}", also in {other.path}:{other.line}.',
+                                          "Give one of them another name. A <string> and a <plurals> cannot share one either, because Apple has one list."))
+        table.texts[key][language] = read
         if element.get("translatable") == "false":
             table.untranslated.add(key)
 

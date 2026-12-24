@@ -11,10 +11,11 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import UTC, date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -31,6 +32,8 @@ from checker.tree import CONFIG, STRINGS, SWAGGER, Tree  # noqa: E402
 REPOSITORY = Path(__file__).resolve().parent / "testdata/repo"
 TREE = parity.load(REPOSITORY)
 TODAY = date(2030, 1, 1)
+APPLE_COMPLETE = {CONFIG: TREE.files[CONFIG].replace('"building"', '"complete"').replace(
+    "[floors]", "[floors]\napple_call_sites = 1\napple_operations = 1\napple_texts = 1\napple_routes = 1")}
 
 API = "apps/android/app/src/main/java/sample/Api.kt"
 SCREENS = "apps/android/app/src/main/java/sample/Screens.kt"
@@ -230,14 +233,62 @@ suspend fun f(api: InventoryApi) {
         self.fails('suspend fun f(api: InventoryApi) = api.call("g", slug, "items", method = verb)', "E-OP-UNREADABLE", "verb")
 
     def test_a_function_reference(self) -> None:
-        self.fails("fun f(api: InventoryApi) = listOf(\"admin\").map(api::call)", "E-OP-UNREADABLE", "api::call")
+        for reference in ("api::call", "LocalApi.current::call", "::call"):
+            with self.subTest(reference=reference):
+                self.fails(f'fun f(api: InventoryApi) = listOf("admin").map({reference})', "E-OP-UNREADABLE", "::call")
 
     def test_an_unknown_receiver_with_a_path(self) -> None:
         self.reaches('suspend fun f() = things.first().call("g", slug, "items")', "GET /g/{groupSlug}/items")
 
+    def test_an_unknown_receiver_and_another_function_with_the_name(self) -> None:
+        """Only a call that is known to mean the other function is left out."""
+        other = "\nobject Printer { fun call(page: Page) = page }"
+        for call in ('with(api) { call("admin") }', 'api?.let { it.call("admin") }', 'LocalApi.current.call("admin")', 'make().call("admin")',
+                     "with(api) { call(page) }", "api.run { call(page) }"):
+            with self.subTest(call=call):
+                self.fails(f"suspend fun f(api: InventoryApi) = {call}{other}", "E-OP-UNKNOWN", "It sends GET /")
+        mine = "\nprivate fun call(page: Page) = page"
+        for call in ("with(LocalApi.current) { call(page) }", "make().run { call(page) }", "with(make(1)) { listOf(1).map { call(page) } }"):
+            with self.subTest(call=call):
+                self.fails(f"suspend fun f() = {call}{mine}", "E-OP-UNKNOWN", "It sends GET /")
+        self.reaches(f"suspend fun f() {{\n    with(make(1)) {{ close() }}\n    call(page)\n}}{mine}")
+        for call in ("LocalApi.current.call(root, id)", "with(LocalApi.current) { call(root, id) }"):
+            with self.subTest(call=call):
+                self.fails(f"suspend fun f(api: InventoryApi) = {call}{other}", "E-OP-UNREADABLE", "fixed word")
+        for call in ("Printer.call(page)", "Printer.call(first(page))"):
+            with self.subTest(call=call):
+                self.reaches(f"suspend fun f(api: InventoryApi) = {call}{other}")
+        self.reaches("fun f(call: (Page) -> Unit) = call(page)")
+        self.reaches("fun f() {\n    fun call(page: Page) = page\n    call(first)\n    listOf(first).map(::call)\n}")
+
+    def test_a_name_that_libraries_use_too(self) -> None:
+        for call in ("with(api) { remove(root, id) }", "LocalApi.current.remove(root, id)", "with(api) { remove(key) }", "things.remove(*path)",
+                     "LocalApi.current.remove(path = path)"):
+            with self.subTest(call=call):
+                facts = self.facts({f"{SCREENS[:-10]}New.kt": f"package sample\n\nsuspend fun f(api: InventoryApi) = {call}\n"})
+                self.assertEqual([p.code[:6] for p in facts.calls["android"].problems], ["E-OP-U"])
+        self.reaches('fun f() { shots.remove(shot); preferences.edit { remove("lock"); remove("draft-$id") } }')
+
+    def test_a_path_after_other_parameters_of_a_library_name(self) -> None:
+        api = self.tree.files[API].replace("suspend fun upload(file: File,", "suspend fun send(file: File,")
+        self.assertIn("fun send(", api)
+        config = self.tree.files[CONFIG].replace("Api.kt#upload", "Api.kt#send")
+        for call in ("LocalApi.current.send(file, root)", "wire.send(file, path = path)", "with(wire) { send(file, *path) }"):
+            with self.subTest(call=call):
+                facts = self.facts({API: api, CONFIG: config, f"{SCREENS[:-10]}New.kt": f"package sample\n\nsuspend fun f() = {call}\n"})
+                self.assertEqual([p.line for p in facts.calls["android"].problems if p.path.endswith("New.kt")], [3])
+        facts = self.facts({API: api, CONFIG: config, f"{SCREENS[:-10]}New.kt": "package sample\n\nsuspend fun f() = channel.send(root)\n"})
+        self.assertEqual([p for p in facts.calls["android"].problems if p.path.endswith("New.kt")], [])
+
+    def test_the_server_deletes_nothing_at_a_path_of_one_segment(self) -> None:
+        """The reader leaves `remove(value)` out when the receiver is not known."""
+        paths = json.loads((parity.ROOT / SWAGGER).read_text("utf-8"))["paths"]
+        self.assertEqual([path for path, methods in paths.items() if path.count("/") == 1 and "delete" in methods], [])
+
     def test_a_connection_of_its_own(self) -> None:
         self.fails("fun f() = OkHttpClient()", "E-OP-UNREADABLE", "OkHttpClient")
-        self.fails('fun f() = URL("https://example.org").openConnection()', "E-OP-UNREADABLE", "openConnection")
+        self.fails("fun f() = url.openConnection()", "E-OP-UNREADABLE", "openConnection")
+        self.fails("fun f(address: String) = java.net.URL(address).readText()", "E-OP-UNREADABLE", "`URL`")
 
     def test_an_address_the_server_sent(self) -> None:
         self.fails("fun f(endpoint: Endpoint) = endpoint.base.resolve(address)", "E-OP-UNREADABLE", "nothing says which operations")
@@ -276,6 +327,19 @@ fun isInventory(link: String): Boolean {
     def test_a_comment_that_forgets_a_word_of_the_file(self) -> None:
         code = self.comment("// parity-ops: POST /g/{groupSlug}/files/bulk-move") + '\nval delete = "bulk-delete"'
         self.fails(code, "E-OP-UNREADABLE", "does not name POST /g/{groupSlug}/files/bulk-delete")
+
+    def test_an_addition_of_the_server_is_not_a_forgotten_word(self) -> None:
+        code = """
+const val PLACE = "files"
+suspend fun f(api: InventoryApi) {
+    // parity-ops: POST /g/{groupSlug}/files/bulk-move, POST /g/{groupSlug}/files/bulk-delete
+    api.call("g", slug, kind, action, method = "POST")
+}"""
+        document = json.loads(self.tree.files[SWAGGER])
+        document["paths"]["/g/{groupSlug}/files/bulk-copy"] = {"post": {}}
+        self.tree = self.tree.edited({SWAGGER: json.dumps(document)})
+        self.reaches(code, "POST /g/{groupSlug}/files/bulk-move", "POST /g/{groupSlug}/files/bulk-delete")
+        self.fails(f'{code}\nval copy = "bulk-copy"', "E-OP-UNREADABLE", "does not name POST /g/{groupSlug}/files/bulk-copy")
 
     def test_a_comment_that_is_not_needed(self) -> None:
         self.fails(self.comment("// parity-ops: GET /g/{groupSlug}/items", 'api.call("g", slug, "items")'), "E-OP-UNREADABLE", "not needed")
@@ -326,7 +390,36 @@ class AppleCalls(Case):
                     ("E-OP-UNREADABLE", "declares Tenants.list too"))
 
     def test_a_request_of_its_own(self) -> None:
-        self.expect(self.added(ITEMS_SWIFT, "let request = URLRequest(url: address)"), ("E-OP-UNREADABLE", "Transport.swift"))
+        for code in ("let request = URLRequest(url: address)", "let request = URLRequest.init(url: address)",
+                     "let session = URLSession(configuration: .default)", "let session = URLSession.init(configuration: .default)",
+                     "let session: URLSession = .shared", "typealias Session = URLSession",
+                     "let connection = NWConnection(to: endpoint, using: .tls)"):
+            with self.subTest(code=code):
+                self.expect(self.added(ITEMS_SWIFT, code), ("E-OP-UNREADABLE", "Transport.swift"))
+        self.expect(self.added(ITEMS_SWIFT, "let configuration = URLSessionConfiguration.default"))
+
+    def test_a_loader(self) -> None:
+        for code in ("let data = try Data(contentsOf: url)", "let text = try String( contentsOf: url, encoding: .utf8)", "AsyncImage(url: url)",
+                     "let page = WKWebView()"):
+            with self.subTest(code=code):
+                self.expect(self.added(ITEMS_SWIFT, code), ("E-OP-UNREADABLE", "the line above"))
+                self.expect(self.added(ITEMS_SWIFT, f"// parity-ops: none\n{code}"), ("E-OP-UNREADABLE", "the line above"))
+                self.expect(self.added(ITEMS_SWIFT, f"// parity-ops: none,\n{code}"), ("E-OP-UNREADABLE", "the line above"))
+                self.expect(self.added(ITEMS_SWIFT, f"// parity-ops: GET /admin/tenants\n{code}"), ("E-OP-UNREADABLE", "the line above"))
+                self.expect(self.added(ITEMS_SWIFT, f"// parity-ops: none, the photo is a local file\n{code}"))
+        self.expect(self.added(ITEMS_SWIFT, "photos.append(contentsOf: more)"))
+        self.expect(self.added(ITEMS_SWIFT, "// parity-ops: none, nothing here\nlet nothing = 1"), ("E-OP-UNREADABLE", "above nothing"))
+        self.expect({"apps/apple/Apps/Share/Share.swift": "let data = try Data(contentsOf: url)"}, ("E-OP-UNREADABLE", "apple.sources"))
+
+    def test_an_operation_with_the_type_of_its_answer(self) -> None:
+        for constant in ('static let list = APIOperation<Loans>(.get, "/g/{groupSlug}/loans")',
+                         'static let list: APIOperation<[Loan]> = APIOperation<[Loan]>(.get, "/g/{groupSlug}/loans")'):
+            with self.subTest(constant=constant):
+                self.expect({f"{OPERATIONS}/Loans.swift": f"enum Loans {{ {constant} }}\n"}, ("E-OP-UNUSED", "Loans.list (GET /g/{groupSlug}/loans)"))
+        for code in ('let other = APIOperation<Loans>(.get, "/g/{groupSlug}/loans")', "typealias Call = APIOperation",
+                     "typealias Call<T> = Core.APIOperation<T>"):
+            with self.subTest(code=code):
+                self.expect(self.added(ITEMS_SWIFT, code), ("E-OP-UNREADABLE", OPERATIONS))
 
     def test_an_operation_nobody_lists(self) -> None:
         self.expect({f"{OPERATIONS}/Loans.swift": 'enum Loans { static let list = APIOperation(.get, "/g/{groupSlug}/loans") }\n'}
@@ -486,7 +579,7 @@ class Texts(Case):
         del document["strings"]["owner"]
         changes = {CATALOG: json.dumps(document)}
         self.expect(changes)
-        self.expect(changes | self.replaced(CONFIG, '"building"', '"complete"'), ("E-KEY-ANDROID-ONLY", "owner"))
+        self.expect(changes | APPLE_COMPLETE, ("E-KEY-ANDROID-ONLY", "owner"))
 
     def test_an_admin_text_in_the_inventory_app(self) -> None:
         shared, admin = (json.loads(self.tree.files[name]) for name in (CATALOG, ADMIN_CATALOG))
@@ -516,6 +609,14 @@ class Texts(Case):
         ):
             with self.subTest(path=path):
                 self.expect({path: text}, ("E-TEXT-UNREADABLE", part))
+
+    def test_a_name_that_is_there_twice(self) -> None:
+        for again in ('<plurals name="items"><item quantity="one">Item</item><item quantity="other">Items</item></plurals>',
+                      '<string name="items">Items</string>'):
+            with self.subTest(again=again):
+                facts = self.facts({f"{RES}/values/more.xml": f"<resources>{again}</resources>"})
+                problem, = facts.texts["android"].problems
+                self.assertIn('"items" is there twice in "en"', problem.found)
 
     def test_a_form_of_an_apple_text_that_cannot_be_read(self) -> None:
         document = json.loads(self.tree.files[CATALOG])
@@ -567,7 +668,7 @@ class Catalog(Case):
         done = 'apple.status = "done"\napple.evidence = ["ItemsScreen.swift#save"]'
         self.expect(self.replaced(ITEMS, done, 'apple.status = "pending"'), ("E-PENDING", "without an issue"))
         self.expect(self.replaced(ITEMS, done, 'apple.status = "pending"\napple.issue = 9'))
-        self.expect(self.replaced(ITEMS, done, 'apple.status = "pending"\napple.issue = 9') | self.replaced(CONFIG, '"building"', '"complete"'),
+        self.expect(self.replaced(ITEMS, done, 'apple.status = "pending"\napple.issue = 9') | APPLE_COMPLETE,
                     ("E-OP-ORPHAN", "items.edit (pending on apple)"), ("E-PENDING", "apple is complete"))
 
     def test_exceptions(self) -> None:
@@ -596,6 +697,18 @@ class Catalog(Case):
 
     def test_floors(self) -> None:
         self.expect(self.replaced(CONFIG, "android_texts = 5", "android_texts = 50"), ("E-FLOOR", "8 texts"))
+
+    def test_a_complete_platform_needs_every_floor(self) -> None:
+        for changes in (self.replaced(CONFIG, "android_texts = 5\n", ""), self.replaced(CONFIG, "android_texts = 5", "android_texts = 0"),
+                        self.replaced(CONFIG, '"building"', '"complete"')):
+            with self.assertRaisesRegex(ToolError, "needs (android_texts|apple_call_sites)"):
+                self.facts(changes)
+
+    def test_a_removed_capability_has_a_reason_and_no_entry(self) -> None:
+        with self.assertRaisesRegex(ToolError, "no reason for items.gone"):
+            self.facts(self.added(CONFIG, '[removed]\n"items.gone" = " "'))
+        self.expect(self.added(CONFIG, '[removed]\n"items.gone" = "No app needs it."'))
+        self.expect(self.added(CONFIG, '[removed]\n"items.edit" = "No app needs it."'), ("E-ID", "items.edit is under [removed]"))
 
 
 class Options(Case):
@@ -677,6 +790,47 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn('[[wording]]\n  key = "items"', printed)
             self.assertEqual(self.run_in(root, "strings", "--accept", "nothing")[0], 2)
+
+    def test_a_capability_that_is_gone(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory, "repo")
+            shutil.copytree(REPOSITORY, root)
+
+            def git(*command: str) -> None:
+                subprocess.run(["git", "-C", str(root), "-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", *command],
+                               check=True, capture_output=True)
+            git("init", "-q")
+            git("commit", "-q", "--allow-empty", "-m", "no catalog")
+            self.assertEqual(self.run_in(root, "check", "--base", "HEAD")[0], 0)
+            git("add", "-A")
+            git("commit", "-q", "-m", "catalog")
+            self.assertEqual(self.run_in(root, "check", "--base", "HEAD")[0], 0)
+            for file, name, new in ((ITEMS, "items.edit", "items.change"), (ADMIN, "admin.tenants", "admin.customers")):
+                path = root / file
+                path.write_text(path.read_text("utf-8").replace(f'id = "{name}"', f'id = "{new}"'), "utf-8")
+            self.assertEqual(self.run_in(root, "check")[0], 0)
+            code, printed = self.run_in(root, "check", "--base", "HEAD")
+            self.assertEqual((code, printed.count("E-ID-GONE")), (1, 2), printed)
+            self.assertIn(f"E-ID-GONE  {ITEMS}\n    The capability items.edit was here", printed)
+            with (root / CONFIG).open("a", encoding="utf-8") as config:
+                config.write('\n[removed]\n"items.edit" = "Is items.change now."\n"admin.tenants" = "Is admin.customers now."\n')
+            self.assertEqual(self.run_in(root, "check", "--base", "HEAD")[0], 0)
+            code, printed = self.run_in(root, "check", "--base", "no-such-commit")
+            self.assertEqual(code, 2, printed)
+
+    def test_an_exception_that_ends_soon(self) -> None:
+        with patch.object(parity, "ending", return_value=[(date(2030, 1, 9), "items.wallpaper on apple", f"{ITEMS}:7")]):
+            with patch.dict("os.environ", GITHUB_ACTIONS="true"):
+                code, printed = self.run_in(REPOSITORY, "check")
+            self.assertEqual(code, 0)
+            self.assertIn(f"::warning file={ITEMS},line=7,title=Parity exception::items.wallpaper on apple ends on 2030-01-09.", printed)
+            with patch.dict("os.environ", GITHUB_ACTIONS=""):
+                self.assertNotIn("::warning", self.run_in(REPOSITORY, "check")[1])
+
+    def test_today_is_the_same_day_everywhere(self) -> None:
+        with patch.object(parity, "datetime") as clock:
+            parity.today()
+        clock.now.assert_called_once_with(UTC)
 
     def test_a_file_that_is_not_utf_8(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2 # the change and the commit before it
       - name: Test the checker
         run: |
           python3 -B apps/parity/tools/test_parity.py
@@ -34,7 +36,8 @@ jobs:
       - name: Check that the checker notices changes
         run: python3 apps/parity/tools/parity.py selftest
       - name: Check
-        run: python3 apps/parity/tools/parity.py check
+        # On a pull request HEAD is the merge into the base, so HEAD^1 is the base.
+        run: python3 apps/parity/tools/parity.py check --base HEAD^1
       - name: Report
         # The report matters most when the check fails.
         if: ${{ !cancelled() }}

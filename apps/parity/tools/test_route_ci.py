@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -102,6 +103,33 @@ class ChangedFiles(unittest.TestCase):
             "go/apiserver/personal_data_exports.go",
             "go/apiserver/feedback.go",
             "go/registry/postgres/user_mfa_secrets.go",
+            "go/services/account_deletion.go",
+            "go/registry/postgres/user_purger.go",
+            "go/registry/memory/user_content_ownership_checker.go",
+            "go/registry/postgres/user_owned_content.go",
+            "go/registry/postgres/oauth_identities.go",
+            "go/models/oauth_identity.go",
+            "go/services/thumbnail_generation_service.go",
+            "go/services/thumbnail_generation_worker.go",
+            "go/registry/memory/thumbnail_generation_jobs.go",
+            "go/services/commodity_quantity_guard.go",
+            "go/apiserver/commodity_quantity_bump.go",
+            "go/jsonapi/uploads.go",
+            "go/jsonapi/commodity_scan.go",
+            "go/internal/aivision/prompt.go",
+            "go/internal/aivision/anthropic/anthropic.go",
+            "go/apiserver/middleware/upload_limiter.go",
+            "go/apiserver/errors.go",
+            "go/jsonapi/errors.go",
+            "go/apiserver/internal/downloadutils/download_utils.go",
+            "go/registry/postgres/commodity_custom_fields.go",
+            "go/registry/commodity_search.go",
+            "go/services/commodity_rewrite.go",
+            "go/services/open_holding_checker.go",
+            "go/services/concurrent_upload_service.go",
+            "go/services/inbox_checks.go",
+            "go/apiserver/password_rule.go",
+            "go/services/imageprocessor/orientation.go",
         ], (True, True))
 
     def test_other_changes_do_not_run_the_app(self) -> None:
@@ -157,6 +185,26 @@ on:
             with self.subTest(name=name):
                 self.assertEqual(bool(sources.fullmatch(name)), expected)
 
+    def test_reads_an_entry_with_any_quotes(self) -> None:
+        sources = router.server_files("""\
+on:
+  pull_request:
+    paths:
+      - 'go/a.go'
+      - "go/b.go"  # with a comment
+      - go/c*.go
+      - "!go/c_test.go"
+      - go/**/d.go # another one
+""")
+        for name, expected in {"go/a.go": True, "go/b.go": True, "go/cc.go": True, "go/c_test.go": False, "go/x/d.go": True}.items():
+            with self.subTest(name=name):
+                self.assertEqual(bool(sources.fullmatch(name)), expected)
+
+    def test_an_entry_that_cannot_be_read_is_an_error(self) -> None:
+        for entry in ("- *inputs", "- 'go/b.go", "- !go/b.go", "- 'go/[ab].go'", "- 'go/b?.go'", "- go/b.go go/c.go", "- [go/b.go]", "- ", "go/b.go"):
+            with self.subTest(entry=entry), self.assertRaisesRegex(router.ToolError, "cannot be read"):
+                router.server_files(f"on:\n  pull_request:\n    paths:\n      - 'go/a.go'\n      {entry}\n")
+
     def test_the_exceptions_are_at_the_end_of_the_list(self) -> None:
         """GitHub lets a later entry win, and route_ci.py lets an exception win. At the end both are the same."""
         entries = re.findall(r"^      - '([^']+)'", WORKFLOW.split("\n  push:\n")[0], re.M)
@@ -166,6 +214,26 @@ on:
     def test_a_workflow_without_the_list_is_an_error(self) -> None:
         with self.assertRaises(router.ToolError):
             router.server_files("on:\n  pull_request:\n    paths:\n      - 'apps/apple/**'\n")
+
+
+class Renames(unittest.TestCase):
+    def test_a_file_that_leaves_the_list_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*command: str) -> None:
+                subprocess.run(["git", "-C", directory, "-c", "user.name=T", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", *command],
+                               check=True, capture_output=True)
+            for name in ("go/apiserver/seed.go", "go/apiserver/tags.go", router.APPS["android"].workflow):
+                path = Path(directory, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(WORKFLOW if name.endswith(".yml") else f"package apiserver // {name}\n" * 20, "utf-8")
+            git("init", "-q")
+            git("add", "-A")
+            git("commit", "-q", "-m", "before")
+            git("mv", "go/apiserver/tags.go", "go/apiserver/labels.go")
+            git("commit", "-q", "-m", "after")
+            self.addCleanup(os.chdir, ROOT)
+            os.chdir(directory)
+            self.assertEqual(router.route("android", "HEAD^", "HEAD"), (True, True))
 
 
 class OpenAPI(unittest.TestCase):

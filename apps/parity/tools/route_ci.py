@@ -13,7 +13,6 @@ import re
 import subprocess
 import sys
 from collections.abc import Iterable
-from datetime import date
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -24,7 +23,7 @@ from checker.facts import gather  # noqa: E402
 from checker.problem import ToolError  # noqa: E402
 from checker.rules import floors  # noqa: E402
 from checker.tree import SWAGGER  # noqa: E402
-from parity import load  # noqa: E402
+from parity import load, today  # noqa: E402
 
 
 class App(NamedTuple):
@@ -43,6 +42,10 @@ APPS = {
 ROUTER = "apps/parity/tools/route_ci.py"
 
 
+# One entry of `paths`, with * as the only wildcard. GitHub knows more of them, and _pattern does not.
+_ENTRY = re.compile(r"""-\s+(?:'(?P<single>[^'?+\[\]]+)'|"(?P<double>[^"\\?+\[\]]+)"|(?P<plain>[\w./][^\s'":#?+\[\]]*))(?:\s+\#.*)?""")
+
+
 def git(*args: str) -> bytes:
     return subprocess.check_output(["git", *args])
 
@@ -54,7 +57,14 @@ def server_files(workflow: str) -> re.Pattern[str]:
     is not part of it, because only some of its changes matter.
     """
     block = re.search(r"^    paths:.*\n((?:      .*\n|\s*\n)+)", workflow, re.M)
-    entries = re.findall(r"^      - '([^']+)'", block.group(1), re.M) if block else []
+    lines = [line.strip() for line in block.group(1).splitlines()] if block else []
+    entries = []
+    for line in lines:
+        if line and not line.startswith("#"):
+            entry = _ENTRY.fullmatch(line)
+            if not entry:
+                raise ToolError(f"The paths of the workflow have a line that cannot be read: {line}")
+            entries.append(entry.group("single") or entry.group("double") or entry.group("plain"))
     wanted = [e for e in entries if e.startswith("go/") and e != SWAGGER]
     unwanted = [e[1:] for e in entries if e.startswith("!go/")]
     if not wanted:
@@ -71,7 +81,7 @@ def _pattern(glob: str) -> str:
 
 def called_paths(app: str) -> set[str]:
     """The API paths the app calls, read from its sources."""
-    facts = gather(load(Path.cwd()), date.today())
+    facts = gather(load(Path.cwd()), today())
     broken = [*facts.calls[app].problems, *(p for p in floors(facts) if app in p.found)]
     if broken:
         raise ToolError(f"The operations of the app are not known:\n{broken[0]}")
@@ -104,7 +114,7 @@ def is_app_change(name: str, app: App) -> bool:
 
 
 def route(app: str, base: str, head: str) -> tuple[bool, bool]:
-    changed = set(git("diff", "--name-only", "-z", base, head).decode().split("\0")) - {""}
+    changed = set(git("diff", "--no-renames", "--name-only", "-z", base, head).decode().split("\0")) - {""}
     own = any(is_app_change(name, APPS[app]) for name in changed)
     sources = server_files(Path(APPS[app].workflow).read_text("utf-8"))
     server = any(sources.fullmatch(name) for name in changed)

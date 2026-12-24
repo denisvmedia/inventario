@@ -49,6 +49,9 @@ class Source:
     def line(self, offset: int) -> int:
         return bisect_right(self._starts, offset)
 
+    def offset(self, line: int) -> int:
+        return self._starts[line - 1]
+
     def literal(self, start: int, end: int) -> Literal | None:
         """The string that is the whole of text[start:end], if there is one."""
         found = self.literals.get(start)

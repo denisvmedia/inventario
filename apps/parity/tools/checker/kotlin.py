@@ -79,7 +79,7 @@ class KotlinFile(Source):
         for m in re.compile(r"[(\[)\]{}=\n]").finditer(self.code, i):
             token = m.group()
             if token == "{" and not depth:
-                return m.start(), self._closed(m.start())
+                return m.start(), self.closed(m.start())
             if token == "=" and not depth and function:
                 return m.end(), self._expression(m.end())
             if token in "([{":
@@ -94,7 +94,7 @@ class KotlinFile(Source):
                     break
         return i, i
 
-    def _closed(self, opening: int) -> int:
+    def closed(self, opening: int) -> int:
         depth = 0
         for m in re.compile(r"[{}]").finditer(self.code, opening):
             depth += 1 if m.group() == "{" else -1

@@ -65,6 +65,20 @@ until that platform has it too.
 A `pending` entry is allowed while `phase` in `parity.toml` is `building`. On a
 platform that is `complete`, a missing feature needs an exception.
 
+## Remove or rename a feature
+
+CI compares the ids of the catalog with the commit before the change. When an
+entry is gone, because no app has the feature any more or because it has another
+id now, write one line under `[removed]` in `parity.toml`:
+
+```toml
+[removed]
+"organize.saved-view-order" = "The views are sorted by name now."
+```
+
+`check --base origin/master` makes the same comparison on your machine. When
+only one platform loses a feature, the entry stays and records an exception.
+
 ## Record an exception
 
 Use `platform` when a platform cannot have the feature, and `deferred` when it
@@ -110,7 +124,8 @@ A failure has a code, the place, what was found, and what to do.
 | `E-PENDING` | A pending entry has no issue, or its platform is `complete`. |
 | `E-EXCEPTION` | An exception lacks its kind, reason, issue, or date, or the date is too far away. |
 | `E-EXPIRED` | The date of an exception has passed. |
-| `E-ID` | An id is taken, is written wrong, or is in the file of another area. |
+| `E-ID` | An id is taken, is written wrong, is in the file of another area, or is under `[removed]` too. |
+| `E-ID-GONE` | With `--base <commit>`: a capability of that commit is no longer in the catalog. CI compares with the commit before the change. |
 | `E-FORMAT` | A catalog file has a mistake in its syntax, a field, or a value. |
 | `E-TRANSLATION` | A text lacks English, Czech, or Russian. |
 | `E-PLURAL` | A plural has other forms than its language needs. |
@@ -118,7 +133,7 @@ A failure has a code, the place, what was found, and what to do.
 | `E-KEY-ANDROID-ONLY`, `E-KEY-APPLE-ONLY` | A text exists on one platform. The first is checked when Apple is `complete`; until then the report counts these texts. |
 | `E-TEXT` | A text is not the same on both platforms. |
 | `E-TEXT-STALE` | The Android text changed after a different Apple text was accepted. |
-| `E-TEXT-UNREADABLE` | A file with texts cannot be read, or is in a place that the checker does not read. |
+| `E-TEXT-UNREADABLE` | A file with texts cannot be read, is in a place that the checker does not read, or has a name twice. A `<string>` and a `<plurals>` cannot share a name. |
 | `E-STRINGS-DEAD` | An entry of `strings.toml` explains a difference that is gone. |
 | `E-FLOOR` | The checker found far fewer calls, texts, or screens than there were. It probably reads the wrong place. |
 | `E-RELEASE` | With `--release <platform>`: the platform has pending entries. |
@@ -146,6 +161,10 @@ A new helper that takes a path from its caller belongs in `pass_through`. The
 checker reports one that is not there. Only the files in `network` may use the
 HTTP client directly.
 
+A call counts as a call of the app unless the checker knows that another
+function with the same name is meant. If it is wrong about that, give your
+function another name.
+
 **Apple.** An operation is a constant in an enum of its area, in
 `InventarioCore/API/Operations/`. The path is a literal, and the code uses the
 constant by its full name:
@@ -158,7 +177,15 @@ enum Sellers {
 try await client.send(Sellers.list, ...)
 ```
 
-`URLRequest` and `URLSession` belong in the files listed under `network`.
+`URLRequest`, `URLSession` and `NWConnection` belong in the files listed under
+`network`. `Data(contentsOf:)` and its relatives, `AsyncImage`, and `WKWebView`
+open a file as well as an address. When it is a file, say so on the line above:
+
+```swift
+// parity-ops: none, the photo is a file that the user picked
+let photo = try Data(contentsOf: url)
+```
+
 Screens are the cases of `enum Route` in the inventory app and
 `enum AdminRoute` in the admin app. Texts are in string catalogs (`.xcstrings`)
 under `Sources`, with the keys that Android has.
@@ -175,12 +202,20 @@ apple.routes = ["sellers"]
 
 The check now fails unless the Apple code uses every operation of the entry.
 
+## What the check does not see
+
+- An operation belongs to a capability, not to one of the apps. Code of the
+  inventory app that calls an operation of the admin app passes.
+- A dialog that is not a screen of the navigation, and a text that is written
+  in the code and not in the resources.
+
 ## Other commands
 
 ```bash
 python3 apps/parity/tools/parity.py report                         # the state of both platforms
 python3 apps/parity/tools/parity.py operations --platform android  # what an app calls
 python3 apps/parity/tools/parity.py check --release apple          # before a release
+python3 apps/parity/tools/parity.py check --base origin/master     # also fails when an entry is gone
 python3 apps/parity/tools/parity.py check --online                 # also asks GitHub about the issues, uses gh
 python3 apps/parity/tools/parity.py selftest
 python3 apps/parity/tools/test_parity.py
@@ -189,7 +224,8 @@ python3 apps/parity/tools/test_parity.py
 `selftest` changes the real tree in memory, one mistake at a time, and fails
 when the check does not notice one. CI runs it before the check: if a refactoring
 hides the calls from the reader, a green check would mean nothing. The floors in
-`parity.toml` guard against the same thing.
+`parity.toml` guard against the same thing, so a platform that is `complete`
+needs all of them.
 
 ## The router
 
@@ -203,4 +239,7 @@ the app is tested with the server of that change. It says yes when
 
 If it cannot tell, it says yes and prints a warning. When an app starts to use a
 new part of the server, add the Go files to the `paths` of its workflow.
-`test_route_ci.py` fails when a handler of an Android call is missing there.
+`test_route_ci.py` fails when a handler of an Android call is missing there. It
+does not know the services and registries behind a handler, so add those too.
+Code that every request uses, such as the start of the server, the rate limits,
+and `registry.go`, is left out on purpose.
