@@ -43,8 +43,8 @@ title = "First screen: server address, Connect, the resolved address and the res
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#ServerSetup"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["ServerScreen.swift#ServerScreen", "ServerModel.swift#connect"]
 
 [[capability]]
 id = "server.change"
@@ -52,8 +52,8 @@ title = "Change the server from sign-in and from Settings, also when the old one
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#ServerSetup", "AppUi.kt#ServerGate"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["ServerGate.swift#ServerGate", "ServerModel.swift#confirm"]
 
 [[capability]]
 id = "apple.server.local-network"
@@ -64,5 +64,5 @@ android.kind = "platform"
 android.reason = "Android has no permission for the local network, so a blocked network cannot be told from an unreachable server."
 android.issue = 3451
 android.expires = 2027-12-01
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["ServerModel.swift#reach", "Presence.swift#Presence"]

@@ -11,3 +11,40 @@ key = "wallpaper_colors_hint"
 reason = "iOS gives apps no colors of the wallpaper, so the switch does not exist there."
 issue = 3451
 expires = 2027-12-01
+
+[[apple_only]]
+key = "error_local_network"
+reason = "Android has no permission for the local network, so nothing there can be refused."
+issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "restore_failed"
+reason = "The Android app has no screen for a saved server that cannot be read."
+issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "restore_failed_hint"
+reason = "The Android app has no screen for a saved server that cannot be read."
+issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "start_over"
+reason = "The Android app has no screen for a saved server that cannot be read."
+issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "start_over_warning"
+reason = "The Android app has no screen for a saved server that cannot be read."
+issue = 3481
+expires = 2027-12-01
+
+[[wording]]
+key = "app_version"
+reason = "The Android text names its system."
+issue = 3481
+expires = 2027-12-01
+android_sha = "121f6ca5"
