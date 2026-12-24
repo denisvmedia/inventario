@@ -192,7 +192,7 @@ class ConnectionTest {
             a.enqueue(response("""{"meta":{"signed_urls":{"cover":{"thumbnails":{"small":"$path?sig=fresh"}}}}}"""))
             a.enqueue(MockResponse().setBody("thumbnail"))
 
-            assertEquals("thumbnail", connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() })
+            assertEquals("thumbnail", connection.downloadCover("home", cover, CoverSize.Row) { it.body.string() })
 
             val oldLink = nextRequest(a)
             assertEquals("$path?sig=expired", oldLink.path)
@@ -243,7 +243,7 @@ class ConnectionTest {
             for (address in listOf(otherPort, original)) {
                 val cover = ItemCover("cover", address, "", "")
                 val failure = runCatching {
-                    connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() }
+                    connection.downloadCover("home", cover, CoverSize.Row) { it.body.string() }
                 }.exceptionOrNull() as AppError
                 assertEquals(Failure.Unexpected, failure.failure)
             }
@@ -278,8 +278,11 @@ class ConnectionTest {
 
     /** The session of A turns out to be over, and B signs in. Only then the server refuses a call that A has sent before. */
     @Test fun aCallIsRepeatedOnlyForTheAccountThatSentIt() = runBlocking {
+        val cover = ItemCover("cover", "/api/v1/files/download/thumbnails/cover/small?sig=A", "", "")
         val calls = listOf<suspend (Connection) -> Unit>(
             { it.api("g", "home", "tags", method = "POST", body = obj("label" to "of A")) },
+            { it.downloadCover("home", cover, CoverSize.Row) { answer -> answer.body.string() } },
+            { it.downloadBackup("home", "b1") { answer -> answer.body.string() } },
         )
         for (call in calls) servers { a, _ ->
             val connection = Connection(endpoint(a), session("A"))

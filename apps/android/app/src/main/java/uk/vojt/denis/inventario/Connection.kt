@@ -417,9 +417,8 @@ internal class Connection(
         }
     }
 
-    private suspend fun <T> authorized(work: suspend (Session) -> T): T {
-        val current = current()
-        val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
+    private suspend fun <T> authorized(start: Session = current(), work: suspend (Session) -> T): T {
+        val valid = if (start.expiresAt - now() < 15_000) refresh(start) else start
         if (signingOut) throw CancellationException()
         return try {
             work(valid)
@@ -459,15 +458,9 @@ internal class Connection(
         json(endpoint.api(*path), "POST", body, auth, http = transfers).json
     }
 
-    /** Reads a file at an address the server gave out. The address must be on the same server. */
-    suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
-        // parity-ops: GET /files/download/files/{fileID}, GET /data-exports/{id}
-        val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
-        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames), transfers) {
-            requireSuccess(it)
-            read(it)
-        }
-    }
+    /** Reads a file at an address of the API that needs no signature. */
+    suspend fun <T> fetch(vararg path: String, read: (Response) -> T): T =
+        authorized { auth -> transfer(endpoint.api(*path), auth, access = true, read) }
 
     /** Asks the server to describe the products on the photos. Nothing is stored. */
     suspend fun scan(group: String, photos: List<StagedFile>): JSONObject = authorized { auth ->
@@ -487,46 +480,54 @@ internal class Connection(
         }
     }
 
-    suspend fun <T> download(
+    suspend fun <T : Any> download(
         group: String, file: Attachment, thumbnail: Boolean, wide: Boolean = false, read: (Response) -> T,
-    ): T? {
-        val auth = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        val listed = file.urls?.address(thumbnail, wide).orEmpty()
-        if (listed.isNotBlank()) {
-            try {
-                return readDownload(listed, auth, thumbnailOnly = thumbnail, read = read)
-            } catch (error: AppError) {
-                if (error.failure != Failure.Credentials) throw error
-            }
-        }
-        val fresh = authorized { current -> fileLinks(group, file.id, current) }
-            ?.let(Wire::attachmentUrls)?.address(thumbnail, wide).orEmpty()
-        val current = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        if (fresh.isBlank()) {
-            if (thumbnail) return null
-            throw AppError(Failure.Missing)
-        }
-        return readDownload(fresh, current, thumbnailOnly = thumbnail, read = read)
-    }
+    ): T? = signed(file.urls?.address(thumbnail, wide)?.ifBlank { null }, { auth ->
+        fileLinks(group, file.id, auth)?.let(Wire::attachmentUrls)?.address(thumbnail, wide)
+    }) { link, auth -> readFile(link, auth, thumbnailOnly = thumbnail, read = read) }
+        ?: if (thumbnail) null else throw AppError(Failure.Missing)
 
-    suspend fun <T> downloadCover(group: String, cover: ItemCover, size: CoverSize, read: (Response) -> T): T? {
-        val auth = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        val address = cover.preview(size)
+    suspend fun <T : Any> downloadCover(group: String, cover: ItemCover, size: CoverSize, read: (Response) -> T): T? =
+        signed(cover.preview(size), { auth ->
+            fileLinks(group, cover.fileId, auth)?.optJSONObject("thumbnails")?.let {
+                ItemCover(cover.fileId, it.text("small"), it.text("medium"), it.text("large")).preview(size)
+            }
+        }) { link, auth -> readFile(link, auth, thumbnailOnly = true, read = read) }
+
+    /** Reads the file of a finished backup. */
+    suspend fun <T : Any> downloadBackup(group: String, id: String, read: (Response) -> T): T = signed(null, { auth ->
+        json(endpoint.api("g", group, "exports", id, "signed-url"), "GET", auth = auth).json.attributes().text("url")
+    }) { link, auth -> readFile(link, auth, read = read) } ?: throw AppError(Failure.Missing)
+
+    /** Reads the archive with the data of the account. */
+    suspend fun <T : Any> downloadDataExport(id: String, read: (Response) -> T): T = signed(null, { auth ->
+        json(endpoint.api("users", "me", "data-exports", id, "download-url"), "POST", emptyBody, auth).json.text("url")
+    }) { link, auth ->
+        // parity-ops: GET /data-exports/{id}
+        val url = endpoint.download(link, "data-exports") ?: throw AppError(Failure.Unexpected)
+        transfer(url, auth, access = false, read)
+    } ?: throw AppError(Failure.Missing)
+
+    /**
+     * Reads a file at a signed address: at [known] when the app has one already, or at a new one from [ask]. The server ties an
+     * address to the refresh token of the session that asks for it. So the same session reads the file, and when the server refuses
+     * the address, the app asks for a new one, one time, and does not renew the session. Null means that there is no address.
+     */
+    private suspend fun <T : Any> signed(
+        known: String?, ask: suspend (Session) -> String?, open: suspend (String, Session) -> T,
+    ): T? {
+        val start = current()
+        suspend fun fresh() = authorized(following(start)) { auth -> ask(auth)?.ifBlank { null } to auth }
+            // The sign-in can end while the server answers.
+            .also { following(start) }
+        val (first, auth) = if (known == null) fresh() else known to start
         try {
-            return readDownload(address, auth, thumbnailOnly = true, read = read)
+            return first?.let { open(it, auth) }
         } catch (error: AppError) {
             if (error.failure != Failure.Credentials) throw error
         }
-        // Cover URLs can expire independently of the current sign-in session.
-        val sizes = authorized { current -> fileLinks(group, cover.fileId, current)?.optJSONObject("thumbnails") }
-            ?: return null
-        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(size)
-        val current = session ?: throw AppError(Failure.Expired)
-        return if (preview.isBlank() || signingOut) null
-        else readDownload(preview, current, thumbnailOnly = true, read = read)
+        val (second, later) = fresh()
+        return second?.let { open(it, later) }
     }
 
     // The read endpoint issues links for every member who can see the file, including viewers.
@@ -534,19 +535,20 @@ internal class Connection(
         json(endpoint.api("g", group, "files", id), "GET", auth = auth).json
             .optJSONObject("meta")?.optJSONObject("signed_urls")?.optJSONObject(id)
 
-    private suspend fun <T> readDownload(
-        address: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T,
-    ): T {
+    private suspend fun <T> readFile(link: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T): T {
         // parity-ops: GET /files/download/files/{fileID}, GET /files/download/thumbnails/{fileID}/{size}
-        val url = endpoint.download(address) ?: throw AppError(Failure.Unexpected)
+        val url = endpoint.download(link) ?: throw AppError(Failure.Unexpected)
         if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
             throw AppError(Failure.Unexpected)
         }
-        return send(request(url, "GET", null, auth, access = false), transfers) {
+        return transfer(url, auth, access = false, read)
+    }
+
+    private suspend fun <T> transfer(url: HttpUrl, auth: Session, access: Boolean, read: (Response) -> T): T =
+        send(request(url, "GET", null, auth, access), transfers) {
             requireSuccess(it)
             read(it)
         }
-    }
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return

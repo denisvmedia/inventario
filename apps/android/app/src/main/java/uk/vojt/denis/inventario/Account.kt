@@ -153,7 +153,7 @@ internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutable
 internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
     if (api.call("auth", "me").text("avatar_path").isBlank()) return null
     // parity-ops: GET /auth/me/avatar
-    return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
+    return api.connection.fetch("auth", "me", "avatar") { BitmapFactory.decodeStream(it.body.byteStream()) }
 }
 
 /** The photo of the signed-in user, or the initials of [name]. Of other people the server shows no photo. */
@@ -501,8 +501,7 @@ internal fun PersonalExportScreen(api: InventoryApi, message: SnackbarHostState,
                             {
                                 TextButton({
                                     saving.save("inventario-${export.text("created_at").take(10)}.tar.gz", "application/gzip") { output ->
-                                        val url = api.call("users", "me", "data-exports", export.id, "download-url", method = "POST").text("url")
-                                        api.connection.fetch(url) { it.body.byteStream().copyTo(output) }
+                                        api.connection.downloadDataExport(export.id) { it.body.byteStream().copyTo(output) }
                                     }
                                 }, enabled = !saving.busy) { Text(stringResource(R.string.download)) }
                             }
