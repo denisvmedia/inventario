@@ -1,8 +1,9 @@
 import Foundation
+import Synchronization
 
-/// The server that the app uses, and the way to another one.
+/// The server that the app uses, and the way to another one. Call `restore` before anything else.
 ///
-/// It is the only one that writes to the store. Create one per plane, and call `restore` before anything else.
+/// It is the only one that writes to the store. An app gets the one of its plane from `stored(on:client:)`.
 public actor Connections {
     /// The connection in use. Everything that is kept for it goes under its scope, and what belongs to a person under
     /// the scope and the id of the account: after an expired session somebody else can sign in under the same scope.
@@ -17,27 +18,54 @@ public actor Connections {
         }
     }
 
+    /// What the app knows about its server.
+    public enum State: Sendable, Equatable {
+        /// Nothing yet: `restore` has not succeeded.
+        case unknown
+        /// No server was chosen.
+        case noServer
+        case active(Active)
+    }
+
     /// How long the old server has to answer when its session ends.
     static let farewell = Duration.seconds(2.5)
 
+    private static let stored = Mutex<[Plane: Connections]>([:])
+
     public nonisolated let plane: Plane
-    public private(set) var active: Active? {
+    public private(set) var state = State.unknown {
         didSet {
-            if active != oldValue { listeners.values.forEach { $0.yield(active) } }
+            if state != oldValue { listeners.values.forEach { $0.yield(state) } }
         }
     }
+    /// Nil also before `restore`. `state` tells the two apart.
+    public var active: Active? { if case .active(let active) = state { active } else { nil } }
 
     private nonisolated let client: AppClient
     private nonisolated let clock: any Clock<Duration>
     private nonisolated let now: @Sendable () -> Date
     private let store: any SessionStore
-    private var isRestored = false
     /// The connection that is being replaced. The store already has its successor, so nothing about it is written.
     private var leaving: Connection?
     /// The last change of the server or sign-out. The next one waits for it.
     private var change: Task<Void, any Error>?
-    private var listeners: [UUID: AsyncStream<Active?>.Continuation] = [:]
+    private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
 
+    /// The connections of this app, with the session in the Keychain. There is one for each plane, and later calls
+    /// return it, too: two of them would renew one session with the same token, and the server ends every session of an
+    /// account that sends a used one.
+    public static func stored(on plane: Plane, client: AppClient) -> Connections {
+        stored.withLock { stored in
+            if let connections = stored[plane] { return connections }
+            // Nothing can be on its way before there are connections.
+            if stored.isEmpty { MultipartForm.removeLeftovers() }
+            let connections = Connections(plane: plane, client: client, store: KeychainSessionStore(plane: plane))
+            stored[plane] = connections
+            return connections
+        }
+    }
+
+    /// For tests and previews, which bring a store of their own.
     public init(plane: Plane, client: AppClient, store: any SessionStore) {
         self.init(plane: plane, client: client, store: store, clock: ContinuousClock())
     }
@@ -56,18 +84,26 @@ public actor Connections {
     /// Opens the connection that the app used last. `Failure.storage` means that the store cannot be read now, for
     /// example before the first unlock of the device; then nothing is lost, and a later call can succeed.
     public func restore() throws {
-        guard !isRestored else { return }
-        active = try store.read().map(open)
-        isRestored = true
+        guard state == .unknown else { return }
+        state = try store.read().map { .active(open($0)) } ?? .noServer
     }
 
-    /// The active connection, now and after each change.
-    public func updates() -> AsyncStream<Active?> {
-        let (stream, listener) = AsyncStream.makeStream(of: Active?.self, bufferingPolicy: .bufferingNewest(1))
+    /// Forgets the server and the session without reading them. This is the way out when `restore` fails each time, and
+    /// the person has to confirm it. When the store can be read after all, this restores the connection and nothing is
+    /// lost.
+    public func reset() throws {
+        guard state == .unknown, (try? restore()) == nil else { return }
+        try store.clear()
+        state = .noServer
+    }
+
+    /// The state, now and after each change.
+    public func updates() -> AsyncStream<State> {
+        let (stream, listener) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
         listener.onTermination = { [weak self] _ in Task { await self?.forget(id) } }
         listeners[id] = listener
-        listener.yield(active)
+        listener.yield(state)
         return stream
     }
 
@@ -141,7 +177,7 @@ extension Connections {
         leaving = previous
         if let previous { await end(previous) }
         leaving = nil
-        active = open(fresh)
+        state = .active(open(fresh))
     }
 
     /// A server that is offline or gone does not hold this up.
@@ -165,17 +201,31 @@ extension Connections: SessionKeeper {
     }
 
     func sessionChanged(of connection: Connection, to session: Session?) throws {
-        guard let current = active, current.connection === connection else { throw CancellationError() }
-        let next = Active(connection: connection, account: session?.account, scope: current.scope)
+        let scope = try scope(of: connection)
+        let next = State.active(Active(connection: connection, account: session?.account, scope: scope))
         // A session that has ended is over even when the store cannot say so.
-        if session == nil { active = next }
+        if session == nil { state = next }
         try save(session, of: connection)
-        active = next
+        state = next
     }
 
     private func save(_ session: Session?, of connection: Connection) throws {
-        guard let current = active, current.connection === connection else { throw CancellationError() }
+        let scope = try scope(of: connection)
         guard connection !== leaving else { return }
-        try store.write(SavedConnection(endpoint: connection.endpoint, scope: current.scope, session: session))
+        try store.write(SavedConnection(endpoint: connection.endpoint, scope: scope, session: session))
+    }
+
+    private func scope(of connection: Connection) throws -> String {
+        guard let active, active.connection === connection else { throw CancellationError() }
+        return active.scope
     }
 }
+
+#if DEBUG
+extension Connections {
+    /// Makes the app new on this device, for tests that start it. The next `restore` finds nothing.
+    public static func forgetInstallation() {
+        try? FileManager.default.removeItem(at: Installation.ofThisApp.mark)
+    }
+}
+#endif

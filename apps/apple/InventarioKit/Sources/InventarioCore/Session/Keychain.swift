@@ -11,8 +11,8 @@ protocol Vault: Sendable {
     func clear() throws(Failure)
 }
 
-/// The Keychain items of this app. They are readable after the first unlock of the device, stay on this device and
-/// are not in its backups.
+/// The Keychain items of this app. They are readable after the first unlock of the device and on this device only: an
+/// encrypted backup contains them, and only the device it was made on gets them back from it.
 struct Keychain: Vault {
     let service: String
 

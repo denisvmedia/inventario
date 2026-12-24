@@ -26,10 +26,12 @@ extension SavedConnection {
 /// The clock of a sample stands still, so a slow machine does not run into a limit.
 extension Connection {
     static func sample(
-        _ server: StubServer, prefix: String = "", on plane: Plane = .inventory, session: Session? = .sample()
+        _ server: StubServer, prefix: String = "", on plane: Plane = .inventory, session: Session? = .sample(),
+        keeper: (any SessionKeeper)? = nil, clock: any Clock<Duration> = TestClock()
     ) throws -> Connection {
         Connection(
-            to: try Endpoint(server.address + prefix), on: plane, client: .sample, session: session, clock: TestClock()
+            to: try Endpoint(server.address + prefix), on: plane, client: .sample, session: session, keeper: keeper,
+            clock: clock
         )
     }
 }
@@ -62,6 +64,43 @@ extension Connections {
     }
 }
 
+/// Writes down what a connection says about its session.
+final class TestKeeper: SessionKeeper {
+    enum Event: Equatable {
+        case starts
+        case changed(Session?)
+    }
+
+    private let log = Watched<[Event]>([])
+    private let onStart: @Sendable (Connection) async -> Void
+    private let onChange: @Sendable () async -> Void
+
+    init(
+        onStart: @escaping @Sendable (Connection) async -> Void = { _ in },
+        onChange: @escaping @Sendable () async -> Void = {}
+    ) {
+        self.onStart = onStart
+        self.onChange = onChange
+    }
+
+    var events: [Event] { log.value }
+
+    /// Waits until the connection has said something.
+    func hears() async throws {
+        try await log.first { !$0.isEmpty }
+    }
+
+    func refreshStarts(of connection: Connection) async {
+        log.change { $0.append(.starts) }
+        await onStart(connection)
+    }
+
+    func sessionChanged(of connection: Connection, to session: Session?) async {
+        log.change { $0.append(.changed(session)) }
+        await onChange()
+    }
+}
+
 /// A store that can refuse values.
 final class TestStore: SessionStore {
     enum Refusal {
@@ -89,6 +128,8 @@ final class TestStore: SessionStore {
             state.value = value
         }
     }
+
+    func clear() { state.change { $0.value = nil } }
 }
 
 extension Reply {

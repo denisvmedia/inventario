@@ -11,11 +11,12 @@ public struct SavedConnection: Sendable, Equatable {
 
 /// Keeps the connection of one plane.
 public protocol SessionStore: Sendable {
-    /// Nil when no server was chosen. A session that cannot be read now is an error, and not a missing one.
+    /// Nil when no server was chosen. A value that cannot be read now is an error, and not a missing one.
     func read() throws -> SavedConnection?
-    /// Either all of the value is stored or an error is thrown. An error never leaves an older session in the store
-    /// that the value has replaced.
+    /// Either all of the value is stored, or an error is thrown and the store has what it had before.
     func write(_ value: SavedConnection) throws
+    /// Forgets the value without reading it.
+    func clear() throws
 }
 
 /// Keeps the connection until the app ends, for tests and previews.
@@ -32,5 +33,9 @@ public final class MemorySessionStore: SessionStore {
 
     public func write(_ value: SavedConnection) {
         self.value.withLock { $0 = value }
+    }
+
+    public func clear() {
+        value.withLock { $0 = nil }
     }
 }

@@ -19,12 +19,12 @@ apple.evidence = ["Connection.swift#Connection"]
 
 [[capability]]
 id = "session.store"
-title = "Session secrets are kept in the platform key store, bound to the server they belong to, and never leave the device in a backup"
+title = "Session secrets are kept in the platform key store, bound to the server they belong to, and a restored backup gives them neither to another device nor to a new installation"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Sessions.kt#KeystoreStore"]
 apple.status = "done"
-apple.evidence = ["KeychainSessionStore.swift#KeychainSessionStore", "Keychain.swift#Keychain"]
+apple.evidence = ["KeychainSessionStore.swift#KeychainSessionStore", "Keychain.swift#Keychain", "Installation.swift#Installation"]
 
 [[capability]]
 id = "session.timeouts"

@@ -13,6 +13,7 @@ struct ConnectionsTests {
         try await connections.restore()
 
         #expect(await connections.active == nil)
+        #expect(await connections.state == .noServer)
     }
 
     @Test
@@ -46,11 +47,70 @@ struct ConnectionsTests {
         await #expect(throws: Failure.storage) { try await connections.restore() }
         await #expect(throws: Failure.storage) { try await connections.select(Endpoint("https://example.org")) }
         #expect(await connections.active == nil)
+        #expect(await connections.state == .unknown)
     }
 
-    private struct LockedStore: SessionStore {
-        func read() throws -> SavedConnection? { throw Failure.storage }
-        func write(_ value: SavedConnection) throws { Issue.record("Nothing may be written") }
+    @Test
+    func aStoreThatCanNeverBeReadCanBeReset() async throws {
+        let store = LockedStore()
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
+        await #expect(throws: Failure.storage) { try await connections.restore() }
+
+        try await connections.reset()
+
+        #expect(await connections.state == .noServer)
+        try await connections.select(Endpoint("https://example.org"))
+        #expect(try await connections.connection.endpoint == Endpoint("https://example.org"))
+    }
+
+    @Test
+    func aResetThatFailsChangesNothing() async throws {
+        let store = LockedStore(isBroken: true)
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
+
+        await #expect(throws: Failure.storage) { try await connections.reset() }
+
+        #expect(await connections.state == .unknown)
+    }
+
+    @Test
+    func aResetLosesNothingWhenTheStoreCanBeRead() async throws {
+        let server = try await StubServer()
+        let store = TestStore()
+        try store.write(SavedConnection(server, session: .sample()))
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
+
+        try await connections.reset()
+        #expect(await connections.active?.account == .sample)
+        try await connections.reset()
+
+        #expect(await connections.active?.account == .sample)
+        #expect(store.read()?.session != nil)
+    }
+
+    private final class LockedStore: SessionStore {
+        private let value: Watched<SavedConnection??>
+        private let isBroken: Bool
+
+        init(isBroken: Bool = false) {
+            value = Watched(nil)
+            self.isBroken = isBroken
+        }
+
+        func read() throws -> SavedConnection? {
+            guard let value = value.value else { throw Failure.storage }
+            return value
+        }
+
+        func write(_ new: SavedConnection) throws {
+            try #require(value.value != nil, "Nothing may be written")
+            value.change { $0 = new }
+        }
+
+        func clear() throws {
+            if isBroken { throw Failure.storage }
+            value.change { $0 = .some(nil) }
+        }
     }
 
     @Test
@@ -91,10 +151,47 @@ struct ConnectionsTests {
         let connections = try await Connections.sample(server, session: nil)
         var updates = await connections.updates().makeAsyncIterator()
 
-        #expect(try #require(await updates.next())?.account == nil)
+        #expect(try account(of: await updates.next()) == nil)
         _ = try await connections.connection.login(email: "person@example.org", password: Secret("password"))
-        #expect(try #require(await updates.next())?.account == .sample)
+        #expect(try account(of: await updates.next()) == .sample)
         try await connections.signOut(of: try #require(await connections.active))
-        #expect(try #require(await updates.next())?.account == nil)
+        #expect(try account(of: await updates.next()) == nil)
+    }
+
+    private func account(of state: Connections.State?) throws -> Account? {
+        guard case .active(let active) = state else { throw Failure.missing }
+        return active.account
+    }
+
+    /// The app shows nothing before it knows whether there is a server.
+    @Test
+    func aStartWithoutAServerIsTold() async throws {
+        let connections = Connections(client: .sample, store: MemorySessionStore(), clock: TestClock())
+        var updates = await connections.updates().makeAsyncIterator()
+
+        #expect(await updates.next() == .unknown)
+        try await connections.restore()
+        #expect(await updates.next() == .noServer)
+    }
+
+    // MARK: Connections of before
+
+    @Test
+    func aConnectionOfBeforeCannotChangeTheStore() async throws {
+        let (first, second) = (try await StubServer { _ in .status(204) }, try await StubServer())
+        let store = TestStore()
+        let connections = try await Connections.sample(first, store: store)
+        let previous = try await connections.connection
+        try await connections.select(Endpoint(second.address))
+        let (state, saved) = (await connections.state, store.read())
+
+        await #expect(throws: CancellationError.self) {
+            try await connections.sessionChanged(of: previous, to: .sample("B"))
+        }
+        await #expect(throws: CancellationError.self) { try await connections.sessionChanged(of: previous, to: nil) }
+        await #expect(throws: CancellationError.self) { try await connections.refreshStarts(of: previous) }
+
+        #expect(await connections.state == state)
+        #expect(store.read() == saved)
     }
 }

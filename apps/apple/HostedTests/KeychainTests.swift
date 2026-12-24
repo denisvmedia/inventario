@@ -16,14 +16,18 @@ struct KeychainTests {
         refresh: Secret("refresh"), csrf: Secret("csrf"), expiresAt: Date(timeIntervalSince1970: 1_900_000_000)
     )
 
+    private var installation: Installation {
+        Installation(mark: .applicationSupportDirectory.appending(path: suite))
+    }
+
     private func store() -> KeychainSessionStore {
-        KeychainSessionStore(plane: .inventory, suite: suite, vault: Keychain(service: suite))
+        KeychainSessionStore(plane: .inventory, installation: installation, vault: Keychain(service: suite))
     }
 
     /// Runs `body` and removes what it has left.
     private func cleaningUp(_ body: () throws -> Void) throws {
         defer {
-            UserDefaults().removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: installation.mark)
             try? Keychain(service: suite).clear()
         }
         try body()
@@ -82,12 +86,42 @@ struct KeychainTests {
             let new = password.merging([kSecValueData: Data("value".utf8)]) { $1 }
             try #require(SecItemAdd(new as CFDictionary, nil) == errSecSuccess)
 
-            // The system removes the settings together with the app, and leaves the Keychain items.
-            UserDefaults().removePersistentDomain(forName: suite)
+            // The system removes the files together with the app, and leaves the Keychain items.
+            try FileManager.default.removeItem(at: installation.mark)
             #expect(try store().read() == nil)
 
             #expect(SecItemCopyMatching(password as CFDictionary, nil) == errSecItemNotFound)
             #expect(try Keychain(service: suite).read("inventory") == nil)
         }
+    }
+
+    /// A simulator does not tell how a file is protected, so this is only about the backup.
+    @Test
+    func theMarkOfTheInstallationIsInNoBackup() throws {
+        try cleaningUp {
+            try installation.setMark()
+
+            let values = try installation.mark.resourceValues(forKeys: [.isExcludedFromBackupKey])
+            #expect(values.isExcludedFromBackup == true)
+        }
+    }
+
+    /// Two of them would send the same token.
+    @Test
+    func anAppHasOneSetOfConnectionsForEachPlane() {
+        let client = AppClient(device: .iPhone)
+        let connections = Connections.stored(on: .inventory, client: client)
+
+        #expect(Connections.stored(on: .inventory, client: client) === connections)
+        #expect(Connections.stored(on: .operator, client: client) !== connections)
+    }
+
+    @Test
+    func aTestCanMakeTheAppNew() throws {
+        if try !Installation.ofThisApp.isMarked() { try Installation.ofThisApp.setMark() }
+
+        Connections.forgetInstallation()
+
+        #expect(try !Installation.ofThisApp.isMarked())
     }
 }
