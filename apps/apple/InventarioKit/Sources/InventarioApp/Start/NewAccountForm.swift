@@ -1,7 +1,7 @@
 import InventarioCore
 
 /// What is in the form for a new account.
-struct NewAccountForm: Equatable {
+struct NewAccountForm: Equatable, Confidential {
     enum Field: Hashable {
         case name, email, password, invitation
     }

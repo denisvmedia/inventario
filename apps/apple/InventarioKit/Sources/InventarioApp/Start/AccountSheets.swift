@@ -29,7 +29,7 @@ private struct SheetPage<ID: Hashable, Fields: View, Action: View>: View {
                 if !isLow { action }
             }
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+                .background { Color.brandBackground.ignoresSafeArea() }
                 .navigationTitle(Text(title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

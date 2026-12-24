@@ -31,6 +31,8 @@ struct ServerScreen: View {
     @FocusState private var focus: Field?
     @State private var model: ServerModel
     @State private var showsAbout = false
+    /// Counts the times that Return has sent nothing.
+    @State private var refusals = 0
     private let texts: ServerTexts
     private let hasArtwork: Bool
     private let close: () -> Void
@@ -84,6 +86,7 @@ struct ServerScreen: View {
         .onChange(of: model.failure) {
             if model.failure != nil, model.failure != .localNetworkDenied { focus = .address }
         }
+        .onChange(of: refusals) { focus = .address }
         .onAppear {
             // At the first start the keyboard would hide what the app is about.
             if model.current != nil { focus = .address }
@@ -99,7 +102,7 @@ struct ServerScreen: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .submitLabel(.go)
-        .onSubmit(connect)
+        .onSubmit(submit)
         .accessibilityIdentifier("address")
         if let failure = model.failure { ErrorRow(failure.text) }
         if model.failure == .localNetworkDenied {
@@ -120,6 +123,15 @@ struct ServerScreen: View {
 
     private func connect() {
         model.connect()
+    }
+
+    /// Return takes the focus away, also when nothing was sent because the address is still wrong.
+    private func submit() {
+        let failure = model.failure
+        connect()
+        guard !model.isBusy else { return }
+        refusals += 1
+        if model.failure == failure { failure?.text.announce() }
     }
 
     private func cancel() {

@@ -10,16 +10,18 @@ enum StubInventario {
     static let code = "123456"
     static let backupCode = "abcd-efgh"
     static let invitation = "stub-invitation-0123456789"
+    /// A person whose registration takes as long as the test runs.
+    static let patientPerson = "patient"
 
     /// `delay` is the time that each answer takes.
     static func start(delay: Duration = .zero) async throws -> StubServer {
         try await StubServer { request in
             try? await Task.sleep(for: delay)
-            return answer(request)
+            return await answer(request)
         }
     }
 
-    private static func answer(_ request: StubServer.Request) -> Reply {
+    private static func answer(_ request: StubServer.Request) async -> Reply {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
@@ -33,11 +35,17 @@ enum StubInventario {
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
             return isRight ? session : .status(401, "Invalid code")
         case "/api/v1/auth/logout": return .status(204)
-        // The name of the person says what the account waits for.
-        case "/api/v1/register": return .json(#"{"status": "\#(body["name"] ?? "")"}"#)
+        case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
         default: return .status(404)
         }
+    }
+
+    /// The name of the person says what the account waits for.
+    private static func newAccount(_ body: [String: Any]) async -> Reply {
+        let name = body["name"] as? String ?? ""
+        if name == patientPerson { try? await Task.sleep(for: .seconds(600)) }
+        return .json(#"{"status": "\#(name)"}"#)
     }
 
     private static let session = Reply.json(
