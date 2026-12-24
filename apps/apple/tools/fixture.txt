@@ -1,0 +1,3 @@
+# The released servers that the UI tests run against. The first one is for every run, the others are for the nightly run.
+v0.11.0
+v0.10.0
