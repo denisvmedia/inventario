@@ -1,0 +1,14 @@
+[[capability]]
+id = "currency.change"
+title = "Change the inventory currency at a given rate, after a preview of the totals"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/currency-migrations",
+  "POST /g/{groupSlug}/currency-migrations/preview",
+  "POST /g/{groupSlug}/currency-migrations",
+]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#CurrencyScreen"]
+android.routes = ["currency"]
+apple.status = "pending"
+apple.issue = 3500

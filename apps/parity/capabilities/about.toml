@@ -1,0 +1,9 @@
+[[capability]]
+id = "about.licenses"
+title = "About and licenses: app version, the license and the third-party notices, readable before sign-in and offline"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AboutAndLicenses.kt#AboutScreen"]
+android.routes = ["about"]
+apple.status = "pending"
+apple.issue = 3481

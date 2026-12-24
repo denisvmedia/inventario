@@ -1,0 +1,54 @@
+[[capability]]
+id = "shell.tabs"
+title = "Five tabs: Items, Places, Activity, Files, Inbox; Inbox shows the number of entries, Files the number of failed uploads"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/inbox"]
+android.status = "done"
+android.evidence = ["AppUi.kt#InventoryWorkspace", "AppUi.kt#Tab"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[capability]]
+id = "shell.wide-layout"
+title = "On a wide screen the navigation is at the side, the item list fills the window as cards, and an opened item sits beside a narrowed list"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AppUi.kt#ListPane", "InventoryLayout.kt#InventoryLayout"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[capability]]
+id = "shell.lookups"
+title = "Places, item types, tags, sellers, custom fields and saved views load once per inventory; each optional list may fail without hiding the items"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/locations",
+  "GET /g/{groupSlug}/areas",
+  "GET /g/{groupSlug}/item-types",
+  "GET /g/{groupSlug}/tags",
+  "GET /g/{groupSlug}/sellers",
+  "GET /g/{groupSlug}/custom-fields",
+  "GET /g/{groupSlug}/saved-views",
+]
+android.status = "done"
+android.evidence = ["AppUi.kt#InventoryWorkspace", "Organize.kt#ItemLookups"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[capability]]
+id = "shell.state-restore"
+title = "The open tab, the pages on it and the list filters survive rotation, resizing and the system ending the app; state of one server or account never shows under another"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AppUi.kt#ServerGate", "Catalog.kt#OpenedList"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[capability]]
+id = "shell.reload-on-network"
+title = "Lists that failed for lack of a connection load again by themselves when the network returns"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Chrome.kt#OnConnected", "Chrome.kt#FailureRow"]
+apple.status = "pending"
+apple.issue = 3483

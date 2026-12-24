@@ -1,0 +1,8 @@
+[[capability]]
+id = "l10n.languages"
+title = "English, Czech and Russian, with correct plural forms"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Visuals.kt#Appearance"]
+apple.status = "pending"
+apple.issue = 3481

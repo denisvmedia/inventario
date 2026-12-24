@@ -1,0 +1,50 @@
+[[capability]]
+id = "platform.screen-reader"
+title = "Every control has a spoken name, lists and headings have the right roles, and errors and progress are announced"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Chrome.kt#SectionTitle", "AuthUi.kt#ErrorText"]
+apple.status = "pending"
+apple.issue = 3507
+
+[[capability]]
+id = "platform.large-text"
+title = "Large text keeps every screen usable: lines that share a row stack, tiles and cards grow, labels still fit"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Chrome.kt#largeText", "Chrome.kt#cardHeight"]
+apple.status = "pending"
+apple.issue = 3507
+
+[[capability]]
+id = "platform.landscape"
+title = "A phone on its side shows more columns instead of empty space, and the camera and lock screens still fit"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Chrome.kt#lowCards", "LockScreen.kt#LockScreen"]
+apple.status = "pending"
+apple.issue = 3507
+
+[[capability]]
+id = "apple.platform.keyboard"
+title = "On iPad: keyboard shortcuts, a menu bar, pointer hover and full keyboard navigation"
+apps = ["inventory", "admin"]
+android.status = "exception"
+android.kind = "platform"
+android.reason = "The menu bar, the pointer effects and the keyboard focus are parts of iPadOS."
+android.issue = 3451
+android.expires = 2027-12-01
+apple.status = "pending"
+apple.issue = 3507
+
+[[capability]]
+id = "apple.platform.resizing"
+title = "On iPad the selection and unsaved edits survive rotation, window resizing and Split View"
+apps = ["inventory", "admin"]
+android.status = "exception"
+android.kind = "platform"
+android.reason = "Windows of any size, Stage Manager and Split View are parts of iPadOS."
+android.issue = 3451
+android.expires = 2027-12-01
+apple.status = "pending"
+apple.issue = 3507

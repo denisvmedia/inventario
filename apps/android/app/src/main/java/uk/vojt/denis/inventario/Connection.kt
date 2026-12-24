@@ -247,9 +247,11 @@ internal class Connection(
     }
 
     suspend fun login(email: String, password: String): LoginResult =
+        // parity-ops: POST /auth/login, POST /backoffice/auth/login
         authenticate("login", data = obj("email" to email, "password" to password))
 
     suspend fun verify(token: String, code: String, backup: Boolean): LoginResult = try {
+        // parity-ops: POST /auth/login/mfa, POST /backoffice/auth/login/mfa
         authenticate("login", "mfa", data = obj("mfa_token" to token,
             (if (backup) "backup_code" else "totp_code") to code.trim()))
     } catch (error: AppError) {
@@ -341,6 +343,7 @@ internal class Connection(
     suspend fun revokeSession() {
         refreshLock.withLock {
             val current = session ?: return
+            // parity-ops: POST /auth/logout, POST /backoffice/auth/logout
             json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
         }
     }
@@ -359,6 +362,7 @@ internal class Connection(
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
+                // parity-ops: POST /auth/refresh, POST /backoffice/auth/refresh
                 decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http))
             } catch (error: CancellationException) {
                 throw error
@@ -423,6 +427,7 @@ internal class Connection(
 
     /** Reads a file at an address the server gave out. The address must be on the same server. */
     suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
+        // parity-ops: GET /files/download/files/{fileID}, GET /data-exports/{id}
         val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
         send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames), transfers) {
             requireSuccess(it)
@@ -498,6 +503,7 @@ internal class Connection(
     private suspend fun <T> readDownload(
         address: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T,
     ): T {
+        // parity-ops: GET /files/download/files/{fileID}, GET /files/download/thumbnails/{fileID}/{size}
         val url = endpoint.download(address) ?: throw AppError(Failure.Unexpected)
         if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
             throw AppError(Failure.Unexpected)

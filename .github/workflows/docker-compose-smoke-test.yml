@@ -3,6 +3,8 @@ name: Docker Compose Smoke Test
 on:
   push:
     paths-ignore:
+      - 'apps/parity/**'
+      - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches: [master]

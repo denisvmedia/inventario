@@ -7,10 +7,13 @@ on:
     branches:
       - master
     paths-ignore:
+      - 'apps/parity/**'
+      - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
   pull_request:
     paths-ignore:
+      - 'apps/parity/**'
       - 'apps/android/**'
 
 concurrency:

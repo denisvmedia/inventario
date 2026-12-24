@@ -183,6 +183,7 @@ internal fun FilesScreen(
                 refresh()
                 if (result.failed.isNotEmpty()) refused = result
                 else scope.launch { message.showSnackbar(resources.getString(if (action == "bulk-delete") R.string.moved_to_trash else R.string.changes_saved)) }
+            // parity-ops: POST /g/{groupSlug}/files/bulk-update, POST /g/{groupSlug}/files/bulk-delete
             }) { result = api.bulk("files", picked, fields, "g", group.slug, "files", action) }
         }
         val count = pluralStringResource(R.plurals.file_count, picked.size, picked.size)

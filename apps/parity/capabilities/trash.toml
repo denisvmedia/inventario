@@ -1,0 +1,29 @@
+[[capability]]
+id = "trash.restore"
+title = "Trash: items and files with the date they are kept until; restore one or several"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/trash/commodities",
+  "GET /g/{groupSlug}/trash/files",
+  "POST /g/{groupSlug}/trash/commodities/restore",
+  "POST /g/{groupSlug}/trash/files/restore",
+]
+android.status = "done"
+android.evidence = ["TrashScreen.kt#TrashScreen"]
+android.routes = ["trash"]
+apple.status = "pending"
+apple.issue = 3501
+
+[[capability]]
+id = "trash.purge"
+title = "Delete selected entries for good, or empty the Trash (admin and owner)"
+apps = ["inventory"]
+operations = [
+  "POST /g/{groupSlug}/trash/commodities/purge",
+  "POST /g/{groupSlug}/trash/files/purge",
+  "DELETE /g/{groupSlug}/trash",
+]
+android.status = "done"
+android.evidence = ["TrashScreen.kt#TrashScreen"]
+apple.status = "pending"
+apple.issue = 3501

@@ -1,0 +1,67 @@
+[[capability]]
+id = "server.address-rules"
+title = "Type or paste a server address or an API base URL; the app resolves it (HTTPS by default, port kept, /api/v1 exactly once, reverse-proxy prefix kept) and refuses unsafe or ambiguous ones"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Endpoint.kt#Endpoint"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "server.probe"
+title = "Test the connection without credentials and tell apart: invalid address, no connection, certificate problem, not an Inventario server"
+apps = ["inventory", "admin"]
+operations = ["GET /feature-flags"]
+android.status = "done"
+android.evidence = ["Connection.kt#Connection", "Sessions.kt#Connections"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "server.remember"
+title = "The confirmed server stays selected across restarts"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Sessions.kt#KeystoreStore"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "server.switch-isolation"
+title = "A confirmed change of server ends the old session, cancels requests in flight and starts a new scope, so nothing of server A reaches server B"
+apps = ["inventory", "admin"]
+operations = ["POST /auth/logout"]
+android.status = "done"
+android.evidence = ["Sessions.kt#Connections", "Connection.kt#Connection"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "server.setup-screen"
+title = "First screen: server address, Connect, the resolved address and the result of the check; the address can be corrected and tried again"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#ServerSetup"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "server.change"
+title = "Change the server from sign-in and from Settings, also when the old one is offline; a warning comes first, and a failed check or Cancel leaves the active connection as it is"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#ServerSetup", "AppUi.kt#ServerGate"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "apple.server.local-network"
+title = "When iOS blocks access to the local network, the connection check says so and points to Settings"
+apps = ["inventory", "admin"]
+android.status = "exception"
+android.kind = "platform"
+android.reason = "Android has no permission for the local network, so a blocked network cannot be told from an unreachable server."
+android.issue = 3451
+android.expires = 2027-12-01
+apple.status = "pending"
+apple.issue = 3481

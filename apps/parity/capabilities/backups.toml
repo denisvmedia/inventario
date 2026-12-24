@@ -1,0 +1,51 @@
+[[capability]]
+id = "backups.make"
+title = "Make a backup of everything or of chosen locations, with or without files"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/exports", "POST /g/{groupSlug}/exports"]
+android.status = "done"
+android.evidence = ["Backups.kt#BackupsScreen"]
+android.routes = ["backups"]
+apple.status = "pending"
+apple.issue = 3501
+
+[[capability]]
+id = "backups.download"
+title = "Open a backup and download its file"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/exports/{id}", "GET /g/{groupSlug}/exports/{id}/signed-url"]
+android.status = "done"
+android.evidence = ["Backups.kt#BackupScreen"]
+android.routes = ["backup/{id}"]
+apple.status = "pending"
+apple.issue = 3501
+
+[[capability]]
+id = "backups.restore"
+title = "Restore from a backup: add what is missing, add and update, or replace everything, with a trial run first"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/exports/{id}/restores", "POST /g/{groupSlug}/exports/{id}/restores"]
+android.status = "done"
+android.evidence = ["Backups.kt#BackupScreen"]
+apple.status = "pending"
+apple.issue = 3501
+
+[[capability]]
+id = "backups.delete"
+title = "Delete a backup"
+apps = ["inventory"]
+operations = ["DELETE /g/{groupSlug}/exports/{id}"]
+android.status = "done"
+android.evidence = ["Backups.kt#BackupScreen"]
+apple.status = "pending"
+apple.issue = 3501
+
+[[capability]]
+id = "backups.import"
+title = "Import a backup file from the device"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/uploads/restores", "POST /g/{groupSlug}/exports/import"]
+android.status = "done"
+android.evidence = ["Backups.kt#BackupsScreen", "Uploads.kt#UploadQueue"]
+apple.status = "pending"
+apple.issue = 3501

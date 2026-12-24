@@ -1,0 +1,79 @@
+[[capability]]
+id = "organize.tags"
+title = "Tags for items and files: add, rename, color, delete, show the items"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/tags",
+  "POST /g/{groupSlug}/tags",
+  "PATCH /g/{groupSlug}/tags/{tagID}",
+  "DELETE /g/{groupSlug}/tags/{tagID}",
+]
+android.status = "done"
+android.evidence = ["Organize.kt#TagsScreen"]
+android.routes = ["tags"]
+apple.status = "pending"
+apple.issue = 3496
+
+[[capability]]
+id = "organize.sellers"
+title = "Sellers: add, edit, delete, show the items"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/sellers",
+  "POST /g/{groupSlug}/sellers",
+  "PATCH /g/{groupSlug}/sellers/{sellerID}",
+  "DELETE /g/{groupSlug}/sellers/{sellerID}",
+]
+android.status = "done"
+android.evidence = ["Organize.kt#SellersScreen"]
+android.routes = ["sellers"]
+apple.status = "pending"
+apple.issue = 3496
+
+[[capability]]
+id = "organize.item-types"
+title = "Item types with an icon: add, rename, delete with a new type for its items"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/item-types",
+  "POST /g/{groupSlug}/item-types",
+  "PATCH /g/{groupSlug}/item-types/{itemTypeID}",
+  "DELETE /g/{groupSlug}/item-types/{itemTypeID}",
+]
+android.status = "done"
+android.evidence = ["Organize.kt#ItemTypesScreen", "Organize.kt#TypeSheet"]
+android.routes = ["types"]
+apple.status = "pending"
+apple.issue = 3496
+
+[[capability]]
+id = "organize.custom-fields"
+title = "Custom fields: nine kinds of value, choices that keep their identity when renamed, per-type defaults, delete with the count of values"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/custom-fields",
+  "POST /g/{groupSlug}/custom-fields",
+  "PATCH /g/{groupSlug}/custom-fields/{customFieldID}",
+  "DELETE /g/{groupSlug}/custom-fields/{customFieldID}",
+]
+android.status = "done"
+android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#keepOptions"]
+android.routes = ["fields"]
+apple.status = "pending"
+apple.issue = 3496
+
+[[capability]]
+id = "organize.saved-views"
+title = "Saved views: save the current filters under a name, share with members, rename, delete, open"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/saved-views",
+  "POST /g/{groupSlug}/saved-views",
+  "PATCH /g/{groupSlug}/saved-views/{savedViewID}",
+  "DELETE /g/{groupSlug}/saved-views/{savedViewID}",
+]
+android.status = "done"
+android.evidence = ["Organize.kt#SavedViewsScreen", "Organize.kt#ViewForm"]
+android.routes = ["views"]
+apple.status = "pending"
+apple.issue = 3496

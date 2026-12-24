@@ -419,6 +419,7 @@ private fun JobSheet(office: Office, job: Record, close: () -> Unit, open: (Stri
         var text = done
         mutation.run({ close(); office.changed(text) }) {
             try {
+                // parity-ops: POST /admin/failed-jobs/{jobType}/{jobID}/retry, POST /admin/failed-jobs/{jobType}/{jobID}/discard
                 office.api.call("admin", "failed-jobs", job.text("job_type"), job.id, step, method = "POST")
             } catch (error: AppError) {
                 // Somebody else was faster, or the task went through on its own.

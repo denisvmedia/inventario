@@ -50,6 +50,8 @@ internal fun BulkSheet(
     val count = pluralStringResource(R.plurals.item_count, ids.size, ids.size)
     fun change(fields: JSONObject, action: String) {
         var result = BulkResult(emptyList(), emptyList())
+        // parity-ops: POST /g/{groupSlug}/commodities/bulk-update, POST /g/{groupSlug}/commodities/bulk-move,
+        //             POST /g/{groupSlug}/commodities/bulk-move-to-group, POST /g/{groupSlug}/commodities/bulk-delete
         mutation.run({ done(result) }) { result = api.bulk("commodities", ids, fields, "g", group.slug, "commodities", action) }
     }
     fun patch(fields: JSONObject) = change(obj("patch" to fields), "bulk-update")

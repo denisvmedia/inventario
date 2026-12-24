@@ -78,6 +78,7 @@ internal fun DeliveryScreen(group: Group, api: InventoryApi, message: SnackbarHo
         api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of)
             .filter { it.text("scope") == "intake" && it.text("group_id") == group.id }
     }
+    // parity-ops: none, the address is shown for the program that delivers the documents
     val address = api.connection.endpoint.api("g", group.slug, "intake").toString()
     val title = stringResource(R.string.delivery)
     AppScreen({ ScreenTitle(title) }, back = back, actions = {

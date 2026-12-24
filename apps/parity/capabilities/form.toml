@@ -1,0 +1,96 @@
+[[capability]]
+id = "form.create"
+title = "Add an item; an interrupted save can be repeated without creating the item twice"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/drafts", "POST /g/{groupSlug}/drafts/{draftID}/promote"]
+android.status = "done"
+android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
+android.routes = ["new"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.edit"
+title = "Edit an item; a change made elsewhere meanwhile is reported instead of overwritten, and values the form does not show are kept"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities/{commodityID}", "PUT /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#Wire"]
+android.routes = ["edit/{id}"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.fields"
+title = "Fields: name, type, quantity, area, brand, model, serial numbers, notes, tags, custom fields, short name, part numbers, web links; Save jumps to the first field that needs attention"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = [
+  "EditUi.kt#ItemEditor",
+  "Forms.kt#FormLine",
+  "EditUi.kt#CustomInputs",
+]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.purchase"
+title = "Purchase and warranty: price, currency, current value, purchase date, seller, warranty end and notes; a price in another currency asks for the value in the inventory currency"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#PurchaseFields"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.seller-inline"
+title = "Add a seller while filling in the form"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/sellers"]
+android.status = "done"
+android.evidence = ["EditUi.kt#ItemEditor"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.tags"
+title = "Choose tags for the item, or add a new one by typing it"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Bulk.kt#TagSheet"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.files"
+title = "Photos and documents added in the form are sent after the item is saved; when one fails, the values stay and Retry sends only what is missing"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/uploads/file", "POST /g/{groupSlug}/files/{fileID}/links"]
+android.status = "done"
+android.evidence = ["EditUi.kt#FormFile", "EditUi.kt#ItemEditor"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.save-draft"
+title = "Save an unfinished item as a draft in Inbox and continue it later"
+apps = ["inventory"]
+operations = [
+  "POST /g/{groupSlug}/drafts",
+  "GET /g/{groupSlug}/drafts/{draftID}",
+  "PUT /g/{groupSlug}/drafts/{draftID}",
+]
+android.status = "done"
+android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
+android.routes = ["draft/{id}"]
+apple.status = "pending"
+apple.issue = 3489
+
+[[capability]]
+id = "form.keeps-state"
+title = "Unsaved values survive rotation, a denied camera, a canceled picker and the system ending the app; leaving with changes asks first"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["EditUi.kt#FormValues", "EditUi.kt#ItemEditor"]
+apple.status = "pending"
+apple.issue = 3489

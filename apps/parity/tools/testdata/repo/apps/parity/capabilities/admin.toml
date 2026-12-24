@@ -1,0 +1,12 @@
+[[capability]]
+id = "admin.tenants"
+title = "The tenants of a server"
+apps = ["admin"]
+operations = ["GET /admin/tenants"]
+android.status = "done"
+android.evidence = ["Office.kt#TenantsScreen"]
+android.shared = ["Api.kt#InventoryApi"]
+android.routes = ["home"]
+apple.status = "done"
+apple.evidence = ["TenantsScreen.swift#TenantsScreen"]
+apple.routes = ["tenants"]

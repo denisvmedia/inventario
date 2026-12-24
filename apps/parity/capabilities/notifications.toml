@@ -1,0 +1,10 @@
+[[capability]]
+id = "notifications.email"
+title = "Choose which emails the server sends about warranties, loans, maintenance and reminders, and how many days before"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/settings", "PATCH /g/{groupSlug}/settings/{field}"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#NotificationsScreen"]
+android.routes = ["notifications"]
+apple.status = "pending"
+apple.issue = 3499

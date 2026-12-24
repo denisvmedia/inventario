@@ -1,0 +1,73 @@
+[[capability]]
+id = "places.list"
+title = "Places tab: locations with their areas, item counts and values; with one location only its areas, as large tiles"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/locations",
+  "GET /g/{groupSlug}/areas",
+  "GET /g/{groupSlug}/commodities/values",
+]
+android.status = "done"
+android.evidence = ["PlacesScreen.kt#PlacesScreen", "PlacesScreen.kt#AreaCard"]
+android.routes = ["places"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[capability]]
+id = "places.page"
+title = "A location or an area has a page with the tabs Items, Areas and Files; Back returns to Places"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["PlacePage.kt#PlacePage", "PlacePage.kt#NoPlacePage"]
+android.routes = ["place/{kind}/{id}"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[capability]]
+id = "places.edit"
+title = "Add and edit locations and areas: name, description, address, icon, parent location"
+apps = ["inventory"]
+operations = [
+  "POST /g/{groupSlug}/locations",
+  "PUT /g/{groupSlug}/locations/{locationID}",
+  "POST /g/{groupSlug}/areas",
+  "PUT /g/{groupSlug}/areas/{areaID}",
+]
+android.status = "done"
+android.evidence = ["StorageEditor.kt#StorageEditor"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[capability]]
+id = "places.add-menu"
+title = "Add offers an area in the location or a new location, so a second location can be created in single-location mode"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["PlacesScreen.kt#PlacesScreen"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[capability]]
+id = "places.delete"
+title = "Delete a location or an area; its items stay in the inventory without an area"
+apps = ["inventory"]
+operations = ["DELETE /g/{groupSlug}/locations/{locationID}", "DELETE /g/{groupSlug}/areas/{areaID}"]
+android.status = "done"
+android.evidence = ["StorageEditor.kt#StorageEditor", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3491
+
+[[capability]]
+id = "places.files"
+title = "Photos, plans and papers of a place: view, add from the camera, a picker or the files already on the server, and remove"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/files",
+  "POST /g/{groupSlug}/files/{fileID}/links",
+  "DELETE /g/{groupSlug}/files/{fileID}/links/{linkID}",
+]
+android.status = "done"
+android.evidence = ["PlacePage.kt#PlaceFiles"]
+apple.status = "pending"
+apple.issue = 3491

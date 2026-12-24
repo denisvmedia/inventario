@@ -1,0 +1,29 @@
+[[capability]]
+id = "activity.lists"
+title = "Activity tab: Upcoming, Loans, Service, Maintenance and Warranties, each with its filters; a section the inventory hides is absent"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/upcoming",
+  "GET /g/{groupSlug}/loans",
+  "GET /g/{groupSlug}/services",
+  "GET /g/{groupSlug}/maintenance",
+  "GET /g/{groupSlug}/commodities",
+]
+android.status = "done"
+android.evidence = [
+  "ActivityScreen.kt#ActivityScreen",
+  "TrackingModels.kt#TrackingKind",
+  "InventoryApi.kt#InventoryApi",
+]
+android.routes = ["activity"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "activity.act"
+title = "From Activity: open the item, finish a record, or add a record after picking an item"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ActivityScreen.kt#ActivityScreen", "EditUi.kt#ItemPickSheet"]
+apple.status = "pending"
+apple.issue = 3492

@@ -1,0 +1,77 @@
+[[capability]]
+id = "inventory.edit"
+title = "Change the inventory's name, description and icon"
+apps = ["inventory"]
+operations = ["PATCH /groups/{groupID}"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
+android.routes = ["inventory"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.sections"
+title = "Hide or show the sections Warranties, Maintenance, Loans and Upcoming for all members"
+apps = ["inventory"]
+operations = ["PUT /groups/{groupID}/hidden-sections"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.leave"
+title = "Leave an inventory"
+apps = ["inventory"]
+operations = ["POST /groups/{groupID}/leave"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.delete"
+title = "Delete an inventory after typing its name and the password"
+apps = ["inventory"]
+operations = ["DELETE /groups/{groupID}"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.storage"
+title = "See how much space photos, documents, backups and Trash take"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/storage-usage"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#StorageScreen"]
+android.routes = ["storage"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.failed-jobs"
+title = "See failed background tasks of the inventory and retry them"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/failed-jobs", "POST /g/{groupSlug}/failed-jobs/{jobType}/{jobID}/retry"]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#FailedJobsScreen"]
+android.routes = ["failed-jobs"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "inventory.collection-set"
+title = "Add or remove the ready-made item types for collections"
+apps = ["inventory"]
+operations = [
+  "GET /groups/{groupID}/collection-set",
+  "POST /groups/{groupID}/collection-set",
+  "DELETE /groups/{groupID}/collection-set",
+]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#CollectionScreen"]
+android.routes = ["collection"]
+apple.status = "pending"
+apple.issue = 3499

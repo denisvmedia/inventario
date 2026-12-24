@@ -1,0 +1,14 @@
+[[capability]]
+id = "delivery.setup"
+title = "Document delivery from Paperless-ngx: create a delivery token, copy the webhook address and its parameters, share them"
+apps = ["inventory"]
+operations = [
+  "GET /users/me/api-tokens",
+  "POST /users/me/api-tokens",
+  "GET /auth/mfa/status",
+]
+android.status = "done"
+android.evidence = ["Delivery.kt#DeliveryScreen", "Delivery.kt#TokenSheet"]
+android.routes = ["delivery"]
+apple.status = "pending"
+apple.issue = 3500

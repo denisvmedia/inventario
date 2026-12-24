@@ -1,0 +1,16 @@
+[[capability]]
+id = "recognition.providers"
+title = "Recognition: use the server's provider, own providers in an order of preference, or none; a provider is tested before it is saved"
+apps = ["inventory"]
+operations = [
+  "GET /groups/{groupID}/ai-vision",
+  "PUT /groups/{groupID}/ai-vision",
+  "POST /groups/{groupID}/ai-vision/test",
+  "GET /groups/{groupID}/ai-vision/delivered-documents",
+  "PUT /groups/{groupID}/ai-vision/delivered-documents",
+]
+android.status = "done"
+android.evidence = ["InventorySettings.kt#RecognitionScreen", "InventorySettings.kt#Providers"]
+android.routes = ["recognition"]
+apple.status = "pending"
+apple.issue = 3500

@@ -1,0 +1,153 @@
+[[capability]]
+id = "admin.sign-in"
+title = "Operators sign in to the administration with their own account and second step; the message for a missing second step shows the command to run"
+apps = ["admin"]
+operations = [
+  "POST /backoffice/auth/login",
+  "POST /backoffice/auth/login/mfa",
+  "POST /backoffice/auth/refresh",
+  "POST /backoffice/auth/logout",
+  "GET /backoffice/auth/me",
+]
+android.status = "done"
+android.evidence = ["BackOffice.kt#OperatorSignIn"]
+android.shared = ["Connection.kt#Plane"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.stay-signed-in"
+title = "The operator stays signed in across restarts only while the app lock is on"
+apps = ["admin"]
+android.status = "done"
+android.evidence = ["Edition.kt#OperatorStore"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.tenants"
+title = "Tenants: search, open, create, edit, suspend, reactivate, delete after typing the slug"
+apps = ["admin"]
+operations = [
+  "GET /admin/tenants",
+  "POST /admin/tenants",
+  "GET /admin/tenants/{tenantID}",
+  "PATCH /admin/tenants/{tenantID}",
+  "DELETE /admin/tenants/{tenantID}",
+  "POST /admin/tenants/{tenantID}/suspend",
+  "POST /admin/tenants/{tenantID}/reactivate",
+]
+android.status = "done"
+android.evidence = [
+  "BackOffice.kt#OfficeHome",
+  "BackOfficePages.kt#TenantPage",
+  "BackOfficePages.kt#TenantForm",
+]
+android.routes = ["home", "tenant/{id}"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.users"
+title = "Users of a tenant: filter, open a user, block, unblock, activate"
+apps = ["admin"]
+operations = [
+  "GET /admin/tenants/{tenantID}/users",
+  "GET /admin/users/{userID}",
+  "POST /admin/users/{userID}/block",
+  "POST /admin/users/{userID}/unblock",
+]
+android.status = "done"
+android.evidence = ["BackOfficePages.kt#OfficeUserPage", "BackOffice.kt#OfficeHome"]
+android.routes = ["user/{id}"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.inventories"
+title = "Inventories of all tenants: filter, open, add a member, change a role, remove a member, delete"
+apps = ["admin"]
+operations = [
+  "GET /admin/groups",
+  "GET /admin/groups/{groupID}",
+  "DELETE /admin/groups/{groupID}",
+  "GET /admin/groups/{groupID}/members",
+  "POST /admin/groups/{groupID}/members",
+  "PATCH /admin/groups/{groupID}/members/{userID}",
+  "DELETE /admin/groups/{groupID}/members/{userID}",
+]
+android.status = "done"
+android.evidence = ["BackOfficePages.kt#OfficeInventoryPage", "BackOfficePages.kt#AddMember"]
+android.routes = ["inventory/{id}"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.failed-jobs"
+title = "Failed background tasks of the server: filter by kind and tenant, retry, discard, discard all older than a date after a count"
+apps = ["admin"]
+operations = [
+  "GET /admin/failed-jobs",
+  "POST /admin/failed-jobs/{jobType}/{jobID}/retry",
+  "POST /admin/failed-jobs/{jobType}/{jobID}/discard",
+  "POST /admin/failed-jobs/bulk-discard",
+]
+android.status = "done"
+android.evidence = ["BackOffice.kt#OfficeHome", "BackOffice.kt#JobSheet"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.recognition"
+title = "Recognition providers of a tenant, and whether its inventories may choose their own"
+apps = ["admin"]
+operations = [
+  "GET /admin/tenants/{tenantID}/ai-vision",
+  "PUT /admin/tenants/{tenantID}/ai-vision",
+  "POST /admin/tenants/{tenantID}/ai-vision/test",
+]
+android.status = "done"
+android.evidence = ["BackOfficePages.kt#TenantPage"]
+android.shared = ["InventorySettings.kt#Providers"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.settings"
+title = "Operator page: role, second step, last sign-in, app settings, sign out"
+apps = ["admin"]
+operations = ["GET /backoffice/auth/me"]
+android.status = "done"
+android.evidence = ["BackOffice.kt#OfficeSettings"]
+android.routes = ["settings"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.support-agent"
+title = "A support agent looks and helps but sees no control for what only a platform administrator may do"
+apps = ["admin"]
+android.status = "done"
+android.evidence = ["BackOffice.kt#Office"]
+apple.status = "pending"
+apple.issue = 3504
+
+[[capability]]
+id = "admin.act-as-user"
+title = "Sign in as a user for support: the user's whole inventory app opens under a strip with a countdown and End"
+apps = ["admin"]
+operations = ["POST /admin/users/{userID}/impersonate", "POST /admin/impersonation/end"]
+android.status = "done"
+android.evidence = ["Edition.kt#Acting", "BackOffice.kt#ActingBanner"]
+apple.status = "pending"
+apple.issue = 3505
+
+[[capability]]
+id = "admin.borrowed-limits"
+title = "While acting as a user the app hides sign-out, server change, account deletion, access tokens, the personal export and provider connections, and writes no preferences"
+apps = ["admin"]
+android.status = "done"
+android.evidence = ["Edition.kt#Acting"]
+android.shared = ["Sessions.kt#Active", "Account.kt#AccountScreen"]
+apple.status = "pending"
+apple.issue = 3505

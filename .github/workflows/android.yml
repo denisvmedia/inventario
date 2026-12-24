@@ -122,6 +122,77 @@ on:
       - 'go/registry/**/refresh_tokens.go'
       - 'go/registry/**/users.go'
       - 'go/appctx/auth_cookie.go'
+      # apps/parity/tools/route_ci.py takes every go/ entry of this list, above and below, as a source of the server.
+      # ** covers the handler, the JSON:API types, the model, the registries and the services of one feature.
+      - 'go/apiserver/api_token*.go'
+      - 'go/apiserver/avatars.go'
+      - 'go/apiserver/commodities_bulk.go'
+      - 'go/apiserver/commodity_quantity_bump.go'
+      - 'go/apiserver/commodity_scan.go'
+      - 'go/apiserver/errors.go'
+      - 'go/apiserver/feedback.go'
+      - 'go/apiserver/group_*.go'
+      - 'go/apiserver/internal/downloadutils/*.go'
+      - 'go/apiserver/middleware/*.go'
+      - 'go/apiserver/registration.go'
+      - 'go/apiserver/storage_usage.go'
+      - 'go/apiserver/users_me.go'
+      - 'go/backup/**/*.go'
+      - 'go/**/bulk_patch.go'
+      - 'go/**/commodity_event*.go'
+      - 'go/**/commodity_group_move*.go'
+      - 'go/**/commodity_supply_links.go'
+      - 'go/**/currency_migration*.go'
+      - 'go/**/custom_field*.go'
+      - 'go/**/export*.go'
+      - 'go/**/group_invite*.go'
+      - 'go/**/group_notification_pref*.go'
+      - 'go/**/item_set*.go'
+      - 'go/**/item_type_custom_field.go'
+      - 'go/**/maintenance_schedule*.go'
+      - 'go/**/oauth_identit*.go'
+      - 'go/**/password_reset*.go'
+      - 'go/**/password_rule.go'
+      - 'go/**/personal_data_export*.go'
+      - 'go/**/restore_*.go'
+      - 'go/**/saved_view*.go'
+      - 'go/**/seller*.go'
+      - 'go/**/settings.go'
+      - 'go/**/supply_link*.go'
+      - 'go/**/tag*.go'
+      - 'go/**/thumbnail_generation*.go'
+      - 'go/**/user_mfa_secret*.go'
+      - 'go/internal/aivision/**/*.go'
+      - 'go/jsonapi/*bulk*.go'
+      - 'go/jsonapi/commodity_scan.go'
+      - 'go/jsonapi/errors.go'
+      - 'go/jsonapi/uploads.go'
+      - 'go/models/api_token.go'
+      - 'go/models/login_event.go'
+      - 'go/registry/internal/migrationops/*.go'
+      - 'go/registry/**/api_tokens.go'
+      - 'go/registry/**/commodity_*.go'
+      - 'go/registry/**/login_events.go'
+      - 'go/registry/**/user_content_ownership_checker.go'
+      - 'go/registry/**/user_owned_content.go'
+      - 'go/registry/**/user_purger.go'
+      - 'go/services/account_deletion.go'
+      - 'go/services/ai_vision_group.go'
+      - 'go/services/api_token_service.go'
+      - 'go/services/avatar_*.go'
+      - 'go/services/backoffice/*.go'
+      - 'go/services/*_bulk_service.go'
+      - 'go/services/commodity_quantity_guard.go'
+      - 'go/services/commodity_rewrite.go'
+      - 'go/services/concurrent_upload_service.go'
+      - 'go/services/failed_job_service.go'
+      - 'go/services/imageprocessor/*.go'
+      - 'go/services/inbox_checks.go'
+      - 'go/services/open_holding_checker.go'
+      - 'go/services/storage_usage_service.go'
+      - 'apps/parity/tools/route_ci.py'
+      # The exceptions come last, because a later entry wins.
+      - '!go/registry/registrytest/**'
       - '!go/**/*_test.go'
       - '!apps/android/screenshots/**'
   push:
@@ -155,14 +226,15 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          python3 -B apps/android/tools/test-route-ci.py
+          python3 -B apps/parity/tools/test_route_ci.py
+          route=(python3 apps/parity/tools/route_ci.py --app android --output "$GITHUB_OUTPUT")
           if [[ "$REF_TYPE" == tag ]]; then
-            python3 apps/android/tools/route-ci.py --tag "$TAG" --output "$GITHUB_OUTPUT"
+            "${route[@]}" --tag "$TAG"
           elif [[ "$EVENT" == pull_request ]]; then
             git diff --check HEAD^1 HEAD
-            python3 apps/android/tools/route-ci.py --base HEAD^1 --output "$GITHUB_OUTPUT"
+            "${route[@]}" --base HEAD^1
           else
-            python3 apps/android/tools/route-ci.py --base "$BEFORE" --output "$GITHUB_OUTPUT"
+            "${route[@]}" --base "$BEFORE"
           fi
 
   verify:

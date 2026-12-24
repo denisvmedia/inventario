@@ -1,0 +1,29 @@
+[[capability]]
+id = "members.list"
+title = "Members and their roles; change a role, remove a member"
+apps = ["inventory"]
+operations = [
+  "GET /groups/{groupID}/members",
+  "PATCH /groups/{groupID}/members/{memberUserID}",
+  "DELETE /groups/{groupID}/members/{memberUserID}",
+]
+android.status = "done"
+android.evidence = ["Members.kt#MembersScreen"]
+android.routes = ["members"]
+apple.status = "pending"
+apple.issue = 3499
+
+[[capability]]
+id = "members.invite"
+title = "Invite by email or with a link to share; resend or withdraw an invitation"
+apps = ["inventory"]
+operations = [
+  "GET /groups/{groupID}/invites",
+  "POST /groups/{groupID}/invites",
+  "POST /groups/{groupID}/invites/{inviteID}/resend",
+  "DELETE /groups/{groupID}/invites/{inviteID}",
+]
+android.status = "done"
+android.evidence = ["Members.kt#MembersScreen"]
+apple.status = "pending"
+apple.issue = 3499

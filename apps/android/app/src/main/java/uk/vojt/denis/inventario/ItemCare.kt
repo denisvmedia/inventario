@@ -61,6 +61,9 @@ internal suspend fun InventoryApi.care(group: String, item: String): List<CareRe
     CareKind.entries.map { kind ->
         async {
             try {
+                // parity-ops: GET /g/{groupSlug}/commodities/{commodityID}/loans, GET /g/{groupSlug}/commodities/{commodityID}/services,
+                //             GET /g/{groupSlug}/commodities/{commodityID}/reminders,
+                //             GET /g/{groupSlug}/commodities/{commodityID}/maintenance, GET /g/{groupSlug}/commodities/{commodityID}/supplies
                 records("g", group, "commodities", item, kind.path).map { CareRecord(kind, it) }
             } catch (error: AppError) {
                 if (error.failure == Failure.Missing && kind == CareKind.Reminder) emptyList() else throw error
@@ -182,6 +185,10 @@ internal fun CareSheet(
     if (removing && record != null) {
         ConfirmInventoryAction(kind.remove, stringResource(R.string.delete_record_confirmation, CareRecord(kind, record).title),
             mutation.busy, mutation.failure, { mutation.reset(); removing = false }) {
+            // parity-ops: DELETE /g/{groupSlug}/commodities/{commodityID}/loans/{loanID},
+            //             DELETE /g/{groupSlug}/commodities/{commodityID}/services/{serviceID},
+            //             DELETE /g/{groupSlug}/commodities/{commodityID}/supplies/{supplyID},
+            //             DELETE /g/{groupSlug}/reminders/{reminderID}, DELETE /g/{groupSlug}/maintenance/{scheduleID}
             mutation.run({ changed(R.string.deleted) }) { api.remove(*carePath(group.slug, item, kind, true), record.id) }
         }
         return
@@ -202,6 +209,8 @@ internal fun CareSheet(
             mutation.run({ changed(title) }) {
                 val fields = careFields(kind, values - key, create = true).put(key, values[key])
                 if (kind == CareKind.Maintenance) api.act(kind.type, fields, "g", group.slug, "maintenance", record.id, "done")
+                // parity-ops: POST /g/{groupSlug}/commodities/{commodityID}/loans/{loanID}/return,
+                //             POST /g/{groupSlug}/commodities/{commodityID}/services/{serviceID}/return
                 else api.act(kind.type, fields, "g", group.slug, "commodities", item, kind.path, record.id, "return")
             }
         }
@@ -211,6 +220,11 @@ internal fun CareSheet(
         careValues(kind, record, group.currency), mutation, close, remove = if (record == null) null else { { mutation.reset(); removing = true } },
     ) { values ->
         mutation.run({ changed(R.string.changes_saved) }) {
+            // parity-ops: POST /g/{groupSlug}/commodities/{commodityID}/loans, PATCH /g/{groupSlug}/commodities/{commodityID}/loans/{loanID},
+            //             POST /g/{groupSlug}/commodities/{commodityID}/services, PATCH /g/{groupSlug}/commodities/{commodityID}/services/{serviceID},
+            //             POST /g/{groupSlug}/commodities/{commodityID}/supplies, PATCH /g/{groupSlug}/commodities/{commodityID}/supplies/{supplyID},
+            //             POST /g/{groupSlug}/commodities/{commodityID}/reminders, PATCH /g/{groupSlug}/reminders/{reminderID},
+            //             POST /g/{groupSlug}/commodities/{commodityID}/maintenance, PATCH /g/{groupSlug}/maintenance/{scheduleID}
             api.saveRecord(kind.type, record?.id, careFields(kind, values, record == null),
                 *carePath(group.slug, item, kind, record != null))
         }

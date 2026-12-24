@@ -1,0 +1,12 @@
+<resources>
+    <string name="items">Věci</string>
+    <string name="owner">Věc uživatele %1$s: \"%2$s\"</string>
+    <string name="back">Potáhněte zpět</string>
+    <string name="wallpaper">Barvy tapety</string>
+    <plurals name="count">
+        <item quantity="one">%d věc</item>
+        <item quantity="few">%d věci</item>
+        <item quantity="many">%d věci</item>
+        <item quantity="other">%d věcí</item>
+    </plurals>
+</resources>

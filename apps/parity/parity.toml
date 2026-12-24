@@ -1,0 +1,70 @@
+# What the parity checker reads. README.md in this directory explains the check.
+
+[android]
+# "complete": every difference to the other platform has to be explained now.
+phase = "complete"
+# Kotlin code in here that is in none of the sources and tests is a failure, so a new source set is not overlooked.
+root = "apps/android"
+sources = ["apps/android/app/src/main/java", "apps/android/app/src/inventory/java", "apps/android/app/src/admin/java"]
+admin_sources = ["apps/android/app/src/admin/java"]
+texts = ["apps/android/app/src/main/res"]
+admin_texts = ["apps/android/app/src/admin/res"]
+tests = [
+  "apps/android/app/src/test",
+  "apps/android/app/src/testAdmin",
+  "apps/android/app/src/androidTest",
+  "apps/android/app/src/androidTestInventory",
+  "apps/android/app/src/androidTestAdmin",
+]
+# The only files that may use the HTTP client directly.
+network = ["Connection.kt"]
+# Builds the address of an operation from its path.
+url = "Endpoint.kt#api"
+# The functions that send the path their caller gives them. Their callers are the calls the checker reads.
+# The path is the parameter that takes several texts, or the one named in brackets.
+pass_through = [
+  "Connection.kt#api",
+  "Connection.kt#ask",
+  "Connection.kt#authenticate",
+  "Connection.kt#send",
+  "InventoryApi.kt#call",
+  "InventoryApi.kt#pages",
+  "InventoryApi.kt#saveStorage(kind)",
+  "Records.kt#records",
+  "Records.kt#record",
+  "Records.kt#recordPage",
+  "Records.kt#saveRecord",
+  "Records.kt#act",
+  "Records.kt#remove",
+  "Records.kt#bulk",
+  "InventorySettings.kt#Providers",
+  "BackOffice.kt#rememberOfficeList",
+]
+
+[apple]
+# "building": pending entries are allowed. The issue that releases the apps sets it to "complete".
+phase = "building"
+root = "apps/apple"
+sources = ["apps/apple/InventarioKit/Sources"]
+admin_sources = ["apps/apple/InventarioKit/Sources/InventarioAdminApp"]
+tests = ["apps/apple/InventarioKit/Tests", "apps/apple/UITests"]
+network = ["InventarioCore/API/Transport.swift"]
+# The only directory that declares operations.
+operations = "apps/apple/InventarioKit/Sources/InventarioCore/API/Operations"
+
+# Fewer than this means that the reading is broken, not that the app shrank. Raise a floor when the number in the
+# report has grown by a tenth. A platform that is complete needs all four.
+[floors]
+android_call_sites = 150
+android_operations = 190
+android_texts = 950
+android_routes = 45
+
+# The languages of the apps with their plural categories. The first one is the source.
+[languages]
+en = ["one", "other"]
+cs = ["one", "few", "many", "other"]
+ru = ["one", "few", "many", "other"]
+
+# Capabilities that went out of the catalog, by id, with the reason or the new id. Lines of earlier changes can go.
+[removed]

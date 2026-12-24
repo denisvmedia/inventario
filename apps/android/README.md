@@ -84,7 +84,8 @@ has the steps.
 
 The Android smoke test runs against Inventario v0.8.0. When a shared API path
 changes, CI checks the affected API definitions and runs the same smoke test
-against a build from that change.
+against a build from that change. `apps/parity/tools/route_ci.py` decides which
+changes these are.
 
 - If the app cannot connect, open the same address in the phone's browser.
   Confirm the port, Wi-Fi or VPN access, and reverse proxy routing to Inventario.
@@ -133,6 +134,11 @@ recreation and that the activity, places, and settings pages open. Another test
 zooms photos and a PDF page with two fingers. The smoke test of the admin app signs in as a seeded
 operator, finds a user of a tenant, opens the inventory app as that user, and
 comes back to the same page.
+
+Every feature of the apps is listed in [`apps/parity`](../parity/README.md),
+which also says what the Apple apps have. After adding or removing a feature, a
+screen, or a server call, run `python3 apps/parity/tools/parity.py check` from
+the root of the repository. It prints the entry to add.
 
 `app/src/main` has the code of both apps, including the whole inventory UI,
 because the admin app opens it as a user. `app/src/inventory` and

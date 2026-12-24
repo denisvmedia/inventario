@@ -1,0 +1,35 @@
+[[capability]]
+id = "items.list"
+title = "The items of an inventory, with search"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/items", "GET /g/{groupSlug}/items/{itemID}"]
+android.status = "done"
+android.evidence = ["Screens.kt#ItemsScreen"]
+android.routes = ["items", "item/{id}"]
+android.tests = ["ItemsTest.kt#shows the items"]
+apple.status = "done"
+apple.evidence = ["InventarioApp/ItemsScreen.swift#ItemsScreen"]
+apple.routes = ["items", "item"]
+apple.tests = ["ItemsTests.swift#showsTheItems"]
+
+[[capability]]
+id = "items.edit"
+title = "Create, change and delete an item"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/items", "PATCH /g/{groupSlug}/items/{itemID}", "DELETE /g/{groupSlug}/items/{itemID}"]
+android.status = "done"
+android.evidence = ["Screens.kt#ItemForm"]
+apple.status = "done"
+apple.evidence = ["ItemsScreen.swift#save"]
+
+[[capability]]
+id = "items.wallpaper"
+title = "The colors of the wallpaper"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Screens.kt#ItemForm"]
+apple.status = "exception"
+apple.kind = "platform"
+apple.reason = "iOS gives apps no colors of the wallpaper."
+apple.issue = 11
+apple.expires = 2030-06-01

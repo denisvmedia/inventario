@@ -77,7 +77,7 @@ Android workflow.
 | `image_inputs`     | Anything that makes a fresh Docker image necessary or that a lane testing the image (the e2e, kind and Helm kind lanes of `docker.yml`) needs an image for: `Dockerfile`, `.dockerignore`, `docker-compose*.yaml`, `go/**`, `frontend/**`, `scripts/**`, `init-scripts/**`, `Makefile`, `.goreleaser.yaml`, `e2e/**`, `k8s/dev/**` |
 | `helm_kind`        | `Dockerfile`, `go/**`, `helm/**`, `infra/argocd/**`, `infra/helm-overlays/**`, `.github/scripts/preview-manifests.py`: what the Helm kind lane of `docker.yml` installs into kind. Gates that lane on pull requests together with `ci`; the image itself is built whenever `image_inputs` or `ci` matches |
 | `markdown`         | Any `**/*.md`, plus the linter's own config (`.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`), `.github/scripts/changelog-assemble.sh` and `.github/scripts/readme-translations.sh`. Gates `markdown-lint.yml`, which also runs the changelog fragment check and the README translation check |
-| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`                                                                        |
+| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`, `apple.yml` and `mobile-parity.yml`                                   |
 
 Markdown-only diffs at the repository root (e.g. `README.md`) match only the
 `markdown` filter, so the markdown-lint workflow is the only PR-gated job
@@ -109,6 +109,21 @@ under `dorny/paths-filter`'s default semantics.
 | Shared CI workflow or action edit | Full backend and web pipeline (the `ci` filter forces it)                                                                                                                                                  |
 | Backend or web push to `master`, or a `v*` tag | Existing backend and web integration workflows                                                                                                                                      |
 
+## Mobile parity
+
+- `mobile-parity.yml` compares the Android and the Apple apps with the catalog
+  in [`apps/parity`](../../apps/parity/README.md) on every pull request and every
+  push to `master`. It has no path filter, because a change of the server alone
+  can break what the catalog says. It needs a checkout and Python, and builds
+  nothing.
+- Its nightly job asks GitHub whether the issues of pending entries are still
+  open.
+- It compares the ids of the catalog with the commit before the change, so an
+  entry that goes away has to be recorded.
+- A push to `master` that changes only `apps/parity/**` or `mobile-parity.yml`
+  skips the backend and web workflows through `paths-ignore`. On a pull
+  request the `ci` filter leaves `mobile-parity.yml` out.
+
 ## Android build and release
 
 - Android source and build changes run Android unit tests, lint, packaging,
@@ -119,7 +134,9 @@ under `dorny/paths-filter`'s default semantics.
   operations and referenced schemas, run the Android smoke test with that
   revision of the server. Unrelated Go, web, and OpenAPI changes skip the
   Android build. The path prefilter in `android.yml` and
-  `apps/android/tools/route-ci.py` define that boundary.
+  `apps/parity/tools/route_ci.py` define that boundary. The router reads the
+  server sources from the prefilter and the operations from the app's code, and
+  answers yes when it cannot compute the answer.
 - `android/v*` tags build and publish Android artifacts. Backend version
   discovery only considers root `v*` tags.
 

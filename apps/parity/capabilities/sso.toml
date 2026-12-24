@@ -1,0 +1,47 @@
+[[capability]]
+id = "sso.sign-in"
+title = "Sign in with a provider the server offers (Google, GitHub, single sign-on); Inventario's own second step is finished in the app"
+apps = ["inventory"]
+operations = [
+  "GET /auth/oauth/mobile/providers",
+  "GET /auth/oauth/mobile/{provider}/start",
+  "POST /auth/oauth/mobile/exchange",
+]
+android.status = "done"
+android.evidence = [
+  "MobileSignIn.kt#MobileSignIn",
+  "AuthUi.kt#SignIn",
+  "Connection.kt#Connection",
+]
+apple.status = "pending"
+apple.issue = 3498
+
+[[capability]]
+id = "sso.connect"
+title = "Connected accounts: connect a provider to the open account"
+apps = ["inventory"]
+operations = [
+  "GET /auth/oauth/mobile/providers",
+  "GET /auth/oauth/identities",
+  "GET /auth/oauth/mobile/{provider}/start",
+  "POST /auth/oauth/mobile/link",
+]
+android.status = "done"
+android.evidence = [
+  "Account.kt#ConnectedScreen",
+  "MobileSignIn.kt#MobileSignIn",
+  "InventoryApi.kt#InventoryApi",
+]
+android.routes = ["connected"]
+apple.status = "pending"
+apple.issue = 3498
+
+[[capability]]
+id = "sso.disconnect"
+title = "Disconnect a provider, unless it is the only way to sign in"
+apps = ["inventory"]
+operations = ["DELETE /auth/oauth/{provider}"]
+android.status = "done"
+android.evidence = ["Account.kt#ConnectedScreen"]
+apple.status = "pending"
+apple.issue = 3498

@@ -3,6 +3,7 @@ name: Markdown Lint
 on:
   push:
     paths-ignore:
+      - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches:

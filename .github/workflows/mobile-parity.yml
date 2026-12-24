@@ -1,0 +1,59 @@
+name: Mobile Parity
+
+# Compares the Android and the Apple apps with the catalog in apps/parity.
+# The job has no path filter: a server change can remove an operation that an
+# app calls, and a check that always runs can be a required one.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-parity-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  parity:
+    name: Compare the apps
+    if: github.event_name != 'schedule'
+    # The runner image supplies Python 3.12. The tool needs no packages.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2 # the change and the commit before it
+      - name: Test the checker
+        run: |
+          python3 -B apps/parity/tools/test_parity.py
+          python3 -B apps/parity/tools/test_route_ci.py
+      - name: Check that the checker notices changes
+        run: python3 apps/parity/tools/parity.py selftest
+      - name: Check
+        # On a pull request HEAD is the merge into the base, so HEAD^1 is the base.
+        run: python3 apps/parity/tools/parity.py check --base HEAD^1
+      - name: Report
+        # The report matters most when the check fails.
+        if: ${{ !cancelled() }}
+        run: python3 apps/parity/tools/parity.py report --markdown >> "$GITHUB_STEP_SUMMARY"
+
+  online:
+    name: Check the issues of pending entries
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 apps/parity/tools/parity.py check --online

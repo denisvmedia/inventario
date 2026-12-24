@@ -3,6 +3,8 @@ name: Go Test PostgreSQL & Bootstrap
 on:
   push:
     paths-ignore:
+      - 'apps/parity/**'
+      - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches:
