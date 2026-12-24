@@ -154,6 +154,9 @@ The rules, in short:
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, and creates
   the file. If the app cannot tell whether the file is there, it deletes nothing.
+  Other features keep their files in subfolders of their own beside it. A cleanup
+  works only inside such a subfolder and never removes `installation`, because
+  everybody would be signed out at the next start.
 - **Secrets.** A type with a password, a token, an email address or an answer of the
   server conforms to `Confidential`, so its description and its mirror are empty of
   content. A `Failure` has no associated values.
