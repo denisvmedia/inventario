@@ -1027,6 +1027,7 @@
     <string name="ai_groups_allowed_hint">Тогда администратор инвентаря сможет задать своих провайдеров или выключить распознавание.</string>
     <string name="error_last_owner">Это последний владелец. Сначала назначьте другого.</string>
     <string name="error_last_member">Это последний участник. Удалите вместо этого инвентарь.</string>
+    <string name="error_owner_role">Это может только владелец инвентаря.</string>
     <string name="error_wrong_slug">Это не slug этого тенанта.</string>
     <string name="error_operator_two_step">Для этого оператора обязательна двухэтапная проверка, но она ещё не настроена. Выполните на сервере эту команду и войдите снова:</string>
     <string name="error_operator_role">Это может только администратор платформы.</string>

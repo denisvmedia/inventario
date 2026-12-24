@@ -338,12 +338,12 @@ func accountDeletionSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 
 // inviteAcceptRejectionError maps the invite-accept business-rule
 // sentinels (expired, already used, already a member, #1221 email
-// mismatch) to their 422 wire shape. The email-mismatch case carries
-// the JSON:API code `invite.email_mismatch` so the FE can distinguish
-// it from generic invite-state errors; the other three keep the bare
-// 422 they had pre-#1221. Extracted as a free function so the
-// toJSONAPIError switch stays under the gocyclo budget while keeping
-// the mapping explicit and grep-friendly.
+// mismatch, owner role) to their 422 wire shape. The email-mismatch case
+// carries the JSON:API code `invite.email_mismatch` and the owner role
+// `invite.owner_role`, so the FE can distinguish them from generic
+// invite-state errors; the other three are a bare 422. Extracted as a free
+// function so the toJSONAPIError switch stays under the gocyclo budget while
+// keeping the mapping explicit and grep-friendly.
 func inviteAcceptRejectionError(err error) jsonapi.Error {
 	if errors.Is(err, services.ErrInviteEmailMismatch) {
 		return jsonapi.Error{
@@ -352,6 +352,15 @@ func inviteAcceptRejectionError(err error) jsonapi.Error {
 			HTTPStatusCode: http.StatusUnprocessableEntity,
 			StatusText:     "Unprocessable Entity",
 			Code:           "invite.email_mismatch",
+		}
+	}
+	if errors.Is(err, services.ErrInviteOwnerRole) {
+		return jsonapi.Error{
+			Err:            err,
+			UserError:      errormarshal.Marshal(err),
+			HTTPStatusCode: http.StatusUnprocessableEntity,
+			StatusText:     "Unprocessable Entity",
+			Code:           "invite.owner_role",
 		}
 	}
 	return NewUnprocessableEntityError(err)
@@ -466,6 +475,44 @@ func groupStateSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 	}, true
 }
 
+// JSON:API codes of a refused change of a member of a group.
+const (
+	// groupOwnerRequiredCode: the change makes a member an owner, or it
+	// changes or removes an owner, and the caller is not an owner.
+	groupOwnerRequiredCode = "group.owner_required"
+	// groupAdminRequiredCode: the caller was an administrator or an owner
+	// when the request arrived and is neither by the time of the change.
+	groupAdminRequiredCode = "group.admin_required"
+	// groupMemberNotFoundCode: the user is not a member of the group, or
+	// not anymore.
+	groupMemberNotFoundCode = "group.member_not_found"
+)
+
+// groupMemberSentinelJSONAPIError maps a member change that the caller's role
+// in the group does not allow to 403, and one about somebody who is not in
+// the group to 404.
+func groupMemberSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
+	status := http.StatusForbidden
+	var code string
+	switch {
+	case errors.Is(err, services.ErrGroupOwnerRequired):
+		code = groupOwnerRequiredCode
+	case errors.Is(err, services.ErrNotGroupAdmin):
+		code = groupAdminRequiredCode
+	case errors.Is(err, services.ErrNotGroupMember):
+		status, code = http.StatusNotFound, groupMemberNotFoundCode
+	default:
+		return jsonapi.Error{}, false
+	}
+	return jsonapi.Error{
+		Err:            err,
+		UserError:      errormarshal.Marshal(err),
+		HTTPStatusCode: status,
+		StatusText:     http.StatusText(status),
+		Code:           code,
+	}, true
+}
+
 // groupSettingsSentinelJSONAPIError maps a refused group setting to 422.
 // The request binders already refuse an unknown section, so this is the
 // answer for a service caller that passes one.
@@ -487,6 +534,9 @@ func preSwitchSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 		return jsErr, true
 	}
 	if jsErr, ok := groupStateSentinelJSONAPIError(err); ok {
+		return jsErr, true
+	}
+	if jsErr, ok := groupMemberSentinelJSONAPIError(err); ok {
 		return jsErr, true
 	}
 	if jsErr, ok := groupSettingsSentinelJSONAPIError(err); ok {
@@ -668,7 +718,8 @@ func toJSONAPIError(err error) jsonapi.Error {
 	case errors.Is(err, services.ErrInviteExpired),
 		errors.Is(err, services.ErrInviteAlreadyUsed),
 		errors.Is(err, services.ErrAlreadyMember),
-		errors.Is(err, services.ErrInviteEmailMismatch):
+		errors.Is(err, services.ErrInviteEmailMismatch),
+		errors.Is(err, services.ErrInviteOwnerRole):
 		// Business-rule violations on the invite accept path: the token
 		// is syntactically valid but cannot be redeemed right now.
 		// Swagger on POST /invites/{token}/accept advertises 422 for

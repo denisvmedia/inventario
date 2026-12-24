@@ -33,6 +33,7 @@ type groupsAuthzEnv struct {
 	adminToken    string
 	memberToken   string
 	strangerToken string
+	ownerUserID   string
 	memberUserID  string
 }
 
@@ -73,6 +74,7 @@ func newGroupsAuthzEnv(c *qt.C) *groupsAuthzEnv {
 		adminToken:    createTestJWTToken(admin.ID),
 		memberToken:   createTestJWTToken(member.ID),
 		strangerToken: createTestJWTToken(stranger.ID),
+		ownerUserID:   owner.ID,
 		memberUserID:  member.ID,
 	}
 }

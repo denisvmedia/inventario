@@ -80,8 +80,13 @@ func (r *APITokenRegistry) Create(ctx context.Context, token models.APIToken) (*
 
 // checkGroupMember takes the group's membership lock and fails with
 // ErrNotAGroupMember unless the token's user is still a member, so the insert
-// cannot land after a removal that already revoked the group's tokens.
+// cannot land after a removal that already revoked the group's tokens. The
+// check sees that removal only under READ COMMITTED, so this sets it and has
+// to be the first query of tx.
 func (r *APITokenRegistry) checkGroupMember(ctx context.Context, tx *sqlx.Tx, token models.APIToken) error {
+	if err := readCommitted(ctx, tx); err != nil {
+		return err
+	}
 	if err := lockGroupMemberships(ctx, tx, *token.GroupID); err != nil {
 		return err
 	}

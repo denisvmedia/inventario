@@ -1027,6 +1027,7 @@
     <string name="ai_groups_allowed_hint">Správce inventáře pak může nastavit jeho poskytovatele nebo rozpoznávání vypnout.</string>
     <string name="error_last_owner">Toto je poslední vlastník. Nejprve určete jiného.</string>
     <string name="error_last_member">Toto je poslední člen. Smažte místo toho inventář.</string>
+    <string name="error_owner_role">Tohle může jen vlastník inventáře.</string>
     <string name="error_wrong_slug">Toto není slug tohoto tenanta.</string>
     <string name="error_operator_two_step">Tento operátor musí používat dvoufázové ověření, ale ještě ho nemá nastavené. Spusťte na serveru tento příkaz a pak se přihlaste znovu:</string>
     <string name="error_operator_role">Tohle může jen správce platformy.</string>

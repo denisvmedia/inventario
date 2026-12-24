@@ -325,7 +325,7 @@ func (api *adminGroupMembersAPI) removeMember(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if err := api.groupService.RemoveMember(r.Context(), group.ID, userID); err != nil {
+	if err := api.groupService.RemoveMember(r.Context(), registry.ActingServerAdmin(), group.ID, userID); err != nil {
 		api.auditRemove(r, group.TenantID, group.ID, userID, err)
 		// ErrNotGroupMember means "no such membership" — surface it as a
 		// 404 so the admin FE renders a "not a member" message rather
@@ -402,7 +402,7 @@ func (api *adminGroupMembersAPI) updateMemberRole(w http.ResponseWriter, r *http
 		return
 	}
 
-	membership, err := api.groupService.UpdateMemberRole(r.Context(), group.ID, userID, req.Role)
+	membership, err := api.groupService.UpdateMemberRole(r.Context(), registry.ActingServerAdmin(), group.ID, userID, req.Role)
 	if err != nil {
 		api.auditRoleChange(r, group.TenantID, group.ID, userID, req.Role, err)
 		if errors.Is(err, services.ErrNotGroupMember) {

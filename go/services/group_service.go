@@ -42,9 +42,17 @@ var (
 	// copy-paste invites (invitee_email == nil) skip this check — the
 	// admin handed the URL to whoever they meant to invite. See #1221.
 	ErrInviteEmailMismatch = errx.NewSentinel("user email does not match invitee email on invite")
-	ErrAlreadyMember       = errx.NewSentinel("user is already a member of this group")
-	ErrNotGroupMember      = errx.NewSentinel("user is not a member of this group")
-	ErrNotGroupAdmin       = errx.NewSentinel("user is not an admin of this group")
+	// ErrInviteOwnerRole is returned for an invite with the owner role. An
+	// invite gives any role below it; an owner makes a member an owner with
+	// UpdateMemberRole.
+	ErrInviteOwnerRole = errx.NewSentinel("an invite cannot give the owner role")
+	ErrAlreadyMember   = errx.NewSentinel("user is already a member of this group")
+	ErrNotGroupMember  = errx.NewSentinel("user is not a member of this group")
+	ErrNotGroupAdmin   = errx.NewSentinel("user is not an admin of this group")
+	// ErrGroupOwnerRequired is returned when a member who is not an owner
+	// asks to make a member an owner, to change the role of an owner, or to
+	// remove an owner.
+	ErrGroupOwnerRequired  = errx.NewSentinel("only an owner can make a member an owner, change the role of an owner, or remove an owner")
 	ErrInvalidConfirmation = errx.NewSentinel("invalid deletion confirmation")
 	// ErrInvalidPassword is distinct from ErrInvalidConfirmation so the
 	// frontend can render different copy ("wrong group name" vs. "wrong
@@ -625,7 +633,12 @@ func (s *GroupService) AdminAddMember(
 // two-member group can't both pass the count check and both commit;
 // the registry takes pg_advisory_xact_lock on the group_id (postgres)
 // or the shared write lock (memory) around the count+delete.
-func (s *GroupService) RemoveMember(ctx context.Context, groupID, userID string) error {
+//
+// actor is who removes the member: registry.ActingMember for a user of the
+// group, registry.ActingServerAdmin for the back office. The registry reads
+// their role under the same lock and refuses with ErrGroupOwnerRequired or
+// ErrNotGroupAdmin; registry.GroupActor has the rules.
+func (s *GroupService) RemoveMember(ctx context.Context, actor registry.GroupActor, groupID, userID string) error {
 	membership, err := s.membershipRegistry.GetByGroupAndUser(ctx, groupID, userID)
 	if err != nil {
 		if errors.Is(err, registry.ErrNotFound) {
@@ -634,17 +647,8 @@ func (s *GroupService) RemoveMember(ctx context.Context, groupID, userID string)
 		return errxtrace.Wrap("failed to look up membership", err)
 	}
 
-	if err := s.membershipRegistry.DeleteWithMemberInvariants(ctx, membership.ID); err != nil {
-		switch {
-		case errors.Is(err, registry.ErrLastOwner):
-			return errxtrace.Classify(ErrLastOwner)
-		case errors.Is(err, registry.ErrLastMember):
-			return errxtrace.Classify(ErrLastMember)
-		case errors.Is(err, registry.ErrNotFound):
-			return errxtrace.Classify(ErrNotGroupMember)
-		default:
-			return err
-		}
+	if err := s.membershipRegistry.DeleteWithMemberInvariants(ctx, actor, membership.ID); err != nil {
+		return membershipChangeError(err)
 	}
 
 	// Auto-promote a remaining membership to default if the user lost the one
@@ -653,14 +657,35 @@ func (s *GroupService) RemoveMember(ctx context.Context, groupID, userID string)
 	return nil
 }
 
+// membershipChangeError maps the registry's reasons to refuse a removal or a
+// role change to the sentinels of this package.
+func membershipChangeError(err error) error {
+	switch {
+	case errors.Is(err, registry.ErrGroupOwnerRequired):
+		return errxtrace.Classify(ErrGroupOwnerRequired)
+	case errors.Is(err, registry.ErrGroupAdminRequired):
+		return errxtrace.Classify(ErrNotGroupAdmin)
+	case errors.Is(err, registry.ErrLastOwner):
+		return errxtrace.Classify(ErrLastOwner)
+	case errors.Is(err, registry.ErrLastMember):
+		return errxtrace.Classify(ErrLastMember)
+	case errors.Is(err, registry.ErrNotFound):
+		return errxtrace.Classify(ErrNotGroupMember)
+	default:
+		return err
+	}
+}
+
 // UpdateMemberRole changes a member's role. Enforces the ≥1 owner
 // invariant under the SAME per-group lock RemoveMember uses (#1652)
 // so a concurrent leave + owner-demotion pair can no longer both
 // pass an ownerCount=2 check and both commit, leaving the group
-// with zero owners. Caller-side authorization (admin vs. owner)
-// lives in the handler — the service layer only enforces structural
-// invariants.
-func (s *GroupService) UpdateMemberRole(ctx context.Context, groupID, userID string, newRole models.GroupRole) (*models.GroupMembership, error) {
+// with zero owners.
+//
+// actor is who changes the role, as in RemoveMember. Only an owner, or the
+// back office, makes a member an owner or changes the role of an owner; the
+// registry checks it under the lock.
+func (s *GroupService) UpdateMemberRole(ctx context.Context, actor registry.GroupActor, groupID, userID string, newRole models.GroupRole) (*models.GroupMembership, error) {
 	membership, err := s.membershipRegistry.GetByGroupAndUser(ctx, groupID, userID)
 	if err != nil {
 		if errors.Is(err, registry.ErrNotFound) {
@@ -669,16 +694,9 @@ func (s *GroupService) UpdateMemberRole(ctx context.Context, groupID, userID str
 		return nil, errxtrace.Wrap("failed to look up membership", err)
 	}
 
-	updated, err := s.membershipRegistry.UpdateRoleWithMemberInvariants(ctx, membership.ID, newRole)
+	updated, err := s.membershipRegistry.UpdateRoleWithMemberInvariants(ctx, actor, membership.ID, newRole)
 	if err != nil {
-		switch {
-		case errors.Is(err, registry.ErrLastOwner):
-			return nil, errxtrace.Classify(ErrLastOwner)
-		case errors.Is(err, registry.ErrNotFound):
-			return nil, errxtrace.Classify(ErrNotGroupMember)
-		default:
-			return nil, err
-		}
+		return nil, membershipChangeError(err)
 	}
 	return updated, nil
 }
@@ -754,11 +772,12 @@ func (s *GroupService) AdminListMembersWithUsers(ctx context.Context, groupID st
 }
 
 // LeaveGroup removes the current user from a group. Delegates to
-// RemoveMember, which enforces the ≥1 owner invariant — leaving as the
-// sole owner is rejected with ErrLastOwner. Other members can leave
+// RemoveMember with the user as the actor on their own membership, which
+// any role allows, and which enforces the ≥1 owner invariant — leaving as
+// the sole owner is rejected with ErrLastOwner. Other members can leave
 // freely.
 func (s *GroupService) LeaveGroup(ctx context.Context, groupID, userID string) error {
-	return s.RemoveMember(ctx, groupID, userID)
+	return s.RemoveMember(ctx, registry.ActingMember(userID), groupID, userID)
 }
 
 // CreateInvite is the legacy entry point — token-only invite, role
@@ -773,6 +792,7 @@ func (s *GroupService) CreateInvite(ctx context.Context, tenantID, groupID, crea
 // email-flow invite — the handler is expected to call the EmailService
 // after a successful create. inviteeEmail stays nil for the legacy
 // copy-paste-token path so admins can invite users without email.
+// The owner role is refused with ErrInviteOwnerRole.
 func (s *GroupService) CreateInviteWithEmail(
 	ctx context.Context,
 	tenantID, groupID, createdByUserID string,
@@ -785,6 +805,9 @@ func (s *GroupService) CreateInviteWithEmail(
 	}
 	if role == "" {
 		role = models.GroupRoleUser
+	}
+	if role == models.GroupRoleOwner {
+		return nil, errxtrace.Classify(ErrInviteOwnerRole)
 	}
 
 	token, err := models.GenerateInviteToken()
@@ -815,7 +838,8 @@ func (s *GroupService) CreateInviteWithEmail(
 // — admins can just create a fresh invite or copy the URL again).
 // Returns ErrInviteAlreadyUsed when the invite was already accepted.
 // Returns ErrInviteNotInGroup when the invite belongs to a different
-// group than the URL claims.
+// group than the URL claims. Returns ErrInviteOwnerRole when the invite
+// has the owner role, because nobody could accept it.
 func (s *GroupService) ResendInvite(ctx context.Context, groupID, inviteID string, expiresIn time.Duration) (*models.GroupInvite, error) {
 	if expiresIn <= 0 {
 		expiresIn = models.DefaultInviteExpiry
@@ -833,6 +857,9 @@ func (s *GroupService) ResendInvite(ctx context.Context, groupID, inviteID strin
 	}
 	if invite.InviteeEmail == nil {
 		return nil, errxtrace.Classify(ErrInviteNotByEmail)
+	}
+	if invite.Role == models.GroupRoleOwner {
+		return nil, errxtrace.Classify(ErrInviteOwnerRole)
 	}
 
 	token, err := models.GenerateInviteToken()
@@ -924,10 +951,7 @@ func (s *GroupService) AcceptInvite(ctx context.Context, token, userID, userEmai
 	// Create membership using the role recorded on the invite. Legacy
 	// invites (created before #1533) carry Role = "" via the DB
 	// default — fall back to user-tier so they keep working unchanged.
-	// Owner-tier invites are intentionally never created by the
-	// invite UI (owner is a transfer operation, not an invite role);
-	// if one ever lands here, accept it as-is — the structural ≥1-
-	// owner invariant doesn't care how many owners exist.
+	// validateInviteForAccept has refused the owner role.
 	role := invite.Role
 	if role == "" {
 		role = models.GroupRoleUser
@@ -977,6 +1001,8 @@ func (s *GroupService) AcceptInvite(ctx context.Context, token, userID, userEmai
 //     don't leak the distinction);
 //   - invite is not expired;
 //   - invite is not already used;
+//   - invite does not have the owner role, whatever is stored: only an
+//     owner makes a member an owner, and an invite is accepted without one;
 //   - #1221: if the invite carries an invitee_email (the #1533
 //     email-flow path), the accepting user's email must match it after
 //     trim + case-insensitive normalization. Legacy token-only invites
@@ -1000,6 +1026,9 @@ func validateInviteForAccept(invite *models.GroupInvite, userEmail, expectedTena
 	}
 	if invite.IsUsed() {
 		return errxtrace.Classify(ErrInviteAlreadyUsed)
+	}
+	if invite.Role == models.GroupRoleOwner {
+		return errxtrace.Classify(ErrInviteOwnerRole)
 	}
 	if invite.InviteeEmail == nil {
 		return nil

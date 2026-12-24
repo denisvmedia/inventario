@@ -57,7 +57,7 @@ import type { GroupRole, MemberRow } from "@/features/group/api"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useConfirm } from "@/hooks/useConfirm"
 import { formatDate } from "@/lib/intl"
-import { getServerErrorCode, parseServerError } from "@/lib/server-error"
+import { getServerErrorCode, isGroupAdminRequiredError, parseServerError } from "@/lib/server-error"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { cn } from "@/lib/utils"
 
@@ -71,16 +71,28 @@ const ROLE_ORDER: GroupRole[] = ["viewer", "user", "admin", "owner"]
 // rejects role=owner on POST /invites with 422; the UI mirrors that.
 const INVITE_ROLE_OPTIONS: GroupRole[] = ["viewer", "user", "admin"]
 
-// Typed 422 codes the membership endpoints surface for the ≥1-owner /
-// ≥1-member invariants (#1652). The row-level dropdown gates these
-// pre-emptively (disabled when `isLastOwner`), so we only land here on
-// a race or role-data drift — but the toast still needs to point at
-// the actionable remediation rather than dumping "the last owner"
-// straight from the server. Mirrors admin/MembershipEditor.tsx's
-// MEMBER_ERROR_KEY pattern so the two surfaces stay coherent.
-const REMOVE_ERROR_CODE: Record<string, string> = {
+// Typed codes the membership endpoints answer with: 422 for the ≥1-owner /
+// ≥1-member invariants (#1652), 403 for a change the caller's role does not
+// allow, 404 for a person who is not in the group anymore. The row-level
+// dropdown gates the first two pre-emptively (disabled when `isLastOwner`,
+// without the owner role and absent on owner rows for an admin), so we only
+// land here when the members changed after the page loaded — but the toast
+// still needs to say what to do rather than repeat the server's text. Mirrors
+// admin/MembershipEditor.tsx's MEMBER_ERROR_KEY pattern so the two surfaces
+// stay coherent.
+const MEMBER_ERROR_CODE: Record<string, string> = {
   "group.last_owner": "members:errors.lastOwner",
   "group.last_member": "members:errors.lastMember",
+  "group.owner_required": "members:errors.ownerRequired",
+  "group.admin_required": "members:errors.adminRequired",
+  "group.member_not_found": "members:errors.memberNotFound",
+}
+
+// The code of a refused member change. A caller who is no longer an admin when
+// the request arrives gets a 403 without a code; `group.admin_required` is for
+// one who stops being an admin while it runs. Both mean the same to the reader.
+function memberErrorCode(err: unknown): string {
+  return getServerErrorCode(err) ?? (isGroupAdminRequiredError(err) ? "group.admin_required" : "")
 }
 
 function inviteUrl(token: string | undefined): string {
@@ -403,7 +415,7 @@ function MemberRowView({
       // ErrLastOwner; the row gate disables the dropdown but a stale
       // membership snapshot (loading flicker, optimistic UI) can let a
       // click through, so we still need the typed copy here.
-      const codeKey = REMOVE_ERROR_CODE[getServerErrorCode(err) ?? ""]
+      const codeKey = MEMBER_ERROR_CODE[memberErrorCode(err)]
       if (codeKey) {
         toast.error(t(codeKey))
         return
@@ -430,7 +442,7 @@ function MemberRowView({
       // instead"). The row-level gate (isLastOwner → disableMutation)
       // covers the common path; this catches races and role-data drift
       // where Invariant B is the only thing keeping a group non-empty.
-      const codeKey = REMOVE_ERROR_CODE[getServerErrorCode(err) ?? ""]
+      const codeKey = MEMBER_ERROR_CODE[memberErrorCode(err)]
       if (codeKey) {
         toast.error(t(codeKey))
         return

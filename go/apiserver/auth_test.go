@@ -474,11 +474,11 @@ func (m *mockGroupMembershipRegistryForAuth) CreateUnderCap(_ context.Context, _
 	return nil, false, nil
 }
 
-func (m *mockGroupMembershipRegistryForAuth) DeleteWithMemberInvariants(_ context.Context, _ string) error {
+func (m *mockGroupMembershipRegistryForAuth) DeleteWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string) error {
 	return nil
 }
 
-func (m *mockGroupMembershipRegistryForAuth) UpdateRoleWithMemberInvariants(_ context.Context, _ string, _ models.GroupRole) (*models.GroupMembership, error) {
+func (m *mockGroupMembershipRegistryForAuth) UpdateRoleWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string, _ models.GroupRole) (*models.GroupMembership, error) {
 	return nil, nil
 }
 
@@ -564,11 +564,11 @@ func (m *erroringGroupMembershipRegistry) CreateUnderCap(_ context.Context, _ mo
 	return nil, false, m.err
 }
 
-func (m *erroringGroupMembershipRegistry) DeleteWithMemberInvariants(_ context.Context, _ string) error {
+func (m *erroringGroupMembershipRegistry) DeleteWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string) error {
 	return m.err
 }
 
-func (m *erroringGroupMembershipRegistry) UpdateRoleWithMemberInvariants(_ context.Context, _ string, _ models.GroupRole) (*models.GroupMembership, error) {
+func (m *erroringGroupMembershipRegistry) UpdateRoleWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string, _ models.GroupRole) (*models.GroupMembership, error) {
 	return nil, m.err
 }
 

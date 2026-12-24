@@ -974,6 +974,7 @@
     <string name="ai_groups_allowed_hint">An administrator of an inventory can then set its providers or turn recognition off.</string>
     <string name="error_last_owner">This is the last owner. Make somebody else an owner first.</string>
     <string name="error_last_member">This is the last member. Delete the inventory instead.</string>
+    <string name="error_owner_role">Only an owner of the inventory can do this.</string>
     <string name="error_wrong_slug">This is not the slug of the tenant.</string>
     <string name="error_operator_two_step">This operator has to use two-step verification, but it is not set up yet. Run this command on the server, then sign in again:</string>
     <string name="error_operator_role">Only a platform administrator can do this.</string>

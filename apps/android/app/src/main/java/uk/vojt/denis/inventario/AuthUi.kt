@@ -63,6 +63,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.ScanFailed -> R.string.scan_failed
     Failure.LastOwner -> R.string.error_last_owner
     Failure.LastMember -> R.string.error_last_member
+    Failure.OwnerRole -> R.string.error_owner_role
     Failure.WrongSlug -> R.string.error_wrong_slug
     Failure.OperatorTwoStep -> R.string.error_operator_two_step
     Failure.OperatorRole -> R.string.error_operator_role
