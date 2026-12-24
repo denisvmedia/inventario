@@ -110,17 +110,33 @@ class AppTestCase: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
     }
 
+    /// Opens About and licenses from the first screen, and reads both documents.
+    func readAbout() {
+        press(button("about"))
+        press(button("LICENSE"))
+        see(app.staticTexts["legal-text"])
+        XCTAssertTrue(app.staticTexts["legal-text"].label.contains("PolyForm"))
+        app.navigationBars.buttons.firstMatch.tap()
+        press(button("THIRD_PARTY_NOTICES"))
+        see(app.staticTexts["legal-text"])
+    }
+
     /// Goes from the first screen to the sign-in.
     func connect(to address: String) {
         type(address, into: field("address"))
+        // A busy simulator sometimes loses a key.
+        wait("The address is not complete") { self.field("address").value as? String == address }
         press(button("main-action"))
         seeFocus(field("email"))
     }
 
-    func signIn(with secret: String = StubInventario.password) {
-        type(StubInventario.email + "\n", into: field("email"))
+    func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {
+        type(email + "\n", into: field("email"))
         seeFocus(password)
+        XCTAssertEqual(field("email").value as? String, email)
         type(secret, into: password)
+        // The field shows a dot for each character.
+        wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
         press(button("main-action"))
     }
 }

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Checks and tests the Apple apps. Run with --help for the options.
 set -euo pipefail
-# A relative folder starts at the folder of the caller.
+# Relative paths start at the folder of the caller.
+caller="$PWD"
 build="${INVENTARIO_APPLE_BUILD:-}"
-if [[ -n "$build" && "$build" != /* ]]; then build="$PWD/$build"; fi
+if [[ -n "$build" && "$build" != /* ]]; then build="$caller/$build"; fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck source=tools/pinned.sh
 source tools/pinned.sh
@@ -11,7 +12,7 @@ source tools/pinned.sh
 usage() {
   cat <<'EOF'
 Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
-                     [--only iphone|ipad]
+                     [--only iphone|ipad] [--server SERVER] [--port PORT]
 
 Without a part it runs all of them:
   --lint    SwiftLint
@@ -19,20 +20,26 @@ Without a part it runs all of them:
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
   --ui      the UI tests of both apps, on the same simulators. A test that fails runs one more
-            time.
+            time. The scenario tests get a new Inventario server on each simulator, and
+            apps/parity/tools/oracle.py checks what they left on it.
 
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
             installed iOS runtime.
   --only iphone|ipad
             run the tests of --unit and --ui on this simulator only
+  --server SERVER
+            the server for --ui: the version of a release, such as v0.11.0, or a program for this
+            Mac. The default is the first version in tools/fixture.txt.
+  --port PORT
+            the port of this server, 33460 without this option. The port after it is used, too.
 
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build.
 EOF
 }
 
-lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad)
+lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) server="" port=33460
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --lint) lint=1 ;;
@@ -49,6 +56,11 @@ while [[ $# -gt 0 ]]; do
         iphone | ipad) devices=("$2") ;;
         *) usage >&2; exit 2 ;;
       esac
+      shift
+      ;;
+    --server | --port)
+      [[ $# -ge 2 ]] || { usage >&2; exit 2; }
+      if [[ "$1" == --server ]]; then server="$2"; else port="$2"; fi
       shift
       ;;
     --help | -h) usage; exit 0 ;;
@@ -106,6 +118,14 @@ print_unstable() {
     | "\($prefix)Unstable: \($target) \(.name) passed only the second time. First: \($reason)"'
 }
 
+# Prints how many tests of the test target or the test class NAME passed.
+passed_tests() {
+  local bundle="$1" name="$2"
+  xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg name "$name" '
+    [ .. | objects | select(.name? == $name and (.nodeType? // "" | test("test bundle$|^Test Suite$")))
+      | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length'
+}
+
 # Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
 # "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
 run_tests() {
@@ -125,15 +145,66 @@ run_tests() {
   }
   print_unstable "$bundle"
   for target in "$@"; do
-    count="$(xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg target "$target" '
-      [ .. | objects | select(.name? == $target and (.nodeType? // "" | endswith("test bundle")))
-        | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length')" || return 1
+    count="$(passed_tests "$bundle" "$target")" || return 1
     echo "$target: $count passed"
     if [[ "$count" == 0 ]]; then
       echo "$target ran no test." >&2
       return 1
     fi
   done
+}
+
+server_pid=""
+# Starts a new server for the scenario tests on DEVICE. They get its address as INVENTARIO_SERVER.
+start_server() {
+  local ready="$build/server-ready"
+  mkdir -p "$results"
+  rm -f "$ready"
+  tools/smoke-server.sh --port "$port" --log "$results/server-$1.log" --ready "$ready" "$server" &
+  server_pid=$!
+  until [[ -e "$ready" ]]; do
+    kill -0 "$server_pid" 2>/dev/null || return 1
+    sleep 1
+  done
+  export TEST_RUNNER_INVENTARIO_SERVER="http://127.0.0.1:$port"
+}
+
+stop_server() {
+  if [[ -z "$server_pid" ]]; then return; fi
+  kill "$server_pid" 2>/dev/null || true
+  wait "$server_pid" 2>/dev/null || true
+  server_pid=""
+}
+trap stop_server EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Copies the pictures of the scenario tests on DEVICE to results/screenshots/DEVICE.
+export_pictures() {
+  local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="$build/exported-pictures"
+  rm -rf "$pictures" "$exported"
+  mkdir -p "$pictures"
+  xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported" >/dev/null
+  # The name in the list is the one that the test gave, then a number and a UUID. A second try has the later picture.
+  jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$exported/manifest.json" |
+    while IFS=$'\t' read -r file name; do
+      if [[ "$name" =~ ^([A-Z][0-9]{2}-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
+        mv "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png"
+      fi
+    done
+  rm -rf "$exported"
+}
+
+# Checks that scenario tests ran on DEVICE, and that the server is in the state that they leave.
+check_scenarios() {
+  local device="$1" bundle="$2" count
+  count="$(passed_tests "$bundle" InventoryScenarioTests)" || return 1
+  echo "InventoryScenarioTests: $count passed on $device against $server"
+  if [[ "$count" == 0 ]]; then
+    echo "No scenario test ran." >&2
+    return 1
+  fi
+  python3 -B ../parity/tools/oracle.py check --done apple --server "http://127.0.0.1:$port"
 }
 
 if [[ -n "$lint" ]]; then
@@ -162,6 +233,18 @@ if [[ -n "$unit$ui" ]]; then
       ipad) ipad="$(simulator iPad "$ipad")" ;;
     esac
   done
+  if [[ -n "$ui" ]]; then
+    python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
+      echo "Python 3.11 or newer is needed for the scenario tests, found $(python3 --version)." >&2
+      exit 1
+    }
+    server="${server:-$(grep -m 1 '^v' tools/fixture.txt)}"
+    case "$server" in
+      v[0-9]*) server="$(tools/released-server.sh "$server" "$build/servers")" ;;
+      /*) ;;
+      *) server="$caller/$server" ;;
+    esac
+  fi
   tools/generate.sh
   check_release_plists
 
@@ -183,6 +266,7 @@ if [[ -n "$unit$ui" ]]; then
       echo "== Start the $device"
       xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
+    if [[ -n "$ui" ]]; then start_server "$device"; fi
     for app in Inventario InventarioAdmin; do
       if [[ -n "$unit" ]]; then
         case "$app" in
@@ -195,6 +279,16 @@ if [[ -n "$unit$ui" ]]; then
         run_tests "$app" "$device" "$udid" ui "${app}UITests" || failed="$failed $app-$device-ui"
       fi
     done
+    if [[ -n "$ui" ]]; then
+      bundle="$results/Inventario-$device-ui.xcresult"
+      export_pictures "$device" "$bundle" || failed="$failed $device-pictures"
+      check_scenarios "$device" "$bundle" || failed="$failed $device-scenarios"
+      stop_server
+    fi
+    if [[ -n "${CI:-}" ]]; then
+      # Two simulators at once are too much for a runner.
+      xcrun simctl shutdown "$udid"
+    fi
   done
   if [[ -n "$failed" ]]; then
     echo "Failed:$failed" >&2
