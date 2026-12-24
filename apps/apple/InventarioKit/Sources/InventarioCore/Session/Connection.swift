@@ -87,7 +87,9 @@ extension Connection {
     }
 
     private func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
-        let call = Call(method: operation.method, url: try endpoint.api(operation), body: .json(body))
+        let call = Call(
+            method: operation.method, url: try endpoint.api(operation), body: .json(body), patience: .session
+        )
         let (value, response) = try await json(call)
         if value[Session.StepField.isNeeded].flag == true {
             return .needsCode(Secret(try value.needed(Session.StepField.token)))
@@ -128,25 +130,27 @@ extension Connection {
         let form = try await MultipartForm.write(files)
         defer { form.remove() }
         let call = Call(
-            method: operation.method, url: url, body: .form(form), patience: recognizes ? .recognition : .transfer
+            method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
         )
         return try await authorized { try await self.json(call, as: $0).value }
     }
 
-    /// Saves the content of an address that the server gave out. The address has to be one of `operation`.
+    /// Saves the content of an address that the server gave out, and returns its type, such as `image/jpeg`. The
+    /// address has to be one of `operation`. More bytes than `limit` are `Failure.tooLarge`, and nothing is saved.
     ///
     /// A signed link is bound to the refresh token it was made for, so it gets no other session than the present one,
     /// and no access token. `Failure.credentials` then means that a new link is needed.
-    public func fetch(_ operation: APIOperation, at address: String, to file: URL) async throws {
+    @discardableResult
+    public func fetch(
+        _ operation: APIOperation, at address: String, to file: URL, limit: Int? = nil
+    ) async throws -> String? {
         guard operation.method == .get, let link = endpoint.api(link: address), operation.matches(link.path) else {
             throw Failure.unexpected
         }
         let call = Call(method: .get, url: link.url, patience: .transfer)
-        if link.isSigned {
-            try await save(call, to: file, as: try current(), bearer: false)
-        } else {
-            try await authorized { try await self.save(call, to: file, as: $0) }
-        }
+        let target = Target(file: file, limit: limit)
+        if link.isSigned { return try await save(call, to: target, as: try current(), bearer: false) }
+        return try await authorized { try await self.save(call, to: target, as: $0) }
     }
 
     private func current() throws -> Session {
@@ -220,11 +224,10 @@ extension Connection {
     }
 
     private func refresh(_ old: Session) async throws -> Session {
-        var call = Call(method: plane.refresh.method, url: try endpoint.api(plane.refresh))
+        var call = Call(method: plane.refresh.method, url: try endpoint.api(plane.refresh), patience: .session)
         call.headers = headers(for: call.method, as: old, bearer: false)
         let answer = try await transport.sendAlone(call)
-        let value = try Self.content(of: answer)
-        return try Session(value, answer.response, on: plane, of: endpoint, now: now())
+        return try Session(try answer.content(), answer.response, on: plane, of: endpoint, now: now())
     }
 
     private func end() async throws {
@@ -249,7 +252,7 @@ extension Connection {
     func revokeSession() async throws {
         _ = await renewal?.result
         guard let session else { return }
-        var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout))
+        var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
         call.headers = headers(for: call.method, as: session)
         // Nobody would notice that it was lost on a dead connection.
         _ = try await transport.sendAlone(call)
@@ -265,20 +268,27 @@ extension Connection {
         var call = call
         call.headers = headers(for: call.method, as: session)
         let answer = try await send(call)
-        return (try Self.content(of: answer), answer.response)
+        return (try answer.content(), answer.response)
     }
 
-    private func save(_ call: Call, to file: URL, as session: Session, bearer: Bool = true) async throws {
+    private func save(
+        _ call: Call, to target: Target, as session: Session, bearer: Bool = true
+    ) async throws -> String? {
         var call = call
         call.headers = headers(for: call.method, as: session, bearer: bearer)
         call.headers["Accept"] = nil
-        let answer = try await send(call, to: file)
-        if !answer.isSuccess { throw Failure(status: answer.response.statusCode, answer: answer.body) }
+        let answer = try await send(call, to: target)
+        guard answer.isSuccess else { throw answer.failure }
+        return answer.mimeType
     }
 
-    private func send(_ call: Call, to file: URL? = nil) async throws -> Answer {
+    private func send(_ call: Call, to target: Target? = nil) async throws -> Answer {
         do {
-            return if let file { try await transport.download(call, to: file) } else { try await transport.send(call) }
+            return if let target {
+                try await transport.download(call, to: target)
+            } else {
+                try await transport.send(call)
+            }
         } catch Unanswered.failed(let failure, _) {
             throw failure
         } catch {
@@ -296,16 +306,5 @@ extension Connection {
         // The server renews the session of an operator only for a request that names its own address.
         if plane == .operator { headers["Origin"] = endpoint.origin }
         return headers
-    }
-
-    private static func content(of answer: Answer) throws(Failure) -> JSONValue {
-        guard answer.isSuccess else { throw Failure(status: answer.response.statusCode, answer: answer.body) }
-        guard !answer.body.allSatisfy({ " \t\r\n".utf8.contains($0) }) else { return [:] }
-        return switch try JSONValue(json: answer.body) {
-        case .object(let object): .object(object)
-        case .list(let list): ["data": .list(list)]
-        case .null, .text: [:]
-        case .flag, .number: throw .unexpected
-        }
     }
 }

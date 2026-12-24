@@ -1,6 +1,8 @@
 import Foundation
 import Synchronization
 
+@testable import InventarioCore
+
 /// A value that a test can wait for. A wait ends with an error when the time limit of the test cancels it.
 final class Watched<Value: Sendable>: Sendable {
     private struct Watcher {
@@ -67,6 +69,16 @@ extension Task {
     var limitedValue: Success {
         get async throws {
             try await withTaskCancellationHandler { try await value } onCancel: { cancel() }
+        }
+    }
+}
+
+extension Gate {
+    /// Waits until more than `length` tasks wait for their turn.
+    func hasLine(longerThan length: Int) async throws {
+        while line <= length {
+            try Task.checkCancellation()
+            await Task.yield()
         }
     }
 }

@@ -20,17 +20,25 @@ struct ConfidentialTests {
     func noDescriptionTellsASecret() throws {
         let secret = Secret("hidden")
         let session = Session(
-            account: .sample, access: secret, refresh: secret, csrf: secret, expiresAt: .distantFuture
+            account: Account(id: "1", name: "hidden", email: "hidden@example.org"), access: secret, refresh: secret,
+            csrf: secret, expiresAt: .distantFuture
         )
         let url = try #require(URL(string: "https://example.org/api/v1/files/download/files/1?sig=hidden"))
         let response = try #require(HTTPURLResponse(
             url: url, statusCode: 200, httpVersion: nil, headerFields: ["Set-Cookie": "refresh_token=hidden"]
         ))
 
+        let account = Account(id: "1", name: "hidden", email: "hidden@example.org")
+        let endpoint = try Endpoint("https://example.org")
+        let link = try #require(endpoint.api(link: "/api/v1/files/download/files/1?sig=hidden"))
+
         expectHidden(secret)
         expectHidden(session)
+        expectHidden(account)
+        expectHidden(SignInResult.signedIn(account))
+        expectHidden(link)
         expectHidden(SignInResult.needsCode(secret))
-        expectHidden(SavedConnection(endpoint: try Endpoint("https://example.org"), scope: "scope", session: session))
+        expectHidden(SavedConnection(endpoint: endpoint, scope: "scope", session: session))
         expectHidden(JSONValue.object(["access_token": "hidden", "deeper": ["hidden"], "hidden": 1]))
         expectHidden(JSONObject(dictionaryLiteral: ("access_token", "hidden")))
         expectHidden(ScannedProduct(values: ["name": "hidden"]))

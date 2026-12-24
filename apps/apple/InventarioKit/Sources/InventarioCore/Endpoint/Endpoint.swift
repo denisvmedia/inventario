@@ -209,8 +209,8 @@ extension Endpoint {
         let query: String?
     }
 
-    /// A link to an operation of the API.
-    struct APILink {
+    /// A link to an operation of the API. Whoever knows a signed one may read the file.
+    struct APILink: Confidential {
         let url: URL
         /// The parts of the path below `/api/v1`.
         let path: ArraySlice<String>

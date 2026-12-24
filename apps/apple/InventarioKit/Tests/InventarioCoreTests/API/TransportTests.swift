@@ -166,7 +166,7 @@ struct TransportTests {
         let folder = try Folder()
         let call = try Call.sample(server, .get, "/api/v1/file")
         let loading = (0..<20).map { number in
-            Task { try await transport.download(call, to: folder.file("\(number)")) }
+            Task { try await transport.download(call, to: Target(file: folder.file("\(number)"))) }
         }
         try await server.request(7)
 

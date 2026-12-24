@@ -33,7 +33,7 @@ apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection"]
 apple.status = "done"
-apple.evidence = ["Transport.swift#Patience", "Transport.swift#Transport"]
+apple.evidence = ["Call.swift#Patience", "Transport.swift#Transport"]
 
 [[capability]]
 id = "session.failures"

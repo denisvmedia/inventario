@@ -157,6 +157,63 @@ struct LostAnswerTests {
         #expect(Patience.call == Patience(idle: .seconds(45), total: .seconds(180)))
         #expect(Patience.transfer == Patience(idle: .seconds(45), total: nil))
         #expect(Patience.recognition == Patience(idle: .seconds(120), total: .seconds(180)))
+        #expect(Patience.upload(recognizes: true) == .recognition)
+        #expect(Patience.upload(recognizes: false) == .transfer)
+    }
+
+    @Test(arguments: [Patience.call, .transfer, .recognition, .session])
+    func theSystemGetsTheTimeForSilence(patience: Patience) throws {
+        let url = try #require(URL(string: "https://example.org/api/v1/things"))
+
+        let request = Transport.request(Call(method: .post, url: url, patience: patience))
+
+        #expect(Duration.seconds(request.timeoutInterval) == patience.idle)
+    }
+
+    /// The system measures the silence with a clock that goes on while the app is suspended.
+    @Test
+    func aSuspensionIsNoSilenceForARequestAboutTheSession() {
+        #expect(Patience.session.idle > .seconds(3600))
+        #expect(Patience.session.total == .seconds(60))
+    }
+
+    /// The app was suspended, and the answer has arrived in the meantime.
+    @Test
+    func anAlarmThatIsFarTooLateLeavesTimeToReadTheAnswer() async throws {
+        let held = Latch()
+        let server = try await StubServer { _ in
+            await held.wait()
+            return .json("[1]")
+        }
+        let transport = try Transport.sample(server, clock: clock)
+        var call = try Call.sample(server, .post)
+        call.patience = .session
+        let writing = Task { [call] in try await transport.sendAlone(call) }
+        try await server.request(0)
+        try await clock.hasSleeper(for: .seconds(60))
+
+        clock.advance(by: .seconds(75))
+        try await clock.hasSleeper(for: .seconds(5))
+        held.open()
+
+        #expect(try await writing.limitedValue.body == Data("[1]".utf8))
+    }
+
+    @Test
+    func anAlarmThatIsFarTooLateStillEndsARequestWithoutAnAnswer() async throws {
+        let server = try await StubServer { _ in .silence }
+        let transport = try Transport.sample(server, clock: clock)
+        var call = try Call.sample(server, .post)
+        call.patience = .session
+        let writing = Task { [call] in try await transport.sendAlone(call) }
+        try await server.request(0)
+        try await clock.hasSleeper(for: .seconds(60))
+
+        clock.advance(by: .seconds(75))
+        try await clock.hasSleeper(for: .seconds(5))
+        clock.advance(by: .seconds(5))
+
+        await #expect(throws: Unanswered.failed(.network, left: true)) { try await writing.limitedValue }
     }
 
     @Test
@@ -187,6 +244,7 @@ struct LostAnswerTests {
         call.patience.idle = .seconds(2)
 
         await #expect(throws: Unanswered.failed(.network, left: true)) { try await transport.send(call) }
+        try await server.request(1)
         #expect(server.requests.count == 2)
     }
 
@@ -200,7 +258,7 @@ struct LostAnswerTests {
         let folder = try Folder()
         var call = try Call.sample(server)
         call.patience = .transfer
-        let loading = Task { [call] in try await transport.download(call, to: folder.file("photo")) }
+        let loading = Task { [call] in try await transport.download(call, to: Target(file: folder.file("photo"))) }
         try await server.request(0)
         try await clock.hasNoSleeper(for: .seconds(10))
 

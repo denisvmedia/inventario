@@ -1,55 +1,6 @@
 import Foundation
 import Synchronization
 
-/// How long a request may take.
-struct Patience: Sendable, Equatable {
-    /// How long nothing may arrive or leave.
-    var idle: Duration
-    /// How long everything may take together.
-    var total: Duration?
-
-    static let call = Patience(idle: .seconds(45), total: .seconds(180))
-    /// The length of a transfer depends on the file. It ends when the other side goes silent.
-    static let transfer = Patience(idle: .seconds(45))
-    /// The server answers when the model has looked at every picture.
-    static let recognition = Patience(idle: .seconds(120), total: .seconds(180))
-
-    /// How long a read waits for the start of its answer before it is asked once more.
-    static let firstWait = Duration.seconds(10)
-}
-
-/// One request. Its headers and its body carry tokens and passwords.
-struct Call: Sendable, Confidential {
-    enum Body: Sendable {
-        case empty
-        case json(JSONValue)
-        case form(MultipartForm)
-    }
-
-    let method: HTTPMethod
-    let url: URL
-    var body = Body.empty
-    var headers: [String: String] = [:]
-    var patience = Patience.call
-}
-
-/// What the server said to a request.
-struct Answer: Sendable, Confidential {
-    let response: HTTPURLResponse
-    /// Empty when the content went to a file.
-    let body: Data
-
-    var isSuccess: Bool { (200..<300).contains(response.statusCode) }
-}
-
-/// Why a request has no answer.
-enum Unanswered: Error, Equatable {
-    /// The caller has gone, or the connection was closed.
-    case canceled
-    /// `left` tells whether the server can have received the request.
-    case failed(Failure, left: Bool)
-}
-
 /// The way to one server. It sends to no other origin, follows no redirect and keeps no cookie, cache or password.
 actor Transport {
     /// More than a screen needs at once, so that no request waits for a free connection. The wait would look like the
@@ -103,15 +54,15 @@ actor Transport {
         return try await exchange(call, on: session)
     }
 
-    /// Streams the content of a successful answer to `target`, where it replaces a file that is there. The body of
-    /// another answer is in the result, and there is no file.
-    func download(_ call: Call, to target: URL) async throws(Unanswered) -> Answer {
+    /// Streams the content of a successful answer to the file of `target`, where it replaces one that is there. The
+    /// body of another answer is in the result, and there is no file. Content over the limit is `Failure.tooLarge`.
+    func download(_ call: Call, to target: Target) async throws(Unanswered) -> Answer {
         guard await gate.enter() else { throw .canceled }
         defer { Task { [gate] in await gate.leave() } }
-        let part = target.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).part")
+        let part = target.file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).part")
         defer { try? FileManager.default.removeItem(at: part) }
-        let answer = try await read(call, to: part)
-        if answer.isSuccess, rename(part.path(percentEncoded: false), target.path(percentEncoded: false)) != 0 {
+        let answer = try await read(call, to: Target(file: part, limit: target.limit))
+        if answer.isSuccess, rename(part.path(percentEncoded: false), target.file.path(percentEncoded: false)) != 0 {
             throw .failed(.storage, left: true)
         }
         return answer
@@ -120,22 +71,22 @@ actor Transport {
     /// A kept connection can be dead, for example after the device slept or left the Wi-Fi. So a read that gets no
     /// answer soon is asked one more time, on a new session and with the usual patience. Only a read is safe to
     /// repeat.
-    private func read(_ call: Call, to file: URL? = nil) async throws(Unanswered) -> Answer {
+    private func read(_ call: Call, to target: Target? = nil) async throws(Unanswered) -> Answer {
         let first = session
-        if let answer = try await exchange(call, on: first, to: file, firstWait: Patience.firstWait) { return answer }
+        if let answer = try await exchange(call, on: first, to: target, firstWait: Patience.firstWait) { return answer }
         if session === first, !isClosed {
             session = URLSession(configuration: configuration)
             first.finishTasksAndInvalidate()
         }
         var call = call
         call.patience.total = call.patience.total.map { $0 - Patience.firstWait }
-        return try await exchange(call, on: session, to: file)
+        return try await exchange(call, on: session, to: target)
     }
 
     private func exchange(
-        _ call: Call, on session: URLSession, to file: URL? = nil
+        _ call: Call, on session: URLSession, to target: Target? = nil
     ) async throws(Unanswered) -> Answer {
-        guard let answer = try await exchange(call, on: session, to: file, firstWait: nil) else {
+        guard let answer = try await exchange(call, on: session, to: target, firstWait: nil) else {
             throw .failed(.network, left: true)
         }
         return answer
@@ -143,7 +94,7 @@ actor Transport {
 
     /// Nil when the request has left and no answer has begun within `firstWait`.
     private func exchange(
-        _ call: Call, on session: URLSession, to file: URL?, firstWait: Duration?
+        _ call: Call, on session: URLSession, to target: Target?, firstWait: Duration?
     ) async throws(Unanswered) -> Answer? {
         guard endpoint.owns(call.url) else { throw .failed(.unexpected, left: false) }
         // A task that is created in an invalidated session stops the app.
@@ -154,19 +105,22 @@ actor Transport {
         } else {
             session.dataTask(with: request)
         }
-        let exchange = Exchange(file: file)
+        let exchange = Exchange(target: target)
         task.delegate = exchange
         running.insert(task)
         defer { running.remove(task) }
-        let silence = alarm(after: firstWait) { exchange.giveUp(.silence, task) }
-        let exhaustion = alarm(after: call.patience.total) { exchange.giveUp(.exhaustion, task) }
+        let silence = alarm(after: firstWait) { if exchange.giveUp(.silence) { task.cancel() } }
+        let exhaustion = alarm(after: call.patience.total) { if exchange.giveUp(.exhaustion) { task.cancel() } }
         defer {
             silence?.cancel()
             exhaustion?.cancel()
         }
         let outcome = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                exchange.start(task, onAnswer: { silence?.cancel() }, onEnd: { continuation.resume(returning: $0) })
+                let isReady = exchange.start(
+                    onAnswer: { silence?.cancel() }, onEnd: { continuation.resume(returning: $0) }
+                )
+                if isReady { task.resume() }
             }
         } onCancel: {
             task.cancel()
@@ -175,15 +129,19 @@ actor Transport {
         return try outcome.get()
     }
 
-    private func alarm(after wait: Duration?, _ ring: @escaping @Sendable () -> Void) -> Task<Void, Never>? {
+    /// Calls `ring` after `wait`. The clock goes on while the app is suspended. When the app wakes up long after the
+    /// end of the wait, an answer can be there that nobody has read, so there is some more time for it.
+    private func alarm(after wait: Duration?, _ ring: @escaping @Sendable () -> Void) -> Task<Void, any Error>? {
         wait.map { wait in
             Task { [clock] in
-                if (try? await clock.sleep(for: wait)) != nil { ring() }
+                let slept = try await clock.measure { try await clock.sleep(for: wait) }
+                if slept > wait + Patience.lateness { try await clock.sleep(for: Patience.catchUp) }
+                ring()
             }
         }
     }
 
-    private static func request(_ call: Call) -> URLRequest {
+    static func request(_ call: Call) -> URLRequest {
         var request = URLRequest(url: call.url, timeoutInterval: call.patience.idle / .seconds(1))
         request.httpMethod = call.method.rawValue
         request.httpShouldHandleCookies = false
@@ -201,11 +159,12 @@ actor Transport {
     }
 }
 
-/// Follows one task of a session from its start to its end.
-private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
+/// Follows one task of a session from its start to its end. The system, the alarms and the caller can end it at any
+/// moment, and exactly one outcome is told.
+final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
     typealias Outcome = Result<Answer?, Unanswered>
 
-    enum Reason {
+    enum Reason: Sendable {
         /// No answer has begun.
         case silence
         /// The time for the whole request is over.
@@ -227,7 +186,9 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         var response: HTTPURLResponse?
         var body = Data()
         var output: FileHandle?
-        /// Nil until the metrics arrive.
+        /// How many bytes have gone to the output.
+        var written = 0
+        /// Nil until the metrics say it.
         var hasLeft: Bool?
         /// Set when the task has ended before `start`. That happens when its caller is canceled in this moment.
         var early: Outcome?
@@ -238,30 +199,60 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
     /// The part of a refusal that is read. The code of the server is at its start.
     private static let largestRefusal = 16 << 10
 
-    private let file: URL?
+    private let target: Target?
     private let state = Mutex(State())
 
-    init(file: URL?) {
-        self.file = file
+    init(target: Target? = nil) {
+        self.target = target
     }
 
-    func start(
-        _ task: URLSessionTask, onAnswer: @escaping @Sendable () -> Void, onEnd: @escaping @Sendable (Outcome) -> Void
-    ) {
+    /// Whether the task can start. When it is over already, `onEnd` has got the outcome.
+    func start(onAnswer: @escaping @Sendable () -> Void, onEnd: @escaping @Sendable (Outcome) -> Void) -> Bool {
         let early = state.withLock { state in
             if state.early == nil { (state.onAnswer, state.onEnd) = (onAnswer, onEnd) }
             return state.early
         }
-        if let early { onEnd(early) } else { task.resume() }
+        if let early { onEnd(early) }
+        return early == nil
     }
 
-    func giveUp(_ reason: Reason, _ task: URLSessionTask) {
-        let isOver = state.withLock { state in
+    /// Whether this ends the task. An answer that has begun is no silence, and the first reason to end it counts.
+    func giveUp(_ reason: Reason) -> Bool {
+        state.withLock { state in
             if state.ending != nil || reason == .silence && state.response != nil { return false }
             state.ending = .gaveUp(reason)
             return true
         }
-        if isOver { task.cancel() }
+    }
+
+    /// Whether the content of this answer is wanted.
+    func begin(_ response: URLResponse) -> Bool {
+        let (onAnswer, isWanted) = state.withLock { ($0.onAnswer, open(response, in: &$0)) }
+        onAnswer?()
+        return isWanted
+    }
+
+    /// Whether more content is wanted.
+    func take(_ data: Data) -> Bool {
+        state.withLock { keep(data, in: &$0) }
+    }
+
+    /// Takes the moments when the request went out. There is one for each time that the system has tried, and it is nil
+    /// when there was no connection. Without any the system says nothing about the request.
+    func measure(_ departures: [Date?]) {
+        guard !departures.isEmpty else { return }
+        state.withLock { $0.hasLeft = departures.contains { $0 != nil } }
+    }
+
+    func end(_ error: (any Error)?) {
+        let (onEnd, outcome) = state.withLock { state in
+            try? state.output?.close()
+            defer { (state.onAnswer, state.onEnd) = (nil, nil) }
+            let outcome = Self.outcome(of: state, error)
+            if state.onEnd == nil { state.early = outcome }
+            return (state.onEnd, outcome)
+        }
+        onEnd?(outcome)
     }
 
     func urlSession(
@@ -291,9 +282,7 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
         _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
-        let (onAnswer, isWanted) = state.withLock { ($0.onAnswer, open(response, in: &$0)) }
-        onAnswer?()
-        completionHandler(isWanted ? .allow : .cancel)
+        completionHandler(begin(response) ? .allow : .cancel)
     }
 
     private func open(_ response: URLResponse, in state: inout State) -> Bool {
@@ -303,10 +292,15 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             return false
         }
         state.response = response
-        guard let file, (200..<300).contains(response.statusCode) else { return true }
+        guard let target, (200..<300).contains(response.statusCode) else { return true }
+        // The length is -1 when the server has not told it.
+        guard response.expectedContentLength <= target.limit.map(Int64.init) ?? .max else {
+            state.ending = .failed(.tooLarge)
+            return false
+        }
         do {
-            try Data().write(to: file)
-            state.output = try FileHandle(forWritingTo: file)
+            try Data().write(to: target.file)
+            state.output = try FileHandle(forWritingTo: target.file)
             return true
         } catch {
             state.ending = .failed(.storage)
@@ -315,13 +309,17 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        let isWanted = state.withLock { keep(data, in: &$0) }
-        if !isWanted { dataTask.cancel() }
+        if !take(data) { dataTask.cancel() }
     }
 
     private func keep(_ data: Data, in state: inout State) -> Bool {
         guard state.ending == nil else { return false }
         if let output = state.output {
+            state.written += data.count
+            guard state.written <= target?.limit ?? .max else {
+                state.ending = .failed(.tooLarge)
+                return false
+            }
             do {
                 try output.write(contentsOf: data)
                 return true
@@ -339,21 +337,14 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
-        let hasLeft = metrics.transactionMetrics.contains { $0.requestStartDate != nil }
-        state.withLock { $0.hasLeft = hasLeft }
+        measure(metrics.transactionMetrics.map(\.requestStartDate))
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        let (onEnd, outcome) = state.withLock { state in
-            try? state.output?.close()
-            defer { (state.onAnswer, state.onEnd) = (nil, nil) }
-            let outcome = Self.outcome(of: state, error)
-            if state.onEnd == nil { state.early = outcome }
-            return (state.onEnd, outcome)
-        }
-        onEnd?(outcome)
+        end(error)
     }
 
+    /// The end that a caller has asked for is not known here, so a cancellation is an error like the others.
     private static func outcome(of state: State, _ error: (any Error)?) -> Outcome {
         // Without metrics nobody knows, and then the server can have received the request.
         let hasLeft = state.response != nil || state.hasLeft ?? true
@@ -366,8 +357,6 @@ private final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             return .failure(.failed(failure, left: hasLeft))
         case (.answered, let response?, _), (nil, let response?, nil):
             return .success(Answer(response: response, body: state.body))
-        case (_, _, let error as URLError) where error.code == .cancelled:
-            return .failure(.canceled)
         case (_, _, let error as URLError):
             return .failure(.failed(Failure(error), left: hasLeft))
         case (_, _, _?):

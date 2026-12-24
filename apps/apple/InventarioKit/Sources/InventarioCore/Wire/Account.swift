@@ -14,6 +14,9 @@ public struct Account: Sendable, Hashable {
     }
 }
 
+/// The email address of a person has no place in a log.
+extension Account: Confidential {}
+
 extension Account: WireModel {
     enum Field: String {
         case id, name, email, role

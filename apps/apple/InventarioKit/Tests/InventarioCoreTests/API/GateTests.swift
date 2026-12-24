@@ -33,12 +33,3 @@ struct GateTests {
         #expect(await next.value)
     }
 }
-
-extension Gate {
-    fileprivate func hasLine(longerThan length: Int) async throws {
-        while line <= length {
-            try Task.checkCancellation()
-            await Task.yield()
-        }
-    }
-}

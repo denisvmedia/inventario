@@ -22,12 +22,13 @@ struct MultipartForm: Sendable {
     let contentType: String
 
     private static let chunk = 1 << 20
+    private static let prefix = "upload-"
 
     /// The caller removes the file after the request.
     @concurrent
     static func write(_ files: [UploadFile]) async throws -> MultipartForm {
         let boundary = UUID().uuidString
-        let url = URL.temporaryDirectory.appending(path: "upload-\(boundary)")
+        let url = URL.temporaryDirectory.appending(path: prefix + boundary)
         let form = MultipartForm(url: url, contentType: "multipart/form-data; boundary=\(boundary)")
         do {
             try write(files, to: url, boundary: boundary)
@@ -40,6 +41,16 @@ struct MultipartForm: Sendable {
 
     func remove() {
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Removes the forms of an app that has ended during an upload. They hold copies of private files, and the system
+    /// empties the folder only when it needs the space. Nothing may be on its way at this moment.
+    static func removeLeftovers(in folder: URL = .temporaryDirectory) {
+        let files = FileManager.default
+        for name in (try? files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        where name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil {
+            try? files.removeItem(at: folder.appending(path: name))
+        }
     }
 
     private static func write(_ files: [UploadFile], to url: URL, boundary: String) throws {
