@@ -1,0 +1,131 @@
+[[capability]]
+id = "account.profile"
+title = "Edit the name and the inventory to open first"
+apps = ["inventory"]
+operations = ["GET /auth/me", "PUT /auth/me"]
+android.status = "done"
+android.evidence = ["Account.kt#AccountScreen"]
+android.routes = ["account"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.avatar"
+title = "Set or remove the profile photo"
+apps = ["inventory"]
+operations = [
+  "GET /auth/me/avatar",
+  "POST /auth/me/avatar",
+  "DELETE /auth/me/avatar",
+]
+android.status = "done"
+android.evidence = ["Account.kt#AccountScreen", "Account.kt#sendAvatar"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.password"
+title = "Change the password; other devices are signed out and this one signs in again by itself"
+apps = ["inventory"]
+operations = ["POST /auth/change-password", "POST /auth/login"]
+android.status = "done"
+android.evidence = ["Account.kt#AccountScreen"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.two-step"
+title = "Two-step sign-in: set up with a QR code or a key, backup codes shown once, new backup codes, turn off"
+apps = ["inventory"]
+operations = [
+  "GET /auth/mfa/status",
+  "POST /auth/mfa/setup",
+  "POST /auth/mfa/verify",
+  "POST /auth/mfa/regenerate-backup-codes",
+  "POST /auth/mfa/disable",
+]
+android.status = "done"
+android.evidence = ["Account.kt#TwoStepScreen"]
+android.routes = ["two-step"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.sessions"
+title = "Devices: where the account is signed in; sign out one or all others"
+apps = ["inventory"]
+operations = [
+  "GET /users/me/sessions",
+  "DELETE /users/me/sessions/{id}",
+  "DELETE /users/me/sessions",
+]
+android.status = "done"
+android.evidence = ["Account.kt#SessionsScreen", "Account.kt#deviceName"]
+android.routes = ["sessions"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.login-history"
+title = "Sign-in history"
+apps = ["inventory"]
+operations = ["GET /users/me/login-history"]
+android.status = "done"
+android.evidence = ["Account.kt#LoginHistoryScreen"]
+android.routes = ["login-history"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.api-tokens"
+title = "Access tokens: create with a scope and an expiry, copy once, delete"
+apps = ["inventory"]
+operations = [
+  "GET /users/me/api-tokens",
+  "POST /users/me/api-tokens",
+  "DELETE /users/me/api-tokens/{id}",
+]
+android.status = "done"
+android.evidence = ["Account.kt#ApiTokensScreen", "Delivery.kt#TokenSheet"]
+android.routes = ["api-tokens"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.personal-export"
+title = "Ask for a copy of the personal data and download it"
+apps = ["inventory"]
+operations = [
+  "GET /users/me/data-exports",
+  "POST /users/me/data-exports",
+  "POST /users/me/data-exports/{id}/download-url",
+  "GET /data-exports/{id}",
+]
+android.status = "done"
+android.evidence = ["Account.kt#PersonalExportScreen"]
+android.routes = ["personal-export"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.delete"
+title = "Delete the account from Settings"
+apps = ["inventory"]
+operations = ["GET /auth/me", "DELETE /auth/me"]
+android.status = "done"
+android.evidence = ["SettingsScreen.kt#SettingsScreen", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "account.delete-without-password"
+title = "An account without a password, which signs in through a provider, can delete itself without being asked for one"
+apps = ["inventory"]
+operations = ["GET /auth/me", "DELETE /auth/me"]
+android.status = "exception"
+android.kind = "deferred"
+android.reason = "The Android app asks every account for a password before it deletes it."
+android.issue = 3510
+android.expires = 2027-06-30
+apple.status = "pending"
+apple.issue = 3497

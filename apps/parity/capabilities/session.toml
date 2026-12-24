@@ -1,0 +1,45 @@
+[[capability]]
+id = "session.requests"
+title = "Every API call carries the bearer token, the refresh cookie set by hand and, on writes, the CSRF token; redirects and foreign origins are refused"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Connection.kt#Connection"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "session.refresh"
+title = "The session renews itself shortly before expiry and after a 401, once for all waiting calls; a renewal that never left the device keeps the session, a lost answer ends it"
+apps = ["inventory", "admin"]
+operations = ["POST /auth/refresh"]
+android.status = "done"
+android.evidence = ["Connection.kt#Connection", "Sessions.kt#Connections"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "session.store"
+title = "Session secrets are kept in the platform key store, bound to the server they belong to, and never leave the device in a backup"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Sessions.kt#KeystoreStore"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "session.timeouts"
+title = "A read that gets no answer in 10 seconds is asked once more on a new connection; a write is never repeated; transfers have no total time limit"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Connection.kt#Connection"]
+apple.status = "pending"
+apple.issue = 3480
+
+[[capability]]
+id = "session.failures"
+title = "Server refusals and transport errors become a fixed set of failures, each with one plain text"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Connection.kt#Failure", "AuthUi.kt#message"]
+apple.status = "pending"
+apple.issue = 3480

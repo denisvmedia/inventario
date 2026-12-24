@@ -1,0 +1,66 @@
+[[capability]]
+id = "camera.capture"
+title = "In-app camera: several photos in a row with thumbnails, light, tap to focus, pinch to zoom; leaving with photos asks first"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["CameraScreen.kt#CameraScreen"]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.permission"
+title = "Without camera access or without a camera the screen says so and still offers the photo library and Files; nothing typed is lost"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["CameraScreen.kt#CameraScreen"]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.document"
+title = "Photograph a document: a receipt, a warranty card, a manual; it is filed under documents"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemFiles.kt#AttachMenu", "AttachmentFiles.kt#StagedFile"]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.label"
+title = "Scan an Inventario QR label to open its item or area; a code of another server or inventory is refused and never followed"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = [
+  "CameraScreen.kt#CameraScreen",
+  "Endpoint.kt#ItemLabel",
+  "AppUi.kt#InventoryWorkspace",
+]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.label-while-shooting"
+title = "While taking photos the camera notices a label and offers to open the labeled item"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["CameraScreen.kt#CameraScreen"]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.label-from-picture"
+title = "Read a label from a picture chosen in the library"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AttachmentFiles.kt#readQr"]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "camera.viewer-role"
+title = "A person who cannot add items has a QR button in the search field instead of the camera for new items"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemsScreen.kt#ItemsScreen", "AppUi.kt#InventoryWorkspace"]
+apple.status = "pending"
+apple.issue = 3490

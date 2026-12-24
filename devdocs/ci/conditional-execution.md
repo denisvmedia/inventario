@@ -109,6 +109,18 @@ under `dorny/paths-filter`'s default semantics.
 | Shared CI workflow or action edit | Full backend and web pipeline (the `ci` filter forces it)                                                                                                                                                  |
 | Backend or web push to `master`, or a `v*` tag | Existing backend and web integration workflows                                                                                                                                      |
 
+## Mobile parity
+
+- `mobile-parity.yml` compares the Android and the Apple apps with the catalog
+  in [`apps/parity`](../../apps/parity/README.md) on every pull request and every
+  push to `master`. It has no path filter, because a change of the server alone
+  can break what the catalog says. It needs a checkout and Python, and builds
+  nothing.
+- Its nightly job asks GitHub whether the issues of pending entries are still
+  open.
+- A push to `master` that changes only `apps/parity/**` skips the backend and
+  web workflows through `paths-ignore`.
+
 ## Android build and release
 
 - Android source and build changes run Android unit tests, lint, packaging,

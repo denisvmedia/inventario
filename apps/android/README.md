@@ -134,6 +134,11 @@ zooms photos and a PDF page with two fingers. The smoke test of the admin app si
 operator, finds a user of a tenant, opens the inventory app as that user, and
 comes back to the same page.
 
+Every feature of the apps is listed in [`apps/parity`](../parity/README.md),
+which also says what the Apple apps have. After adding or removing a feature, a
+screen, or a server call, run `python3 apps/parity/tools/parity.py check` from
+the root of the repository. It prints the entry to add.
+
 `app/src/main` has the code of both apps, including the whole inventory UI,
 because the admin app opens it as a user. `app/src/inventory` and
 `app/src/admin` have what belongs to one app. Keep the administration and links

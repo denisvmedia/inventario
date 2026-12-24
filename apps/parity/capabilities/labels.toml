@@ -1,0 +1,14 @@
+[[capability]]
+id = "labels.print"
+title = "QR labels for items and areas: one per page, A4 with 21, Letter with 30, skip used positions; preview, print, share"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = [
+  "Paper.kt#LabelsScreen",
+  "Paper.kt#PaperScreen",
+  "Paper.kt#LabelSheet",
+]
+android.routes = ["labels"]
+apple.status = "pending"
+apple.issue = 3502

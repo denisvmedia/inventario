@@ -1,0 +1,117 @@
+[[capability]]
+id = "items.list"
+title = "Browse items as rows, cards or photo tiles with cover, place, asset ID and marks for status, loan, service and warranty; pull to refresh; pages load while scrolling"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities",
+  "GET /g/{groupSlug}/loans/counts",
+  "GET /g/{groupSlug}/services/counts",
+]
+android.status = "done"
+android.evidence = [
+  "ItemsScreen.kt#ItemsScreen",
+  "ItemPresentation.kt#InventoryRow",
+  "Catalog.kt#Catalog",
+]
+android.routes = ["items"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.search"
+title = "Search by name or asset ID; the field shows how many items it searches"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["ItemsScreen.kt#ItemsScreen", "Chrome.kt#SearchPill"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.filters"
+title = "Filter by place, type, status, warranty, tags, seller, lent out, archive and drafts, and missing data; the result count updates while choosing"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["CatalogOptions.kt#CatalogFilters", "Catalog.kt#CatalogQuery"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.filter-chips"
+title = "Chosen filters and Reset stay in sight while the list scrolls; quick filters for Lent out, Warranty expiring and Unassigned"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemsScreen.kt#FilterRow"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.sort"
+title = "Sort by name, newest, oldest or highest value"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["CatalogOptions.kt#sortings"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.view-shape"
+title = "Switch between list and tiles; the device remembers the choice for every item list"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["InventoryLayout.kt#ListShape", "Chrome.kt#ListMenu"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.saved-view-apply"
+title = "Apply a saved view from the filter row; a view that would widen the open list is not offered"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemsScreen.kt#FilterRow", "Catalog.kt#CatalogQuery"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.archive"
+title = "Items no longer in use are hidden from the usual list and open as an archive from the end of the list and from the menu"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["ItemsScreen.kt#ArchiveRow", "Catalog.kt#CatalogQuery"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.opened-list"
+title = "A list opened for a place, type, seller, tag or report keeps that subject while the user adds and clears filters"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Catalog.kt#ItemList", "Catalog.kt#OpenedList"]
+android.routes = ["list/{id}"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.tab-retap"
+title = "A tap on the open Items tab returns to its first page, then clears search and filters, then scrolls to the top"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AppUi.kt#InventoryWorkspace"]
+apple.status = "pending"
+apple.issue = 3485
+
+[[capability]]
+id = "items.empty-states"
+title = "Empty, loading and failed lists say what is the case and offer the next step"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = [
+  "Visuals.kt#EmptyInventory",
+  "Chrome.kt#SkeletonRows",
+  "Chrome.kt#LoadMoreRow",
+]
+apple.status = "pending"
+apple.issue = 3485

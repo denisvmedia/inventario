@@ -1,0 +1,86 @@
+[[capability]]
+id = "care.loans"
+title = "Lend an item, change the loan, mark it returned, delete it"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/{commodityID}/loans",
+  "POST /g/{groupSlug}/commodities/{commodityID}/loans",
+  "PATCH /g/{groupSlug}/commodities/{commodityID}/loans/{loanID}",
+  "DELETE /g/{groupSlug}/commodities/{commodityID}/loans/{loanID}",
+  "POST /g/{groupSlug}/commodities/{commodityID}/loans/{loanID}/return",
+]
+android.status = "done"
+android.evidence = ["ItemCare.kt#CareSheet", "ItemCare.kt#CareKind"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "care.service"
+title = "Send an item to service, change the record, mark it back with the cost, delete it"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/{commodityID}/services",
+  "POST /g/{groupSlug}/commodities/{commodityID}/services",
+  "PATCH /g/{groupSlug}/commodities/{commodityID}/services/{serviceID}",
+  "DELETE /g/{groupSlug}/commodities/{commodityID}/services/{serviceID}",
+  "POST /g/{groupSlug}/commodities/{commodityID}/services/{serviceID}/return",
+]
+android.status = "done"
+android.evidence = ["ItemCare.kt#CareSheet"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "care.reminders"
+title = "Reminders on an item with a date, a repeat and days of notice"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/{commodityID}/reminders",
+  "POST /g/{groupSlug}/commodities/{commodityID}/reminders",
+  "PATCH /g/{groupSlug}/reminders/{reminderID}",
+  "DELETE /g/{groupSlug}/reminders/{reminderID}",
+]
+android.status = "done"
+android.evidence = ["ItemCare.kt#careLines"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "care.maintenance"
+title = "Maintenance schedules: interval, next date, pause, mark done"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/{commodityID}/maintenance",
+  "POST /g/{groupSlug}/commodities/{commodityID}/maintenance",
+  "PATCH /g/{groupSlug}/maintenance/{scheduleID}",
+  "DELETE /g/{groupSlug}/maintenance/{scheduleID}",
+  "POST /g/{groupSlug}/maintenance/{scheduleID}/done",
+]
+android.status = "done"
+android.evidence = ["ItemCare.kt#careLines", "ItemCare.kt#CareRow"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "care.supplies"
+title = "Supplies of an item with a shop link"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/{commodityID}/supplies",
+  "POST /g/{groupSlug}/commodities/{commodityID}/supplies",
+  "PATCH /g/{groupSlug}/commodities/{commodityID}/supplies/{supplyID}",
+  "DELETE /g/{groupSlug}/commodities/{commodityID}/supplies/{supplyID}",
+]
+android.status = "done"
+android.evidence = ["ItemCare.kt#careLines"]
+apple.status = "pending"
+apple.issue = 3492
+
+[[capability]]
+id = "care.single-piece"
+title = "Lending, service and maintenance are refused for an entry of several pieces, with an explanation"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemCare.kt#CareSheet"]
+apple.status = "pending"
+apple.issue = 3492

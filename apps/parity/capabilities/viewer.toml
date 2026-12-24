@@ -1,0 +1,99 @@
+[[capability]]
+id = "viewer.photos"
+title = "Photos open full screen: swipe to the next file, pinch around the fingers up to 8x, double tap to enlarge at that point, drag down to close, a strip of thumbnails, bars that hide while enlarged"
+apps = ["inventory"]
+operations = ["GET /files/download/files/{fileID}"]
+android.status = "done"
+android.evidence = [
+  "FileViewer.kt#FileViewer",
+  "FileViewer.kt#ZoomablePhoto",
+  "FileViewer.kt#Filmstrip",
+]
+android.routes = ["viewer"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.pdf"
+title = "PDFs open in the app with sharp zoom around the fingers and a page counter"
+apps = ["inventory"]
+operations = ["GET /files/download/files/{fileID}"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#PdfPages"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.text"
+title = "Text and JSON files open in the app as selectable text"
+apps = ["inventory"]
+operations = ["GET /files/download/files/{fileID}"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#TextPage"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.other"
+title = "A file without a preview says so and offers to open it in another app"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#OtherPage"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.share"
+title = "Share the original file"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AttachmentFiles.kt#shareFile"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.save"
+title = "Save the original to a place the user picks"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Account.kt#rememberFileSaver"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.open-elsewhere"
+title = "Open the file in another app"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AttachmentFiles.kt#openElsewhere"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.set-cover"
+title = "Make a photo the cover of its item"
+apps = ["inventory"]
+operations = ["PATCH /g/{groupSlug}/commodities/{commodityID}/cover"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#FileViewer", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.unlink"
+title = "Remove an attachment from the item; the file stays in Files"
+apps = ["inventory"]
+operations = ["DELETE /g/{groupSlug}/files/{fileID}/links/{linkID}"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#FileViewer"]
+apple.status = "pending"
+apple.issue = 3487
+
+[[capability]]
+id = "viewer.open-owner"
+title = "From a file opened outside its item, open the item or place it belongs to"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["FileViewer.kt#FileViewer"]
+apple.status = "pending"
+apple.issue = 3487

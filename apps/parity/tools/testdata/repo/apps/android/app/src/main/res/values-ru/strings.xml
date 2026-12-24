@@ -1,0 +1,12 @@
+<resources>
+    <string name="items">Вещи</string>
+    <string name="owner">Вещь пользователя %1$s: \"%2$s\"</string>
+    <string name="back">Проведите назад</string>
+    <string name="wallpaper">Цвета обоев</string>
+    <plurals name="count">
+        <item quantity="one">%d вещь</item>
+        <item quantity="few">%d вещи</item>
+        <item quantity="many">%d вещей</item>
+        <item quantity="other">%d вещи</item>
+    </plurals>
+</resources>

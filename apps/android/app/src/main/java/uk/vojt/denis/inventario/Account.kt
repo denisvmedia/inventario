@@ -152,6 +152,7 @@ internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutable
 
 internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
     if (api.call("auth", "me").text("avatar_path").isBlank()) return null
+    // parity-ops: GET /auth/me/avatar
     return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
 }
 

@@ -1,0 +1,11 @@
+<resources>
+    <string name="items">Items</string>
+    <string name="owner">%1$s\'s item: \"%2$s\"</string>
+    <string name="back">Swipe back</string>
+    <string name="wallpaper">Colors of the wallpaper</string>
+    <string name="app" translatable="false">Inventario</string>
+    <plurals name="count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>

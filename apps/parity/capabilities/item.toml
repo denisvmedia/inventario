@@ -1,0 +1,98 @@
+[[capability]]
+id = "item.details"
+title = "Item page: name, maker, place, asset ID, status, warranty, facts, custom fields, tags, links and notes; a long press copies a value"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = [
+  "ItemPage.kt#ItemPage",
+  "ItemPage.kt#ItemFacts",
+  "ItemPage.kt#ItemHeading",
+]
+android.routes = ["item/{id}"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.photos"
+title = "Photos of the item as a swipeable strip, cover first, with a counter; a tap opens the viewer and the strip returns to the photo last seen"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files"]
+android.status = "done"
+android.evidence = ["ItemPage.kt#PhotoStrip"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.files"
+title = "Photos and documents of the item as tiles and rows; each part of the page loads and fails on its own"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files"]
+android.status = "done"
+android.evidence = ["ItemPage.kt#AttachmentRow", "ItemPage.kt#itemExtras"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.status"
+title = "Change the status with a date, a note and, for a sale, the price"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities/{commodityID}", "PUT /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = ["StatusEditor.kt#StatusEditor", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.trash"
+title = "Move the item to Trash after a confirmation"
+apps = ["inventory"]
+operations = ["DELETE /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = ["ItemPage.kt#ItemPage"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.mark-reviewed"
+title = "An item that needs a review shows a notice with Mark as reviewed"
+apps = ["inventory"]
+operations = ["PATCH /g/{groupSlug}/commodities/{commodityID}/draft"]
+android.status = "done"
+android.evidence = ["ItemPage.kt#Notice"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.linked-documents"
+title = "Links to documents kept in another system: open, add, remove"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/document-references",
+  "POST /g/{groupSlug}/commodities/{commodityID}/document-references",
+  "DELETE /g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}",
+]
+android.status = "done"
+android.evidence = ["InventoryActions.kt#LinkDocumentSheet", "ItemPage.kt#ItemPage"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.share-link"
+title = "Share the web address of the item"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemPage.kt#ItemPage", "Members.kt#shareText"]
+apple.status = "pending"
+apple.issue = 3486
+
+[[capability]]
+id = "item.history"
+title = "History of the item: who changed what, and when"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities/{commodityID}/events"]
+android.status = "done"
+android.evidence = ["ItemCare.kt#HistoryScreen"]
+android.routes = ["history/{id}"]
+apple.status = "pending"
+apple.issue = 3486

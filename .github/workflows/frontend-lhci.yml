@@ -18,6 +18,7 @@ name: Frontend Lighthouse CI
 on:
   push:
     paths-ignore:
+      - 'apps/parity/**'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches:

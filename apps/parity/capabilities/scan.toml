@@ -1,0 +1,23 @@
+[[capability]]
+id = "scan.recognize"
+title = "Photos of an item or a receipt fill in the form while the user can already type; the app says when recognition is not set up, found nothing or failed"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/commodities/scan"]
+android.status = "done"
+android.evidence = [
+  "EditUi.kt#Recognition",
+  "AttachmentFiles.kt#scanCopies",
+  "Connection.kt#Connection",
+]
+apple.status = "pending"
+apple.issue = 3490
+
+[[capability]]
+id = "scan.products"
+title = "A receipt with several products offers each of them, or all of them as drafts to review"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/intake/sessions"]
+android.status = "done"
+android.evidence = ["EditUi.kt#ProductSheet", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3490

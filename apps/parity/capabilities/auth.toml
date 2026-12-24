@@ -1,0 +1,49 @@
+[[capability]]
+id = "auth.password"
+title = "Sign in with email and password"
+apps = ["inventory"]
+operations = ["POST /auth/login"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#SignIn"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "auth.mfa"
+title = "Second step with an authenticator code (sent at the sixth digit) or a backup code; a wrong code is named as such"
+apps = ["inventory"]
+operations = ["POST /auth/login/mfa"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#CodeFields"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "auth.register"
+title = "Create an account with name, email, password and an optional invitation; the answer says whether to sign in, wait for approval or open the email"
+apps = ["inventory"]
+operations = ["POST /register"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#AskSheet", "InventorySettings.kt#invitation"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "auth.forgot-password"
+title = "Ask the server for a password reset link"
+apps = ["inventory"]
+operations = ["POST /forgot-password"]
+android.status = "done"
+android.evidence = ["AuthUi.kt#AskSheet"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
+id = "auth.sign-out"
+title = "Sign out with a confirmation that also counts the files not yet uploaded; the device forgets the session first, then the server is told"
+apps = ["inventory", "admin"]
+operations = ["POST /auth/logout"]
+android.status = "done"
+android.evidence = ["Sessions.kt#Connections", "Uploads.kt#unsentText"]
+apple.status = "pending"
+apple.issue = 3483

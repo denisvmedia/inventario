@@ -1,0 +1,13 @@
+# Differences between the texts of the Android and the Apple apps that are meant to be. README.md explains the tables.
+
+[[android_only]]
+key = "wallpaper_colors"
+reason = "iOS gives apps no colors of the wallpaper, so the switch does not exist there."
+issue = 3451
+expires = 2027-12-01
+
+[[android_only]]
+key = "wallpaper_colors_hint"
+reason = "iOS gives apps no colors of the wallpaper, so the switch does not exist there."
+issue = 3451
+expires = 2027-12-01

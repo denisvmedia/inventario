@@ -1,0 +1,31 @@
+[android]
+phase = "complete"
+root = "apps/android"
+sources = ["apps/android/app/src/main/java", "apps/android/app/src/admin/java"]
+admin_sources = ["apps/android/app/src/admin/java"]
+texts = ["apps/android/app/src/main/res"]
+admin_texts = ["apps/android/app/src/admin/res"]
+tests = ["apps/android/app/src/test"]
+network = ["Api.kt"]
+url = "Api.kt#api"
+pass_through = ["Api.kt#request", "Api.kt#call", "Api.kt#save", "Api.kt#remove", "Api.kt#upload", "Api.kt#Settings"]
+
+[apple]
+phase = "building"
+root = "apps/apple"
+sources = ["apps/apple/InventarioKit/Sources"]
+admin_sources = ["apps/apple/InventarioKit/Sources/InventarioAdminApp"]
+tests = ["apps/apple/InventarioKit/Tests"]
+network = ["InventarioCore/API/Transport.swift"]
+operations = "apps/apple/InventarioKit/Sources/InventarioCore/API/Operations"
+
+[floors]
+android_call_sites = 5
+android_operations = 5
+android_texts = 5
+android_routes = 3
+
+[languages]
+en = ["one", "other"]
+cs = ["one", "few", "many", "other"]
+ru = ["one", "few", "many", "other"]

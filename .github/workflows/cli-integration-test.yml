@@ -3,6 +3,7 @@ name: CLI Integration Test
 on:
   push:
     paths-ignore:
+      - 'apps/parity/**'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches: [ main, master ]

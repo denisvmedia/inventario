@@ -1,0 +1,67 @@
+[[capability]]
+id = "filestab.list"
+title = "Files tab: all files as tiles or a list, with search and the name of the item or place under each file"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files"]
+android.status = "done"
+android.evidence = [
+  "FilesScreen.kt#FilesScreen",
+  "ItemPage.kt#FileTile",
+  "ItemPage.kt#OwnerLine",
+]
+android.routes = ["files"]
+apple.status = "pending"
+apple.issue = 3493
+
+[[capability]]
+id = "filestab.filters"
+title = "Filter files by kind (photos, documents, other) and by tag; chosen filters stay in sight"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files", "GET /g/{groupSlug}/tags"]
+android.status = "done"
+android.evidence = ["FilesScreen.kt#FilesScreen"]
+apple.status = "pending"
+apple.issue = 3493
+
+[[capability]]
+id = "filestab.select"
+title = "Select several files to change their tags or move them to Trash"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/files/bulk-update", "POST /g/{groupSlug}/files/bulk-delete"]
+android.status = "done"
+android.evidence = ["FilesScreen.kt#FilesScreen"]
+apple.status = "pending"
+apple.issue = 3493
+
+[[capability]]
+id = "filestab.upload"
+title = "Upload files that belong to no item yet"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["FilesScreen.kt#FilesScreen"]
+apple.status = "pending"
+apple.issue = 3493
+
+[[capability]]
+id = "filestab.menu"
+title = "Per file: open its item or place, add it to an item, scan it for items, edit it, move it to Trash"
+apps = ["inventory"]
+operations = [
+  "POST /g/{groupSlug}/files/{fileID}/links",
+  "DELETE /g/{groupSlug}/files/{fileID}",
+  "POST /g/{groupSlug}/intake/sessions",
+]
+android.status = "done"
+android.evidence = ["FilesScreen.kt#FileActions"]
+apple.status = "pending"
+apple.issue = 3493
+
+[[capability]]
+id = "filestab.edit"
+title = "Edit a file's title, description, tags and kind; on a server that cannot change the kind the app says so"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files/{fileID}", "PUT /g/{groupSlug}/files/{fileID}"]
+android.status = "done"
+android.evidence = ["FilesScreen.kt#EditFileSheet", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3493

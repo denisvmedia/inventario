@@ -1,0 +1,29 @@
+[[capability]]
+id = "files.thumbnails"
+title = "Covers and previews in three sizes appear without a visible wait: memory cache, disk cache, at most four downloads at once, and a retry while the server still prepares a size"
+apps = ["inventory"]
+operations = ["GET /files/download/thumbnails/{fileID}/{size}"]
+android.status = "done"
+android.evidence = ["Photos.kt#Photos"]
+apple.status = "pending"
+apple.issue = 3484
+
+[[capability]]
+id = "files.signed-urls"
+title = "Files are read through the short-lived links the server lists; an expired link is replaced by a fresh one without signing in again, and a link outside the server's download path is refused"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files/{fileID}"]
+android.status = "done"
+android.evidence = ["Connection.kt#Connection", "Endpoint.kt#Endpoint"]
+apple.status = "pending"
+apple.issue = 3484
+
+[[capability]]
+id = "files.originals"
+title = "An original is downloaded once, kept up to a size limit and removed oldest first; large originals load by themselves only on a connection without a data limit"
+apps = ["inventory"]
+operations = ["GET /files/download/files/{fileID}"]
+android.status = "done"
+android.evidence = ["Photos.kt#Photos"]
+apple.status = "pending"
+apple.issue = 3484

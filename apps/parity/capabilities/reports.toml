@@ -1,0 +1,24 @@
+[[capability]]
+id = "reports.summary"
+title = "Reports: recorded value, warranties, value by place, items by type; each figure opens the matching list"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/commodities/counts",
+  "GET /g/{groupSlug}/commodities/values",
+  "GET /g/{groupSlug}/item-types",
+]
+android.status = "done"
+android.evidence = ["ReportsScreen.kt#ReportsScreen", "InventoryApi.kt#InventoryApi"]
+android.routes = ["reports"]
+apple.status = "pending"
+apple.issue = 3502
+
+[[capability]]
+id = "reports.csv"
+title = "Export the insurance inventory as a CSV file"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities"]
+android.status = "done"
+android.evidence = ["ReportsScreen.kt#ReportsScreen"]
+apple.status = "pending"
+apple.issue = 3502

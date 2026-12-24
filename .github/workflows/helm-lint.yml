@@ -3,6 +3,7 @@ name: Helm Lint
 on:
   push:
     paths-ignore:
+      - 'apps/parity/**'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches:

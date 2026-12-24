@@ -118,6 +118,7 @@ internal class InventoryApi(val connection: Connection) {
         }
         val query = if (kind == TrackingKind.Upcoming) mapOf("days" to filter, "include" to "covers")
         else mapOf("page" to page.toString(), "per_page" to "30", "state" to filter, "include" to "covers")
+        // parity-ops: GET /g/{groupSlug}/upcoming, GET /g/{groupSlug}/loans, GET /g/{groupSlug}/services, GET /g/{groupSlug}/maintenance
         val body = connection.api("g", group, kind.path, query = query)
         val rows = body.rows().map { row ->
             val item = row.optJSONObject("commodity")

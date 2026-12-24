@@ -1,0 +1,10 @@
+[[capability]]
+id = "insurance.report"
+title = "Printable insurance report for one item, a selection, a location or the whole inventory, with photos and totals"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/commodities", "GET /g/{groupSlug}/commodities/{commodityID}"]
+android.status = "done"
+android.evidence = ["Paper.kt#InsuranceScreen"]
+android.routes = ["insurance"]
+apple.status = "pending"
+apple.issue = 3502

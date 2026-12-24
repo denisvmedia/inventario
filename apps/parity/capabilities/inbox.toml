@@ -1,0 +1,35 @@
+[[capability]]
+id = "inbox.list"
+title = "Inbox: drafts, items to review and scanned files, with a filter for each kind"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/inbox"]
+android.status = "done"
+android.evidence = ["InboxScreen.kt#InboxScreen", "InventoryApi.kt#InventoryApi"]
+android.routes = ["inbox"]
+apple.status = "pending"
+apple.issue = 3494
+
+[[capability]]
+id = "inbox.drafts"
+title = "Continue a draft or discard it"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/drafts/{draftID}", "DELETE /g/{groupSlug}/drafts/{draftID}"]
+android.status = "done"
+android.evidence = ["InboxScreen.kt#InboxScreen"]
+apple.status = "pending"
+apple.issue = 3494
+
+[[capability]]
+id = "inbox.batch-review"
+title = "Review the items found in scanned files, choose which become drafts and create them; a selection changed by somebody else is reported"
+apps = ["inventory"]
+operations = [
+  "GET /g/{groupSlug}/intake/sessions/{sessionID}",
+  "PATCH /g/{groupSlug}/intake/sessions/{sessionID}/candidates/{candidateID}",
+  "POST /g/{groupSlug}/intake/sessions/{sessionID}/drafts",
+]
+android.status = "done"
+android.evidence = ["BatchReview.kt#BatchReview", "InventoryApi.kt#InventoryApi"]
+android.routes = ["batch/{id}"]
+apple.status = "pending"
+apple.issue = 3494

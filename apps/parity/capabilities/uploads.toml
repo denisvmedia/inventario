@@ -1,0 +1,78 @@
+[[capability]]
+id = "uploads.queue"
+title = "Files wait on the device until the server has them, also across an app restart; they go one at a time, and one bad file does not stop the others"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/uploads/file"]
+android.status = "done"
+android.evidence = ["Uploads.kt#UploadQueue"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.no-duplicates"
+title = "A retry after a lost answer finds the file that already arrived and does not add it twice"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files"]
+android.status = "done"
+android.evidence = ["Uploads.kt#UploadQueue", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.attach"
+title = "An uploaded file is attached to its item or place; a photographed document is filed under documents"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/files/{fileID}/links", "PUT /g/{groupSlug}/files/{fileID}"]
+android.status = "done"
+android.evidence = ["Uploads.kt#UploadQueue", "InventoryApi.kt#InventoryApi"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.status"
+title = "A row shows files on their way, or how many did not arrive and why, with Try again and Delete; the Files tab carries a badge"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Uploads.kt#UploadsRow"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.resume"
+title = "Waiting files are tried again every 30 seconds in the foreground and when the network returns"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Uploads.kt#UploadQueue", "AppUi.kt#SignedIn"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.attach-menu"
+title = "Add photos and documents: take a photo, photograph a document, choose photos, choose documents, attach a file that is already on the server"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["ItemFiles.kt#AttachMenu", "AttachmentFiles.kt#stageFile"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "uploads.attach-existing"
+title = "Pick a file that is already on the server and attach it"
+apps = ["inventory"]
+operations = ["GET /g/{groupSlug}/files", "POST /g/{groupSlug}/files/{fileID}/links"]
+android.status = "done"
+android.evidence = ["ExistingFilePicker.kt#ExistingFilePicker"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
+id = "apple.uploads.background"
+title = "Uploads continue while the app is in the background or the device is locked"
+apps = ["inventory"]
+android.status = "exception"
+android.kind = "platform"
+android.reason = "On Android the upload queue belongs to the running app. The Apple apps hand each upload to the system."
+android.issue = 3451
+android.expires = 2027-12-01
+apple.status = "pending"
+apple.issue = 3506

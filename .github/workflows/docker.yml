@@ -19,6 +19,7 @@ on:
     types: [opened, synchronize, reopened, closed]
   push:
     paths-ignore:
+      - 'apps/parity/**'
       - 'apps/android/**'
       - '.github/workflows/android.yml'
     branches: [master]

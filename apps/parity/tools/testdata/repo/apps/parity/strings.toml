@@ -1,0 +1,18 @@
+[[android_only]]
+key = "wallpaper"
+reason = "iOS gives apps no colors of the wallpaper."
+issue = 11
+expires = 2030-06-01
+
+[[apple_only]]
+key = "open_settings"
+reason = "Only iOS asks for the local network."
+issue = 12
+expires = 2030-06-01
+
+[[wording]]
+key = "back"
+reason = "The name of the gesture differs."
+issue = 13
+expires = 2030-06-01
+android_sha = "f818e743"

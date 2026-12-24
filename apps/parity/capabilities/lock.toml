@@ -1,0 +1,54 @@
+[[capability]]
+id = "lock.pin"
+title = "App lock with a PIN of its own, 4 to 8 digits; easy PINs are refused; change it or turn the lock off"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#AppLockScreen"]
+android.routes = ["app-lock"]
+apple.status = "pending"
+apple.issue = 3503
+
+[[capability]]
+id = "lock.unlock"
+title = "Lock screen with a number pad; after five wrong PINs a growing wait that a restart does not give back"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["LockScreen.kt#LockScreen", "AppLock.kt#AppLock"]
+apple.status = "pending"
+apple.issue = 3503
+
+[[capability]]
+id = "lock.biometrics"
+title = "Unlock with Face ID or Touch ID; a change of the enrolled faces or fingers turns it off until it is turned on again"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#LockScreen"]
+apple.status = "pending"
+apple.issue = 3503
+
+[[capability]]
+id = "lock.timing"
+title = "Lock on every start and after the app was away: right away, 1, 5 or 15 minutes"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["AppLock.kt#AppLock"]
+apple.status = "pending"
+apple.issue = 3503
+
+[[capability]]
+id = "lock.cover"
+title = "While the lock is on, the app switcher shows no inventory content, and nothing loads before the first unlock"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["MainActivity.kt#MainActivity"]
+apple.status = "pending"
+apple.issue = 3503
+
+[[capability]]
+id = "lock.forgot"
+title = "Forgot PIN: sign out, which removes the PIN, unsaved edits and downloaded files"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["LockScreen.kt#LockScreen"]
+apple.status = "pending"
+apple.issue = 3503

@@ -1,0 +1,58 @@
+[[capability]]
+id = "settings.root"
+title = "Settings: account, inventory, organize, data, app and account actions, each row shown only to a role that can use it"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["SettingsScreen.kt#SettingsScreen", "SettingsScreen.kt#AppSettings"]
+android.routes = ["settings"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "settings.theme"
+title = "Theme: same as the device, light or dark"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Visuals.kt#Appearance"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "settings.language"
+title = "Language row that opens the system's per-app language setting"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["SettingsScreen.kt#AppSettings"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "settings.wallpaper-colors"
+title = "Use the color palette of the device wallpaper"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Visuals.kt#Appearance"]
+apple.status = "exception"
+apple.kind = "platform"
+apple.reason = "iOS gives apps no colors of the wallpaper."
+apple.issue = 3451
+apple.expires = 2027-12-01
+
+[[capability]]
+id = "settings.privacy-link"
+title = "Open the privacy section of the user guide in the browser"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["SettingsScreen.kt#AppSettings"]
+apple.status = "pending"
+apple.issue = 3497
+
+[[capability]]
+id = "settings.feedback"
+title = "Send feedback to the server operator with the app and system version"
+apps = ["inventory"]
+operations = ["POST /feedback"]
+android.status = "done"
+android.evidence = ["Account.kt#FeedbackSheet"]
+apple.status = "pending"
+apple.issue = 3497

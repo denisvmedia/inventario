@@ -31,6 +31,7 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
     var refused by remember { mutableStateOf<BulkResult?>(null) }
     val kind = if (files) "files" else "commodities"
     val list = rememberPaged(api, files, reload = request, key = Record::id) { page ->
+        // parity-ops: GET /g/{groupSlug}/trash/commodities, GET /g/{groupSlug}/trash/files
         val body = api.call("g", group.slug, "trash", kind, query = mapOf("page" to page.toString(), "per_page" to "50"))
         Page(body.rows().map(Record::of), page < (body.optJSONObject("meta")?.optInt("total_pages") ?: 0))
     }
@@ -49,6 +50,8 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
                     else -> R.string.item_restored
                 }))
             }
+        // parity-ops: POST /g/{groupSlug}/trash/commodities/restore, POST /g/{groupSlug}/trash/commodities/purge,
+        //             POST /g/{groupSlug}/trash/files/restore, POST /g/{groupSlug}/trash/files/purge
         }) { result = api.bulk(kind, ids, JSONObject(), "g", group.slug, "trash", kind, action) }
     }
     BackHandler(enabled = picked.isNotEmpty()) { picked = emptySet() }

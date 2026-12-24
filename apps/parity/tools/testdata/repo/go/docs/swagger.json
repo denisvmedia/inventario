@@ -1,0 +1,15 @@
+{
+  "paths": {
+    "/admin/tenants": {"get": {}},
+    "/auth/login": {"post": {}},
+    "/backoffice/auth/login": {"post": {}},
+    "/files/download/{fileID}": {"get": {}},
+    "/g/{groupSlug}/files/bulk-delete": {"post": {}},
+    "/g/{groupSlug}/files/bulk-move": {"post": {}},
+    "/g/{groupSlug}/items": {"get": {}, "post": {}},
+    "/g/{groupSlug}/items/{itemID}": {"get": {}, "patch": {}, "delete": {}},
+    "/g/{groupSlug}/items/{itemID}/photos": {"post": {}},
+    "/g/{groupSlug}/loans": {"get": {}},
+    "/g/{groupSlug}/services": {"get": {}}
+  }
+}

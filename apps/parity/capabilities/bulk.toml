@@ -1,0 +1,61 @@
+[[capability]]
+id = "bulk.select"
+title = "Select several items, or all loaded ones, from a long press or the menu"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Bulk.kt#SelectionActions", "Catalog.kt#ItemList"]
+apple.status = "pending"
+apple.issue = 3495
+
+[[capability]]
+id = "bulk.move-area"
+title = "Move the selected items to an area or to no area"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/commodities/bulk-move"]
+android.status = "done"
+android.evidence = ["Bulk.kt#BulkSheet"]
+apple.status = "pending"
+apple.issue = 3495
+
+[[capability]]
+id = "bulk.update"
+title = "Change the type, the status or the tags of the selected items"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/commodities/bulk-update"]
+android.status = "done"
+android.evidence = ["Bulk.kt#BulkSheet", "Bulk.kt#TagSheet"]
+apple.status = "pending"
+apple.issue = 3495
+
+[[capability]]
+id = "bulk.trash"
+title = "Move the selected items to Trash"
+apps = ["inventory"]
+operations = ["POST /g/{groupSlug}/commodities/bulk-delete"]
+android.status = "done"
+android.evidence = ["Bulk.kt#BulkSheet"]
+apple.status = "pending"
+apple.issue = 3495
+
+[[capability]]
+id = "bulk.move-inventory"
+title = "Move items to another inventory with their photos and files; prices are converted when the currencies differ"
+apps = ["inventory"]
+operations = [
+  "POST /g/{groupSlug}/commodities/bulk-move-to-group",
+  "GET /g/{groupSlug}/locations",
+  "GET /g/{groupSlug}/areas",
+]
+android.status = "done"
+android.evidence = ["Bulk.kt#MoveSheet"]
+apple.status = "pending"
+apple.issue = 3495
+
+[[capability]]
+id = "bulk.failures"
+title = "Items the server refused are listed with the reason"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["Bulk.kt#BulkFailures"]
+apple.status = "pending"
+apple.issue = 3495

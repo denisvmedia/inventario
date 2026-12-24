@@ -1,0 +1,17 @@
+[[capability]]
+id = "data.isolation"
+title = "Captured photos, cached files, drafts and queued uploads of another server or account are deleted from the device"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["AppUi.kt#KeepOnlyFilesOf"]
+apple.status = "pending"
+apple.issue = 3483
+
+[[capability]]
+id = "data.no-backup"
+title = "Nothing the app stores goes into a device backup or to another device"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Sessions.kt#KeystoreStore"]
+apple.status = "pending"
+apple.issue = 3483
