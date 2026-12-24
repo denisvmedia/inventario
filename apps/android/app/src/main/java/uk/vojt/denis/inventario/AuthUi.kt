@@ -344,6 +344,11 @@ internal fun CodeFields(code: String, change: (String) -> Unit, backup: Boolean,
 
 private const val CODE_LENGTH = 6
 
+/** An account without its invitation is of no use to the person, so a link that has none is an error. */
+internal fun invitationLine(endpoint: Endpoint) = FormLine("invite", R.string.invite_link, Input.Url, limit = 2048,
+    hint = R.string.invite_link_optional, sample = endpoint.invitationSample,
+    check = { if (endpoint.invitation(it) == null) R.string.invite_link_error else null })
+
 /** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
 @Composable
 private fun AskSheet(register: Boolean, connection: Connection, email: String, close: () -> Unit, done: (Int) -> Unit) {
@@ -352,7 +357,7 @@ private fun AskSheet(register: Boolean, connection: Connection, email: String, c
     FormSheet(stringResource(if (register) R.string.create_account else R.string.forgot_password), if (register) listOf(
         FormLine("name", R.string.your_name, required = true, limit = 100), address,
         FormLine("password", R.string.password, Input.Password, required = true, hint = R.string.password_rules),
-        FormLine("invite", R.string.invite_link, Input.Url, limit = 2048, hint = R.string.invite_link_optional),
+        invitationLine(connection.endpoint),
     ) else listOf(address), mapOf("email" to email.trim()), mutation, close, if (register) R.string.create_account else R.string.send,
         if (register) null else stringResource(R.string.forgot_password_hint)) { values ->
         var answer = R.string.reset_link_sent

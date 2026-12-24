@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -25,14 +26,19 @@ internal fun StatusEditor(
     var price by rememberSaveable { mutableStateOf(item.salePrice) }
     val selected = ItemStatus.entries.firstOrNull { it.code == status }
     val active = selected == ItemStatus.InUse
-    val priceInput = price.trim().replace(',', '.')
+    val priceInput = price.asAmount()
     val sale = selected == ItemStatus.Sold
-    val validPrice = !sale || priceInput.isEmpty() || priceInput.toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
+    val priceField = remember { MutableInteractionSource() }
+    var asked by remember { mutableStateOf<Asked?>(null) }
+    val problem = shownProblem(R.string.amount_error.takeIf { sale && !price.isAmount() }, priceField, asked) {
+        price.canBecome(valid = String::isAmount)
+    }
 
-    AppSheet({ if (!busy) close() }, stringResource(R.string.change_status)) {
+    AppSheet(close, stringResource(R.string.change_status), busy) {
         SheetForm(failure, actions = {
-            Button(enabled = !busy && selected != null && validPrice, modifier = Modifier.weight(1f), onClick = {
-                if (selected != null) save(selected, date.takeUnless { active }, note.takeUnless { active }.orEmpty(),
+            Button(enabled = !busy && selected != null, modifier = Modifier.weight(1f), onClick = {
+                if (sale && !price.isAmount()) asked = Asked("price")
+                else if (selected != null) save(selected, date.takeUnless { active }, note.takeUnless { active }.orEmpty(),
                     priceInput.takeIf { sale && it.isNotBlank() })
             }) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
         }) {
@@ -44,8 +50,9 @@ internal fun StatusEditor(
             if (!active && selected != null) {
                 DateField(date, R.string.status_date, !busy, required = true) { date = it }
                 if (sale) OutlinedTextField(
-                    price, { price = it }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
-                    label = { Text(stringResource(R.string.sale_price_label, currency)) }, isError = !validPrice,
+                    price, { price = it }, modifier = Modifier.fillMaxWidth().focusWhenAsked("price", asked), enabled = !busy,
+                    label = { Text(stringResource(R.string.sale_price_label, currency)) }, isError = problem != null,
+                    supportingText = problem?.let { { Text(stringResource(it)) } }, interactionSource = priceField,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
                     shape = MaterialTheme.shapes.medium,
                 )

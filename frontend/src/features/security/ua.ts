@@ -30,12 +30,14 @@ export interface ParsedUA {
 
 const BROWSERS: Array<[RegExp, string]> = [
   // Order matters — Edge / Opera identify themselves *and* contain the
-  // Chrome token, so they have to win their respective tests first.
-  [/Edg\/\d+/, "Edge"],
+  // Chrome token, so they have to win their respective tests first. On
+  // Android and iOS a browser can have a token of its own (EdgA, EdgiOS,
+  // CriOS, FxiOS). On iOS they all contain the Safari token, so it goes last.
+  [/Edg(?:A|iOS)?\/\d+/, "Edge"],
   [/OPR\/\d+/, "Opera"],
-  [/Chrome\/\d+/, "Chrome"],
+  [/(?:Chrome|CriOS)\/\d+/, "Chrome"],
+  [/(?:Firefox|FxiOS)\/\d+/, "Firefox"],
   [/Safari\/\d+/, "Safari"],
-  [/Firefox\/\d+/, "Firefox"],
 ]
 
 const OPERATING_SYSTEMS: Array<[RegExp, string]> = [

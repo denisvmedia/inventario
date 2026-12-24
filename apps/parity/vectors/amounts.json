@@ -1,5 +1,5 @@
 {
-  "description": "An amount the way people type it, and the form in which it is sent. null means that it is no amount. A blank text is one: it clears the price.",
+  "description": "An amount the way people type it, and the form in which it is sent. null means that it is no amount. A blank text is one: it clears the price. \"draft\" is about the price that a draft had when it was opened, which can be the text of an input of the web form: whether it fits, and what is saved for it while nobody changes it. A text that is no amount, or that can mean two amounts, does not fit and is saved as it is.",
   "cases": [
     {
       "name": "nothing",
@@ -25,6 +25,41 @@
       "name": "a hard space between thousands",
       "input": {"text": "1 200"},
       "expect": "1200"
+    },
+    {
+      "name": "a narrow hard space between thousands",
+      "input": {"text": "1\u202f200"},
+      "expect": "1200"
+    },
+    {
+      "name": "a thin space between thousands",
+      "input": {"text": "1\u2009200"},
+      "expect": "1200"
+    },
+    {
+      "name": "several spaces between thousands",
+      "input": {"text": "1 200\u00a0000,5"},
+      "expect": "1200000.5"
+    },
+    {
+      "name": "spaces between millions and thousands",
+      "input": {"text": "12 345 678,5"},
+      "expect": "12345678.5"
+    },
+    {
+      "name": "a space that separates no thousands",
+      "input": {"text": "10 20"},
+      "expect": null
+    },
+    {
+      "name": "a space after four digits",
+      "input": {"text": "1200 000"},
+      "expect": null
+    },
+    {
+      "name": "two spaces between thousands",
+      "input": {"text": "1  200"},
+      "expect": null
     },
     {
       "name": "a point",
@@ -55,6 +90,65 @@
       "name": "a currency",
       "input": {"text": "12 CZK"},
       "expect": null
+    },
+    {
+      "name": "a comma before three digits",
+      "input": {"text": "1,234"},
+      "expect": "1.234"
+    },
+    {
+      "name": "a comma before three digits of a draft can mean two amounts",
+      "rule": "draft",
+      "input": {"text": "1,234"},
+      "expect": {"fits": false, "saved": "1,234"}
+    },
+    {
+      "name": "a comma before three digits of a large amount in a draft",
+      "rule": "draft",
+      "input": {"text": " 123,456 "},
+      "expect": {"fits": false, "saved": " 123,456 "}
+    },
+    {
+      "name": "a comma of a draft before two digits",
+      "rule": "draft",
+      "input": {"text": "19,99"},
+      "expect": {"fits": true, "saved": "19.99"}
+    },
+    {
+      "name": "a comma of a draft after a zero separates no thousands",
+      "rule": "draft",
+      "input": {"text": "0,500"},
+      "expect": {"fits": true, "saved": "0.500"}
+    },
+    {
+      "name": "a comma of a draft after four digits separates no thousands",
+      "rule": "draft",
+      "input": {"text": "1234,567"},
+      "expect": {"fits": true, "saved": "1234.567"}
+    },
+    {
+      "name": "a comma of a draft after spaces between thousands",
+      "rule": "draft",
+      "input": {"text": "1 234,567"},
+      "expect": {"fits": true, "saved": "1234.567"}
+    },
+    {
+      "name": "a comma and a point in a draft",
+      "rule": "draft",
+      "input": {"text": "1,234.56"},
+      "expect": {"fits": false, "saved": "1,234.56"}
+    },
+    {
+      "name": "words in a draft",
+      "rule": "draft",
+      "input": {"text": "about 10,5"},
+      "expect": {"fits": false, "saved": "about 10,5"}
+    },
+    {
+      "name": "a price of a draft that was left empty",
+      "rule": "draft",
+      "input": {"text": ""},
+      "expect": {"fits": true, "saved": ""}
     }
   ]
 }

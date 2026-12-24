@@ -1,5 +1,5 @@
 {
-  "description": "When a form can be sent. \"problem\" gives the key of the text under a line of a kind whose value does not fit, or null. \"ready\" tells whether a form with these lines can be sent. A line is a text unless it has a kind, it can be required, and shownWhen names the value that another line must have for it to be shown.",
+  "description": "When a form can be sent. A web address has to fit as it is written, because the server does not repair it as the libraries for addresses do. \"problem\" gives the key of the text under a line of a kind whose value does not fit, or null. \"can become valid\" tells whether a person can still make a value fit that does not, by typing on: until then its text is not shown while they are in the field. \"ready\" tells whether a form with these lines can be sent. A line is a text unless it has a kind, it can be required, and shownWhen names the value that another line must have for it to be shown.",
   "cases": [
     {
       "name": "a web address",
@@ -272,6 +272,222 @@
         "values": {"name": "Shop", "repeat": "false", "days": "0"}
       },
       "expect": true
+    },
+    {
+      "name": "a number below zero",
+      "rule": "problem",
+      "input": {"kind": "decimal", "value": "-1 200,5"},
+      "expect": null
+    },
+    {
+      "name": "a word is no decimal number",
+      "rule": "problem",
+      "input": {"kind": "decimal", "value": "many"},
+      "expect": "amount_error"
+    },
+    {
+      "name": "one digit after the space can become thousands",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 2"},
+      "expect": true
+    },
+    {
+      "name": "two digits after the space can become thousands",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 20"},
+      "expect": true
+    },
+    {
+      "name": "a space after four digits cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1200 5"},
+      "expect": false
+    },
+    {
+      "name": "four digits after a space cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1 2345"},
+      "expect": false
+    },
+    {
+      "name": "a comma alone can become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": ","},
+      "expect": true
+    },
+    {
+      "name": "a second comma cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "1,2,"},
+      "expect": false
+    },
+    {
+      "name": "a letter cannot become an amount",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "a"},
+      "expect": false
+    },
+    {
+      "name": "a minus cannot become a price",
+      "rule": "can become valid",
+      "input": {"kind": "money", "value": "-"},
+      "expect": false
+    },
+    {
+      "name": "a minus can become a number",
+      "rule": "can become valid",
+      "input": {"kind": "decimal", "value": "-"},
+      "expect": true
+    },
+    {
+      "name": "a zero can become a whole number",
+      "rule": "can become valid",
+      "input": {"kind": "number", "value": "0"},
+      "expect": true
+    },
+    {
+      "name": "two letters can become a currency",
+      "rule": "can become valid",
+      "input": {"kind": "currency", "value": "EU"},
+      "expect": true
+    },
+    {
+      "name": "the start of a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "ht"},
+      "expect": true
+    },
+    {
+      "name": "a web address without a host",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "https://"},
+      "expect": true
+    },
+    {
+      "name": "a host without https cannot become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "shop.example"},
+      "expect": false
+    },
+    {
+      "name": "another scheme cannot become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "ftp:"},
+      "expect": false
+    },
+    {
+      "name": "a name can become an email address",
+      "rule": "can become valid",
+      "input": {"kind": "email", "value": "me"},
+      "expect": true
+    },
+    {
+      "name": "two words cannot become an email address",
+      "rule": "can become valid",
+      "input": {"kind": "email", "value": "me and"},
+      "expect": false
+    },
+    {
+      "name": "one slash before the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https:/shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "no slash before the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https:shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "three slashes before the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https:///shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "backslashes before the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https:\\\\shop.example"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a backslash after the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example\\item"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a percent sign that starts no character",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/%zz"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a percent sign in the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop%2eexample"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a broken character after the hash",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/#%zz"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a line break in a web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/a\nb"},
+      "expect": "web_address_error"
+    },
+    {
+      "name": "a character written with a percent sign",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/a%20b"},
+      "expect": null
+    },
+    {
+      "name": "a percent sign after the question mark",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://shop.example/?q=100%"},
+      "expect": null
+    },
+    {
+      "name": "a web address in capitals",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "HTTPS://SHOP.EXAMPLE"},
+      "expect": null
+    },
+    {
+      "name": "a name and a port in a web address",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://me@shop.example:8443/a"},
+      "expect": null
+    },
+    {
+      "name": "one slash can become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "https:/"},
+      "expect": true
+    },
+    {
+      "name": "a host after one slash cannot become a web address",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "https:/shop"},
+      "expect": false
+    },
+    {
+      "name": "a percent sign at the end can become a character",
+      "rule": "can become valid",
+      "input": {"kind": "url", "value": "https://shop.example/%"},
+      "expect": true
+    },
+    {
+      "name": "a space in the name before the host",
+      "rule": "problem",
+      "input": {"kind": "url", "value": "https://a b@shop.example"},
+      "expect": "web_address_error"
     }
   ]
 }

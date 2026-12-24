@@ -393,7 +393,7 @@ private fun TenantSheet(office: Office, chosen: String, close: () -> Unit, choos
     var search by rememberSaveable { mutableStateOf("") }
     val list = rememberOfficeList(office, "admin", "tenants", search = search, query = mapOf("sort" to "name"))
     val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
-    AppSheet(close, stringResource(R.string.tenant)) {
+    AppSheet(close, stringResource(R.string.tenant), busy = false) {
         Box(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp)) { SearchPill(search, { search = it.take(100) }, stringResource(R.string.search_tenants)) }
         LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 320.dp)) {
             if (search.isBlank()) item {
@@ -436,7 +436,7 @@ private fun JobSheet(office: Office, job: Record, close: () -> Unit, open: (Stri
         }
         return
     }
-    AppSheet({ if (!mutation.busy) close() }, job.text("title").ifBlank { jobType(job.text("job_type")) }) {
+    AppSheet(close, job.text("title").ifBlank { jobType(job.text("job_type")) }, mutation.busy) {
         SheetForm(mutation.failure, actions = {
             if (office.full) OutlinedButton({ mutation.reset(); discarding = true }, enabled = !mutation.busy,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.discard_job)) }
@@ -482,7 +482,7 @@ private fun DiscardOlder(office: Office, type: String, tenant: String, scope: St
         failure = null
         if (!future) attempt({ failure = it }) { count = ask(dry = true) }
     }
-    AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.discard_older_title)) {
+    AppSheet(close, stringResource(R.string.discard_older_title), mutation.busy) {
         SheetForm(mutation.failure ?: failure, actions = {
             Button({ mutation.run({ close(); office.changed(R.string.jobs_discarded) }) { ask(dry = false) } }, Modifier.weight(1f),
                 enabled = !mutation.busy && (count ?: 0) > 0,

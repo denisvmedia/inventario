@@ -332,7 +332,12 @@ private fun InventoryWorkspace(
         lookups = lookups.copy(movable = groups.count { it.canWrite } > 1)
         launch { attempt({}) { val found = api.tags(group.slug); lookups = lookups.copy(tags = found) } }
         launch { attempt({}) { val found = api.records("g", group.slug, "sellers"); lookups = lookups.copy(sellers = found) } }
-        launch { attempt({}) { val found = api.records("g", group.slug, "custom-fields"); lookups = lookups.copy(fields = found) } }
+        launch {
+            attempt({ lookups = lookups.copy(fieldsFailure = it) }) {
+                val found = api.records("g", group.slug, "custom-fields")
+                lookups = lookups.copy(fields = found, fieldsFailure = null)
+            }
+        }
         launch { attempt({}) { val found = api.records("g", group.slug, "saved-views"); lookups = lookups.copy(views = found) } }
     }
     fun openItem(id: String) = nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true }

@@ -41,11 +41,70 @@
       "expect": "ewzB8W70oOVLkMI-TCAT8w"
     },
     {
+      "name": "a link without the path of the server",
+      "input": {
+        "server": "https://home.example/inventory",
+        "value": "https://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link with the port of the server",
+      "input": {
+        "server": "https://home.example:8443",
+        "value": "https://home.example:8443/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link that names the usual port",
+      "input": {"server": "https://home.example", "value": "https://home.example:443/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link with http to a server with https",
+      "input": {"server": "https://home.example", "value": "http://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link with http to the port of a server with https",
+      "input": {
+        "server": "https://home.example:8443",
+        "value": "http://home.example:8443/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link with capital letters in the host",
+      "input": {"server": "https://home.example", "value": "https://Home.Example/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
       "name": "a link of another server",
       "input": {
         "server": "https://home.example/inventory",
         "value": "https://other.example/inventory/invite/ewzB8W70oOVLkMI-TCAT8w"
       },
+      "expect": null
+    },
+    {
+      "name": "a link of another port",
+      "input": {"server": "https://home.example", "value": "https://home.example:8443/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": null
+    },
+    {
+      "name": "a link of the usual port for a server with another port",
+      "input": {"server": "https://home.example:8443", "value": "https://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": null
+    },
+    {
+      "name": "a link with http and another port",
+      "input": {"server": "https://home.example", "value": "http://home.example:3333/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": null
+    },
+    {
+      "name": "a link of another scheme",
+      "input": {"server": "https://home.example", "value": "ftp://home.example/invite/ewzB8W70oOVLkMI-TCAT8w"},
       "expect": null
     },
     {
@@ -59,6 +118,19 @@
     {
       "name": "a link without a token",
       "input": {"server": "https://home.example/inventory", "value": "https://home.example/inventory/invite"},
+      "expect": null
+    },
+    {
+      "name": "a link with a token that is cut off",
+      "input": {"server": "https://home.example", "value": "https://home.example/invite/ewzB8W70oOVL"},
+      "expect": null
+    },
+    {
+      "name": "a link with more text",
+      "input": {
+        "server": "https://home.example",
+        "value": "https://home.example/invite/ewzB8W70oOVLkMI-TCAT8w for you"
+      },
       "expect": null
     },
     {

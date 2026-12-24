@@ -111,17 +111,28 @@ class ParityVectorsTest {
         }
     }
 
-    @Test fun amounts() = cases("amounts.json").check { text("text").run { if (isAmount()) asAmount() else null } }
+    @Test fun amounts() = cases("amounts.json").check {
+        when (rule) {
+            "" -> text("text").run { if (isAmount()) asAmount() else null }
+            "draft" -> text("text").run { mapOf("fits" to isAmount(draft = true), "saved" to asNumber(draft = true)) }
+            else -> unknown()
+        }
+    }
 
     @Test fun formRules() = cases("form-rules.json").check {
         when (rule) {
             "problem" -> FormLine("line", 0, inputOf(text("kind"))).problem(text("value"))?.let(::textKey)
-            "ready" -> formIsValid(parts("lines").map { line ->
-                val condition = if (line.has("shownWhen")) line.raw("shownWhen") else JSONObject()
-                FormLine(line.text("key"), 0, inputOf(line.text("kind", "text")), line.flag("required", false)) { values ->
-                    condition.keyNames().all { values[it] == condition.getString(it) }
+            "can become valid" -> FormLine("line", 0, inputOf(text("kind"))).canBecomeValid(text("value"))
+            "ready" -> {
+                val lines = parts("lines").map { line ->
+                    val condition = if (line.has("shownWhen")) line.raw("shownWhen") else JSONObject()
+                    FormLine(line.text("key"), 0, inputOf(line.text("kind", "text")), line.flag("required", false)) { values ->
+                        condition.keyNames().all { values[it] == condition.getString(it) }
+                    }
                 }
-            }, raw("values").let { values -> values.keyNames().associateWith(values::getString) })
+                val values = raw("values").let { values -> values.keyNames().associateWith(values::getString) }
+                formIsFilled(lines, values) && wrongLine(lines, values) == null
+            }
             else -> unknown()
         }
     }
@@ -129,6 +140,10 @@ class ParityVectorsTest {
     @Test fun customFields() = cases("custom-fields.json").check {
         when (rule) {
             "valid" -> customValid(rawRows("fields").map(Record::of), raw("values"))
+            "problem" -> Record.of(raw("field")).problem(raw("values"))?.let(::textKey)
+            "limits" -> limitsOf(text("type"))
+            "can become valid" -> Record.of(obj("id" to "field", "type" to text("type"))).canBecomeValid(text("typed"))
+            "draft" -> customValues(rawRows("fields").map(Record::of), raw("values"), text("currency"))
             "sent" -> customValue(text("type"), text("typed"), text("currency", ""))
             "options" -> keepOptions(pairs("before"), texts("written"))
             "defaults" -> withDefaults(rawRows("fields").map(Record::of), text("type"), raw("values"))

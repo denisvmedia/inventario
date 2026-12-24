@@ -263,6 +263,7 @@ internal object Wire {
 
     fun newAttributes(fields: ItemFields, currency: String, type: String, draftValues: JSONObject = JSONObject()): JSONObject =
         fields.applyTo(obj("type" to type, "status" to "in_use", "count" to 1, "original_price_currency" to currency).apply {
-            writableItemFields.filter { it != "draft" && !draftValues.isNull(it) }.forEach { put(it, draftValues.get(it)) }
+            // The web form saves an empty text for each field that was left empty.
+            writableItemFields.filter { it != "draft" && draftValues.text(it).isNotBlank() }.forEach { put(it, draftValues.get(it)) }
         })
 }

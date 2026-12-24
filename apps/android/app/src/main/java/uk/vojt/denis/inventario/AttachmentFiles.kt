@@ -49,9 +49,15 @@ internal fun defaultPhotoName(context: Context, mime: String): String {
 internal suspend fun stageFile(context: Context, scope: String, uri: Uri, asPhoto: Boolean = false): StagedFile =
     stageFile(context, captureDirectory(context, scope), uri, asPhoto)
 
+/** At most [limit] code points of a file name. What goes is the end of the name before the extension, by which other apps know the type. */
+private fun String.shortFileName(limit: Int): String {
+    val extension = Regex("""\.[A-Za-z0-9]{1,10}\z""").find(this)?.value.orEmpty()
+    return removeSuffix(extension).takeRunes(limit - extension.length) + extension
+}
+
 /** The name of a file on the server when another app calls it [display]. [photo] and [document] are the names for a file without one. */
 internal fun stagedName(display: String, asPhoto: Boolean, photo: String, document: String): String {
-    val name = display.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).takeRunes(200)
+    val name = display.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).shortFileName(200)
     // Some Photo Picker providers expose a numeric media ID as the display name.
     return if (asPhoto && name.substringBeforeLast('.').all(Char::isDigit)) photo else name.ifBlank { document }
 }

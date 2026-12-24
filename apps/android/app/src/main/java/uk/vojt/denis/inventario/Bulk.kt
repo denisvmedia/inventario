@@ -56,11 +56,11 @@ internal fun BulkSheet(
     }
     fun patch(fields: JSONObject) = change(obj("patch" to fields), "bulk-update")
     if (mutation.busy && task in setOf(ItemTask.Area, ItemTask.Type)) {
-        AppSheet({}, count) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp)) }
+        AppSheet(close, count, busy = true) { LinearProgressIndicator(Modifier.fillMaxWidth().padding(24.dp)) }
         return
     }
     if (mutation.failure != null && task in setOf(ItemTask.Area, ItemTask.Type)) {
-        AppSheet(close, count) { Box(Modifier.padding(24.dp)) { ErrorText(mutation.failure) } }
+        AppSheet(close, count, busy = false) { Box(Modifier.padding(24.dp)) { ErrorText(mutation.failure) } }
         return
     }
     when (task) {
@@ -151,7 +151,7 @@ internal fun TagSheet(
         remove = remove - existing
         typed = ""
     }
-    AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.web_tags)) {
+    AppSheet(close, stringResource(R.string.web_tags), mutation.busy) {
         SheetForm(mutation.failure, actions = {
             Button({ enter(); save(add, remove) }, Modifier.weight(1f),
                 enabled = !mutation.busy && (!removable || add.isNotEmpty() || remove.isNotEmpty() || typed.isNotBlank())) {

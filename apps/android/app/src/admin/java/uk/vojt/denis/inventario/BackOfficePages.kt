@@ -177,7 +177,7 @@ internal fun OfficeInventoryPage(office: Office, id: String, back: () -> Unit, o
             mutation.busy, mutation.failure, ::close) {
             mutation.run({ finish(R.string.member_removed) }) { office.api.remove("admin", "groups", id, "members", member.text("member_user_id")) }
         }
-        member != null -> AppSheet({ if (!mutation.busy) close() }, member.values.optJSONObject("user")?.text("name")?.ifBlank { email }) {
+        member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name")?.ifBlank { email }, mutation.busy) {
             Box(Modifier.padding(horizontal = 24.dp)) { ErrorText(mutation.failure) }
             SheetAction(Glyph.Info, stringResource(R.string.open_user), email) { val user = member.text("member_user_id"); close(); open("user", user) }
             if (editable) {
@@ -205,7 +205,7 @@ private fun AddMember(office: Office, group: String, tenant: String, present: Se
         user = null
         mutation.run(done) { office.api.call("admin", "groups", group, "members", method = "POST", body = obj("userID" to chosen.id, "role" to role)) }
     }
-    else AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.add_member)) {
+    else AppSheet(close, stringResource(R.string.add_member), mutation.busy) {
         Box(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp)) { SearchPill(search, { search = it.take(100) }, stringResource(R.string.search_users)) }
         if (mutation.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 24.dp))
         Box(Modifier.padding(horizontal = 24.dp)) { ErrorText(mutation.failure) }

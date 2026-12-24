@@ -11,7 +11,7 @@ public enum Failure: Error, CaseIterable, Sendable {
     case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
-    case lastOwner, lastMember, wrongSlug
+    case lastOwner, lastMember, ownerRole, wrongSlug
     case operatorTwoStep, operatorRole, slugTaken, domainTaken, domainReserved, ownAddress, ownAccount
     case operatorAccount, userBlocked, tenantStopped, settingsChanged
 }
@@ -52,6 +52,7 @@ extension Failure {
         case .scanFailed: "scan_failed"
         case .lastOwner: "error_last_owner"
         case .lastMember: "error_last_member"
+        case .ownerRole: "error_owner_role"
         case .wrongSlug: "error_wrong_slug"
         case .operatorTwoStep: "error_operator_two_step"
         case .operatorRole: "error_operator_role"
@@ -84,6 +85,7 @@ extension Failure {
     private static let reasons: [String: Failure] = [
         "group.last_owner": .lastOwner,
         "group.last_member": .lastMember,
+        "group.owner_required": .ownerRole,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,
         "tenant.slug_taken": .slugTaken,

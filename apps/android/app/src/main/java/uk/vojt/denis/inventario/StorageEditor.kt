@@ -37,7 +37,7 @@ internal fun StorageEditor(
             area?.name ?: place?.name.orEmpty()),
         mutation.busy, mutation.failure, close = { mutation.reset(); removing = false },
         confirm = { mutation.run({ saved(true) }) { api.removeStorage(group.slug, isArea, id) } },
-    ) else AppSheet({ if (enabled) close() }, stringResource(title)) {
+    ) else AppSheet(close, stringResource(title), mutation.busy) {
         SheetForm(mutation.failure, actions = {
             if (id != null) OutlinedButton(enabled = enabled, onClick = { mutation.reset(); removing = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {

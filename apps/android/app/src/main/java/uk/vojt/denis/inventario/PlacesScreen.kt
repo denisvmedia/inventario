@@ -121,7 +121,7 @@ internal fun PlacesScreen(
             }
         }
     }
-    if (adding) AppSheet({ adding = false }, stringResource(R.string.add)) {
+    if (adding) AppSheet({ adding = false }, stringResource(R.string.add), busy = false) {
         SheetAction(Glyph.Rooms, if (only != null) stringResource(R.string.area_in, only.name) else stringResource(R.string.area)) {
             adding = false
             edit(true, parent = only?.id.orEmpty())
