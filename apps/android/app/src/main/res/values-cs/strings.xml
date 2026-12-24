@@ -999,6 +999,12 @@
         <item quantity="many">%d souboru, které ještě nejsou na serveru, bude smazáno.</item>
         <item quantity="other">%d souborů, které ještě nejsou na serveru, bude smazáno.</item>
     </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">V tomto telefonu čeká %d soubor. Nahraje se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="few">V tomto telefonu čekají %d soubory. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="many">V tomto telefonu čeká %d souboru. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="other">V tomto telefonu čeká %d souborů. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+    </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: hodnota se vymaže u %2$d položky.</item>
         <item quantity="few">%1$s: hodnota se vymaže u %2$d položek.</item>

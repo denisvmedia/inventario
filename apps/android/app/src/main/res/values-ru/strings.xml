@@ -999,6 +999,12 @@
         <item quantity="many">%d файлов, которых ещё нет на сервере, будет удалено.</item>
         <item quantity="other">%d файла, которых ещё нет на сервере, будут удалены.</item>
     </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">На этом телефоне ждёт %d файл. Он загрузится после входа в тот же аккаунт.</item>
+        <item quantity="few">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="many">На этом телефоне ждёт %d файлов. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="other">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
+    </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: значение сотрётся у %2$d предмета.</item>
         <item quantity="few">%1$s: значение сотрётся у %2$d предметов.</item>

@@ -352,6 +352,56 @@ class UploadQueueTest {
         assertNull(asker.question.value)
     }
 
+    @Test fun anEndedSessionIsKnownUntilTheNextSignIn() = runBlocking {
+        MockWebServer().use { server ->
+            val store = MemoryStore(SavedConnection(endpoint(server), "scope", session("A")))
+            fun start() = Connections(store).let { it to UploadQueue(temporary.root, this) { it.active.value } }
+            val (first, queue) = start()
+            assertFalse(first.active.value!!.ended)
+            repeat(2) { server.enqueue(MockResponse().setResponseCode(401)) }
+            assertEquals(Failure.Expired, failure { first.active.value!!.connection.api("auth", "me") })
+            queue.add(UploadTarget("scope-A", "home", "item-1"), listOf(photo(), photo()))
+            assertTrue(first.active.value!!.ended)
+            assertEquals(2, queue.waitingFor(first.active.value!!))
+
+            // The app was closed and opened again.
+            val (second, waiting) = start()
+            assertTrue(second.active.value!!.ended)
+            assertEquals(2, waiting.waitingFor(second.active.value!!))
+            server.enqueue(loginReply("A"))
+            second.active.value!!.connection.login("member@example.org", "fixture")
+            assertFalse(second.active.value!!.ended)
+            assertFalse(start().first.active.value!!.ended)
+
+            // Signing out needs no explanation.
+            server.enqueue(ok())
+            second.signOut(second.active.value!!)
+            assertNull(second.active.value!!.account)
+            assertFalse(second.active.value!!.ended)
+            assertEquals("the files of the account before", 0, waiting.waitingFor(second.active.value!!))
+            assertFalse(start().first.active.value!!.ended)
+        }
+    }
+
+    /** The app can be closed in the middle of a renewal. */
+    @Test fun aSessionThatWasLostInARenewalHasEnded() = runBlocking {
+        MockWebServer().use { server ->
+            val store = MemoryStore(SavedConnection(endpoint(server), "scope", session("A")))
+            val connections = Connections(store)
+            var during: SavedConnection? = null
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = when (request.path) {
+                    "/api/v1/auth/refresh" -> loginReply("A").also { during = store.read() }
+                    else -> if (request.getHeader("Authorization") == "Bearer access-A" && during == null) MockResponse().setResponseCode(401) else ok()
+                }
+            }
+            connections.active.value!!.connection.api("auth", "me")
+            assertTrue(Connections(MemoryStore(during)).active.value!!.ended)
+            assertFalse("the renewal went well", connections.active.value!!.ended)
+            assertFalse(store.read()!!.ended)
+        }
+    }
+
     /** Answers a renewal with [status] once, and refuses the session until then or until somebody signs in. */
     private fun renewalFails(server: MockWebServer, status: Int, paths: MutableList<String>) {
         val valid = AtomicReference(false)

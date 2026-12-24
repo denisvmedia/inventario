@@ -405,8 +405,11 @@ private fun ItemHeading(item: Item, group: Group, area: Area?, places: List<Plac
 }
 
 @Composable
-internal fun Notice(glyph: Glyph, text: String, action: String? = null, enabled: Boolean = true, click: () -> Unit = {}) {
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.medium,
+internal fun Notice(
+    glyph: Glyph, text: String, action: String? = null, enabled: Boolean = true,
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), click: () -> Unit = {},
+) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

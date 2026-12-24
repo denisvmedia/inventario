@@ -44,7 +44,7 @@ private class AdminEdition(private val app: InventarioApplication) : Edition {
             ActingBanner(current, acting)
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { key(current.scope) { SignedIn(current, acting::stop) {} } }
         } else screens.SaveableStateProvider("office") {
-            ServerGate(connections, { active, changeServer -> OperatorSignIn(active.connection, app.lock.enabled, changeServer) }) { active, changeServer ->
+            ServerGate(connections, { active, changeServer -> OperatorSignIn(active, app.lock.enabled, changeServer) }) { active, changeServer ->
                 BackOffice(active, acting, ::signOut, changeServer)
             }
         }

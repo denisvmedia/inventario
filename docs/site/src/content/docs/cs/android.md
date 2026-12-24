@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: d517c785dd9aaa0bda43b5d03cc822c6e7d83c69
+sourceHash: a29007e54411ed546fe033e85e49fa40c6bcce41
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -123,7 +123,11 @@ aplikaci zavřete, a nahrají se, jakmile bude server zase dostupný. Do té dob
 položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit znovu**
 a **Smazat**. Když server odpoví chybou, otevřená aplikace zkusí fotku nebo soubor
 nahrát sama ještě třikrát, přibližně během 10 minut. Potom soubor čeká, dokud
-neklepnete na **Zkusit znovu** nebo aplikaci znovu nespustíte.
+neklepnete na **Zkusit znovu**, aplikaci znovu nespustíte nebo se znovu
+nepřihlásíte.
+
+Když platnost přihlášení skončí, přihlašovací stránka to oznámí a ukáže, kolik
+souborů v telefonu čeká. Nahrají se, až se přihlásíte ke stejnému účtu.
 
 Pokud se v telefonu přihlásí jiný účet dřív, než se tyto soubory nahrají,
 aplikace se zeptá, jestli je má smazat, a řekne, kolik jich je. Klepnutím na

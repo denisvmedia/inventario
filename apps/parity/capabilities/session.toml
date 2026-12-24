@@ -27,6 +27,15 @@ apple.status = "pending"
 apple.issue = 3480
 
 [[capability]]
+id = "session.ended"
+title = "When a session has ended, the page for signing in says so and how many files wait on the device for the same account, also after a restart of the app; not after signing out"
+apps = ["inventory", "admin"]
+android.status = "done"
+android.evidence = ["Uploads.kt#SessionEnded", "Sessions.kt#Connections"]
+apple.status = "pending"
+apple.issue = 3481
+
+[[capability]]
 id = "session.timeouts"
 title = "A read that gets no answer in 10 seconds is asked once more on a new connection; a write is never repeated; transfers have no total time limit"
 apps = ["inventory", "admin"]

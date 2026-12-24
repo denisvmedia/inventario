@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -151,6 +152,9 @@ internal class UploadQueue(
 
     /** How many files do not stay on this phone when [next] signs in. */
     fun lostTo(next: Active): Int = entries.count { !next.keeps(it.target.account) }
+
+    /** How many files stay on this phone for [current], also while nobody is signed in. */
+    fun waitingFor(current: Active): Int = entries.count { current.keeps(it.target.account) }
 
     private fun record(upload: Upload) = File(folder, "${upload.id}.json")
 
@@ -332,7 +336,16 @@ internal fun OtherAccountQuestion(asker: OtherAccount) {
         { question.answer(false) }) { question.answer(true) }
 }
 
-/** What signing out does to the files that are not on the server yet, or nothing when there are none. */
+/** Says on the page for signing in that the session is over, and how many files wait for the next one. */
+@Composable
+internal fun SessionEnded(current: Active) {
+    val files = LocalContext.current.uploads.waitingFor(current)
+    if (!current.ended && files == 0) return
+    val ended = stringResource(R.string.error_expired)
+    Notice(Glyph.Info, if (files == 0) ended else ended + "\n" + pluralStringResource(R.plurals.files_wait_for_sign_in, files, files), modifier = Modifier)
+}
+
+/** A paragraph about what signing out does to the files that are not on the server yet, or nothing when there are none. */
 @Composable
 internal fun unsentText(queue: UploadQueue): String =
     if (queue.size == 0) "" else " " + pluralStringResource(R.plurals.unsent_files_deleted, queue.size, queue.size)

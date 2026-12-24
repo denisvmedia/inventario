@@ -260,6 +260,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     }
     val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
+        SessionEnded(active)
         ServerRow(active.connection.endpoint, !busy) { mobileSignIn.cancel(); changeServer() }
         if (waiting || exchanging) {
             Text(

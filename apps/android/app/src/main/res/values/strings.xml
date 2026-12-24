@@ -952,6 +952,10 @@
         <item quantity="one">%d file that is not on the server yet will be deleted.</item>
         <item quantity="other">%d files that are not on the server yet will be deleted.</item>
     </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">%d file is waiting on this phone. It is uploaded after you sign in to the same account.</item>
+        <item quantity="other">%d files are waiting on this phone. They are uploaded after you sign in to the same account.</item>
+    </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: this value is cleared on %2$d item.</item>
         <item quantity="other">%1$s: this value is cleared on %2$d items.</item>
