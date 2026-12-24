@@ -25,9 +25,9 @@ internal fun StatusEditor(
     var price by rememberSaveable { mutableStateOf(item.salePrice) }
     val selected = ItemStatus.entries.firstOrNull { it.code == status }
     val active = selected == ItemStatus.InUse
-    val priceInput = price.trim().replace(',', '.')
+    val priceInput = price.asAmount()
     val sale = selected == ItemStatus.Sold
-    val validPrice = !sale || priceInput.isEmpty() || priceInput.toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
+    val validPrice = !sale || price.isAmount()
 
     AppSheet({ if (!busy) close() }, stringResource(R.string.change_status)) {
         SheetForm(failure, actions = {

@@ -89,8 +89,10 @@ private data class FormValues(
     }
 }
 
-internal fun String.asAmount() = trim().replace(" ", "").replace("\u00a0", "").replace(',', '.')
-internal fun String.isAmount() = isBlank() || asAmount().toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
+/** A typed number in the form that the server reads. Spaces of any width can group its digits. */
+internal fun String.asAmount() = trim().filterNot { it.category == CharCategory.SPACE_SEPARATOR }.replace(',', '.')
+internal fun String.isAmount() = isBlank() || asAmount().isSentAmount()
+private fun String.isSentAmount() = toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
 private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toString() }.getOrDefault("")
 
 @Composable
@@ -664,12 +666,12 @@ private fun Record.shownFor(type: ItemType?, values: String): Boolean {
 
 internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
 
-/** The first field of the inventory's own whose value does not fit its type. */
+/** The first field of the inventory's own whose value does not fit its type. The server gets the values as they are here. */
 private fun customProblem(fields: List<Record>, values: JSONObject): String? = fields.filter { !values.isNull(it.id) }.firstOrNull { field ->
     val good = when (field.text("type")) {
         "url" -> values.text(field.id).isWebAddress()
-        "number" -> values.text(field.id).asAmount().toBigDecimalOrNull() != null
-        "money" -> values.optJSONObject(field.id)?.let { it.text("amount").isAmount() && it.text("currency").length == 3 } ?: false
+        "number" -> values.text(field.id).toBigDecimalOrNull() != null
+        "money" -> values.optJSONObject(field.id)?.let { it.text("amount").isSentAmount() && it.text("currency").length == 3 } ?: false
         else -> true
     }
     !good
@@ -679,7 +681,7 @@ private fun customProblem(fields: List<Record>, values: JSONObject): String? = f
 internal fun customValue(type: String, typed: String, currency: String): Any? = when {
     typed.isBlank() -> null
     type == "money" -> obj("amount" to typed.take(20).asAmount(), "currency" to currency)
-    type == "number" -> typed.replace(',', '.')
+    type == "number" -> typed.asAmount()
     else -> typed
 }
 
@@ -710,7 +712,7 @@ private fun CustomInputs(
                     val amount = money?.text("amount").orEmpty()
                     val code = money?.text("currency")?.ifBlank { null } ?: currency
                     FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
-                        R.string.amount_error.takeIf { !amount.isAmount() }) { set(customValue(type, it, code)) }
+                        R.string.amount_error.takeIf { money != null && !amount.isSentAmount() }) { set(customValue(type, it, code)) }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
                         set(obj("amount" to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
                     }
@@ -723,7 +725,7 @@ private fun CustomInputs(
             }, Modifier.fillMaxWidth().focusWhenAsked(field.id), when {
                 value.isBlank() -> null
                 type == "url" && !value.isWebAddress() -> R.string.web_address_error
-                type == "number" && value.asAmount().toBigDecimalOrNull() == null -> R.string.amount_error
+                type == "number" && value.toBigDecimalOrNull() == null -> R.string.amount_error
                 else -> null
             }, lines = if (type == "long_text") 3 else 1) { set(customValue(type, it, currency)) }
         }

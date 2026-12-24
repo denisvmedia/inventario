@@ -27,6 +27,21 @@
       "expect": "1200"
     },
     {
+      "name": "a narrow hard space between thousands",
+      "input": {"text": "1\u202f200"},
+      "expect": "1200"
+    },
+    {
+      "name": "a thin space between thousands",
+      "input": {"text": "1\u2009200"},
+      "expect": "1200"
+    },
+    {
+      "name": "several spaces between thousands",
+      "input": {"text": "1 200\u00a0000,5"},
+      "expect": "1200000.5"
+    },
+    {
       "name": "a point",
       "input": {"text": "19.99"},
       "expect": "19.99"

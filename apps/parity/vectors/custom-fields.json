@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -25,7 +25,7 @@
           {"id": "money", "type": "money"},
           {"id": "text", "type": "text"}
         ],
-        "values": {"url": null, "number": "1,5", "text": "anything", "money": {"amount": "10", "currency": "CZK"}}
+        "values": {"url": null, "number": "1.5", "text": "anything", "money": {"amount": "10", "currency": "CZK"}}
       },
       "expect": true
     },
@@ -86,6 +86,34 @@
       "expect": false
     },
     {
+      "name": "a number with a space, from a draft",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"number": "1 200"}
+      },
+      "expect": false
+    },
+    {
+      "name": "a number with a comma, from a draft",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"number": "1,5"}
+      },
+      "expect": false
+    },
+    {
       "name": "money without a currency",
       "rule": "valid",
       "input": {
@@ -114,6 +142,34 @@
       "expect": false
     },
     {
+      "name": "money without an amount",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"money": {"amount": "", "currency": "CZK"}}
+      },
+      "expect": false
+    },
+    {
+      "name": "money with a space in the amount, from a draft",
+      "rule": "valid",
+      "input": {
+        "fields": [
+          {"id": "url", "type": "url"},
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"money": {"amount": "1 200", "currency": "CZK"}}
+      },
+      "expect": false
+    },
+    {
       "name": "money that is only a number",
       "rule": "valid",
       "input": {
@@ -134,6 +190,18 @@
       "expect": "1.5"
     },
     {
+      "name": "spaces between thousands are not sent",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "1 200"},
+      "expect": "1200"
+    },
+    {
+      "name": "hard spaces between thousands are not sent",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "1\u00a0200\u202f000,5"},
+      "expect": "1200000.5"
+    },
+    {
       "name": "a number below zero is sent as it is",
       "rule": "sent",
       "input": {"type": "number", "typed": "-4"},
@@ -149,6 +217,12 @@
       "name": "money is sent without spaces, with a point and with its currency",
       "rule": "sent",
       "input": {"type": "money", "typed": "1 200,50", "currency": "CZK"},
+      "expect": {"amount": "1200.50", "currency": "CZK"}
+    },
+    {
+      "name": "a narrow hard space in money is not sent",
+      "rule": "sent",
+      "input": {"type": "money", "typed": "1\u202f200,50", "currency": "CZK"},
       "expect": {"amount": "1200.50", "currency": "CZK"}
     },
     {
