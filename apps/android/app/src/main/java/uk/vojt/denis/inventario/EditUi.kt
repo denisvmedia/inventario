@@ -68,8 +68,8 @@ private data class FormValues(
     val hasMore get() = listOf(short, moreSerials, partNumbers, addresses).any(String::isNotBlank)
 
     /** The fields that are written only when the form shows them. */
-    fun more() = MoreFields(short.trim(), tags.lines().filter(String::isNotBlank), seller, warrantyNotes.trim(), moreSerials.entries(),
-        partNumbers.entries(), addresses.entries(), JSONObject(custom))
+    fun more(custom: JSONObject) = MoreFields(short.trim(), tags.lines().filter(String::isNotBlank), seller, warrantyNotes.trim(), moreSerials.entries(),
+        partNumbers.entries(), addresses.entries(), custom)
 
     private fun String.entries() = lines().map(String::trim).filter(String::isNotEmpty).distinct()
 
@@ -135,6 +135,7 @@ internal fun ItemEditor(
     var recognition by rememberSaveable { mutableStateOf(if (files.any { it.staged.canScan() }) Recognition.Running else Recognition.Off) }
     var recognitionFailure by remember { mutableStateOf<Failure?>(null) }
     var products by remember { mutableStateOf<List<ScannedProduct>>(emptyList()) }
+    fun custom() = JSONObject(form.custom).let { if (resumeDraft == null) it else customFromDraft(lookups.fields, it, group.currency) }
 
     LaunchedEffect(id, resumeDraft, retries) {
         if (!loaded) {
@@ -166,6 +167,8 @@ internal fun ItemEditor(
                 purchaseOpen = listOf(form.price, form.value, form.purchased, form.warranty, form.seller).any(String::isNotBlank)
                 moreOpen = form.hasMore
                 loaded = true
+                // A field can be newer than the list this app has read.
+                if (JSONObject(form.custom).keys().asSequence().any { id -> lookups.fields.none { it.id == id } }) lookupsChanged()
             }
         }
     }
@@ -189,7 +192,7 @@ internal fun ItemEditor(
         val type = itemTypes.firstOrNull { it.slug == form.type } ?: return@LaunchedEffect
         if (filledFor == form.type || lookups.fields.isEmpty()) return@LaunchedEffect
         filledFor = form.type
-        form = form.copy(custom = withDefaults(lookups.fields, type.id, JSONObject(form.custom)).toString())
+        form = form.copy(custom = withDefaults(lookups.fields, type.id, custom()).toString())
     }
 
     /** Fills the fields the user has not written in. A new choice replaces only earlier suggestions. */
@@ -285,7 +288,7 @@ internal fun ItemEditor(
         form.name.isBlank() -> "name"
         savedItemId.isEmpty() && !promotionPending && itemTypes.none { it.slug == form.type } -> "type"
         quantity <= 0 -> "quantity"
-        else -> customProblem(lookups.fields, JSONObject(form.custom)) ?: when {
+        else -> customProblem(lookups.fields, custom()) ?: when {
             !form.price.isAmount() -> "price"
             form.price.isNotBlank() && form.currency.length != 3 -> "currency"
             !form.value.isAmount() || needsValue -> "value"
@@ -297,7 +300,7 @@ internal fun ItemEditor(
 
     fun fields() = ItemFields(form.name, form.brand, form.model, form.serial, form.notes, form.area.ifBlank { null },
         form.type.ifBlank { null }, form.quantity.toIntOrNull(), PurchaseFields(form.price.asAmount(), form.currency, form.value.asAmount(),
-            form.purchased, form.warranty, keepConversion = pricesKept), form.more())
+            form.purchased, form.warranty, keepConversion = pricesKept), form.more(custom()))
     fun baseValues() = JSONObject(draftValues)
 
     suspend fun attachAll(entity: String, draft: Boolean) {
@@ -443,8 +446,8 @@ internal fun ItemEditor(
                         lines = 3, capitalize = true)
                     PickField(form.tags.lines().filter(String::isNotBlank).joinToString(", ") { lookups.tagLabel(it) },
                         stringResource(R.string.web_tags), Glyph.Tag, editable) { picking = "tags" }
-                    CustomInputs(lookups.fields.filter { it.shownFor(itemTypes.firstOrNull { type -> type.slug == form.type }, form.custom) },
-                        JSONObject(form.custom), group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
+                    CustomInputs(lookups.fields.filter { it.shownFor(itemTypes.firstOrNull { type -> type.slug == form.type }, custom()) },
+                        custom(), group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
                 PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, needsValue,
                     group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(), { picking = "seller" }, ::edit)
@@ -659,9 +662,9 @@ private fun Modifier.focusWhenAsked(field: String): Modifier {
 }
 
 /** A field belongs to the types it names. One without types, or one that already has a value, is always shown. */
-private fun Record.shownFor(type: ItemType?, values: String): Boolean {
+private fun Record.shownFor(type: ItemType?, values: JSONObject): Boolean {
     val types = this.values.optJSONArray("templates")?.objects().orEmpty().map { it.text("item_type_id") }
-    return types.isEmpty() || type?.id in types || !JSONObject(values).isNull(id)
+    return types.isEmpty() || type?.id in types || !values.isNull(id)
 }
 
 internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
@@ -677,12 +680,34 @@ private fun customProblem(fields: List<Record>, values: JSONObject): String? = f
     !good
 }?.id
 
+/** A text that is no number stays as it is, so that the person can correct it. */
+private fun String.asNumber() = asAmount().takeIf { it.toBigDecimalOrNull() != null } ?: this
+
 /** What the server gets for the text [typed] into a field of this [type]. A null clears the value. */
 internal fun customValue(type: String, typed: String, currency: String): Any? = when {
     typed.isBlank() -> null
-    type == "money" -> obj("amount" to typed.take(20).asAmount(), "currency" to currency)
-    type == "number" -> typed.asAmount()
+    type == "money" -> obj("amount" to typed.asNumber(), "currency" to currency)
+    type == "number" -> typed.asNumber()
     else -> typed
+}
+
+/**
+ * The values of a draft the way this form holds them. The web form saves the text of an input with a currency, {value, currency}, and nobody
+ * checks a draft, so numbers can have spaces. A text that does not fit the type stays, and so does the value of a field that is not among [fields].
+ */
+internal fun customFromDraft(fields: List<Record>, values: JSONObject, currency: String): JSONObject = JSONObject(values.toString()).apply {
+    fields.filter { !isNull(it.id) }.forEach { field ->
+        val stored = get(field.id)
+        val text = when (stored) {
+            is JSONObject -> stored.text(listOf("value", "amount").firstOrNull(stored::has) ?: return@forEach)
+            is JSONArray -> return@forEach
+            else -> stored.toString()
+        }
+        val type = field.text("type")
+        val flag = if (type == "boolean") text.toBooleanStrictOrNull() else null
+        val code = (stored as? JSONObject)?.text("currency").orEmpty().ifBlank { currency }
+        put(field.id, flag ?: customValue(type, text, code) ?: JSONObject.NULL)
+    }
 }
 
 /** The fields the inventory defines itself, with the control that fits their type. */
@@ -712,7 +737,7 @@ private fun CustomInputs(
                     val amount = money?.text("amount").orEmpty()
                     val code = money?.text("currency")?.ifBlank { null } ?: currency
                     FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
-                        R.string.amount_error.takeIf { money != null && !amount.isSentAmount() }) { set(customValue(type, it, code)) }
+                        R.string.amount_error.takeIf { money != null && !amount.isSentAmount() }) { set(customValue(type, it.take(20), code)) }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
                         set(obj("amount" to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
                     }

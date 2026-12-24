@@ -451,6 +451,29 @@
       }
     },
     {
+      "name": "a new item leaves out what the web form saved empty in its draft",
+      "rule": "new",
+      "input": {
+        "form": {"name": "New"},
+        "currency": "USD",
+        "type": "tools",
+        "draft": {"status": "", "converted_original_price": "", "current_price": "", "status_date": "", "cover_file_id": ""}
+      },
+      "expect": {
+        "name": "New",
+        "short_name": "New",
+        "brand": "",
+        "model": "",
+        "serial_number": "",
+        "comments": "",
+        "area_id": null,
+        "type": "tools",
+        "status": "in_use",
+        "count": 1,
+        "original_price_currency": "USD"
+      }
+    },
+    {
       "name": "a draft leaves out what is not set",
       "rule": "draft",
       "input": {"form": {"name": "New"}, "type": "tools", "draft": {}},

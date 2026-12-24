@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft: the web form saves {value, currency} with the text of the input, the mobile apps save the value as an item has it, and nobody checks either. A text that does not fit its field is kept, so that nothing is lost when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -86,7 +86,7 @@
       "expect": false
     },
     {
-      "name": "a number with a space, from a draft",
+      "name": "a number with a space",
       "rule": "valid",
       "input": {
         "fields": [
@@ -100,7 +100,7 @@
       "expect": false
     },
     {
-      "name": "a number with a comma, from a draft",
+      "name": "a number with a comma",
       "rule": "valid",
       "input": {
         "fields": [
@@ -156,7 +156,7 @@
       "expect": false
     },
     {
-      "name": "money with a space in the amount, from a draft",
+      "name": "money with a space in the amount",
       "rule": "valid",
       "input": {
         "fields": [
@@ -236,6 +236,181 @@
       "rule": "sent",
       "input": {"type": "text", "typed": "1,5 m, blue"},
       "expect": "1,5 m, blue"
+    },
+    {
+      "name": "a draft that the web form saved",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"},
+          {"id": "choice", "type": "select"},
+          {"id": "flag", "type": "boolean"},
+          {"id": "day", "type": "date"},
+          {"id": "link", "type": "item_link"}
+        ],
+        "values": {
+          "number": {"value": "12.5", "currency": ""},
+          "money": {"value": "1200.50", "currency": "EUR"},
+          "text": {"value": "Rack B, 3", "currency": ""},
+          "choice": {"value": "1b208451", "currency": ""},
+          "flag": {"value": "false", "currency": ""},
+          "day": {"value": "2026-11-30", "currency": ""},
+          "link": {"value": "4c7309be", "currency": ""}
+        },
+        "currency": "CZK"
+      },
+      "expect": {
+        "number": "12.5",
+        "money": {"amount": "1200.50", "currency": "EUR"},
+        "text": "Rack B, 3",
+        "choice": "1b208451",
+        "flag": false,
+        "day": "2026-11-30",
+        "link": "4c7309be"
+      }
+    },
+    {
+      "name": "a draft that a mobile app saved",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"},
+          {"id": "flag", "type": "boolean"}
+        ],
+        "values": {
+          "number": "12.5",
+          "money": {"amount": "1200.50", "currency": "EUR"},
+          "text": "Rack B, 3",
+          "flag": false
+        },
+        "currency": "CZK"
+      },
+      "expect": {
+        "number": "12.5",
+        "money": {"amount": "1200.50", "currency": "EUR"},
+        "text": "Rack B, 3",
+        "flag": false
+      }
+    },
+    {
+      "name": "a field of a draft that was left empty",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"},
+          {"id": "text", "type": "text"},
+          {"id": "flag", "type": "boolean"}
+        ],
+        "values": {
+          "number": {"value": "", "currency": ""},
+          "money": {"value": "", "currency": "EUR"},
+          "text": {"value": " ", "currency": ""},
+          "flag": {"value": "", "currency": ""}
+        },
+        "currency": "CZK"
+      },
+      "expect": {
+        "number": null,
+        "money": null,
+        "text": null,
+        "flag": null
+      }
+    },
+    {
+      "name": "money of a draft without a currency takes that of the inventory",
+      "rule": "draft",
+      "input": {
+        "fields": [{"id": "money", "type": "money"}],
+        "values": {"money": {"value": "10", "currency": ""}},
+        "currency": "CZK"
+      },
+      "expect": {"money": {"amount": "10", "currency": "CZK"}}
+    },
+    {
+      "name": "a number of a draft with a comma and a space",
+      "rule": "draft",
+      "input": {
+        "fields": [{"id": "number", "type": "number"}],
+        "values": {"number": {"value": "1 200,5", "currency": ""}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "1200.5"}
+    },
+    {
+      "name": "spaces in the numbers of a draft",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {"number": "1 200", "money": {"amount": "1 200,50", "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "1200", "money": {"amount": "1200.50", "currency": "EUR"}}
+    },
+    {
+      "name": "numbers in a draft that another program saved",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {"number": 1200, "money": {"amount": 12.5, "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "1200", "money": {"amount": "12.5", "currency": "EUR"}}
+    },
+    {
+      "name": "money of a draft without an amount",
+      "rule": "draft",
+      "input": {
+        "fields": [{"id": "money", "type": "money"}],
+        "values": {"money": {"amount": "", "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"money": null}
+    },
+    {
+      "name": "a text of a draft that does not fit its field stays",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {
+          "number": {"value": "about 3", "currency": ""},
+          "money": {"value": "12345678901234567890123", "currency": "CZK"}
+        },
+        "currency": "CZK"
+      },
+      "expect": {
+        "number": "about 3",
+        "money": {"amount": "12345678901234567890123", "currency": "CZK"}
+      }
+    },
+    {
+      "name": "a field of a draft that the app does not know stays as it is",
+      "rule": "draft",
+      "input": {
+        "fields": [{"id": "number", "type": "number"}],
+        "values": {
+          "number": {"value": "5", "currency": ""},
+          "new": {"value": "kept", "currency": "CZK"}
+        },
+        "currency": "CZK"
+      },
+      "expect": {
+        "number": "5",
+        "new": {"value": "kept", "currency": "CZK"}
+      }
     },
     {
       "name": "a renamed choice keeps its id",

@@ -19,3 +19,7 @@
 - In the Android app, a custom money field without an amount is marked in the form.
   Before, the server refused the item
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app reads the custom fields of a draft that was saved on the web.
+  Before, it showed their stored form instead of the values, and the draft could
+  not be turned into an item
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
