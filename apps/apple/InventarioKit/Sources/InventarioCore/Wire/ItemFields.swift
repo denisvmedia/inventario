@@ -78,7 +78,10 @@ extension ItemFields: WireModel {
             "original_price_currency": .text(currency)
         ]
         for name in Self.writable where name != "draft" {
-            if let value = draft[name], !value.isNull { target[name] = value }
+            guard let value = draft[name], !value.isNull else { continue }
+            // The web form saves an empty text for each field that was left empty.
+            if case .text(let text) = value, text.isBlank { continue }
+            target[name] = value
         }
         return applied(to: target)
     }
