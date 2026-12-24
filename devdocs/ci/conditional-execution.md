@@ -77,7 +77,7 @@ Android releases use `android/v*` and run the Android workflow.
 | `image_inputs`     | Anything that makes a fresh Docker image necessary or that a lane testing the image (the e2e, kind and Helm kind lanes of `docker.yml`) needs an image for: `Dockerfile`, `.dockerignore`, `docker-compose*.yaml`, `go/**`, `frontend/**`, `scripts/**`, `init-scripts/**`, `Makefile`, `.goreleaser.yaml`, `e2e/**`, `k8s/dev/**` |
 | `helm_kind`        | `Dockerfile`, `go/**`, `helm/**`, `infra/argocd/**`, `infra/helm-overlays/**`, `.github/scripts/preview-manifests.py`: what the Helm kind lane of `docker.yml` installs into kind. Gates that lane on pull requests together with `ci`; the image itself is built whenever `image_inputs` or `ci` matches |
 | `markdown`         | Any `**/*.md`, plus the linter's own config (`.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`), `.github/scripts/changelog-assemble.sh` and `.github/scripts/readme-translations.sh`. Gates `markdown-lint.yml`, which also runs the changelog fragment check and the README translation check |
-| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml` and `apple.yml`                                                        |
+| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`, `apple.yml` and `mobile-parity.yml`                                   |
 
 Markdown-only diffs at the repository root (e.g. `README.md`) match only the
 `markdown` filter, so the markdown-lint workflow is the only PR-gated job

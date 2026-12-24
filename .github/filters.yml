@@ -240,7 +240,7 @@ markdown:
 # purpose — when CI is being edited we want every check to confirm the edit
 # didn't break it.
 ci:
-  - '.github/workflows/!(android.yml|apple.yml)'
+  - '.github/workflows/!(android.yml|apple.yml|mobile-parity.yml)'
   - '.github/actions/**'
   - '.github/filters.yml'
   - 'mise.toml'
