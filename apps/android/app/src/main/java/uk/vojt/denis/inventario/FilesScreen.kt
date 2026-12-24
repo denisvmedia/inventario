@@ -70,7 +70,7 @@ internal fun FilesScreen(
     val filterRow = rememberScrollState()
     val grid = rememberLazyGridState()
     // What was found starts at the top, also when the search began in the middle of the list.
-    LaunchedEffect(grid) { snapshotFlow { Triple(search, category, tagged) }.drop(1).collect { grid.scrollToItem(0) } }
+    LaunchedEffect(grid) { snapshotFlow { Triple(search, category, tagged) }.drop(1).collect { grid.requestScrollToItem(0) } }
     val filters: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
         Row(Modifier.horizontalScroll(filterRow).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tags.isNotEmpty() || tagged.isNotEmpty()) {
