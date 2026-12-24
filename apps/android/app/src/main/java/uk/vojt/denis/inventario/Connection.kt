@@ -137,6 +137,8 @@ internal class Connection(
     private val firstWait: Long = 10_000,
 ) {
     private val lock = Any()
+    /** Held while a session takes the place of another one, also where it is stored. */
+    private val replacing = Any()
     private val refreshLock = Mutex()
     private val client = OkHttpClient.Builder()
         .cookieJar(CookieJar.NO_COOKIES)
@@ -166,11 +168,19 @@ internal class Connection(
         session = value
     }
 
-    private fun replaceSession(value: Session?, refreshed: Boolean = false) {
+    private fun replaceSession(value: Session?, refreshed: Boolean = false) = synchronized(replacing) {
         if (closed) throw CancellationException()
         if (refreshed) assignSession(value)
         sessionChanged(this, value, refreshed)
         if (!refreshed) assignSession(value)
+    }
+
+    /** Runs a step of the renewal of [old]. Somebody can sign in again during a renewal, and then it changes nothing any more. */
+    private fun renewing(old: Session, step: () -> Unit) = synchronized(replacing) {
+        val active = session
+        if (closed) throw CancellationException()
+        if (active !== old) throw AppError(Failure.Expired)
+        step()
     }
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
@@ -387,12 +397,12 @@ internal class Connection(
         val active = following(old)
         if (active !== old) return@withLock active
         if (old.refresh.isEmpty()) {
-            replaceSession(null, refreshed = true)
+            renewing(old) { replaceSession(null, refreshed = true) }
             throw AppError(Failure.Expired)
         }
         // The server can consume the old token even if the initiating screen goes away.
         withContext(NonCancellable) {
-            refreshStarting(this@Connection)
+            renewing(old) { refreshStarting(this@Connection) }
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
@@ -403,16 +413,16 @@ internal class Connection(
             } catch (error: Exception) {
                 // Without a connection nothing was sent, so the old token is still good.
                 if (error is IOException && error !is AppError && !sending.started) {
-                    replaceSession(old, refreshed = true)
+                    renewing(old) { replaceSession(old, refreshed = true) }
                     throw error
                 }
                 // A missing response cannot tell us whether the old token was consumed.
-                replaceSession(null, refreshed = true)
+                renewing(old) { replaceSession(null, refreshed = true) }
                 throw if (error is AppError && error.failure == Failure.Credentials)
                     AppError(Failure.Expired) else error
             }
             // Keep the new token in memory even if saving it fails.
-            replaceSession(rotated, refreshed = true)
+            renewing(old) { replaceSession(rotated, refreshed = true) }
             rotated
         }
     }

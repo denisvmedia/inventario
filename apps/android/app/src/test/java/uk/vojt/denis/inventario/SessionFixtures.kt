@@ -9,6 +9,9 @@ import okhttp3.mockwebserver.RecordedRequest
 
 // What the tests of the sessions share.
 
+/** How many seconds a test waits for something that has to happen. It takes a while on a busy machine. */
+internal const val PATIENCE = 60L
+
 internal suspend fun nextRequest(server: MockWebServer): RecordedRequest =
     withContext(Dispatchers.IO) { requireNotNull(server.takeRequest(4, TimeUnit.SECONDS)) }
 

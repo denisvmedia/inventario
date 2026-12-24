@@ -285,7 +285,7 @@ class ConnectionTest {
             { it.downloadBackup("home", "b1") { answer -> answer.body.string() } },
         )
         for (call in calls) servers { a, _ ->
-            val connection = Connection(endpoint(a), session("A"))
+            val connection = Connection(endpoint(a), session("A"), firstWait = 45_000)
             val arrived = CountDownLatch(1)
             val release = CountDownLatch(1)
             a.dispatcher = object : Dispatcher() {
@@ -294,14 +294,14 @@ class ConnectionTest {
                     request.path in setOf("/api/v1/auth/me", "/api/v1/auth/refresh") -> MockResponse().setResponseCode(401)
                     else -> {
                         arrived.countDown()
-                        release.await(10, TimeUnit.SECONDS)
+                        release.await(PATIENCE, TimeUnit.SECONDS)
                         MockResponse().setResponseCode(401)
                     }
                 }
             }
             val late = async(Dispatchers.IO) { failure { call(connection) } }
             try {
-                assertTrue(withContext(Dispatchers.IO) { arrived.await(5, TimeUnit.SECONDS) })
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
                 assertEquals(Failure.Expired, failure { connection.api("auth", "me") })
                 connection.login("other@example.org", "fixture")
             } finally { release.countDown() }
@@ -312,9 +312,46 @@ class ConnectionTest {
         }
     }
 
+    /** After a change of the password the app signs in again at once, and a renewal of the session before can still be under way. */
+    @Test fun aRenewalThatEndsLateLeavesANewSignInAlone() = runBlocking {
+        val answers = listOf(loginReply("Old"), MockResponse().setResponseCode(401), MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        for (answer in answers) servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/api/v1/auth/login" -> loginReply("New")
+                    "/api/v1/auth/refresh" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        answer
+                    }
+                    else -> response("{}")
+                }
+            }
+            val early = async(Dispatchers.IO) { runCatching { connection.api("groups") } }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                connection.login("member@example.org", "fixture")
+            } finally { release.countDown() }
+            val end = early.await()
+            assertEquals("New", connections.active.value!!.account?.id)
+            assertEquals("refresh-New", store.read()?.session?.refresh)
+            assertEquals(Failure.Expired, (end.exceptionOrNull() as AppError).failure)
+            connection.api("auth", "me")
+            val sent = List(a.requestCount) { nextRequest(a) }
+            assertEquals(listOf("/api/v1/auth/refresh", "/api/v1/auth/login", "/api/v1/auth/me"), sent.map { it.path })
+            assertEquals("Bearer access-New", sent.last().getHeader("Authorization"))
+        }
+    }
+
     @Test fun aRefusalAfterARenewalUsesTheRenewedSession() = runBlocking {
         servers { a, _ ->
-            val connection = Connection(endpoint(a), session("A"))
+            val connection = Connection(endpoint(a), session("A"), firstWait = 45_000)
             val arrived = CountDownLatch(1)
             val release = CountDownLatch(1)
             a.dispatcher = object : Dispatcher() {
@@ -323,7 +360,7 @@ class ConnectionTest {
                     request.getHeader("Authorization") == "Bearer access-A2" -> response("{}")
                     request.path == "/api/v1/groups" -> {
                         arrived.countDown()
-                        release.await(10, TimeUnit.SECONDS)
+                        release.await(PATIENCE, TimeUnit.SECONDS)
                         MockResponse().setResponseCode(401)
                     }
                     else -> MockResponse().setResponseCode(401)
@@ -331,7 +368,7 @@ class ConnectionTest {
             }
             val late = async(Dispatchers.IO) { connection.api("groups") }
             try {
-                assertTrue(withContext(Dispatchers.IO) { arrived.await(5, TimeUnit.SECONDS) })
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
                 connection.api("auth", "me")
             } finally { release.countDown() }
             late.await()
