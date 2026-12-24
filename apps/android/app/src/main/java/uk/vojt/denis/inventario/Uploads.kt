@@ -44,8 +44,11 @@ internal class Upload(val id: String, val target: UploadTarget, file: StagedFile
     /** When the queue tries this file again after an error of the server. Null when it does not. */
     var again by mutableStateOf<Long?>(null)
 
-    /** How many such errors there were since the user last asked for a try. */
+    /** How many such errors there were since the user last asked for a try or signed in. */
     var errors = 0
+
+    /** The sign-in in which the last of them happened. */
+    var signIn: SignIn? = null
 
     /** Why the file is not on the server yet. [offline] is the text for a server that cannot be reached. */
     @StringRes
@@ -123,8 +126,13 @@ internal class UploadQueue(
         run()
     }
 
-    /** Tries again what failed because of the connection, the session or the rate limit, and what has waited long enough after an error. */
+    /**
+     * Tries again what failed because of the connection, the session or the rate limit, and what has waited long enough after an
+     * error. A new sign-in ends the pauses and starts to count the errors anew.
+     */
     fun resume() {
+        val signIn = active()?.connection?.signIn
+        if (signIn != null) entries.filter { it.errors > 0 && it.signIn !== signIn }.forEach { it.errors = 0; it.again = now() }
         entries.filter {
             val again = it.again
             it.failure in setOf(Failure.Network, Failure.Expired, Failure.RateLimited) || again != null && again <= now()
@@ -180,6 +188,7 @@ internal class UploadQueue(
             while (true) {
                 val current = active()?.takeIf { it.account != null } ?: break
                 val next = entries.firstOrNull { it.queued && it.target.account == current.mediaKey() } ?: break
+                val signIn = current.connection.signIn
                 var status = 0
                 try {
                     attempt({
@@ -188,6 +197,7 @@ internal class UploadQueue(
                         next.failure = if (signedIn) it else Failure.Expired
                         // Nothing tells whether a backup has arrived, so it is not sent again by itself.
                         val repeats = signedIn && status in SERVER_ERRORS && !next.target.backup
+                        if (repeats) next.signIn = signIn
                         next.again = if (repeats) PAUSES.getOrNull(next.errors++)?.let { pause -> now() + pause } else null
                     }) {
                         // The file belongs to one account, and it is on its way for longer than one call.

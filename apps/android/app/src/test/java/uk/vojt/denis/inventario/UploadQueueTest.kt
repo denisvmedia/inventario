@@ -277,7 +277,7 @@ class UploadQueueTest {
             var queue: UploadQueue? = null
             val asker = OtherAccount { queue!! }
             val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", session)), admits = asker::admits)
-            queue = UploadQueue(temporary.root, this) { connections.active.value }
+            queue = UploadQueue(temporary.root, this, { clock }) { connections.active.value }
             queue.add(UploadTarget("scope-A", "home", "item-1"), listOf(photo(), photo()))
             work(server, asker, connections, queue)
         }
@@ -437,6 +437,56 @@ class UploadQueueTest {
             assertEquals(5, sent.get())
             assertEquals(R.string.upload_again, upload.note())
             queue.discard(listOf(upload))
+        }
+    }
+
+    @Test fun aNewSignInStartsTheTriesAnew() {
+        // After the first error, during the longest pause, and after the last try.
+        for (tries in listOf(1, 3, 4)) {
+            val phase = AtomicReference("fails")
+            val prepare = { server: MockWebServer ->
+                server.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest) = when {
+                        phase.get() == "ended" -> MockResponse().setResponseCode(401)
+                        request.path == "/api/v1/auth/login" || request.path == "/api/v1/auth/refresh" -> loginReply("A")
+                        // The session is renewed for this call.
+                        request.path == "/api/v1/auth/me" && request.getHeader("Authorization") == "Bearer old" -> MockResponse().setResponseCode(401)
+                        request.path!!.contains("/files?") -> ok("""{"data":[]}""")
+                        request.path!!.endsWith("/uploads/file") -> if (phase.get() == "fails") MockResponse().setResponseCode(503) else ok(uploaded)
+                        else -> ok()
+                    }
+                }
+            }
+            val first = session("A").run { Session(user, "old", refresh, csrf, expiresAt) }
+            waiting(first, prepare) { _, _, connections, queue ->
+                val connection = connections.active.value!!.connection
+                val files = queue.of("scope-A")
+                for (pause in listOf(30_000L, 120_000L, 480_000L).take(tries - 1)) {
+                    until { files.none { it.queued } }
+                    clock += pause
+                    queue.resume()
+                }
+                until { files.none { it.queued } }
+                connection.api("auth", "me")
+                queue.resume()
+                assertEquals("a renewed session changes nothing", emptyList<Upload>(), files.filter { it.queued })
+
+                phase.set("ended")
+                assertEquals(Failure.Expired, failure { connection.api("auth", "me") })
+                phase.set("fails")
+                connection.login("member@example.org", "fixture")
+                queue.resume()
+                assertEquals("$tries", 2, files.count { it.queued })
+                until { files.none { it.queued } }
+                clock += 30_000
+                queue.resume()
+                assertEquals("the pauses start with the shortest one", 2, files.count { it.queued })
+                phase.set("works")
+                until { files.none { it.queued } }
+                clock += 120_000
+                queue.resume()
+                until { queue.size == 0 }
+            }
         }
     }
 

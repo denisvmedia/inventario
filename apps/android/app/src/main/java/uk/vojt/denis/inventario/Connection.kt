@@ -394,6 +394,9 @@ internal class Connection(
             if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000, signIn)
     }
 
+    /** The present sign-in, or null when nobody is signed in. */
+    val signIn get() = session?.signIn
+
     /** False once the session is ending or over. */
     val open get() = !closed && !signingOut
 
