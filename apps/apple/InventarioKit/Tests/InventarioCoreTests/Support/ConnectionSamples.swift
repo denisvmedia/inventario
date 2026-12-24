@@ -23,11 +23,14 @@ extension SavedConnection {
     }
 }
 
+/// The clock of a sample stands still, so a slow machine does not run into a limit.
 extension Connection {
     static func sample(
         _ server: StubServer, prefix: String = "", on plane: Plane = .inventory, session: Session? = .sample()
     ) throws -> Connection {
-        Connection(to: try Endpoint(server.address + prefix), on: plane, client: .sample, session: session)
+        Connection(
+            to: try Endpoint(server.address + prefix), on: plane, client: .sample, session: session, clock: TestClock()
+        )
     }
 }
 
@@ -46,7 +49,7 @@ extension Connections {
     /// The connections of an app that has used `server` before.
     static func sample(
         _ server: StubServer, session: Session? = .sample(), store: TestStore = TestStore(),
-        clock: any Clock<Duration> = ContinuousClock()
+        clock: any Clock<Duration> = TestClock()
     ) async throws -> Connections {
         try store.write(SavedConnection(server, session: session))
         let connections = Connections(client: .sample, store: store, clock: clock)

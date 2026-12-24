@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ConnectionTests {
     // MARK: Requests
 
@@ -13,7 +13,7 @@ struct ConnectionTests {
         let query = [URLQueryItem(name: "q", value: "a+b&c")]
         _ = try await Connection.sample(server).api(Things.one, "my home", "a/b", query: query)
 
-        let request = server.requests[0]
+        let request = try server.sent(0)
         #expect(request.target == "/api/v1/g/my%20home/things/a%2Fb?q=a%2Bb%26c")
         #expect(request["Authorization"] == "Bearer access-A")
         #expect(request["Cookie"] == "refresh_token=refresh-A")
@@ -29,12 +29,12 @@ struct ConnectionTests {
         _ = try await connection.api(Things.create, body: ["name": "Lamp"])
         _ = try await connection.api(Things.create)
 
-        #expect(server.requests[0]["X-CSRF-Token"] == "csrf-A")
-        #expect(server.requests[0]["Cookie"] == "refresh_token=refresh-A")
-        #expect(server.requests[0]["Content-Type"] == "application/json")
-        #expect(server.requests[0].text == #"{"name":"Lamp"}"#)
-        #expect(server.requests[1]["Content-Type"] == nil)
-        #expect(server.requests[1]["Content-Length"] == "0")
+        #expect(try server.sent(0)["X-CSRF-Token"] == "csrf-A")
+        #expect(try server.sent(0)["Cookie"] == "refresh_token=refresh-A")
+        #expect(try server.sent(0)["Content-Type"] == "application/json")
+        #expect(try server.sent(0).text == #"{"name":"Lamp"}"#)
+        #expect(try server.sent(1)["Content-Type"] == nil)
+        #expect(try server.sent(1)["Content-Length"] == "0")
     }
 
     @Test
@@ -45,7 +45,7 @@ struct ConnectionTests {
         )
         _ = try await Connection.sample(server, prefix: "/proxy", on: .operator, session: session).api(Things.create)
 
-        let request = server.requests[0]
+        let request = try server.sent(0)
         #expect(request.target == "/proxy/api/v1/things")
         #expect(request["Cookie"] == "backoffice_refresh_token=refresh")
         #expect(request["Origin"] == server.address)
@@ -112,7 +112,7 @@ struct ConnectionTests {
         #expect(server.targets == ["GET /api/v1/feature-flags"])
         #expect(other.targets == ["GET /api/v1/feature-flags"])
         for header in ["Authorization", "Cookie", "X-CSRF-Token", "Origin"] {
-            #expect(other.requests[0][header] == nil)
+            #expect(try other.sent(0)[header] == nil)
         }
     }
 

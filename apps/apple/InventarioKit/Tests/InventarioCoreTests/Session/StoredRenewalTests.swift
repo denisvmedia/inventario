@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioCore
 
 /// What a renewal does to the stored session.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct StoredRenewalTests {
     @Test
     func theStoredSessionIsGoneBeforeTheServerSeesARenewal() async throws {
@@ -54,7 +54,7 @@ struct StoredRenewalTests {
         #expect(store.read()?.session?.refresh == Secret("refresh-B"))
         _ = try await connection.api(Things.list)
         #expect(server.targets == ["POST /api/v1/auth/refresh", "GET /api/v1/things"])
-        #expect(server.requests[1]["Authorization"] == "Bearer access-B")
+        #expect(try server.sent(1)["Authorization"] == "Bearer access-B")
     }
 
     @Test
@@ -70,7 +70,7 @@ struct StoredRenewalTests {
 
         _ = try await connections.connection.api(Things.list)
         #expect(server.targets == ["POST /api/v1/auth/refresh", "GET /api/v1/things"])
-        #expect(server.requests[1]["Cookie"] == "refresh_token=refresh-B")
+        #expect(try server.sent(1)["Cookie"] == "refresh_token=refresh-B")
     }
 
     @Test

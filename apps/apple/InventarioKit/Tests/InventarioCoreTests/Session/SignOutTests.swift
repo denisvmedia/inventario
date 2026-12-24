@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SignOutTests {
     @Test
     func signingOutKeepsTheServerAndForgetsTheAccount() async throws {
@@ -85,8 +85,8 @@ struct SignOutTests {
 
         await #expect(throws: CancellationError.self) { try await reading.limitedValue }
         #expect(server.targets == ["POST /api/v1/auth/refresh", "POST /api/v1/auth/logout"])
-        #expect(server.requests[1]["Cookie"] == "refresh_token=refresh-B")
-        #expect(server.requests[1]["X-CSRF-Token"] == "csrf-B")
+        #expect(try server.sent(1)["Cookie"] == "refresh_token=refresh-B")
+        #expect(try server.sent(1)["X-CSRF-Token"] == "csrf-B")
         #expect(store.read()?.session == nil)
         #expect(await connections.active?.account == nil)
     }

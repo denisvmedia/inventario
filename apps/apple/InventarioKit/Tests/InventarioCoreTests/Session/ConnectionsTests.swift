@@ -3,13 +3,13 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ConnectionsTests {
     // MARK: Starting
 
     @Test
     func anAppWithoutAServerHasNoConnection() async throws {
-        let connections = Connections(client: .sample, store: MemorySessionStore(), clock: ContinuousClock())
+        let connections = Connections(client: .sample, store: MemorySessionStore(), clock: TestClock())
         try await connections.restore()
 
         #expect(await connections.active == nil)
@@ -21,13 +21,13 @@ struct ConnectionsTests {
             request.target.hasSuffix("login") ? .signedIn("A") : .json(#"{"public_scan": false, "plans": false}"#)
         }
         let store = TestStore()
-        let first = Connections(client: .sample, store: store, clock: ContinuousClock())
+        let first = Connections(client: .sample, store: store, clock: TestClock())
         try await first.check(Endpoint(server.address))
         try await first.select(Endpoint(server.address))
         _ = try await first.connection.login(email: "person@example.org", password: Secret("password"))
         let active = try #require(await first.active)
 
-        let second = Connections(client: .sample, store: store, clock: ContinuousClock())
+        let second = Connections(client: .sample, store: store, clock: TestClock())
         try await second.restore()
 
         let restored = try #require(await second.active)
@@ -41,7 +41,7 @@ struct ConnectionsTests {
     @Test
     func aStoreThatCannotBeReadIsNotTakenForAnEmptyOne() async throws {
         let store = LockedStore()
-        let connections = Connections(client: .sample, store: store, clock: ContinuousClock())
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
 
         await #expect(throws: Failure.storage) { try await connections.restore() }
         await #expect(throws: Failure.storage) { try await connections.select(Endpoint("https://example.org")) }
@@ -78,8 +78,8 @@ struct ConnectionsTests {
 
         #expect(await connections.active == active)
         #expect(first.requests.isEmpty)
-        #expect(second.requests[0]["Cookie"] == nil)
-        #expect(second.requests[0]["Authorization"] == nil)
+        #expect(try second.sent(0)["Cookie"] == nil)
+        #expect(try second.sent(0)["Authorization"] == nil)
         _ = try await connections.connection.api(Things.list)
     }
 

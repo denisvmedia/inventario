@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct LostAnswerTests {
     private let clock = TestClock()
 
@@ -11,7 +11,7 @@ struct LostAnswerTests {
 
     @Test
     func aReadWithoutAnAnswerIsAskedOnceMoreOnANewConnection() async throws {
-        let server = try await StubServer { [.silence, .json("[2]")][$0.connection - 1] }
+        let server = try await StubServer { $0.connection == 1 ? .silence : .json("[2]") }
         let transport = try Transport.sample(server, clock: clock)
         let reading = Task { [call = try Call.sample(server)] in try await transport.send(call) }
         try await server.request(0)

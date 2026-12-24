@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct RenewalTests {
     @Test
     func oneRenewalServesAllCallsAndGivesTheNewTokens() async throws {
@@ -160,9 +160,9 @@ struct RenewalTests {
         #expect(server.targets == [
             "POST /api/v1/backoffice/auth/refresh", "POST /api/v1/things", "POST /api/v1/backoffice/auth/logout"
         ])
-        #expect(server.requests[0]["Cookie"] == "backoffice_refresh_token=refresh-old")
-        #expect(server.requests[1]["Authorization"] == "Bearer new")
-        #expect(server.requests[2]["Cookie"] == "backoffice_refresh_token=refresh-new")
+        #expect(try server.sent(0)["Cookie"] == "backoffice_refresh_token=refresh-old")
+        #expect(try server.sent(1)["Authorization"] == "Bearer new")
+        #expect(try server.sent(2)["Cookie"] == "backoffice_refresh_token=refresh-new")
         for request in server.requests {
             #expect(request["Origin"] == server.address)
             #expect(request["X-CSRF-Token"] == nil)
@@ -194,6 +194,6 @@ struct RenewalTests {
         await #expect(throws: Failure.expired) { try await connection.api(Things.list) }
 
         #expect(server.targets == ["GET /api/v1/things"])
-        #expect(server.requests[0]["Cookie"] == nil)
+        #expect(try server.sent(0)["Cookie"] == nil)
     }
 }

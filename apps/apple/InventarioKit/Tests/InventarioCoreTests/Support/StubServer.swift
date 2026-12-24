@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Testing
 
 /// An HTTP server on this Mac. The rules about lost answers depend on what the system reports about real connections,
 /// so the tests need one.
@@ -81,6 +82,12 @@ final class StubServer: Sendable {
         }.forEach { $0.cancel() }
     }
 
+    /// The request with this number, which has arrived already.
+    func sent(_ index: Int, sourceLocation: SourceLocation = #_sourceLocation) throws -> Request {
+        let requests = requests
+        return try #require(requests.indices.contains(index) ? requests[index] : nil, sourceLocation: sourceLocation)
+    }
+
     /// The request with this number, as soon as it has arrived.
     @discardableResult
     func request(_ index: Int) async throws -> Request {
@@ -135,6 +142,7 @@ final class StubServer: Sendable {
         let head = String(bytes: buffer[..<end.lowerBound], encoding: .utf8) ?? ""
         let lines = head.components(separatedBy: "\r\n")
         let start = lines[0].split(separator: " ")
+        guard start.count > 1 else { return nil }
         let headers = lines.dropFirst().compactMap { line -> (name: String, value: String)? in
             guard let colon = line.firstIndex(of: ":") else { return nil }
             return (String(line[..<colon]), line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))

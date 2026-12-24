@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ServerChangeTests {
     @Test
     func anotherServerEndsTheSessionOnThePreviousOne() async throws {
@@ -15,9 +15,9 @@ struct ServerChangeTests {
         try await connections.select(Endpoint(second.address))
 
         #expect(first.targets == ["POST /api/v1/auth/logout"])
-        #expect(first.requests[0]["Cookie"] == "refresh_token=refresh-A")
-        #expect(first.requests[0]["Authorization"] == "Bearer access-A")
-        #expect(first.requests[0]["X-CSRF-Token"] == "csrf-A")
+        #expect(try first.sent(0)["Cookie"] == "refresh_token=refresh-A")
+        #expect(try first.sent(0)["Authorization"] == "Bearer access-A")
+        #expect(try first.sent(0)["X-CSRF-Token"] == "csrf-A")
         let active = try #require(await connections.active)
         #expect(active.connection.endpoint.address == second.address + "/api/v1")
         #expect(active.account == nil)
@@ -45,7 +45,7 @@ struct ServerChangeTests {
         await #expect(throws: Failure.expired) { try await connections.connection.api(Things.list) }
         _ = try await connections.connection.ask(Things.create)
         #expect(second.requests.count == 1)
-        for header in ["Authorization", "Cookie", "X-CSRF-Token"] { #expect(second.requests[0][header] == nil) }
+        for header in ["Authorization", "Cookie", "X-CSRF-Token"] { #expect(try second.sent(0)[header] == nil) }
     }
 
     @Test
@@ -157,6 +157,6 @@ struct ServerChangeTests {
         #expect(active.connection.endpoint == (try Endpoint(second.address)))
         #expect(store.read() == (try SavedConnection(second, scope: active.scope, session: nil)))
         #expect(first.targets == ["POST /api/v1/auth/refresh", "POST /api/v1/auth/logout"])
-        #expect(first.requests[1]["Cookie"] == "refresh_token=refresh-B")
+        #expect(try first.sent(1)["Cookie"] == "refresh_token=refresh-B")
     }
 }

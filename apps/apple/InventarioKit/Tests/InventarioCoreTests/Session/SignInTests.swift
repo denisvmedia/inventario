@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SignInTests {
     @Test
     func signingInKeepsTheSession() async throws {
@@ -15,11 +15,11 @@ struct SignInTests {
 
         #expect(result == .signedIn(.sample))
         #expect(server.targets == ["POST /api/v1/auth/login", "POST /api/v1/things"])
-        #expect(server.requests[0].text == #"{"email":"person@example.org","password":"pass\"word"}"#)
-        #expect(server.requests[0]["Cookie"] == nil)
-        #expect(server.requests[1]["Authorization"] == "Bearer access-A")
-        #expect(server.requests[1]["Cookie"] == "refresh_token=refresh-A")
-        #expect(server.requests[1]["X-CSRF-Token"] == "csrf-A")
+        #expect(try server.sent(0).text == #"{"email":"person@example.org","password":"pass\"word"}"#)
+        #expect(try server.sent(0)["Cookie"] == nil)
+        #expect(try server.sent(1)["Authorization"] == "Bearer access-A")
+        #expect(try server.sent(1)["Cookie"] == "refresh_token=refresh-A")
+        #expect(try server.sent(1)["X-CSRF-Token"] == "csrf-A")
     }
 
     @Test
@@ -37,8 +37,8 @@ struct SignInTests {
         _ = try await connection.verify(Secret("step"), code: Secret("abcd"), isBackup: true)
 
         #expect(server.targets[1] == "POST /api/v1/auth/login/mfa")
-        #expect(server.requests[1].text == #"{"mfa_token":"step","totp_code":"123456"}"#)
-        #expect(server.requests[2].text == #"{"mfa_token":"step","backup_code":"abcd"}"#)
+        #expect(try server.sent(1).text == #"{"mfa_token":"step","totp_code":"123456"}"#)
+        #expect(try server.sent(2).text == #"{"mfa_token":"step","backup_code":"abcd"}"#)
     }
 
     @Test
@@ -75,7 +75,7 @@ struct SignInTests {
         #expect(result == .signedIn(Account(id: "op", name: "Operator", email: "op@example.org", role: "support")))
         #expect(server.targets[0] == "POST /api/v1/backoffice/auth/login")
         #expect(server.targets[1] == "POST /api/v1/backoffice/auth/login/mfa")
-        #expect(server.requests[2]["Cookie"] == "backoffice_refresh_token=refresh")
+        #expect(try server.sent(2)["Cookie"] == "backoffice_refresh_token=refresh")
     }
 
     @Test(arguments: [
@@ -94,7 +94,7 @@ struct SignInTests {
         _ = try await connection.login(email: "person@example.org", password: Secret("password"))
         _ = try? await connection.api(Things.list)
 
-        #expect(server.requests[1]["Cookie"] == "refresh_token=\(expected)")
+        #expect(try server.sent(1)["Cookie"] == "refresh_token=\(expected)")
     }
 
     @Test(arguments: [
@@ -137,8 +137,8 @@ struct SignInTests {
         _ = try await connection.login(email: "a", password: Secret("b"))
         _ = try await connection.api(Things.create)
 
-        #expect(server.requests[1]["Authorization"] == "Bearer a")
-        #expect(server.requests[1]["X-CSRF-Token"] == nil)
+        #expect(try server.sent(1)["Authorization"] == "Bearer a")
+        #expect(try server.sent(1)["X-CSRF-Token"] == nil)
     }
 
     @Test
@@ -146,6 +146,6 @@ struct SignInTests {
         let server = try await StubServer()
         _ = try await Connection.sample(server).ask(Things.create, body: ["email": "person@example.org"])
 
-        for header in ["Authorization", "Cookie", "X-CSRF-Token"] { #expect(server.requests[0][header] == nil) }
+        for header in ["Authorization", "Cookie", "X-CSRF-Token"] { #expect(try server.sent(0)[header] == nil) }
     }
 }

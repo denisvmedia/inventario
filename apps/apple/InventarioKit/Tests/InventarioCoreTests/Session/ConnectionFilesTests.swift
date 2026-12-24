@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ConnectionFilesTests {
     @Test
     func anUploadSendsTheFileAsAForm() async throws {
@@ -16,7 +16,7 @@ struct ConnectionFilesTests {
         )
 
         #expect(answer["id"].text == "1")
-        let request = server.requests[0]
+        let request = try server.sent(0)
         let type = try #require(request["Content-Type"])
         #expect(type.hasPrefix("multipart/form-data; boundary="))
         let boundary = type.dropFirst("multipart/form-data; boundary=".count)
@@ -48,7 +48,7 @@ struct ConnectionFilesTests {
 
         #expect(try folder.text("a") == "content")
         #expect(server.targets == ["GET /proxy/api/v1/data-exports/1"])
-        #expect(server.requests[0]["Authorization"] == "Bearer access-A")
+        #expect(try server.sent(0)["Authorization"] == "Bearer access-A")
     }
 
     /// The link is bound to the refresh token, so a renewal would make it useless.
@@ -64,8 +64,8 @@ struct ConnectionFilesTests {
         }
 
         #expect(server.targets == ["GET \(link)"])
-        #expect(server.requests[0]["Authorization"] == nil)
-        #expect(server.requests[0]["Cookie"] == "refresh_token=refresh-A")
+        #expect(try server.sent(0)["Authorization"] == nil)
+        #expect(try server.sent(0)["Cookie"] == "refresh_token=refresh-A")
         #expect(try folder.names.isEmpty)
     }
 

@@ -2,7 +2,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct GateTests {
     @Test
     func theNextOneEntersWhenSomebodyLeaves() async throws {

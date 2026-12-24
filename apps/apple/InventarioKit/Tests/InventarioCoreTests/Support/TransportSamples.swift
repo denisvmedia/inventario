@@ -11,7 +11,7 @@ extension AppClient {
 }
 
 extension Transport {
-    static func sample(_ server: StubServer, clock: any Clock<Duration> = ContinuousClock()) throws -> Transport {
+    static func sample(_ server: StubServer, clock: any Clock<Duration> = TestClock()) throws -> Transport {
         Transport(to: try Endpoint(server.address), client: .sample, clock: clock)
     }
 }
