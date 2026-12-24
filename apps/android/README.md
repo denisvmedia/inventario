@@ -84,7 +84,8 @@ has the steps.
 
 The Android smoke test runs against Inventario v0.8.0. When a shared API path
 changes, CI checks the affected API definitions and runs the same smoke test
-against a build from that change.
+against a build from that change. `apps/parity/tools/route_ci.py` decides which
+changes these are.
 
 - If the app cannot connect, open the same address in the phone's browser.
   Confirm the port, Wi-Fi or VPN access, and reverse proxy routing to Inventario.

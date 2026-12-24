@@ -131,7 +131,9 @@ under `dorny/paths-filter`'s default semantics.
   operations and referenced schemas, run the Android smoke test with that
   revision of the server. Unrelated Go, web, and OpenAPI changes skip the
   Android build. The path prefilter in `android.yml` and
-  `apps/android/tools/route-ci.py` define that boundary.
+  `apps/parity/tools/route_ci.py` define that boundary. The router reads the
+  server sources from the prefilter and the operations from the app's code, and
+  answers yes when it cannot compute the answer.
 - `android/v*` tags build and publish Android artifacts. Backend version
   discovery only considers root `v*` tags.
 

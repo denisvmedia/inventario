@@ -16,7 +16,8 @@ It needs Python 3.11 or newer and nothing else.
   a user can do, with its server operations and its state on each platform.
 - `strings.toml` has the texts that are meant to differ.
 - `parity.toml` says where the sources are.
-- `tools/` has the checker.
+- `tools/` has the checker, and the router that decides when a server change
+  starts the CI of an app.
 
 ## Record a feature
 
@@ -189,3 +190,17 @@ python3 apps/parity/tools/test_parity.py
 when the check does not notice one. CI runs it before the check: if a refactoring
 hides the calls from the reader, a green check would mean nothing. The floors in
 `parity.toml` guard against the same thing.
+
+## The router
+
+`tools/route_ci.py` decides whether a change runs the CI of an app, and whether
+the app is tested with the server of that change. It says yes when
+
+- the app, its workflow, or the router changed,
+- a Go file changed that matches a `go/` entry in the `paths` of the workflow of
+  the app, or
+- an operation that the app calls changed in `swagger.json`, or a schema it uses.
+
+If it cannot tell, it says yes and prints a warning. When an app starts to use a
+new part of the server, add the Go files to the `paths` of its workflow.
+`test_route_ci.py` fails when a handler of an Android call is missing there.
