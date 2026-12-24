@@ -73,17 +73,19 @@ const INVITE_ROLE_OPTIONS: GroupRole[] = ["viewer", "user", "admin"]
 
 // Typed codes the membership endpoints answer with: 422 for the ≥1-owner /
 // ≥1-member invariants (#1652), 403 for a change the caller's role does not
-// allow. The row-level dropdown gates these pre-emptively (disabled when
-// `isLastOwner`, without the owner role and absent on owner rows for an
-// admin), so we only land here when a role changed after the page loaded —
-// but the toast still needs to say what to do rather than repeat the
-// server's text. Mirrors admin/MembershipEditor.tsx's MEMBER_ERROR_KEY
-// pattern so the two surfaces stay coherent.
+// allow, 404 for a person who is not in the group anymore. The row-level
+// dropdown gates the first two pre-emptively (disabled when `isLastOwner`,
+// without the owner role and absent on owner rows for an admin), so we only
+// land here when the members changed after the page loaded — but the toast
+// still needs to say what to do rather than repeat the server's text. Mirrors
+// admin/MembershipEditor.tsx's MEMBER_ERROR_KEY pattern so the two surfaces
+// stay coherent.
 const MEMBER_ERROR_CODE: Record<string, string> = {
   "group.last_owner": "members:errors.lastOwner",
   "group.last_member": "members:errors.lastMember",
   "group.owner_required": "members:errors.ownerRequired",
   "group.admin_required": "members:errors.adminRequired",
+  "group.member_not_found": "members:errors.memberNotFound",
 }
 
 // The code of a refused member change. A caller who is no longer an admin when

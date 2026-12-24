@@ -11,6 +11,7 @@
     "adminRequired": "You're no longer an administrator of this group.",
     "lastMember": "Couldn't remove. That would leave the group empty — delete the group instead.",
     "lastOwner": "Couldn't remove. They're the last owner — promote another member to owner first.",
+    "memberNotFound": "This person is no longer a member of this group.",
     "ownerRequired": "Only an owner can make someone an owner, change an owner's role, or remove an owner."
   },
   "invite": {

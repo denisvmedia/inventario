@@ -230,6 +230,33 @@ func TestGroupMemberRoles_ViewerAndUserManageNobody(t *testing.T) {
 	}
 }
 
+// A member who has left or was removed meanwhile, and a user who never was in
+// the group.
+func TestGroupMemberRoles_NotAMember(t *testing.T) {
+	c := qt.New(t)
+	env := newMemberRolesEnv(c)
+	removed := env.join(c, models.GroupRoleUser)
+	c.Assert(env.remove(env.join(c, models.GroupRoleOwner), removed).Code, qt.Equals, http.StatusNoContent)
+	unknown := roleMember{user: &models.User{TenantAwareEntityID: models.WithTenantAwareEntityID("no-such-user", env.group.TenantID)}}
+
+	for _, callerRole := range []models.GroupRole{models.GroupRoleAdmin, models.GroupRoleOwner} {
+		caller := env.join(c, callerRole)
+		for name, target := range map[string]roleMember{"removed": removed, "unknown": unknown} {
+			t.Run(string(callerRole)+" and a user who is "+name, func(t *testing.T) {
+				c := qt.New(t)
+				for _, rr := range []*httptest.ResponseRecorder{
+					env.changeRole(caller, target, models.GroupRoleViewer),
+					env.changeRole(caller, target, models.GroupRoleOwner),
+					env.remove(caller, target),
+				} {
+					c.Assert(rr.Code, qt.Equals, http.StatusNotFound, qt.Commentf("body=%s", rr.Body.String()))
+					assertErrorCode(t, c, rr.Body.Bytes(), "group.member_not_found")
+				}
+			})
+		}
+	}
+}
+
 func TestGroupMemberRoles_OwnRow(t *testing.T) {
 	c := qt.New(t)
 	env := newMemberRolesEnv(c)

@@ -798,6 +798,7 @@ func (api *groupsAPI) listMembers(w http.ResponseWriter, r *http.Request) {
 // @Param memberUserID path string true "User ID of the member to remove"
 // @Success 204 "No Content"
 // @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`)"
+// @Failure 404 {object} jsonapi.Errors "The user is not a member of the group (`group.member_not_found`)"
 // @Failure 422 {object} jsonapi.Errors "Cannot remove the last owner"
 // @Router /groups/{groupID}/members/{memberUserID} [delete].
 func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
@@ -841,6 +842,7 @@ func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
 // @Param data body jsonapi.GroupMembershipRoleRequest true "New role"
 // @Success 200 {object} jsonapi.GroupMembershipResponse "OK"
 // @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`)"
+// @Failure 404 {object} jsonapi.Errors "The user is not a member of the group (`group.member_not_found`)"
 // @Failure 422 {object} jsonapi.Errors "Cannot demote the last owner"
 // @Router /groups/{groupID}/members/{memberUserID} [patch].
 func (api *groupsAPI) updateMemberRole(w http.ResponseWriter, r *http.Request) {
@@ -890,6 +892,7 @@ func (api *groupsAPI) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 // @Param groupID path string true "Group ID"
 // @Success 204 "No Content"
 // @Failure 403 {string} string "Forbidden - not a group member"
+// @Failure 404 {object} jsonapi.Errors "The user was removed from the group meanwhile (`group.member_not_found`)"
 // @Failure 422 {object} jsonapi.Errors "Cannot leave as the last owner"
 // @Router /groups/{groupID}/leave [post].
 func (api *groupsAPI) leaveGroup(w http.ResponseWriter, r *http.Request) {

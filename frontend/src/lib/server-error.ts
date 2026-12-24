@@ -68,7 +68,7 @@ export function isAccountDisabledError(err: unknown): boolean {
 
 // The plain-text bodies of the 403 the BE answers a caller whose role in the
 // group is below administrator, or who is not in the group anymore
-// (requireGroupRole and groupCtx in go/apiserver/groups.go).
+// (requireGroupRole and requireGroupMember in go/apiserver/groups.go).
 const GROUP_ADMIN_REQUIRED_BODIES = ["Group admin access required", "Group membership required"]
 
 // isGroupAdminRequiredError reports whether err is that 403, so a page for

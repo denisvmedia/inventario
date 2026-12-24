@@ -13979,6 +13979,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "404": {
+                        "description": "The user was removed from the group meanwhile (` + "`" + `group.member_not_found` + "`" + `)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
                     "422": {
                         "description": "Cannot leave as the last owner",
                         "schema": {
@@ -14065,6 +14071,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
+                    "404": {
+                        "description": "The user is not a member of the group (` + "`" + `group.member_not_found` + "`" + `)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
                     "422": {
                         "description": "Cannot remove the last owner",
                         "schema": {
@@ -14119,6 +14131,12 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden - not a group admin (` + "`" + `group.admin_required` + "`" + ` or plain text), or the change needs an owner (` + "`" + `group.owner_required` + "`" + `)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "The user is not a member of the group (` + "`" + `group.member_not_found` + "`" + `)",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }

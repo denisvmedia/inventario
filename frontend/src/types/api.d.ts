@@ -16068,6 +16068,15 @@ export type paths = {
                         "application/vnd.api+json": string;
                     };
                 };
+                /** @description The user was removed from the group meanwhile (`group.member_not_found`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
                 /** @description Cannot leave as the last owner */
                 422: {
                     headers: {
@@ -16181,6 +16190,15 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
+                /** @description The user is not a member of the group (`group.member_not_found`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
                 /** @description Cannot remove the last owner */
                 422: {
                     headers: {
@@ -16230,6 +16248,15 @@ export type paths = {
                 };
                 /** @description Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`) */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description The user is not a member of the group (`group.member_not_found`) */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };

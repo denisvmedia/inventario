@@ -475,7 +475,7 @@ func groupStateSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 	}, true
 }
 
-// JSON:API codes of the rules about who manages the members of a group.
+// JSON:API codes of a refused change of a member of a group.
 const (
 	// groupOwnerRequiredCode: the change makes a member an owner, or it
 	// changes or removes an owner, and the caller is not an owner.
@@ -483,25 +483,32 @@ const (
 	// groupAdminRequiredCode: the caller was an administrator or an owner
 	// when the request arrived and is neither by the time of the change.
 	groupAdminRequiredCode = "group.admin_required"
+	// groupMemberNotFoundCode: the user is not a member of the group, or
+	// not anymore.
+	groupMemberNotFoundCode = "group.member_not_found"
 )
 
-// groupRoleSentinelJSONAPIError maps a member change that the caller's role
-// in the group does not allow to 403.
-func groupRoleSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
+// groupMemberSentinelJSONAPIError maps a member change that the caller's role
+// in the group does not allow to 403, and one about somebody who is not in
+// the group to 404.
+func groupMemberSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
+	status := http.StatusForbidden
 	var code string
 	switch {
 	case errors.Is(err, services.ErrGroupOwnerRequired):
 		code = groupOwnerRequiredCode
 	case errors.Is(err, services.ErrNotGroupAdmin):
 		code = groupAdminRequiredCode
+	case errors.Is(err, services.ErrNotGroupMember):
+		status, code = http.StatusNotFound, groupMemberNotFoundCode
 	default:
 		return jsonapi.Error{}, false
 	}
 	return jsonapi.Error{
 		Err:            err,
 		UserError:      errormarshal.Marshal(err),
-		HTTPStatusCode: http.StatusForbidden,
-		StatusText:     http.StatusText(http.StatusForbidden),
+		HTTPStatusCode: status,
+		StatusText:     http.StatusText(status),
 		Code:           code,
 	}, true
 }
@@ -529,7 +536,7 @@ func preSwitchSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 	if jsErr, ok := groupStateSentinelJSONAPIError(err); ok {
 		return jsErr, true
 	}
-	if jsErr, ok := groupRoleSentinelJSONAPIError(err); ok {
+	if jsErr, ok := groupMemberSentinelJSONAPIError(err); ok {
 		return jsErr, true
 	}
 	if jsErr, ok := groupSettingsSentinelJSONAPIError(err); ok {
