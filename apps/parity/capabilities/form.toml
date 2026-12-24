@@ -24,6 +24,7 @@ apple.issue = 3489
 id = "form.fields"
 title = "Fields: name, type, quantity, area, brand, model, serial numbers, notes, tags, custom fields, short name, part numbers, web links; Save jumps to the first field that needs attention"
 apps = ["inventory"]
+vectors = ["form-rules.json", "custom-fields.json"]
 android.status = "done"
 android.evidence = [
   "EditUi.kt#ItemEditor",
@@ -37,6 +38,7 @@ apple.issue = 3489
 id = "form.purchase"
 title = "Purchase and warranty: price, currency, current value, purchase date, seller, warranty end and notes; a price in another currency asks for the value in the inventory currency"
 apps = ["inventory"]
+vectors = ["amounts.json"]
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#PurchaseFields"]
 apple.status = "pending"

@@ -59,6 +59,7 @@ operations = [
   "DELETE /users/me/sessions/{id}",
   "DELETE /users/me/sessions",
 ]
+vectors = ["device-names.json"]
 android.status = "done"
 android.evidence = ["Account.kt#SessionsScreen", "Account.kt#deviceName"]
 android.routes = ["sessions"]

@@ -17,7 +17,8 @@ from .rules import check
 from .server import server
 from .text_rules import new_entry
 from .texts import SINGLE
-from .tree import STRINGS, SWAGGER, Tree
+from .tree import MANIFEST, STRINGS, SWAGGER, Tree
+from .vectors import DONE, layout
 
 T = TypeVar("T")
 ID = "self-test"
@@ -195,6 +196,27 @@ def doubled_id(facts: Facts, _: Platform) -> Change:
     return Change({c.path: f"{text}\n{text}"}, c.id)
 
 
+# ---- changes to the shared vectors
+
+
+def vectors_without_runner(facts: Facts, platform: Platform) -> Change:
+    """Marks a file that waits as done, or takes the runner of one that is done away."""
+    waiting = facts.vectors.waiting(platform.name)
+    if waiting:
+        states = json.loads(facts.tree.files[MANIFEST])
+        states[waiting[0].name][platform.name] = DONE
+        return Change({MANIFEST: layout(states)}, waiting[0].name)
+    name = _first(facts.vectors.runners[platform.name], "no vector file")
+    return Change({path: facts.tree.files[path].replace(f'"{name}"', f'"{ID}.json"') for path in facts.tree.under(platform.tests, "")}, name)
+
+
+def changed_enum(facts: Facts, _: Platform) -> Change:
+    enum = _first(facts.vectors.enums, "no list of values that names a definition")
+    document = json.loads(facts.tree.files[SWAGGER])
+    document["definitions"][enum.definition]["enum"].append(ID)
+    return Change({SWAGGER: json.dumps(document)}, enum.definition)
+
+
 CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] = (
     ("a renamed symbol that is evidence", "android", "E-EVIDENCE", renamed_evidence),
     ("a call of an operation that no capability lists", "android", "E-OP-ORPHAN", android_operation),
@@ -210,10 +232,13 @@ CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] =
     ("a changed text with an accepted difference", "android", "E-TEXT-STALE", changed_accepted_text),
     ("an exception that ended yesterday", "android", "E-EXPIRED", ended_exception),
     ("two capabilities with one id", "android", "E-ID", doubled_id),
+    ("a vector file marked done without a runner", "android", "E-VECTOR", vectors_without_runner),
+    ("a new value in an enum of the server", "android", "E-ENUM", changed_enum),
     ("a call of an operation that no capability lists", "apple", "E-OP-ORPHAN", apple_operation),
     ("a new screen", "apple", "E-ROUTE-ORPHAN", apple_route),
     ("a renamed symbol that is evidence", "apple", "E-EVIDENCE", renamed_evidence),
     ("a call that is gone", "apple", "E-OP-MISSING", missing_call),
+    ("a vector file marked done without a runner", "apple", "E-VECTOR", vectors_without_runner),
 )
 
 

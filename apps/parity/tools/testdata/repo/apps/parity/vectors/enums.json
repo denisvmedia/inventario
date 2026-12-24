@@ -1,0 +1,12 @@
+{
+  "description": "Lists of values.",
+  "cases": [
+    {
+      "name": "statuses",
+      "rule": "list",
+      "input": {},
+      "expect": ["in_use", "sold"],
+      "swagger": "models.ItemStatus"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ id = "reports.csv"
 title = "Export the insurance inventory as a CSV file"
 apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/commodities"]
+vectors = ["csv.json"]
 android.status = "done"
 android.evidence = ["ReportsScreen.kt#ReportsScreen"]
 apple.status = "pending"

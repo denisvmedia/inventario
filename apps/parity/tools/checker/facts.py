@@ -13,6 +13,7 @@ from .server import nearest
 from .swift import read_apple_calls
 from .texts import Texts, android_texts, apple_texts
 from .tree import CONFIG, Tree
+from .vectors import Vectors, read_vectors
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ class Facts:
     calls: dict[str, Calls]
     routes: dict[str, Routes]
     texts: dict[str, Texts]
+    vectors: Vectors
 
     @property
     def platforms(self) -> tuple[Platform, Platform]:
@@ -67,4 +69,5 @@ def gather(tree: Tree, today: date) -> Facts:
         {"android": read_android_calls(tree, config), "apple": read_apple_calls(tree, config)},
         {"android": android_routes(tree, config), "apple": apple_routes(tree, config)},
         {"android": android_texts(tree, config), "apple": apple_texts(tree, config)},
+        read_vectors(tree, config),
     )

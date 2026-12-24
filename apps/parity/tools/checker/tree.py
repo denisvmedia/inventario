@@ -15,6 +15,8 @@ PARITY = "apps/parity"
 CONFIG = f"{PARITY}/parity.toml"
 CAPABILITIES = f"{PARITY}/capabilities"
 STRINGS = f"{PARITY}/strings.toml"
+VECTORS = f"{PARITY}/vectors"
+MANIFEST = f"{VECTORS}/manifest.json"
 SWAGGER = "go/docs/swagger.json"
 
 _SUFFIXES = (".kt", ".java", ".swift", ".xcstrings", ".strings", ".stringsdict", ".xml", ".toml")
@@ -35,7 +37,8 @@ class Tree:
                 for name in names:
                     path = Path(folder, name)
                     place = path.relative_to(root).as_posix()
-                    if path.suffix in _SUFFIXES and not place.startswith(f"{PARITY}/tools/"):
+                    wanted = path.suffix in _SUFFIXES or path.suffix == ".json" and place.startswith(f"{VECTORS}/")
+                    if wanted and not place.startswith(f"{PARITY}/tools/"):
                         try:
                             files[place] = path.read_text("utf-8")
                         except UnicodeDecodeError as error:

@@ -1,4 +1,8 @@
 {
+  "definitions": {
+    "models.Item": {"type": "object"},
+    "models.ItemStatus": {"type": "string", "enum": ["sold", "in_use"]}
+  },
   "paths": {
     "/admin/tenants": {"get": {}},
     "/auth/login": {"post": {}},

@@ -1,0 +1,17 @@
+{
+  "description": "An amount as people type it, and as it is sent.",
+  "cases": [
+    {
+      "name": "a comma",
+      "input": {"text": "1,5"},
+      "expect": "1.5"
+    },
+    {
+      "name": "the amount of the emulator",
+      "input": {"text": "10.0.2.2"},
+      "expect": null,
+      "platforms": ["android"],
+      "reason": "A simulator has no such address."
+    }
+  ]
+}

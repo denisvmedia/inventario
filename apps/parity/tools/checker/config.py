@@ -77,6 +77,7 @@ class Capability:
     title: str
     apps: tuple[str, ...]
     operations: tuple[str, ...]
+    vectors: tuple[str, ...]
     sides: Mapping[str, Side]
     path: str
     line: int
@@ -224,7 +225,6 @@ def _capability(reader: _Reader, tree: Tree, path: str, line: int, row: Mapping[
     entry = _Entry(reader, path, line, str(row.get("id", "capability without an id")), row)
     entry.known("id", "title", "apps", "operations", "vectors", "scenarios", *PLATFORMS)
     entry.text("title")
-    entry.texts("vectors")
     entry.texts("scenarios")
     apps = entry.texts("apps")
     if not apps or set(apps) - set(APPS):
@@ -236,7 +236,7 @@ def _capability(reader: _Reader, tree: Tree, path: str, line: int, row: Mapping[
             entry.wrong(f"it does not say what {name} does.", f'Write {name}.status = "done", "pending" or "exception".')
             continue
         sides[name] = _side(reader, path, _side_line(tree.files[path], line, name), f"{entry.name} on {name}", table)
-    return Capability(entry.text("id"), str(row.get("title", "")), apps, entry.texts("operations"), sides, path, line)
+    return Capability(entry.text("id"), str(row.get("title", "")), apps, entry.texts("operations"), entry.texts("vectors"), sides, path, line)
 
 
 def _side_line(text: str, start: int, platform: str) -> int:

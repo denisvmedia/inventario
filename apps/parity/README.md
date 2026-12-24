@@ -14,6 +14,7 @@ It needs Python 3.11 or newer and nothing else.
 
 - `capabilities/` has one file for each area of the apps. An entry is one thing
   a user can do, with its server operations and its state on each platform.
+- `vectors/` has test cases for the rules that both apps implement.
 - `strings.toml` has the texts that are meant to differ.
 - `parity.toml` says where the sources are.
 - `tools/` has the checker, and the router that decides when a server change
@@ -55,6 +56,7 @@ until that platform has it too.
 | `id` | `area.name`. The area is the name of the file. |
 | `apps` | `inventory`, `admin`, or both |
 | `operations` | `METHOD /path`, as in `go/docs/swagger.json`. Leave it out when the server is not involved. |
+| `vectors` | Optional: the files in `vectors/` with the rules of this capability |
 | `<platform>.status` | `done`, `pending`, or `exception` |
 | `<platform>.evidence` | For `done`: the code that does it, as `File.kt#Symbol` |
 | `<platform>.routes` | The screens it opens, by the name the navigation has for them |
@@ -104,6 +106,105 @@ and `expires`:
   follow, and accept it with
   `python3 apps/parity/tools/parity.py strings --accept <key>`.
 
+## Shared vectors
+
+Both apps have rules of their own: which addresses they accept, which parameters
+a filter becomes, when a form field is wrong. `vectors/` has the cases for them.
+The unit tests of each app read the same files, so a rule that changes on one
+platform only turns a test red.
+
+A file covers one topic:
+
+```json
+{
+  "description": "The state of a warranty that ends on a day, and whether something due on a day is overdue.",
+  "cases": [
+    {
+      "name": "it ends in 60 days",
+      "rule": "state",
+      "input": {
+        "expires": "2027-02-22",
+        "today": "2026-12-24",
+        "status": "in_use",
+        "draft": false
+      },
+      "expect": "expiring"
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `description` | What the file covers, and whatever a runner has to know about `input` and `expect` |
+| `name` | What the case shows. It is unique in the file, and a failure prints it. |
+| `rule` | Which rule of the file the case is about, when there is more than one |
+| `input` | The values the rule gets, each with a name. A runner has to use all of them. |
+| `expect` | What the rule gives, or `null` for nothing. Numbers are compared by value, and the order of a list counts. |
+| `platforms`, `reason` | For a case that one platform cannot have: `["android"]` or `["apple"]`, and why |
+| `swagger` | For a list of values: the definition in `swagger.json` that has the same ones, such as `models.CommodityStatus`. `check` compares them. |
+
+`vectors/manifest.json` says for each file whether a platform runs it:
+
+```json
+  "warranty.json": {
+    "android": "done",
+    "apple": {
+      "pending": 3485
+    }
+  },
+```
+
+The files are in alphabetical order, and each value has a line of its own. That
+way two branches that finish different files merge without a conflict. `check`
+fails on any other layout.
+
+In each app one test reads the manifest. It fails when a file is `done` and has
+no runner, when it has a runner and is still pending, when the directory and the
+manifest do not list the same files, and when no runner answered a case.
+
+### Add a case
+
+Write what the rule has to give, not what the code gives today. Add the case to
+its file and run the tests of both apps:
+
+```bash
+(cd apps/android && ./gradlew testInventoryDebugUnitTest --tests '*ParityVectorsTest')
+apps/apple/tools/test.sh --core
+```
+
+An app that fails has to change its code, in the same pull request. If only one
+platform can have the case, add `platforms` and `reason`.
+
+### Add a file
+
+1. Add the file, and its entry in `manifest.json`. A platform without a runner
+   gets the issue that adds it.
+2. On Android, add a test to `ParityVectorsTest.kt`:
+
+   ```kotlin
+   @Test fun invitations() = cases("invitations.json").check { Endpoint.parse(text("server")).invitation(text("value")) }
+   ```
+
+3. For Apple, add a file to `InventarioKit/Tests/InventarioCoreTests/`, such as
+   `InvitationVectors.swift`. The tests find the class by themselves:
+
+   ```swift
+   final class InvitationVectors: VectorRunner {
+       override class var file: String { "invitations.json" }
+
+       override class func answer(_ vector: VectorCase) throws -> VectorValue {
+           let server = try Endpoint(vector.text("server"))
+           return VectorValue(server.invitation(try vector.text("value")))
+       }
+   }
+   ```
+
+4. Change the entry of the platform to `"done"`.
+
+`check` finds a runner by the name of the file, written as a text in the tests of
+the platform. Do not write that name in another test.
+
 ## Read a failure
 
 A failure has a code, the place, what was found, and what to do.
@@ -121,12 +222,14 @@ A failure has a code, the place, what was found, and what to do.
 | `E-EVIDENCE` | The file or the symbol in `evidence` does not exist, or there is none. |
 | `E-TEST` | The same for `tests`. |
 | `E-ADMIN-LEAK` | Something of the admin app is in the code or the texts of the inventory app, or the other way round. |
-| `E-PENDING` | A pending entry has no issue, or its platform is `complete`. |
+| `E-PENDING` | A pending entry or vector file has no issue, or its platform is `complete`. |
 | `E-EXCEPTION` | An exception lacks its kind, reason, issue, or date, or the date is too far away. |
 | `E-EXPIRED` | The date of an exception has passed. |
 | `E-ID` | An id is taken, is written wrong, is in the file of another area, or is under `[removed]` too. |
 | `E-ID-GONE` | With `--base <commit>`: a capability of that commit is no longer in the catalog. CI compares with the commit before the change. |
-| `E-FORMAT` | A catalog file has a mistake in its syntax, a field, or a value. |
+| `E-FORMAT` | A catalog or vector file has a mistake in its syntax, a field, or a value, or the manifest has another layout. |
+| `E-VECTOR` | A vector file is done without a runner, or pending with one. Or the directory, the manifest, and the capabilities do not name the same files. |
+| `E-ENUM` | A list of values in the vectors is not the one of the definition it names in `swagger.json`. |
 | `E-TRANSLATION` | A text lacks English, Czech, or Russian. |
 | `E-PLURAL` | A plural has other forms than its language needs. |
 | `E-PLACEHOLDER` | The placeholders of a text differ between languages. |
@@ -136,8 +239,8 @@ A failure has a code, the place, what was found, and what to do.
 | `E-TEXT-UNREADABLE` | A file with texts cannot be read, is in a place that the checker does not read, or has a name twice. A `<string>` and a `<plurals>` cannot share a name. |
 | `E-STRINGS-DEAD` | An entry of `strings.toml` explains a difference that is gone. |
 | `E-FLOOR` | The checker found far fewer calls, texts, or screens than there were. It probably reads the wrong place. |
-| `E-RELEASE` | With `--release <platform>`: the platform has pending entries. |
-| `E-ISSUE-CLOSED` | With `--online`: the issue of a pending or deferred entry is closed. CI asks once a night. |
+| `E-RELEASE` | With `--release <platform>`: the platform has pending entries or vector files. |
+| `E-ISSUE-CLOSED` | With `--online`: the issue of a pending or deferred entry, or of a pending vector file, is closed. CI asks once a night. |
 
 Exit code 1 means problems. Exit code 2 means that the tool could not run, for
 example because `parity.toml` has a mistake.
@@ -232,7 +335,7 @@ needs all of them.
 `tools/route_ci.py` decides whether a change runs the CI of an app, and whether
 the app is tested with the server of that change. It says yes when
 
-- the app, its workflow, or the router changed,
+- the app, its workflow, the router, or a file in `vectors/` changed,
 - a Go file changed that matches a `go/` entry in the `paths` of the workflow of
   the app, or
 - an operation that the app calls changed in `swagger.json`, or a schema it uses.
