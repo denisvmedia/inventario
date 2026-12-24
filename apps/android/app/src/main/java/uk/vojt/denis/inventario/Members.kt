@@ -22,9 +22,13 @@ internal val roles = linkedMapOf(
 @Composable
 internal fun roleName(role: String) = roles[role]?.let { stringResource(it.first) } ?: role
 
+/** The roles to give to somebody. Only an [owner] makes another one, and an invitation never does. */
+internal fun rolesToGive(owner: Boolean) = roles.keys.filter { it != "owner" || owner }
+
 @Composable
-internal fun roleChoices(owner: Boolean) = roles.filterKeys { it != "owner" || owner }.map { (key, texts) ->
-    Choice(key, stringResource(texts.first), description = stringResource(texts.second))
+internal fun roleChoices(owner: Boolean) = rolesToGive(owner).map { key ->
+    val (name, hint) = roles.getValue(key)
+    Choice(key, stringResource(name), description = stringResource(hint))
 }
 
 @Composable
@@ -63,7 +67,7 @@ internal fun MembersScreen(
                 val user = member.values.optJSONObject("user")
                 val own = member.text("member_user_id") == me.id
                 val name = user?.text("name").orEmpty().ifBlank { user?.text("email").orEmpty() }
-                val editable = group.canManagePlaces && !own && (member.text("role") != "owner" || group.role == "owner")
+                val editable = group.canChangeMember(member.text("role"), own)
                 ListItem(
                     headlineContent = { Text(if (own) stringResource(R.string.member_you, name) else name) },
                     supportingContent = { Text(user?.text("email").orEmpty()) },
@@ -99,7 +103,7 @@ internal fun MembersScreen(
                 if (values["email"].orEmpty().isBlank()) shareText(context, link(made))
             }
         }
-        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(group.role == "owner"), member.text("role"), ::close) { role ->
+        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(group.isOwner), member.text("role"), ::close) { role ->
             mutation.run({ finish(R.string.changes_saved) }) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))

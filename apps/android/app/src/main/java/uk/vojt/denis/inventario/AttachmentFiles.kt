@@ -29,7 +29,7 @@ internal data class StagedFile(val file: File, val title: String, val mime: Stri
     val isPicture get() = isPhoto && !document
 }
 
-private const val SCAN_FILE_LIMIT = 10L * 1024 * 1024
+internal const val SCAN_FILE_LIMIT = 10L * 1024 * 1024
 internal const val SCAN_PHOTO_COUNT = 5
 private val scanTypes = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf")
 
@@ -49,17 +49,21 @@ internal fun defaultPhotoName(context: Context, mime: String): String {
 internal suspend fun stageFile(context: Context, scope: String, uri: Uri, asPhoto: Boolean = false): StagedFile =
     stageFile(context, captureDirectory(context, scope), uri, asPhoto)
 
+/** The name of a file on the server when another app calls it [display]. [photo] and [document] are the names for a file without one. */
+internal fun stagedName(display: String, asPhoto: Boolean, photo: String, document: String): String {
+    val name = display.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).takeRunes(200)
+    // Some Photo Picker providers expose a numeric media ID as the display name.
+    return if (asPhoto && name.substringBeforeLast('.').all(Char::isDigit)) photo else name.ifBlank { document }
+}
+
 /** Copies a file that another app offers into [folder]. The access to the original ends with the screen that asked for it. */
 internal suspend fun stageFile(
     context: Context, folder: File, uri: Uri, asPhoto: Boolean,
 ): StagedFile = withContext(Dispatchers.IO) {
     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
     val display = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        ?.substringAfterLast('/')?.substringAfterLast('\\')?.filterNot(Char::isISOControl)?.takeRunes(200).orEmpty()
-    // Some Photo Picker providers expose a numeric media ID as the display name.
-    val name = if (asPhoto && display.substringBeforeLast('.').all(Char::isDigit)) defaultPhotoName(context, mime)
-    else display.ifBlank { context.getString(R.string.document_file_name) }
+        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }.orEmpty()
+    val name = stagedName(display, asPhoto, defaultPhotoName(context, mime), context.getString(R.string.document_file_name))
     val local = File.createTempFile("upload-", ".asset", folder)
     try {
         context.contentResolver.openInputStream(uri)?.use { source ->
@@ -133,9 +137,11 @@ internal suspend fun readQr(context: Context, scope: String, uri: Uri): String =
     } finally { staged.file.delete() }
 }
 
-internal fun Attachment.fileName(): String {
+internal fun Attachment.fileName(): String = fileName(MimeTypeMap.getSingleton().getExtensionFromMimeType(mime))
+
+/** The title as a name for a file whose type has this [extension]. */
+internal fun Attachment.fileName(extension: String?): String {
     val name = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().ifBlank { id }
-    val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
     return if (extension == null || name.endsWith(".$extension", ignoreCase = true) || extension == "jpg" &&
         name.endsWith(".jpeg", ignoreCase = true)) name else "$name.$extension"
 }

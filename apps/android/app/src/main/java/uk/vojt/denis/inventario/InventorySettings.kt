@@ -22,6 +22,10 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The parts that an inventory can hide. */
+internal val groupSections = listOf("warranties" to R.string.report_warranty, "maintenance" to R.string.web_maintenance,
+    "loans" to R.string.section_loans, "upcoming" to R.string.web_upcoming)
+
 /** Name, currency, visible sections and recognition of one inventory, and the ways out of it. */
 @Composable
 internal fun InventorySettingsScreen(
@@ -33,8 +37,6 @@ internal fun InventorySettingsScreen(
     var step by rememberSaveable { mutableStateOf("") }
     fun close() { step = ""; mutation.reset() }
     fun finish(text: Int) { close(); changed(); scope.launch { message.showSnackbar(resources.getString(text)) } }
-    val sections = listOf("warranties" to R.string.report_warranty, "maintenance" to R.string.web_maintenance,
-        "loans" to R.string.section_loans, "upcoming" to R.string.web_upcoming)
     AppScreen({ ScreenTitle(stringResource(R.string.inventory_settings)) }, back = back) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             val admin = group.canManagePlaces
@@ -49,7 +51,7 @@ internal fun InventorySettingsScreen(
                 SettingsRow(Glyph.Layers, stringResource(R.string.collection_set), stringResource(R.string.collection_set_hint)) { open("collection") }
                 SettingsRow(Glyph.Warning, stringResource(R.string.failed_jobs), stringResource(R.string.failed_jobs_hint)) { open("failed-jobs") }
                 SectionLabel(stringResource(R.string.sections))
-                sections.forEach { (key, label) ->
+                groupSections.forEach { (key, label) ->
                     val shown = key !in group.hidden
                     ListItem(
                         headlineContent = { Text(stringResource(label)) },
@@ -69,7 +71,7 @@ internal fun InventorySettingsScreen(
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SheetAction(Glyph.Logout, stringResource(R.string.leave_inventory), danger = true, edge = 16.dp) { step = "leave" }
-            if (group.role == "owner") SheetAction(Glyph.Delete, stringResource(R.string.delete_inventory), danger = true, edge = 16.dp) { step = "delete" }
+            if (group.isOwner) SheetAction(Glyph.Delete, stringResource(R.string.delete_inventory), danger = true, edge = 16.dp) { step = "delete" }
         }
     }
     when (step) {
@@ -328,6 +330,10 @@ internal fun CurrencyScreen(group: Group, api: InventoryApi, back: () -> Unit, c
 }
 
 private val aiKinds = linkedMapOf("anthropic" to "Anthropic (Claude)", "openai" to "OpenAI")
+internal fun recognitionModes(custom: Int) = listOf(Triple("inherit", R.string.ai_inherit, R.string.ai_inherit_hint),
+    Triple("custom", R.string.ai_custom, custom), Triple("off", R.string.ai_off, R.string.ai_off_hint))
+internal val recognitionEfforts = listOf("" to R.string.effort_default, "minimal" to R.string.effort_minimal, "low" to R.string.effort_low,
+    "medium" to R.string.effort_medium, "high" to R.string.effort_high, "xhigh" to R.string.effort_xhigh, "max" to R.string.effort_max)
 
 @Composable
 internal fun RecognitionScreen(group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
@@ -399,8 +405,7 @@ internal fun Providers(
                     if (editing == null) Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
                 }
                 if (allowed) {
-                    items(listOf(Triple("inherit", R.string.ai_inherit, R.string.ai_inherit_hint),
-                        Triple("custom", R.string.ai_custom, custom), Triple("off", R.string.ai_off, R.string.ai_off_hint))) { (key, label, hint) ->
+                    items(recognitionModes(custom)) { (key, label, hint) ->
                         ListItem(
                             headlineContent = { Text(stringResource(label)) }, supportingContent = { Text(stringResource(hint)) },
                             leadingContent = { RadioButton(mode == key, null, enabled = editable) },
@@ -440,14 +445,12 @@ internal fun Providers(
     if (current != null && (editing == "" || row != null)) {
         fun close() { editing = null; mutation.reset() }
         fun merged(values: Map<String, String>) = JSONObject(values).put("id", row?.text("id").orEmpty())
-        val efforts = listOf("" to R.string.effort_default, "minimal" to R.string.effort_minimal, "low" to R.string.effort_low,
-            "medium" to R.string.effort_medium, "high" to R.string.effort_high, "xhigh" to R.string.effort_xhigh, "max" to R.string.effort_max)
         FormSheet(stringResource(if (row == null) R.string.ai_add else R.string.ai_provider), listOf(
             FormLine("kind", R.string.ai_provider, Input.Choice, required = true, glyph = Glyph.Sparkle, choices = aiKinds.map { Choice(it.key, it.value) }),
             FormLine("model", R.string.model, required = true, limit = 100),
             FormLine("api_key", R.string.ai_key, Input.Password, required = row == null, hint = if (row == null) R.string.ai_key_new else R.string.ai_key_keep),
             FormLine("base_url", R.string.ai_endpoint, Input.Url, hint = R.string.ai_endpoint_hint, limit = 2048),
-            FormLine("effort", R.string.ai_effort, Input.Choice, choices = efforts.map { (key, label) -> Choice(key, stringResource(label)) }),
+            FormLine("effort", R.string.ai_effort, Input.Choice, choices = recognitionEfforts.map { (key, label) -> Choice(key, stringResource(label)) }),
         ), mapOf("kind" to (row?.text("kind") ?: "anthropic"), "model" to (row?.text("model") ?: ""), "base_url" to row?.text("base_url").orEmpty(),
             "effort" to row?.text("effort").orEmpty()), mutation, ::close, R.string.ai_check_and_save,
             remove = row?.let { { val rest = providers - it; save(if (rest.isEmpty()) "inherit" else current.text("mode"), rest, ::close) } }) { values ->

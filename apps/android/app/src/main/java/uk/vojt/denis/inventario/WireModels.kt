@@ -25,6 +25,11 @@ internal data class Group(
     val title get() = listOf(icon, name).filter(String::isNotBlank).joinToString(" ")
     val canWrite get() = role in setOf("user", "admin", "owner")
     val canManagePlaces get() = role == "admin" || role == "owner"
+    /** Deletes the inventory and makes other owners. */
+    val isOwner get() = role == "owner"
+
+    /** Whether the row of a member with the role [theirs] opens for a change. A member's [own] row does not. */
+    fun canChangeMember(theirs: String, own: Boolean) = canManagePlaces && !own && (theirs != "owner" || isOwner)
 }
 internal data class Place(val id: String, val name: String, val address: String, val icon: String = "", val description: String = "")
 internal data class Area(val id: String, val locationId: String, val name: String, val icon: String = "")

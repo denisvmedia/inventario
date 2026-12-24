@@ -38,10 +38,10 @@ internal suspend fun InventoryApi.record(vararg path: String): Record = Record.o
 internal suspend fun InventoryApi.recordPage(
     vararg path: String, page: Int, count: String, query: Map<String, String> = emptyMap(),
 ): Page<Record> {
-    val body = call(*path, query = query + mapOf("page" to page.toString(), "per_page" to "50"))
+    val body = call(*path, query = query + mapOf("page" to page.toString(), "per_page" to "$RECORD_PAGE"))
     val rows = body.rows().map(Record::of)
     val total = body.optJSONObject("meta")?.let { meta -> meta.optInt("total", meta.optInt(count, rows.size)) } ?: rows.size
-    return Page(rows, page * 50 < total, total)
+    return Page(rows, page * RECORD_PAGE < total, total)
 }
 
 /** Creates the record, or changes it when [id] is given. The path is the one of the list. */
@@ -63,7 +63,7 @@ internal data class BulkResult(val changed: List<String>, val failed: List<Pair<
 internal suspend fun InventoryApi.bulk(type: String, ids: Collection<String>, fields: JSONObject, vararg path: String): BulkResult {
     val changed = mutableListOf<String>()
     val failed = mutableListOf<Pair<String, String>>()
-    ids.chunked(100).forEach { part ->
+    ids.chunked(BULK_PART).forEach { part ->
         val answer = act(type, JSONObject(fields.toString()).put("ids", part.toJson()), *path).resource().attributes()
         changed += answer.strings("succeeded")
         failed += answer.optJSONArray("failed")?.objects().orEmpty().map { it.text("name").ifBlank { it.text("id") } to it.text("code") }

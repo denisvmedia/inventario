@@ -15,6 +15,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 private val working = setOf("pending", "in_progress", "running")
+internal val restoreWays = listOf(Triple("merge_add", R.string.restore_add, R.string.restore_add_hint),
+    Triple("merge_update", R.string.restore_update, R.string.restore_update_hint),
+    Triple("full_replace", R.string.restore_replace, R.string.restore_replace_hint))
 
 /** Backups the server keeps: make one, save it to the phone, bring one from a file, restore. */
 @Composable
@@ -158,10 +161,8 @@ internal fun BackupScreen(
             mutation.run(back) { api.remove("g", group.slug, "exports", id) }
         }
         "restore" -> FormSheet(stringResource(R.string.restore), listOf(
-            FormLine("strategy", R.string.restore_way, Input.Choice, required = true, glyph = Glyph.Backup, choices = listOf(
-                Choice("merge_add", stringResource(R.string.restore_add), description = stringResource(R.string.restore_add_hint)),
-                Choice("merge_update", stringResource(R.string.restore_update), description = stringResource(R.string.restore_update_hint)),
-                Choice("full_replace", stringResource(R.string.restore_replace), description = stringResource(R.string.restore_replace_hint)))),
+            FormLine("strategy", R.string.restore_way, Input.Choice, required = true, glyph = Glyph.Backup, choices = restoreWays.map { (key, name, hint) ->
+                Choice(key, stringResource(name), description = stringResource(hint)) }),
             FormLine("dry_run", R.string.restore_check, Input.Switch, hint = R.string.restore_check_hint),
         ), mapOf("strategy" to "merge_add", "dry_run" to "true"), mutation, ::close, R.string.start) { values ->
             mutation.run({ close(); reloadRestores() }) {

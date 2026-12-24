@@ -276,7 +276,7 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
 
     // Loan and service marks are an addition to the list; without them it is still complete.
     private suspend fun loadActivity(items: List<Item>, replace: Boolean) = attempt({}) {
-        val found = items.map(Item::id).chunked(30).map { api.itemActivity(group, it) }
+        val found = items.map(Item::id).chunked(LIST_PAGE).map { api.itemActivity(group, it) }
             .fold(emptyMap<String, ItemActivity>()) { all, part -> all + part }
         activity = if (replace) found else activity + found
     }
