@@ -122,8 +122,7 @@ internal fun BackupScreen(
                             OutlinedButton({
                                 val name = backup.text("file_path").substringAfterLast('/').ifBlank { "inventario.inb" }
                                 saving.save(name, "application/octet-stream") { output ->
-                                    val url = api.call("g", group.slug, "exports", id, "signed-url").attributes().text("url")
-                                    api.connection.fetch(url) { it.body.byteStream().copyTo(output) }
+                                    api.connection.downloadBackup(group.slug, id) { it.body.byteStream().copyTo(output) }
                                 }
                             }, Modifier.weight(1f), enabled = !saving.busy) { Text(stringResource(R.string.download)) }
                             Button({ step = "restore" }, Modifier.weight(1f), enabled = !running) { Text(stringResource(R.string.restore_item)) }

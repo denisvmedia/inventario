@@ -75,7 +75,7 @@ internal fun SettingsScreen(
             // An operator who uses the app as somebody else ends that in the strip above.
             if (!current.borrowed) {
                 SectionLabel(stringResource(R.string.settings_account))
-                SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
+                SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { leaving = true }
                 SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
             }
         }
@@ -84,8 +84,7 @@ internal fun SettingsScreen(
         writing = false
         scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
     }
-    if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation) + unsentText(context.uploads), mutation.busy, mutation.failure,
-        close = { leaving = false }) { mutation.run({ leaving = false }, signOut) }
+    if (leaving) ConfirmSignOut({ leaving = false }, signOut)
     if (deleting) {
         fun close() { deleting = false; password = ""; mutation.reset() }
         AlertDialog(
@@ -93,7 +92,7 @@ internal fun SettingsScreen(
             title = { Text(stringResource(R.string.delete_account)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.delete_intro))
+                    Text(stringResource(R.string.delete_intro) + unsentText(context.uploads))
                     PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !mutation.busy)
                     if (mutation.failure != null) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
                 }
@@ -110,6 +109,13 @@ internal fun SettingsScreen(
             dismissButton = { TextButton(enabled = !mutation.busy, onClick = ::close) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+@Composable
+internal fun ConfirmSignOut(close: () -> Unit, signOut: suspend () -> Unit) {
+    val mutation = rememberMutation()
+    ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation) + unsentText(LocalContext.current.uploads),
+        mutation.busy, mutation.failure, close) { mutation.run(close, signOut) }
 }
 
 /** The settings of the app itself. [changeServer] is null where the server cannot be changed, and [support] comes before the version. */

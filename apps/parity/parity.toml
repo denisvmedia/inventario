@@ -26,6 +26,7 @@ pass_through = [
   "Connection.kt#api",
   "Connection.kt#ask",
   "Connection.kt#authenticate",
+  "Connection.kt#fetch",
   "Connection.kt#send",
   "InventoryApi.kt#call",
   "InventoryApi.kt#pages",

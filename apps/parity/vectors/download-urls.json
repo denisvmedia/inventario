@@ -31,6 +31,22 @@
       "expect": "https://inventory.example.org:8443/proxy/api/v1/files/download/files/item?sig=example"
     },
     {
+      "name": "a preview without a host gets a path of two parts",
+      "input": {
+        "server": "https://inventory.example.org:8443/home/things",
+        "link": "/api/v1/files/download/thumbnails/item/small?sig=example"
+      },
+      "expect": "https://inventory.example.org:8443/home/things/api/v1/files/download/thumbnails/item/small?sig=example"
+    },
+    {
+      "name": "the signature stays as it is written",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "link": "/api/v1/files/download/files/item?sig=a%2Bb%2Fc%3D&exp=1&uid=person&fid=item"
+      },
+      "expect": "https://inventory.example.org:8443/proxy/api/v1/files/download/files/item?sig=a%2Bb%2Fc%3D&exp=1&uid=person&fid=item"
+    },
+    {
       "name": "another port",
       "input": {
         "server": "https://inventory.example.org:8443",
@@ -78,6 +94,39 @@
     {
       "name": "steps up to another operation",
       "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/../../auth/logout"},
+      "expect": null
+    },
+    {
+      "name": "another operation of a server under a path",
+      "input": {"server": "https://inventory.example.org:8443/proxy", "link": "/api/v1/auth/logout"},
+      "expect": null
+    },
+    {
+      "name": "encoded steps up to another operation",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/%2e%2e/%2e%2e/auth/logout"},
+      "expect": null
+    },
+    {
+      "name": "encoded slashes, which a proxy can decode",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/files/..%2F..%2F..%2Fauth%2Flogout"},
+      "expect": null
+    },
+    {
+      "name": "the download path without a file",
+      "input": {"server": "https://inventory.example.org:8443", "link": "/api/v1/files/download/"},
+      "expect": null
+    },
+    {
+      "name": "a path without a slash at its start",
+      "input": {"server": "https://inventory.example.org:8443", "link": "v1/files/download/files/item?sig=example"},
+      "expect": null
+    },
+    {
+      "name": "a path that only begins like the one of the server",
+      "input": {
+        "server": "https://inventory.example.org:8443/proxy",
+        "link": "/proxy2/api/v1/files/download/files/item?sig=example"
+      },
       "expect": null
     },
     {

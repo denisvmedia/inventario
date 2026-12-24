@@ -1,11 +1,15 @@
 package uk.vojt.denis.inventario
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -16,8 +20,10 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class ConnectionTest {
     @Test fun failedScanRetainsTheSourceAndReason() = runBlocking {
@@ -190,7 +196,7 @@ class ConnectionTest {
             a.enqueue(response("""{"meta":{"signed_urls":{"cover":{"thumbnails":{"small":"$path?sig=fresh"}}}}}"""))
             a.enqueue(MockResponse().setBody("thumbnail"))
 
-            assertEquals("thumbnail", connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() })
+            assertEquals("thumbnail", connection.downloadCover("home", cover, CoverSize.Row) { it.body.string() })
 
             val oldLink = nextRequest(a)
             assertEquals("$path?sig=expired", oldLink.path)
@@ -241,7 +247,7 @@ class ConnectionTest {
             for (address in listOf(otherPort, original)) {
                 val cover = ItemCover("cover", address, "", "")
                 val failure = runCatching {
-                    connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() }
+                    connection.downloadCover("home", cover, CoverSize.Row) { it.body.string() }
                 }.exceptionOrNull() as AppError
                 assertEquals(Failure.Unexpected, failure.failure)
             }
@@ -271,6 +277,277 @@ class ConnectionTest {
                 assertEquals("csrf-B", write.getHeader("X-CSRF-Token"))
             }
             assertEquals(3, a.requestCount)
+        }
+    }
+
+    /** The session of A turns out to be over, and B signs in. Only then the server refuses a call that A has sent before. */
+    @Test fun aCallIsRepeatedOnlyForTheAccountThatSentIt() = runBlocking {
+        val cover = ItemCover("cover", "/api/v1/files/download/thumbnails/cover/small?sig=A", "", "")
+        val calls = listOf<suspend (Connection) -> Unit>(
+            { it.api("g", "home", "tags", method = "POST", body = obj("label" to "of A")) },
+            { it.downloadCover("home", cover, CoverSize.Row) { answer -> answer.body.string() } },
+            { it.downloadBackup("home", "b1") { answer -> answer.body.string() } },
+        )
+        for (call in calls) servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"), firstWait = 45_000)
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when {
+                    request.path == "/api/v1/auth/login" -> loginReply("B")
+                    request.path in setOf("/api/v1/auth/me", "/api/v1/auth/refresh") -> MockResponse().setResponseCode(401)
+                    else -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(401)
+                    }
+                }
+            }
+            val late = async(Dispatchers.IO) { failure { call(connection) } }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                assertEquals(Failure.Expired, failure { connection.api("auth", "me") })
+                connection.login("other@example.org", "fixture")
+            } finally { release.countDown() }
+            assertEquals(Failure.Expired, late.await())
+            val sent = List(a.requestCount) { nextRequest(a) }
+            assertEquals(listOf("/api/v1/auth/me", "/api/v1/auth/refresh", "/api/v1/auth/login"), sent.map { it.path }.takeLast(3))
+            assertEquals(4, sent.size)
+        }
+    }
+
+    /** A renewal that reaches the server after a change of the password would end the new session as well, so the two take turns. */
+    @Test fun aSignInWaitsForARenewalThatIsUnderWay() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val paths = CopyOnWriteArrayList<String>()
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    paths += request.path!!.removePrefix("/api/v1/")
+                    return when (request.path) {
+                        "/api/v1/auth/login" -> loginReply("New")
+                        "/api/v1/auth/refresh" -> {
+                            arrived.countDown()
+                            release.await(PATIENCE, TimeUnit.SECONDS)
+                            loginReply("Old")
+                        }
+                        "/api/v1/groups" -> MockResponse().setResponseCode(if (request.getHeader("Authorization") == "Bearer access-A") 401 else 200)
+                        else -> response("{}")
+                    }
+                }
+            }
+            val early = async(Dispatchers.IO) { connection.api("groups") }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                val signIn = async(start = CoroutineStart.UNDISPATCHED) { connection.login("member@example.org", "fixture") }
+                // A sign-in that does not wait is on its way now, ahead of these two.
+                repeat(2) { connection.ask("forgot-password", JSONObject()) }
+                assertEquals(listOf("groups", "auth/refresh", "forgot-password", "forgot-password"), paths)
+                release.countDown()
+                assertEquals("New", (signIn.await() as LoginResult.Accepted).session.user.id)
+            } finally { release.countDown() }
+            runCatching { early.await() }
+        }
+    }
+
+    /** When the renewal of the session before is refused, the screen goes away together with the account. */
+    @Test fun aPasswordChangeEndsWithASignIn() = runBlocking {
+        val answers = listOf(loginReply("Old"), MockResponse().setResponseCode(401), MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        for (answer in answers) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/api/v1/auth/login" -> loginReply("New")
+                    "/api/v1/auth/refresh" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        answer
+                    }
+                    "/api/v1/auth/change-password" -> response("{}").also { release.countDown() }
+                    else -> MockResponse().setResponseCode(if (request.getHeader("Authorization") == "Bearer access-New") 200 else 401)
+                }
+            }
+            val early = async(Dispatchers.IO) { runCatching { connection.api("groups") } }
+            assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+            val screen = launch(Dispatchers.IO) { changePassword(InventoryApi(connection), "member@example.org", passwords) }
+            val leaving = launch(Dispatchers.IO) {
+                connections.active.first { it?.account == null }
+                screen.cancel()
+            }
+            screen.join()
+            leaving.cancel()
+            assertEquals("New", connections.active.value!!.account?.id)
+            assertEquals("refresh-New", store.read()?.session?.refresh)
+            early.await()
+            connection.api("auth", "me")
+        }
+    }
+
+    private val passwords = mapOf("current_password" to "old", "new_password" to "new")
+
+    /** The answer to the change is slow, the session ends meanwhile, and somebody signs in: another person or the same one. */
+    @Test fun aPasswordChangeLeavesALaterSignInAlone() = runBlocking {
+        for (later in listOf("B", "A")) servers { a, _ ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
+            val connection = connections.active.value!!.connection
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val signIns = AtomicInteger()
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/api/v1/auth/login" -> loginReply(if (signIns.incrementAndGet() == 1) later else "A")
+                    "/api/v1/auth/change-password" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        response("{}")
+                    }
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            val change = async(Dispatchers.IO) { changePassword(InventoryApi(connection), "member@example.org", passwords) }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                assertEquals(Failure.Expired, failure { connection.api("groups") })
+                assertTrue(connection.login("later@example.org", "fixture") is LoginResult.Accepted)
+            } finally { release.countDown() }
+            change.await()
+            assertEquals(later, connections.active.value!!.account?.id)
+            assertEquals("the later session stays", 1, signIns.get())
+        }
+    }
+
+    @Test fun aSignInHoldsBackNewRenewals() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val renewals = AtomicInteger()
+            val connection = Connection(endpoint(a), expired, refreshStarting = { renewals.incrementAndGet() })
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    arrived.countDown()
+                    release.await(PATIENCE, TimeUnit.SECONDS)
+                    return loginReply("New")
+                }
+            }
+            val signIn = async(Dispatchers.IO) { connection.login("member@example.org", "fixture") }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                // The session has to be renewed first, so this call gets as far as it can before it is suspended.
+                val early = async(start = CoroutineStart.UNDISPATCHED) { failure { connection.api("groups") } }
+                assertEquals(0, renewals.get())
+                release.countDown()
+                assertEquals("New", (signIn.await() as LoginResult.Accepted).session.user.id)
+                assertEquals(Failure.Expired, early.await())
+            } finally { release.countDown() }
+            assertEquals(0, renewals.get())
+            assertEquals(1, a.requestCount)
+        }
+    }
+
+    /** The person agreed to sign in, but the phone cannot keep the session. */
+    @Test fun aSessionThatCannotBeStoredEndsOnTheServer() = runBlocking {
+        servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", null)).apply { failSessionWrites = true }
+            val connections = Connections(store)
+            a.enqueue(loginReply("A"))
+            a.enqueue(response("{}"))
+            assertEquals(Failure.Storage, failure { connections.active.value!!.connection.login("member@example.org", "fixture") })
+            assertNull(connections.active.value!!.account)
+            assertEquals("/api/v1/auth/login", nextRequest(a).path)
+            val end = nextRequest(a)
+            assertEquals("/api/v1/auth/logout", end.path)
+            assertEquals("Bearer access-A", end.getHeader("Authorization"))
+        }
+    }
+
+    @Test fun callsThatWaitForARenewalShareItsFailure() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), Session(session("A").user, "expired", "refresh-A", "csrf-A", 0))
+            repeat(10) { a.enqueue(MockResponse().setResponseCode(429)) }
+            val calls = List(10) { async(start = CoroutineStart.UNDISPATCHED) { failure { connection.api("groups") } } }
+            assertEquals(List(10) { Failure.RateLimited }, calls.map { it.await() })
+            assertEquals(1, a.requestCount)
+            // A later call asks again.
+            assertEquals(Failure.RateLimited, failure { connection.api("groups") })
+            assertEquals(2, a.requestCount)
+        }
+    }
+
+    @Test fun nobodySignsInOnAConnectionThatIsSigningOut() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            a.enqueue(loginReply("New"))
+            connection.beginSignOut()
+            assertTrue(runCatching { connection.login("member@example.org", "fixture") }.exceptionOrNull() is CancellationException)
+            assertEquals(0, a.requestCount)
+        }
+    }
+
+    /** The server counts the requests before it reads the token, so the token is still good. */
+    @Test fun aServerThatAsksToSlowDownDoesNotEndTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            a.enqueue(MockResponse().setResponseCode(429).addHeader("Retry-After", "1").setBody("Rate limit exceeded. Please try again later."))
+            assertEquals(Failure.RateLimited, failure { connection.api("auth", "me") })
+            assertEquals("A", connections.active.value?.account?.id)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+
+            a.enqueue(loginReply("B"))
+            a.enqueue(response("{}"))
+            connection.api("auth", "me")
+            assertEquals(listOf("/api/v1/auth/refresh", "/api/v1/auth/refresh", "/api/v1/auth/me"), List(3) { nextRequest(a).path })
+        }
+    }
+
+    /** The server refuses the renewal for an account whose organization is stopped, and that is final. */
+    @Test fun aRenewalThatTheServerForbidsEndsTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store)
+            a.enqueue(MockResponse().setResponseCode(403))
+            assertEquals(Failure.Forbidden, failure { connections.active.value!!.connection.api("auth", "me") })
+            assertNull(connections.active.value?.account)
+            assertNull(store.read()?.session)
+        }
+    }
+
+    @Test fun aRefusalAfterARenewalUsesTheRenewedSession() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"), firstWait = 45_000)
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when {
+                    request.path == "/api/v1/auth/refresh" -> loginReply("A2")
+                    request.getHeader("Authorization") == "Bearer access-A2" -> response("{}")
+                    request.path == "/api/v1/groups" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        MockResponse().setResponseCode(401)
+                    }
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            val late = async(Dispatchers.IO) { connection.api("groups") }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                connection.api("auth", "me")
+            } finally { release.countDown() }
+            late.await()
+            val paths = List(a.requestCount) { nextRequest(a).path }
+            assertEquals(1, paths.count { it == "/api/v1/auth/refresh" })
+            assertEquals(5, paths.size)
         }
     }
 

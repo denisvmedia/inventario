@@ -962,6 +962,7 @@
         <item quantity="other">Zapnuto, zbývá %d záložních kódů</item>
     </plurals>
     <string name="upload_waits">Zůstává v tomto telefonu, dokud nebude server dostupný.</string>
+    <string name="upload_again">Zůstává v tomto telefonu. Aplikace to brzy zkusí znovu.</string>
     <string name="upload_offline">Bez připojení. Soubory zůstávají v tomto telefonu.</string>
     <string name="icon">Obrázek</string>
     <string name="field_default">Výchozí hodnota · %1$s</string>
@@ -983,11 +984,26 @@
         <item quantity="many">Zavřít fotoaparát a smazat %d fotky?</item>
         <item quantity="other">Zavřít fotoaparát a smazat %d fotek?</item>
     </plurals>
+    <string name="other_account_title">Smazat nenahrané soubory?</string>
+    <string name="other_account_action">Smazat a přihlásit se</string>
+    <string name="other_account_before">Předtím tu byl přihlášený jiný účet.</string>
+    <plurals name="other_account_files">
+        <item quantity="one">Když se přihlásíte, smaže se %d soubor, který ještě není na serveru.</item>
+        <item quantity="few">Když se přihlásíte, smažou se %d soubory, které ještě nejsou na serveru.</item>
+        <item quantity="many">Když se přihlásíte, smaže se %d souboru, které ještě nejsou na serveru.</item>
+        <item quantity="other">Když se přihlásíte, smaže se %d souborů, které ještě nejsou na serveru.</item>
+    </plurals>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d soubor, který ještě není na serveru, bude smazán.</item>
         <item quantity="few">%d soubory, které ještě nejsou na serveru, budou smazány.</item>
         <item quantity="many">%d souboru, které ještě nejsou na serveru, bude smazáno.</item>
         <item quantity="other">%d souborů, které ještě nejsou na serveru, bude smazáno.</item>
+    </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">V tomto telefonu čeká %d soubor. Nahraje se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="few">V tomto telefonu čekají %d soubory. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="many">V tomto telefonu čeká %d souboru. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="other">V tomto telefonu čeká %d souborů. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: hodnota se vymaže u %2$d položky.</item>

@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,6 +121,8 @@ private fun PlaceFiles(
     val list = rememberPaged(api, id, reload = reload, key = Attachment::id) { page -> api.files(group.slug, id, page, of = kind) }
     val target = UploadTarget(active.mediaKey(), group.slug, id, kind = kind)
     var attaching by rememberSaveable { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    ShowNewUploads(uploads, grid)
     var chosen by remember { mutableStateOf<Attachment?>(null) }
     var step by remember { mutableStateOf(FileStep.Menu) }
     var tags by remember { mutableStateOf<List<Record>>(emptyList()) }
@@ -136,7 +139,7 @@ private fun PlaceFiles(
     ) { padding ->
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
             LazyVerticalGrid(
-                PhotoColumns, Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
+                PhotoColumns, Modifier.fillMaxSize(), grid, horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 12.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             ) {
                 item(key = "uploads", span = FullRow) { UploadsRow(uploads, context.uploads) }

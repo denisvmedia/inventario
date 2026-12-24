@@ -252,12 +252,15 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                     code = ""
                     if (result is LoginResult.Challenge) challenge = result.token
                     else mobileSignIn.cancel()
+                    // The server takes the token of the second step only once.
+                    if (result == LoginResult.Declined) challenge = ""
                 }
             } finally { busy = false }
         }
     }
     val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
+        SessionEnded(active)
         ServerRow(active.connection.endpoint, !busy) { mobileSignIn.cancel(); changeServer() }
         if (waiting || exchanging) {
             Text(

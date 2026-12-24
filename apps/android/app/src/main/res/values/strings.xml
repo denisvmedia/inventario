@@ -925,6 +925,7 @@
         <item quantity="other">On, %d backup codes left</item>
     </plurals>
     <string name="upload_waits">Kept on this phone until the server can be reached.</string>
+    <string name="upload_again">Kept on this phone. The app tries again soon.</string>
     <string name="upload_offline">No connection. The files are kept on this phone.</string>
     <string name="icon">Picture</string>
     <string name="field_default">Default value · %1$s</string>
@@ -940,9 +941,20 @@
         <item quantity="one">Leave the camera and delete %d photo?</item>
         <item quantity="other">Leave the camera and delete %d photos?</item>
     </plurals>
+    <string name="other_account_title">Delete files that are not uploaded?</string>
+    <string name="other_account_action">Delete and sign in</string>
+    <string name="other_account_before">Another account was signed in here before.</string>
+    <plurals name="other_account_files">
+        <item quantity="one">If you sign in, %d file that is not on the server yet will be deleted.</item>
+        <item quantity="other">If you sign in, %d files that are not on the server yet will be deleted.</item>
+    </plurals>
     <plurals name="unsent_files_deleted">
-        <item quantity="one">%d file that is not on the server yet is deleted.</item>
-        <item quantity="other">%d files that are not on the server yet are deleted.</item>
+        <item quantity="one">%d file that is not on the server yet will be deleted.</item>
+        <item quantity="other">%d files that are not on the server yet will be deleted.</item>
+    </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">%d file is waiting on this phone. It is uploaded after you sign in to the same account.</item>
+        <item quantity="other">%d files are waiting on this phone. They are uploaded after you sign in to the same account.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: this value is cleared on %2$d item.</item>
