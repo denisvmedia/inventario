@@ -229,6 +229,9 @@ extension Connection {
 // MARK: - Renewal
 
 extension Connection {
+    /// Waits for the renewal that is under way.
+    func renewalEnds() async { _ = await renewal?.task.result }
+
     /// The session that follows `old`, from the renewal that is under way, or that another call has got already.
     private func renewed(_ old: SignedIn) async throws -> SignedIn {
         let present = try latest(of: old)
@@ -337,7 +340,7 @@ extension Connection {
 
     /// Ends the session on the server. A renewal has to finish first, because only its token is good after it.
     func revokeSession() async throws {
-        _ = await renewal?.task.result
+        await renewalEnds()
         guard let session = signedIn?.session else { return }
         var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
         call.headers = headers(for: call.method, as: session)

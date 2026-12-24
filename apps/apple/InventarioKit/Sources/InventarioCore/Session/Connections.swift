@@ -150,6 +150,14 @@ extension Connections {
         }
     }
 
+    /// Returns when no renewal, sign-out or change of the server is under way. The answer to a renewal is lost when the
+    /// system suspends the app in the middle of it, and then the person has to sign in again. So an app that leaves the
+    /// screen asks the system for time until this returns.
+    public func settled() async {
+        _ = await change?.result
+        await active?.connection.renewalEnds()
+    }
+
     /// Runs one change after the other. A change that has begun goes on when its caller is canceled.
     private func inOrder(_ work: @escaping @Sendable (isolated Connections) async throws -> Void) async throws {
         try restore()

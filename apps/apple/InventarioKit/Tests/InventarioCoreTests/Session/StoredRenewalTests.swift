@@ -219,4 +219,26 @@ struct StoredRenewalTests {
         #expect(active.account == nil)
         #expect(active.scope == "scope")
     }
+
+    @Test
+    func theAppCanWaitUntilARenewalIsStored() async throws {
+        let held = Latch()
+        let server = try await StubServer.renewing(held)
+        let store = TestStore()
+        let connections = try await Connections.sample(server, session: .sample(isExpired: true), store: store)
+        let connection = try await connections.connection
+        let reading = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return store.read()?.session
+        }
+        // The actor has taken up the wait when it answers this.
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        #expect(await waiting.value?.access == Secret("access-B"))
+        _ = try await reading.limitedValue
+        await connections.settled()
+    }
 }
