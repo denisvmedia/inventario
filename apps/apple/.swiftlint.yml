@@ -1,0 +1,36 @@
+# The default rules, and rules of this project. tools/test.sh treats every warning as an error.
+excluded:
+  - build
+  - InventarioKit/.build
+
+custom_rules:
+  api_operation_outside_operations:
+    name: API operation outside its folder
+    message: Declare server operations only under Sources/InventarioCore/API/Operations/.
+    regex: '\bAPIOperation\s*(<[^()=]*>)?\s*[?!]?\s*(=\s*)?(\.\s*init\s*)?\('
+    excluded: 'InventarioKit/Sources/InventarioCore/API/Operations/.+\.swift$'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error
+  url_request_outside_transport:
+    name: URL request outside the transport
+    message: Build a URLRequest only in Sources/InventarioCore/API/Transport.swift.
+    regex: '\b(NSMutable|NS)?URLRequest\s*[?!]?\s*(=\s*)?(\.\s*init\s*)?\('
+    excluded: 'InventarioKit/Sources/InventarioCore/API/Transport\.swift$'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error
+  # URLSession.shared.data(from:) needs no URLRequest. URLSessionConfiguration and the delegate types are allowed.
+  url_session_outside_transport:
+    name: URL session outside the transport
+    message: Use URLSession only in Sources/InventarioCore/API/Transport.swift.
+    regex: '\bURLSession\b'
+    excluded: 'InventarioKit/Sources/InventarioCore/API/Transport\.swift$'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error
+  # The core tests run on the Mac, where importing UIKit does not compile but importing SwiftUI does.
+  interface_import_in_core:
+    name: Interface import in the core
+    message: InventarioCore imports neither UIKit nor SwiftUI.
+    included: 'InventarioKit/Sources/InventarioCore/.+\.swift$'
+    regex: '\bimport\s+(\w+\s+)?(UIKit|SwiftUI|SwiftUICore|AppKit)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error

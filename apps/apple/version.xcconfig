@@ -1,0 +1,6 @@
+// The version of both apps.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// DEVELOPMENT_TEAM for a build that is signed. The file is not in git.
+#include? "Local.xcconfig"

@@ -14,9 +14,9 @@ matrix every time costs developer wait, CI minutes, and ghcr storage churn
 without adding signal.
 
 The existing backend and web checks run on eligible pushes to `master` and
-backend release tags (`v*`). A push that only changes Android files skips
-those workflows. Android releases use `android/v*` and run the standalone
-Android workflow.
+backend release tags (`v*`). A push that only changes files of the Android or
+the Apple apps skips those workflows; each platform has a standalone workflow.
+Android releases use `android/v*` and run the Android workflow.
 
 ## How it works
 
@@ -139,6 +139,28 @@ under `dorny/paths-filter`'s default semantics.
   answers yes when it cannot compute the answer.
 - `android/v*` tags build and publish Android artifacts. Backend version
   discovery only considers root `v*` tags.
+
+## Apple build
+
+- `apple.yml` runs on pull requests and pushes to `master` that change
+  `apps/apple/**` or the workflow itself. Its jobs run on GitHub's
+  `xcode-27` image and select Xcode 27.2, because the default Xcode of the
+  image is another version. `checks` runs SwiftLint and the core tests.
+  `device` runs the unit and UI tests of both apps, once on an iPhone and once
+  on an iPad simulator, each on a runner of its own: two simulators on one
+  runner slow each other down until a UI test gives up. All jobs call
+  `apps/apple/tools/test.sh`, which runs the same checks on a developer's Mac.
+- A pull request that changes only `apps/apple/**` starts none of the backend
+  or web suites: their `changes` jobs match no filter, and `ci` leaves
+  `apple.yml` out. A push to `master` with only such changes skips their
+  workflows through `paths-ignore`. Markdown Lint does run on a pull request
+  that changes `apps/apple/README.md`.
+- XcodeGen and SwiftLint are not on the image.
+  `apps/apple/tools/install-tools.sh` downloads the versions pinned in
+  `apps/apple/mise.toml` and compares them with the checksums it holds, so a
+  new version needs a new checksum there.
+- Simulator builds are signed ad hoc, which uses no identity. Nothing else is
+  signed.
 
 ## e2e browser-matrix scoping
 

@@ -21,7 +21,9 @@ on:
       - 'apps/parity/**'
       - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
     branches:
       - master
   pull_request:

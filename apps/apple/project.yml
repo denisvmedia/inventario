@@ -1,0 +1,168 @@
+# XcodeGen specification of the two apps. tools/generate.sh writes Inventario.xcodeproj from it.
+# The code is in the package InventarioKit: a new source file needs no change here.
+name: Inventario
+
+options:
+  minimumXcodeGenVersion: 2.48.0
+  xcodeVersion: "27.2"
+  deploymentTarget:
+    iOS: "26.0"
+  # XcodeGen writes one Info.plist per app, and the Release configuration uses it as it is. The Debug
+  # configuration uses a copy that allows plain HTTP to loopback addresses, for a server on the Mac that
+  # runs the simulator.
+  postGenCommand: |
+    set -eu
+    for app in Inventario InventarioAdmin; do
+      cp "Generated/$app-Info.plist" "Generated/$app-Debug-Info.plist"
+      for host in localhost 127.0.0.1; do
+        /usr/libexec/PlistBuddy -c \
+          "Add :NSAppTransportSecurity:NSExceptionDomains:$host:NSExceptionAllowsInsecureHTTPLoads bool true" \
+          "Generated/$app-Debug-Info.plist"
+      done
+    done
+
+configFiles:
+  Debug: version.xcconfig
+  Release: version.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    # Simulator builds are signed ad hoc, without an identity or a team. An unsigned app has no
+    # entitlements, and the Keychain refuses it. The template App repeats this line.
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+
+packages:
+  InventarioKit:
+    path: InventarioKit
+
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - Apps/${target_name}
+      - Apps/Shared
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES
+        buildPhase: resources
+    settings:
+      base:
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # XcodeGen sets an identity on every app target, which overrides the project's setting.
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+      configs:
+        Debug:
+          INFOPLIST_FILE: Generated/${target_name}-Debug-Info.plist
+    info:
+      path: Generated/${target_name}-Info.plist
+      properties:
+        CFBundleDisplayName: ${display_name}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, cs, ru]
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        # Apps/Shared/InfoPlist.xcstrings has these three texts in every language.
+        NSCameraUsageDescription: The camera takes photos of your items and documents and reads QR labels.
+        NSFaceIDUsageDescription: Face ID unlocks the app, so that you do not have to enter the PIN.
+        NSLocalNetworkUsageDescription: The app connects to your Inventario server when it is on the local network.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIApplicationSupportsIndirectInputEvents: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: &orientations
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad: *orientations
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+targets:
+  Inventario:
+    templates: [App]
+    templateAttributes:
+      display_name: Inventario
+    settings:
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.debug
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario
+    dependencies:
+      # The admin module stays out of this app.
+      - package: InventarioKit
+        product: InventarioApp
+  InventarioAdmin:
+    templates: [App]
+    templateAttributes:
+      display_name: Inventario Admin
+    settings:
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.admin.debug
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.admin
+    dependencies:
+      - package: InventarioKit
+        product: InventarioApp
+      - package: InventarioKit
+        product: InventarioAdminApp
+  InventarioUITests:
+    templates: [UITests]
+    sources: [UITests/Inventory]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.uitests
+    dependencies:
+      - target: Inventario
+  # Tests that need the running app, such as those of the Keychain.
+  InventarioHostedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HostedTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.hostedtests
+    dependencies:
+      - target: Inventario
+  InventarioAdminUITests:
+    templates: [UITests]
+    sources: [UITests/Admin]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: uk.vojt.denis.inventario.admin.uitests
+    dependencies:
+      - target: InventarioAdmin
+
+schemes:
+  Inventario:
+    build:
+      targets:
+        Inventario: all
+    test:
+      targets:
+        - package: InventarioKit/InventarioAppTests
+        - InventarioHostedTests
+        - InventarioUITests
+  InventarioAdmin:
+    build:
+      targets:
+        InventarioAdmin: all
+    test:
+      targets:
+        - package: InventarioKit/InventarioAdminAppTests
+        - InventarioAdminUITests

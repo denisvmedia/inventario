@@ -1,0 +1,11 @@
+# Written by tools/generate.sh from project.yml
+/*.xcodeproj/
+/Generated/
+
+# The Apple Developer team of whoever signs a build
+/Local.xcconfig
+
+.build/
+.swiftpm/
+/build/
+xcuserdata/

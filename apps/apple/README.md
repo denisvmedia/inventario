@@ -1,0 +1,143 @@
+# Inventario for iPhone and iPad
+
+This project builds two apps from the same code:
+
+- **Inventario** is for the inventories of an account. It has nothing about
+  running a server.
+- **Inventario Admin** is the back office for the people who run a server.
+
+Both run on iPhone and iPad with iOS or iPadOS 26 or later. They are written in
+Swift and SwiftUI and use no third-party code. The apps are being built: a screen
+that does not exist yet says so. What they will do and in which order is in
+[#3451](https://github.com/denisvmedia/inventario/issues/3451).
+
+## License
+
+Inventario for iPhone and iPad is distributed under the
+[PolyForm Strict License 1.0.0](LICENSE) (`PolyForm-Strict-1.0.0`). The license
+and the [third-party notices](THIRD_PARTY_NOTICES) are bundled into both apps.
+The server and web app use the repository's [MIT License](../../LICENSE).
+
+## Requirements
+
+- Xcode 27.2 with an iOS simulator runtime.
+- XcodeGen and SwiftLint in the versions of [`mise.toml`](mise.toml). With
+  [mise](https://mise.jdx.dev) run `mise install` in this folder. The scripts stop
+  when they find another version.
+
+## Generate, build and test
+
+The Xcode project is not in git. Generate it after a checkout, and again when
+`project.yml` changes or a file is added under `Apps/`, `HostedTests/` or
+`UITests/`:
+
+```bash
+tools/generate.sh
+open Inventario.xcodeproj
+```
+
+The schemes `Inventario` and `InventarioAdmin` run one app each.
+
+`tools/test.sh` runs everything CI runs: SwiftLint, the core tests on the Mac,
+then the unit and UI tests on one iPhone and one iPad simulator. It generates the
+project itself. Options pick a part or a simulator:
+
+```bash
+tools/test.sh
+tools/test.sh --lint --core
+tools/test.sh --ui --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
+tools/test.sh --unit --only ipad
+```
+
+Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
+your own when tests run in two worktrees at once.
+
+Build output and result bundles go to `build/`. Set `INVENTARIO_APPLE_BUILD` to
+put them in another folder.
+
+The core tests need no simulator:
+
+```bash
+cd InventarioKit
+swift test --test-product InventarioCoreTests
+```
+
+`swift test` without the option also compiles the interface modules for macOS. It
+works only while none of them uses UIKit or another API that macOS lacks.
+
+### Signing
+
+Simulator builds are signed ad hoc. That needs no identity, team or provisioning
+profile, and it gives the app the entitlements without which the Keychain refuses
+it with `errSecMissingEntitlement` (-34018). `HostedTests/KeychainTests.swift` fails
+when they are missing, for example in a build with `CODE_SIGNING_ALLOWED=NO`.
+
+To run on a device, create `Local.xcconfig` in this folder with your team. The file
+is not in git:
+
+```text
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `project.yml` | The two apps, their hosted and UI test bundles and Info.plist keys, for XcodeGen |
+| `version.xcconfig` | The version and build number of both apps |
+| `Apps/Inventario/`, `Apps/InventarioAdmin/` | The `@main` type, icon, colors and privacy manifest of each app |
+| `Apps/Shared/` | The texts of the system's permission prompts |
+| `InventarioKit/Sources/InventarioCore/` | Rules, server access and storage. It imports neither UIKit nor SwiftUI |
+| `InventarioKit/Sources/InventarioApp/` | The interface of the inventory app |
+| `InventarioKit/Sources/InventarioAdminApp/` | The interface of the administration |
+| `InventarioKit/Tests/` | Unit tests of the three modules |
+| `HostedTests/` | Unit tests that run inside the app `Inventario`, such as the one of the Keychain |
+| `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
+| `tools/` | Scripts for generating, testing and CI |
+
+The app `Inventario` links `InventarioApp` only, so it contains no administration
+code. `InventarioAdmin` links both interface modules, because an operator can sign
+in as a user.
+
+A Debug build has the bundle identifier of the app with `.debug` at the end and
+installs next to a Release build. Its Info.plist has App Transport Security
+exceptions for `localhost` and `127.0.0.1`, for a server on the Mac that runs the
+simulator. A Release build has none, and `tools/test.sh` checks that.
+
+## Conventions
+
+- Each feature has one folder under `Sources/InventarioApp/`. A feature owns its
+  folder, its String Catalog and its tests. A shared file is changed only by the
+  issue that owns it.
+- A `@State` property that an initializer assigns has no initial value at its
+  declaration. The iOS 27 SDK makes `@State` a macro.
+- A `TabView` selection never points at a hidden tab.
+- A rule that a shared vector file covers (URL handling, query building,
+  validation, limits) lives in `InventarioCore`.
+- An `APIOperation` is created only under `Sources/InventarioCore/API/Operations/`.
+  A `URLRequest` is created, and `URLSession` is used, only in
+  `Sources/InventarioCore/API/Transport.swift`. SwiftLint checks this and the
+  imports of the core. It cannot tell the address of `Data(contentsOf:)`: use that
+  for local files only.
+- The slowest supported device is an iPad with an A12 chip and 3 GB of memory. A
+  picture is decoded at the size it is shown at, never at full size for a list, and
+  nothing depends on a model that runs on the device.
+- An item is written with all its writable fields. The ones a screen does not edit
+  are taken from the current record as JSON and sent back untouched, never through a
+  typed model.
+
+### iOS 26 and iOS 27
+
+The apps run on iOS and iPadOS 26 and later and are built with the iOS 27 SDK. An
+API that needs iOS 27 is used only inside `if #available(iOS 27, *)`, next to code
+that does the same job on iOS 26. The compiler refuses such an API outside the
+check. It does not notice a behavior that differs between the two systems.
+
+| Needs iOS 27 | On iOS 26 |
+| --- | --- |
+| `swipeActionsContainer()` | Swipe actions only on `List` rows |
+| `toolbarMinimizationBehavior(_:for:)` and the other `toolbarMinimization` modifiers | `tabBarMinimizeBehavior(_:)` for the tab bar; the other bars behave as the system decides |
+| The `tabs` picker style | The segmented style |
+| `toolbarVisibility(_:for: .statusBar)` | `statusBarHidden(_:)` |
+| `ReadableDocument`, `WritableDocument` | `fileExporter` with a `Transferable` item |
+| Selecting a part of a selectable `Text` | A read-only `UITextView` |

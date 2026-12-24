@@ -1,0 +1,68 @@
+name: Apple
+
+# Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/apple/**'
+      - '.github/workflows/apple.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'apps/apple/**'
+      - '.github/workflows/apple.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The default Xcode of the image is another version.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  checks:
+    name: Lint and core tests
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - name: Lint and test
+        run: apps/apple/tools/test.sh --lint --core
+
+  # Each device has a runner of its own, because two simulators at once are too much for one.
+  device:
+    name: Test on ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iphone
+            name: iPhone
+          - device: ipad
+            name: iPad
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - name: Test both apps
+        # Below the limit of the job: a job that reaches its limit is canceled, and the upload is skipped.
+        timeout-minutes: 24
+        run: >-
+          apps/apple/tools/test.sh --unit --ui --only ${{ matrix.device }}
+          --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
+      - name: Upload the result bundles
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apple-${{ matrix.device }}-results
+          path: apps/apple/build/results/
+          if-no-files-found: ignore

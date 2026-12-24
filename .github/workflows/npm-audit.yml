@@ -19,14 +19,18 @@ on:
       - 'apps/parity/**'
       - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
     branches: [master]
   pull_request:
     paths-ignore:
       - 'apps/parity/**'
       - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
   # Weekly, because the tree does not change but the advisory database does.
   # The whole point is catching a vulnerability in a dependency nobody has
   # touched.

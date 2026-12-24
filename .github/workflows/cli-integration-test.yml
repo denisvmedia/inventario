@@ -6,7 +6,9 @@ on:
       - 'apps/parity/**'
       - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
     branches: [ main, master ]
   # Run for every PR — PR-train branches (base != master) still want the
   # same coverage the final master-targeted PR would get.

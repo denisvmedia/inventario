@@ -1,0 +1,4 @@
+# The tools of the Apple apps. CI installs the same versions.
+[tools]
+xcodegen = "2.48.0"
+swiftlint = "0.65.1"

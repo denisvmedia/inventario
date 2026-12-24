@@ -1,7 +1,8 @@
 name: CI Lint
 
-# Lint workflow edits and other PRs. Android source-only PRs use their own
-# workflow, and this lint job has no required branch-protection context.
+# Lint workflow edits and other PRs. PRs that change only the sources of the
+# Android or the Apple apps use their own workflows, and this lint job has no
+# required branch-protection context.
 on:
   push:
     branches:
@@ -10,11 +11,14 @@ on:
       - 'apps/parity/**'
       - '.github/workflows/mobile-parity.yml'
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
   pull_request:
     paths-ignore:
       - 'apps/parity/**'
       - 'apps/android/**'
+      - 'apps/apple/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
