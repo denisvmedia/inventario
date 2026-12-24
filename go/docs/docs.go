@@ -13939,7 +13939,7 @@ const docTemplate = `{
                         }
                     },
                     "422": {
-                        "description": "Invite already used, belongs to another group, or has no invitee email",
+                        "description": "Invite already used, belongs to another group, has no invitee email, or has the owner role (` + "`" + `invite.owner_role` + "`" + `)",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -13949,7 +13949,7 @@ const docTemplate = `{
         },
         "/groups/{groupID}/leave": {
             "post": {
-                "description": "Removes the current user from a location group. Cannot leave if you are the last admin.",
+                "description": "Removes the current user from a location group. Cannot leave if you are the last owner.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -13980,7 +13980,7 @@ const docTemplate = `{
                         }
                     },
                     "422": {
-                        "description": "Cannot leave as the last admin",
+                        "description": "Cannot leave as the last owner",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -14028,7 +14028,7 @@ const docTemplate = `{
         },
         "/groups/{groupID}/members/{memberUserID}": {
             "delete": {
-                "description": "Removes a user from a location group. Cannot remove the last admin. Requires group admin role.",
+                "description": "Removes a user from a location group. Requires group admin role; only an owner may remove an owner,\nand anybody else gets 403 with ` + "`" + `group.owner_required` + "`" + `. Cannot remove the last owner.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -14060,13 +14060,13 @@ const docTemplate = `{
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin",
+                        "description": "Forbidden - not a group admin (` + "`" + `group.admin_required` + "`" + ` or plain text), or the change needs an owner (` + "`" + `group.owner_required` + "`" + `)",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
                     "422": {
-                        "description": "Cannot remove the last admin",
+                        "description": "Cannot remove the last owner",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -14074,7 +14074,7 @@ const docTemplate = `{
                 }
             },
             "patch": {
-                "description": "Changes a member's role (admin/user) within a location group. Cannot demote the last admin. Requires group admin role.",
+                "description": "Changes a member's role (viewer/user/admin/owner) within a location group. Requires group admin role; only an owner\nmay make a member an owner or change the role of an owner, and anybody else gets 403 with ` + "`" + `group.owner_required` + "`" + `.\nCannot demote the last owner.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -14118,13 +14118,13 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin",
+                        "description": "Forbidden - not a group admin (` + "`" + `group.admin_required` + "`" + ` or plain text), or the change needs an owner (` + "`" + `group.owner_required` + "`" + `)",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
                     "422": {
-                        "description": "Cannot demote the last admin",
+                        "description": "Cannot demote the last owner",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -14216,7 +14216,7 @@ const docTemplate = `{
         },
         "/invites/{token}/accept": {
             "post": {
-                "description": "Accepts a single-use invite link and joins the group with the role stored on the invite. Requires auth. If invitee_email is set, user email must match (trimmed, case-insensitive); else 422 ` + "`" + `invite.email_mismatch` + "`" + `.",
+                "description": "Accepts a single-use invite link and joins the group with the role stored on the invite. Requires auth. If invitee_email is set, user email must match (trimmed, case-insensitive); else 422 ` + "`" + `invite.email_mismatch` + "`" + `.\nAn invite with the owner role gives 422 ` + "`" + `invite.owner_role` + "`" + `.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -14256,7 +14256,7 @@ const docTemplate = `{
                         }
                     },
                     "422": {
-                        "description": "Invite expired, already used, user already a member, or user email (trim + case-insensitive) does not match invitee email",
+                        "description": "Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }

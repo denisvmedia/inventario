@@ -253,7 +253,7 @@ You can't leave a group if you're its **last owner** — that would strand the g
 
 ## Remove a member
 
-Owners and administrators can remove other people from a group.
+Owners and administrators can remove other people from a group. Only an owner can remove another owner.
 
 1. Open **Members** in the **Group** section of the sidebar (click **Group** to
    unfold it when it is folded).

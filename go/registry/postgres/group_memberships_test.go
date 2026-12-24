@@ -135,7 +135,7 @@ func TestGroupMembershipRegistry_DeleteWithMemberInvariants(t *testing.T) {
 	// must surface ErrLastOwner (the more actionable copy).
 	sole, err := registrySet.GroupMembershipRegistry.Create(ctx, membershipFor(user.TenantID, group.ID, user.ID, models.GroupRoleOwner))
 	c.Assert(err, qt.IsNil)
-	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, sole.ID)
+	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, registry.ActingServerAdmin(), sole.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrLastOwner, qt.Commentf("expected ErrLastOwner, got %v", err))
 
 	// Add a non-owner second member. The sole-owner block above
@@ -150,7 +150,7 @@ func TestGroupMembershipRegistry_DeleteWithMemberInvariants(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	m2, err := registrySet.GroupMembershipRegistry.Create(ctx, membershipFor(user.TenantID, group.ID, secondUser.ID, models.GroupRoleUser))
 	c.Assert(err, qt.IsNil)
-	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, m2.ID)
+	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, registry.ActingServerAdmin(), m2.ID)
 	c.Assert(err, qt.IsNil)
 	// Verify the row is actually gone.
 	_, err = registrySet.GroupMembershipRegistry.Get(ctx, m2.ID)
@@ -158,7 +158,7 @@ func TestGroupMembershipRegistry_DeleteWithMemberInvariants(t *testing.T) {
 
 	// ErrNotFound on an unknown id (the initial group_id lookup
 	// fails fast — no group lock needed beyond that).
-	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, "00000000-0000-0000-0000-000000000000")
+	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, registry.ActingServerAdmin(), "00000000-0000-0000-0000-000000000000")
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 
 	// ErrLastMember: construct a one-member group whose sole row is
@@ -176,7 +176,7 @@ func TestGroupMembershipRegistry_DeleteWithMemberInvariants(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	soleUser, err := registrySet.GroupMembershipRegistry.Create(ctx, membershipFor(user.TenantID, driftGroup.ID, driftUser.ID, models.GroupRoleUser))
 	c.Assert(err, qt.IsNil)
-	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, soleUser.ID)
+	err = registrySet.GroupMembershipRegistry.DeleteWithMemberInvariants(ctx, registry.ActingServerAdmin(), soleUser.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrLastMember, qt.Commentf("expected ErrLastMember, got %v", err))
 }
 
@@ -198,7 +198,7 @@ func TestGroupMembershipRegistry_UpdateRoleWithMemberInvariants(t *testing.T) {
 	// Sole owner cannot be demoted — zero owners afterwards.
 	sole, err := registrySet.GroupMembershipRegistry.Create(ctx, membershipFor(user.TenantID, group.ID, user.ID, models.GroupRoleOwner))
 	c.Assert(err, qt.IsNil)
-	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, sole.ID, models.GroupRoleAdmin)
+	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, registry.ActingServerAdmin(), sole.ID, models.GroupRoleAdmin)
 	c.Assert(err, qt.ErrorIs, registry.ErrLastOwner, qt.Commentf("expected ErrLastOwner, got %v", err))
 
 	// Add a second owner; now the original can be demoted. The
@@ -213,7 +213,7 @@ func TestGroupMembershipRegistry_UpdateRoleWithMemberInvariants(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	_, err = registrySet.GroupMembershipRegistry.Create(ctx, membershipFor(user.TenantID, group.ID, secondUser.ID, models.GroupRoleOwner))
 	c.Assert(err, qt.IsNil)
-	updated, err := registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, sole.ID, models.GroupRoleAdmin)
+	updated, err := registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, registry.ActingServerAdmin(), sole.ID, models.GroupRoleAdmin)
 	c.Assert(err, qt.IsNil)
 	c.Assert(updated, qt.IsNotNil)
 	c.Assert(updated.Role, qt.Equals, models.GroupRoleAdmin)
@@ -226,11 +226,11 @@ func TestGroupMembershipRegistry_UpdateRoleWithMemberInvariants(t *testing.T) {
 	// Demoting back to owner (no-op invariant-wise) is allowed —
 	// the owner-count branch only fires when transitioning OUT of
 	// owner, so this exercises the "skip the count" path.
-	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, sole.ID, models.GroupRoleOwner)
+	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, registry.ActingServerAdmin(), sole.ID, models.GroupRoleOwner)
 	c.Assert(err, qt.IsNil)
 
 	// ErrNotFound on an unknown id.
-	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, "00000000-0000-0000-0000-000000000000", models.GroupRoleAdmin)
+	_, err = registrySet.GroupMembershipRegistry.UpdateRoleWithMemberInvariants(ctx, registry.ActingServerAdmin(), "00000000-0000-0000-0000-000000000000", models.GroupRoleAdmin)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
 

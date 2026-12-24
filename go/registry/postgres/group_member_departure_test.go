@@ -128,7 +128,7 @@ func TestGroupMembership_Postgres_RemoveMemberRemovesWhatWasPersonalToTheMember(
 	anyGroupToken := createToken("any group", nil)
 
 	svc := services.NewGroupService(fs.LocationGroupRegistry, memberships, fs.GroupInviteRegistry)
-	c.Assert(svc.RemoveMember(ctx, fx.groupID, member.ID), qt.IsNil)
+	c.Assert(svc.RemoveMember(ctx, registry.ActingServerAdmin(), fx.groupID, member.ID), qt.IsNil)
 
 	views := fs.SavedViewRegistryFactory.CreateServiceRegistry()
 	_, err = views.Get(ctx, personal.ID)

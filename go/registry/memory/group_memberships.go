@@ -184,12 +184,15 @@ func (r *GroupMembershipRegistry) CountAdminsByGroup(_ context.Context, groupID 
 // (#1652). The lock is the in-memory equivalent of the postgres
 // per-group advisory lock: two goroutines calling this for the same
 // group serialize, so a race where both pass the count check and
-// both delete is impossible.
-func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context, membershipID string) error {
+// both delete is impossible. The role of actor is read under it too.
+func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context, actor registry.GroupActor, membershipID string) error {
 	if membershipID == "" {
 		return registry.ErrFieldRequired
 	}
-	target, err := r.deleteWithMemberInvariants(membershipID)
+	if err := actor.Validate(); err != nil {
+		return err
+	}
+	target, err := r.deleteWithMemberInvariants(actor, membershipID)
 	if err != nil {
 		return err
 	}
@@ -205,7 +208,7 @@ func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context
 // deleteWithMemberInvariants is the count and delete of
 // DeleteWithMemberInvariants under the registry lock. It returns the
 // deleted membership.
-func (r *GroupMembershipRegistry) deleteWithMemberInvariants(membershipID string) (*models.GroupMembership, error) {
+func (r *GroupMembershipRegistry) deleteWithMemberInvariants(actor registry.GroupActor, membershipID string) (*models.GroupMembership, error) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
 
@@ -215,6 +218,10 @@ func (r *GroupMembershipRegistry) deleteWithMemberInvariants(membershipID string
 	}
 
 	groupID := target.GroupID
+	if err := actor.CheckRemoval(r.actorRoleLocked(actor, groupID), target.MemberUserID, target.Role); err != nil {
+		return nil, err
+	}
+
 	memberCount := 0
 	ownerCount := 0
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
@@ -243,14 +250,33 @@ func (r *GroupMembershipRegistry) deleteWithMemberInvariants(membershipID string
 	return target, nil
 }
 
+// actorRoleLocked returns the role actor has in the group, or "" when they
+// are not a member of it. The caller holds r.lock.
+func (r *GroupMembershipRegistry) actorRoleLocked(actor registry.GroupActor, groupID string) models.GroupRole {
+	userID := actor.MemberUserID()
+	if userID == "" {
+		return ""
+	}
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		m := pair.Value
+		if m.GroupID == groupID && m.MemberUserID == userID {
+			return m.Role
+		}
+	}
+	return ""
+}
+
 // UpdateRoleWithMemberInvariants shares the same write lock as
 // DeleteWithMemberInvariants so a concurrent leave + owner-demotion
 // pair can no longer both observe ownerCount=2 and both commit —
 // they serialize under the registry's mutex (#1652). Postgres uses
 // the same pg_advisory_xact_lock key for the same effect.
-func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(_ context.Context, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error) {
+func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(_ context.Context, actor registry.GroupActor, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error) {
 	if membershipID == "" {
 		return nil, registry.ErrFieldRequired
+	}
+	if err := actor.Validate(); err != nil {
+		return nil, err
 	}
 	if err := newRole.Validate(); err != nil {
 		return nil, registry.ErrFieldRequired
@@ -262,6 +288,10 @@ func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(_ context.Conte
 	target, ok := r.items.Get(membershipID)
 	if !ok {
 		return nil, registry.ErrNotFound
+	}
+
+	if err := actor.CheckRoleChange(r.actorRoleLocked(actor, target.GroupID), target.Role, newRole); err != nil {
+		return nil, err
 	}
 
 	if target.Role == models.GroupRoleOwner && newRole != models.GroupRoleOwner {

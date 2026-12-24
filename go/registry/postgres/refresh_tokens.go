@@ -340,7 +340,7 @@ func (r *RefreshTokenRegistry) RevokeByID(ctx context.Context, userID, id string
 // default_transaction_isolation says. It has to be the first query of tx.
 func readCommitted(ctx context.Context, tx *sqlx.Tx) error {
 	if _, err := tx.ExecContext(ctx, `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`); err != nil {
-		return errxtrace.Wrap("failed to set the isolation level of a refresh-token write", err)
+		return errxtrace.Wrap("failed to set the isolation level of the transaction", err)
 	}
 	return nil
 }

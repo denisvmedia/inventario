@@ -3459,10 +3459,16 @@ type GroupMembershipRegistry interface {
 	// commit the delete. Postgres uses pg_advisory_xact_lock; memory
 	// holds the registry write lock for the duration of the
 	// count+delete sequence. Returns ErrNotFound when no membership
-	// with the given id exists. This is the canonical removal path
-	// for `LeaveGroup` and the admin-initiated remove-member API;
-	// callers that bypass the invariants (e.g. group deletion) keep
-	// using the plain `Delete`.
+	// with the given id exists.
+	//
+	// Under the same lock, and before the invariants, the registry reads
+	// the roles of actor and of the member and asks
+	// actor.CheckRemoval. It returns ErrGroupOwnerRequired or
+	// ErrGroupAdminRequired when the actor may not remove the member.
+	//
+	// This is the canonical removal path for `LeaveGroup` and the
+	// admin-initiated remove-member API; callers that bypass the
+	// invariants (e.g. group deletion) keep using the plain `Delete`.
 	//
 	// With the membership go the rows that were personal to the member
 	// in the group (#2892): their saved view placements and personal
@@ -3470,7 +3476,7 @@ type GroupMembershipRegistry interface {
 	// the ones made for delivered documents, Add item sessions and the
 	// invites they created that nobody used; their API tokens limited to
 	// the group are revoked. Postgres does it in the same transaction.
-	DeleteWithMemberInvariants(ctx context.Context, membershipID string) error
+	DeleteWithMemberInvariants(ctx context.Context, actor GroupActor, membershipID string) error
 
 	// UpdateRoleWithMemberInvariants atomically swaps the row's role
 	// while sharing the same per-group lock as DeleteWithMemberInvariants
@@ -3482,12 +3488,17 @@ type GroupMembershipRegistry interface {
 	// The two operations now serialize: whichever runs second sees
 	// the post-first-op state under the same advisory key.
 	//
+	// Under the same lock, and before the owner check, the registry reads
+	// the roles of actor and of the member and asks
+	// actor.CheckRoleChange. It returns ErrGroupOwnerRequired or
+	// ErrGroupAdminRequired when the actor may not make the change.
+	//
 	// Returns ErrLastOwner when the current role is owner, the new
 	// role is not, and the row is the only owner in the group.
 	// Returns ErrNotFound when no membership with the given id
 	// exists. The updated membership row is returned so the handler
 	// can echo it back to the client.
-	UpdateRoleWithMemberInvariants(ctx context.Context, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error)
+	UpdateRoleWithMemberInvariants(ctx context.Context, actor GroupActor, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error)
 }
 
 // GroupNotificationPrefRegistry stores per-user per-group opt-outs for

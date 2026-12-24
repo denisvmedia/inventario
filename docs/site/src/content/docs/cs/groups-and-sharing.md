@@ -1,7 +1,7 @@
 ---
 title: Skupiny a sdílení
 description: Veďte oddělené inventáře ve skupinách, nastavte každé z nich měnu a pozvěte další lidi se správnou rolí.
-sourceHash: "3769d1e31a524d7bd122e07d4dfbf3f17126f3e3"
+sourceHash: "7d3868d3b974c30912fa56405c715b5266cf1e73"
 ---
 
 Inventario uspořádává vše, co evidujete, do **skupin**. Skupina je úplný, samostatný inventář: má vlastní [umístění a oblasti](../locations-and-areas/), [položky](../items/), [soubory](../files-and-photos/), [štítky](../tags/), [prodejce](../sellers/), [typy položek](../item-types/) a [zálohy](../backup-and-restore/). Můžete patřit do několika skupin najednou (domácnost, rekreační byt, malá firma), kdykoli mezi nimi přepínat a do kterékoli skupiny pozvat další lidi s rolí, která určuje, co mohou dělat.
@@ -253,7 +253,7 @@ Skupinu nemůžete opustit, pokud jste jejím **posledním vlastníkem**: skupin
 
 ## Odebrání člena {#remove-a-member}
 
-Vlastníci a správci mohou ze skupiny odebrat jiné lidi.
+Vlastníci a správci mohou ze skupiny odebrat jiné lidi. Jiného vlastníka může odebrat jen vlastník.
 
 1. Otevřete stránku **Členové** v části **Skupina** na postranním panelu (pokud je část
    sbalená, rozbalte ji kliknutím na **Skupina**).
