@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft: the web form saves {value, currency} with the text of the input, the mobile apps save the value as an item has it, and nobody checks either. A text that does not fit its field is kept, so that nothing is lost when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"problem\" gives the key of the text under a field whose value does not fit, or null. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft or an item: the web form saves {value, currency} with the text of the input in a draft, the mobile apps save the value as an item has it, and nobody checks a draft. A text that does not fit its field, or that can mean two numbers, is kept, so that nothing is lost or changed when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -139,7 +139,7 @@
         ],
         "values": {"money": {"amount": "-10", "currency": "CZK"}}
       },
-      "expect": false
+      "expect": true
     },
     {
       "name": "money without an amount",
@@ -184,6 +184,204 @@
       "expect": false
     },
     {
+      "name": "a value that was cleared fits",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": null}
+      },
+      "expect": null
+    },
+    {
+      "name": "a word is no number",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": "many"}
+      },
+      "expect": "amount_error"
+    },
+    {
+      "name": "a word is no web address",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "url", "type": "url"},
+        "values": {"url": "shop"}
+      },
+      "expect": "web_address_error"
+    },
+    {
+      "name": "the longest number",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": "-123456789012345.0123456789"}
+      },
+      "expect": null
+    },
+    {
+      "name": "a number with 16 digits before the point",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": "1234567890123456"}
+      },
+      "expect": "digits_error"
+    },
+    {
+      "name": "a number with 11 digits after the point",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": "0.12345678901"}
+      },
+      "expect": "digits_error"
+    },
+    {
+      "name": "zeros at the end of a number do not count",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "number", "type": "number"},
+        "values": {"number": "1.50000000000"}
+      },
+      "expect": null
+    },
+    {
+      "name": "the largest amount",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "9999999999999.99", "currency": "CZK"}}
+      },
+      "expect": null
+    },
+    {
+      "name": "an amount below zero",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "-10.00", "currency": "CZK"}}
+      },
+      "expect": null
+    },
+    {
+      "name": "an amount with 14 digits before the point",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "-10000000000000", "currency": "CZK"}}
+      },
+      "expect": "digits_error"
+    },
+    {
+      "name": "an amount with 3 digits after the point",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "1.234", "currency": "CZK"}}
+      },
+      "expect": "digits_error"
+    },
+    {
+      "name": "an amount that is missing",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "", "currency": "CZK"}}
+      },
+      "expect": "amount_error"
+    },
+    {
+      "name": "an amount without a currency",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "10", "currency": null}}
+      },
+      "expect": "currency_short"
+    },
+    {
+      "name": "an amount with half a currency",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "money", "type": "money"},
+        "values": {"money": {"amount": "10", "currency": "EU"}}
+      },
+      "expect": "currency_short"
+    },
+    {
+      "name": "a day",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "day", "type": "date"},
+        "values": {"day": "2026-01-02"}
+      },
+      "expect": null
+    },
+    {
+      "name": "a day without zeros",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "day", "type": "date"},
+        "values": {"day": "2026-1-2"}
+      },
+      "expect": "choice_error"
+    },
+    {
+      "name": "a day that does not exist",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "day", "type": "date"},
+        "values": {"day": "2026-02-30"}
+      },
+      "expect": "choice_error"
+    },
+    {
+      "name": "a day in the year zero",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "day", "type": "date"},
+        "values": {"day": "0000-01-01"}
+      },
+      "expect": "choice_error"
+    },
+    {
+      "name": "yes or no",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "flag", "type": "boolean"},
+        "values": {"flag": false}
+      },
+      "expect": null
+    },
+    {
+      "name": "a word is neither yes nor no",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "flag", "type": "boolean"},
+        "values": {"flag": "yes"}
+      },
+      "expect": "choice_error"
+    },
+    {
+      "name": "a choice of the list",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "choice", "type": "select", "options": [{"id": "o1", "label": "New"}, {"id": "o2", "label": "Used"}]},
+        "values": {"choice": "o2"}
+      },
+      "expect": null
+    },
+    {
+      "name": "a choice that is not in the list",
+      "rule": "problem",
+      "input": {
+        "field": {"id": "choice", "type": "select", "options": [{"id": "o1", "label": "New"}, {"id": "o2", "label": "Used"}]},
+        "values": {"choice": "o3"}
+      },
+      "expect": "choice_error"
+    },
+    {
       "name": "a comma in a number is sent as a point",
       "rule": "sent",
       "input": {"type": "number", "typed": "1,5"},
@@ -200,6 +398,42 @@
       "rule": "sent",
       "input": {"type": "number", "typed": "1\u00a0200\u202f000,5"},
       "expect": "1200000.5"
+    },
+    {
+      "name": "spaces between several thousands are not sent",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "12 345 678,5"},
+      "expect": "12345678.5"
+    },
+    {
+      "name": "a space that separates no thousands makes no number",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "10 20"},
+      "expect": "10 20"
+    },
+    {
+      "name": "a space after four digits makes no number",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "1200 000"},
+      "expect": "1200 000"
+    },
+    {
+      "name": "a space that separates no thousands makes no amount",
+      "rule": "sent",
+      "input": {"type": "money", "typed": "12 5", "currency": "CZK"},
+      "expect": {"amount": "12 5", "currency": "CZK"}
+    },
+    {
+      "name": "a typed comma before three digits is the decimal point",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "1,234"},
+      "expect": "1.234"
+    },
+    {
+      "name": "money whose currency was cleared has none",
+      "rule": "sent",
+      "input": {"type": "money", "typed": "10", "currency": ""},
+      "expect": {"amount": "10", "currency": null}
     },
     {
       "name": "a number below zero is sent as it is",
@@ -395,6 +629,87 @@
         "number": "about 3",
         "money": {"amount": "12345678901234567890123", "currency": "CZK"}
       }
+    },
+    {
+      "name": "large numbers are written without an exponent",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {"number": 1.2e+10, "money": {"amount": 1.23456785e+7, "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "12000000000", "money": {"amount": "12345678.5", "currency": "EUR"}}
+    },
+    {
+      "name": "a comma before three digits of a draft can mean two numbers, so it stays",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {"number": {"value": "1,234", "currency": ""}, "money": {"value": "1,234", "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "1,234", "money": {"amount": "1,234", "currency": "EUR"}}
+    },
+    {
+      "name": "a comma after spaces between thousands is clear",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"}
+        ],
+        "values": {"number": {"value": "1 234,567", "currency": ""}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "1234.567"}
+    },
+    {
+      "name": "spaces of a draft that separate no thousands stay",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "number", "type": "number"},
+          {"id": "money", "type": "money"}
+        ],
+        "values": {"number": {"value": "12 5", "currency": ""}, "money": {"value": "10 20", "currency": "EUR"}},
+        "currency": "CZK"
+      },
+      "expect": {"number": "12 5", "money": {"amount": "10 20", "currency": "EUR"}}
+    },
+    {
+      "name": "a day, a choice, and a yes of a draft that do not fit stay",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "day", "type": "date"},
+          {"id": "choice", "type": "select"},
+          {"id": "flag", "type": "boolean"}
+        ],
+        "values": {
+          "day": {"value": "2026-1-2", "currency": ""},
+          "choice": {"value": "Good", "currency": ""},
+          "flag": {"value": "yes", "currency": ""}
+        },
+        "currency": "CZK"
+      },
+      "expect": {"day": "2026-1-2", "choice": "Good", "flag": "yes"}
+    },
+    {
+      "name": "an empty text of an item stays",
+      "rule": "draft",
+      "input": {
+        "fields": [
+          {"id": "text", "type": "text"}
+        ],
+        "values": {"text": ""},
+        "currency": "CZK"
+      },
+      "expect": {"text": ""}
     },
     {
       "name": "a field of a draft that the app does not know stays as it is",

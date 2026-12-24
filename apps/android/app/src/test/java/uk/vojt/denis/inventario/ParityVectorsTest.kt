@@ -129,7 +129,8 @@ class ParityVectorsTest {
     @Test fun customFields() = cases("custom-fields.json").check {
         when (rule) {
             "valid" -> customValid(rawRows("fields").map(Record::of), raw("values"))
-            "draft" -> customFromDraft(rawRows("fields").map(Record::of), raw("values"), text("currency"))
+            "problem" -> Record.of(raw("field")).problem(raw("values"))?.let(::textKey)
+            "draft" -> customValues(rawRows("fields").map(Record::of), raw("values"), text("currency"))
             "sent" -> customValue(text("type"), text("typed"), text("currency", ""))
             "options" -> keepOptions(pairs("before"), texts("written"))
             "defaults" -> withDefaults(rawRows("fields").map(Record::of), text("type"), raw("values"))

@@ -16,8 +16,8 @@
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - A file with a very long name keeps its extension when the Android app uploads
   it ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
-- In the Android app, a custom money field without an amount is marked in the form.
-  Before, the server refused the item
+- An empty custom money field in a draft from the web no longer stops the Android
+  app from saving the item
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - The Android app reads the custom fields of a draft that was saved on the web.
   Before, it showed their stored form instead of the values, and the draft could
@@ -28,4 +28,14 @@
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
 - The Android app drops a space from a price or another number only when it
   separates thousands. Before, it saved a price of `10 20` as 1020
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The Android app shows an error under a custom number or amount with more digits
+  than the server stores, and under a currency that does not have three letters.
+  Before, the server refused such a number, and **Save** did nothing without a
+  currency
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- An item with a custom amount below zero can be saved in the Android app
+  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+- The form of the Android app shows a custom amount of ten million or more with
+  all its digits. Before, it showed `1.23456785E7`
   ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).

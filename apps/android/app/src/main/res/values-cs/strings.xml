@@ -238,6 +238,8 @@
     <string name="all">Vše</string>
     <string name="allow_camera">Povolit fotoaparát</string>
     <string name="amount_error">Zadejte číslo</string>
+    <string name="digits_error">Příliš mnoho číslic: nejvýše %1$d před čárkou a %2$d za ní</string>
+    <string name="choice_error">Vyberte platnou hodnotu</string>
     <string name="by_hand">Ručně</string>
     <string name="camera_item">Fotka</string>
     <string name="camera_item_hint">Namiřte na věc, její štítek nebo účtenku</string>

@@ -139,7 +139,7 @@ internal fun ItemEditor(
     var recognition by rememberSaveable { mutableStateOf(if (files.any { it.staged.canScan() }) Recognition.Running else Recognition.Off) }
     var recognitionFailure by remember { mutableStateOf<Failure?>(null) }
     var products by remember { mutableStateOf<List<ScannedProduct>>(emptyList()) }
-    fun custom() = JSONObject(form.custom).let { if (resumeDraft == null) it else customFromDraft(lookups.fields, it, group.currency) }
+    fun custom() = customValues(lookups.fields, JSONObject(form.custom), group.currency)
 
     LaunchedEffect(id, resumeDraft, retries) {
         if (!loaded) {
@@ -171,8 +171,10 @@ internal fun ItemEditor(
                 purchaseOpen = listOf(form.price, form.value, form.purchased, form.warranty, form.seller).any(String::isNotBlank)
                 moreOpen = form.hasMore
                 loaded = true
-                // A field can be newer than the list this app has read.
-                if (JSONObject(form.custom).keys().asSequence().any { id -> lookups.fields.none { it.id == id } }) lookupsChanged()
+                // A field or a choice can be newer than the list this app has read.
+                val values = custom()
+                if (values.keys().asSequence().any { id -> lookups.fields.none { it.id == id } } ||
+                    lookups.fields.any { it.text("type") == "select" && it.problem(values) != null }) lookupsChanged()
             }
         }
     }
@@ -287,12 +289,13 @@ internal fun ItemEditor(
     val pricesKept = listOf(form.price, form.currency) == original.take(2)
     val needsValue = foreign && form.value.isBlank() && !pricesKept
     val addressesValid = form.addresses.lines().all { it.isBlank() || it.isWebAddress() }
+    val customValues = custom()
     // The first field that stops the item from being saved.
     val problem = when {
         form.name.isBlank() -> "name"
         savedItemId.isEmpty() && !promotionPending && itemTypes.none { it.slug == form.type } -> "type"
         quantity <= 0 -> "quantity"
-        else -> customProblem(lookups.fields, custom()) ?: when {
+        else -> customProblem(lookups.fields, customValues) ?: when {
             !form.price.isAmount() -> "price"
             form.price.isNotBlank() && form.currency.length != 3 -> "currency"
             !form.value.isAmount() || needsValue -> "value"
@@ -450,8 +453,9 @@ internal fun ItemEditor(
                         lines = 3, capitalize = true)
                     PickField(form.tags.lines().filter(String::isNotBlank).joinToString(", ") { lookups.tagLabel(it) },
                         stringResource(R.string.web_tags), Glyph.Tag, editable) { picking = "tags" }
-                    CustomInputs(lookups.fields.filter { it.shownFor(itemTypes.firstOrNull { type -> type.slug == form.type }, custom()) },
-                        custom(), group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
+                    val itemType = itemTypes.firstOrNull { it.slug == form.type }
+                    CustomInputs(lookups.fields.filter { it.shownFor(itemType, customValues) }, JSONObject(form.custom), customValues,
+                        group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
                 PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, needsValue,
                     group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(), { picking = "seller" }, ::edit)
@@ -612,11 +616,11 @@ private fun PurchaseSection(
             FormField(form.value, { edit(form.copy(value = it.take(20)), null) }, R.string.current_value, enabled, false,
                 Modifier.fillMaxWidth().focusWhenAsked("value"), KeyboardType.Decimal, suffix = groupCurrency, detail = groupCurrency,
                 problem = if (!form.value.isAmount()) R.string.amount_error else R.string.value_needed.takeIf { needsValue })
-            DateField(form.purchased, R.string.purchase_date, enabled, "purchase_date" in suggested) {
+            DateField(form.purchased, R.string.purchase_date, enabled, suggested = "purchase_date" in suggested) {
                 edit(form.copy(purchased = it), "purchase_date")
             }
             PickField(seller, stringResource(R.string.seller), Glyph.Store, enabled, open = pickSeller)
-            if (!several) DateField(form.warranty, R.string.warranty_end, enabled, "warranty_expires_at" in suggested) {
+            if (!several) DateField(form.warranty, R.string.warranty_end, enabled, suggested = "warranty_expires_at" in suggested) {
                 edit(form.copy(warranty = it), "warranty_expires_at")
             }
             if (!several && form.warranty.isNotBlank()) FormField(form.warrantyNotes, { edit(form.copy(warrantyNotes = it.takeRunes(1000)), null) },
@@ -671,100 +675,136 @@ private fun Record.shownFor(type: ItemType?, values: JSONObject): Boolean {
     return types.isEmpty() || type?.id in types || !values.isNull(id)
 }
 
+/** The digits before and after the decimal point that the server takes for a field of this type. */
+private fun digitsOf(type: String) = if (type == "money") 13 to 2 else 15 to 10
+
+private fun Record.options() = values.optJSONArray("options")?.objects().orEmpty()
+
+/** The text under a field of the inventory's own whose value does not fit, or null. The server gets the [values] as they are here. */
+internal fun Record.problem(values: JSONObject): Int? {
+    if (values.isNull(id)) return null
+    val type = text("type")
+    val value = values.text(id)
+    fun digits(text: String): Int? {
+        val number = text.toBigDecimalOrNull()?.stripTrailingZeros() ?: return R.string.amount_error
+        val (whole, decimals) = digitsOf(type)
+        return R.string.digits_error.takeIf { number.scale() > decimals || number.precision() - number.scale() > whole }
+    }
+    return when (type) {
+        "url" -> R.string.web_address_error.takeUnless { value.isWebAddress() }
+        "number" -> digits(value)
+        "money" -> values.optJSONObject(id).let { money ->
+            digits(money?.text("amount").orEmpty()) ?: R.string.currency_short.takeIf { money?.text("currency")?.length != 3 }
+        }
+        "date" -> R.string.choice_error.takeUnless { runCatching { LocalDate.parse(value).year in 1..9999 }.getOrDefault(false) }
+        "boolean" -> R.string.choice_error.takeUnless { values.opt(id) is Boolean }
+        "select" -> R.string.choice_error.takeUnless { options().any { it.text("id") == value } }
+        else -> null
+    }
+}
+
 internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
 
-/** The first field of the inventory's own whose value does not fit its type. The server gets the values as they are here. */
-private fun customProblem(fields: List<Record>, values: JSONObject): String? = fields.filter { !values.isNull(it.id) }.firstOrNull { field ->
-    val good = when (field.text("type")) {
-        "url" -> values.text(field.id).isWebAddress()
-        "number" -> values.text(field.id).toBigDecimalOrNull() != null
-        "money" -> values.optJSONObject(field.id)?.let { it.text("amount").isSentAmount() && it.text("currency").length == 3 } ?: false
-        else -> true
-    }
-    !good
-}?.id
+/** The first input of the inventory's own fields whose value does not fit. */
+private fun customProblem(fields: List<Record>, values: JSONObject): String? = fields.firstNotNullOfOrNull { field ->
+    field.problem(values)?.let { if (it == R.string.currency_short) currencyOf(field.id) else field.id }
+}
 
-/** A text that is no number stays as it is, so that the person can correct it. */
-private fun String.asNumber() = asAmount().takeIf { it.toBigDecimalOrNull() != null } ?: this
+/** The name of the input for the currency of a money field. */
+private fun currencyOf(field: String) = "$field.currency"
 
-/** What the server gets for the text [typed] into a field of this [type]. A null clears the value. */
-internal fun customValue(type: String, typed: String, currency: String): Any? = when {
+/** One comma before three digits can separate thousands as well as decimals. */
+private val unclearComma = Regex("[-+]?[0-9]*,[0-9]{3}")
+
+/** A text that is no number stays as it is, so that the person can correct it. So does one in a [draft] that can mean two numbers. */
+private fun String.asNumber(draft: Boolean) =
+    asAmount().takeIf { it.toBigDecimalOrNull() != null && !(draft && unclearComma.matches(trim())) } ?: this
+
+/** What the server gets for the text [typed] into a field of this [type], or found in a [draft]. A null clears the value. */
+internal fun customValue(type: String, typed: String, currency: String, draft: Boolean = false): Any? = when {
     typed.isBlank() -> null
-    type == "money" -> obj("amount" to typed.asNumber(), "currency" to currency)
-    type == "number" -> typed.asNumber()
+    type == "money" -> obj("amount" to typed.asNumber(draft), "currency" to currency.ifBlank { null })
+    type == "number" -> typed.asNumber(draft)
     else -> typed
 }
 
+/** The key of a number or an amount as it was written in this form. It stays so until it is saved, because "1 2" can become "1 200". */
+private const val TYPED = "typed"
+
 /**
- * The values of a draft the way this form holds them. The web form saves the text of an input with a currency, {value, currency}, and nobody
- * checks a draft, so numbers can have spaces. A text that does not fit the type stays, and so does the value of a field that is not among [fields].
+ * The values of the form as the server gets them. The web form saves the text of an input with a currency, {value, currency}, in a draft, and
+ * nobody checks a draft. A text that does not fit its field stays, and so does the value of a field that is not among [fields].
  */
-internal fun customFromDraft(fields: List<Record>, values: JSONObject, currency: String): JSONObject = JSONObject(values.toString()).apply {
+internal fun customValues(fields: List<Record>, values: JSONObject, currency: String): JSONObject = JSONObject(values.toString()).apply {
     fields.filter { !isNull(it.id) }.forEach { field ->
-        val stored = get(field.id)
-        val text = when (stored) {
-            is JSONObject -> stored.text(listOf("value", "amount").firstOrNull(stored::has) ?: return@forEach)
-            is JSONArray -> return@forEach
-            else -> stored.toString()
-        }
+        val held = get(field.id)
+        val entry = held as? JSONObject ?: obj("value" to held)
+        val key = listOf(TYPED, "value", "amount").firstOrNull(entry::has)
+        // An item can have an empty text.
+        if (key == null || held is JSONArray || (held as? String)?.isBlank() == true) return@forEach
         val type = field.text("type")
+        // Android writes a large number with an exponent.
+        val text = (entry.opt(key) as? Number)?.toString()?.toBigDecimalOrNull()?.toPlainString() ?: entry.text(key)
         val flag = if (type == "boolean") text.toBooleanStrictOrNull() else null
-        val code = (stored as? JSONObject)?.text("currency").orEmpty().ifBlank { currency }
-        put(field.id, flag ?: customValue(type, text, code) ?: JSONObject.NULL)
+        val code = entry.text("currency").ifBlank { if (key == TYPED) "" else currency }
+        put(field.id, flag ?: customValue(type, text, code, draft = key != TYPED) ?: JSONObject.NULL)
     }
 }
 
-/** The fields the inventory defines itself, with the control that fits their type. */
+/** The fields the inventory defines itself, with the control that fits their type. [held] is what the form holds, [values] what the server gets. */
 @Composable
 private fun CustomInputs(
-    fields: List<Record>, values: JSONObject, currency: String, enabled: Boolean, api: InventoryApi, group: String, change: (JSONObject) -> Unit,
+    fields: List<Record>, held: JSONObject, values: JSONObject, currency: String, enabled: Boolean, api: InventoryApi, group: String,
+    change: (JSONObject) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf("") }
     fields.forEach { field ->
         val value = values.text(field.id)
         // A null clears the value on the server; a missing key leaves it as it is.
-        fun set(next: Any?) = change(JSONObject(values.toString()).put(field.id, next ?: JSONObject.NULL))
+        fun set(next: Any?) = change(JSONObject(held.toString()).put(field.id, next ?: JSONObject.NULL))
         val name = field.text("name")
-        when (val type = field.text("type")) {
-            "date" -> DateField(value, R.string.status_date, enabled, name = name) { set(it.ifBlank { null }) }
+        val type = field.text("type")
+        val typed = held.optJSONObject(field.id)?.takeIf { it.has(TYPED) }
+        val problem = field.problem(values)
+        val (whole, decimals) = digitsOf(type)
+        val support = problem?.let { stringResource(it, whole, decimals) }
+        val modifier = Modifier.fillMaxWidth().focusWhenAsked(field.id)
+        when (type) {
+            "date" -> DateField(value, R.string.status_date, enabled, modifier, name = name, problem = support) { set(it.ifBlank { null }) }
             "boolean" -> PickField(when (value) {
                 "true" -> stringResource(R.string.yes)
                 "false" -> stringResource(R.string.no)
-                else -> ""
-            }, name, Glyph.Fields, enabled) { choosing = field.id }
-            "select" -> PickField(field.values.optJSONArray("options")?.objects().orEmpty().firstOrNull { it.text("id") == value }?.text("label").orEmpty(),
-                name, Glyph.Fields, enabled) { choosing = field.id }
+                else -> value
+            }, name, Glyph.Fields, enabled, modifier, problem = support) { choosing = field.id }
+            "select" -> PickField(field.options().firstOrNull { it.text("id") == value }?.text("label") ?: value,
+                name, Glyph.Fields, enabled, modifier, problem = support) { choosing = field.id }
             "item_link" -> LinkedItemField(value, name, enabled, api, group) { choosing = field.id }
             "money" -> {
                 val money = values.optJSONObject(field.id)
                 FieldRow {
-                    val amount = money?.text("amount").orEmpty()
-                    val code = money?.text("currency")?.ifBlank { null } ?: currency
-                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
-                        R.string.amount_error.takeIf { money != null && !amount.isSentAmount() }) { set(customValue(type, it.take(20), code)) }
-                    FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
-                        set(obj("amount" to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
+                    val amount = (typed?.text(TYPED) ?: money?.text("amount")).orEmpty()
+                    val code = typed?.text("currency") ?: money?.text("currency") ?: currency
+                    val short = problem == R.string.currency_short
+                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id), support.takeUnless { short }) {
+                        set(obj(TYPED to it, "currency" to code))
+                    }
+                    FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text,
+                        Modifier.weight(0.5f).focusWhenAsked(currencyOf(field.id)), support.takeIf { short }) {
+                        set(obj(TYPED to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
                     }
                 }
             }
-            else -> FormInput(value, name, enabled, when (type) {
-                "number" -> KeyboardType.Decimal
-                "url" -> KeyboardType.Uri
-                else -> KeyboardType.Text
-            }, Modifier.fillMaxWidth().focusWhenAsked(field.id), when {
-                value.isBlank() -> null
-                type == "url" && !value.isWebAddress() -> R.string.web_address_error
-                type == "number" && value.toBigDecimalOrNull() == null -> R.string.amount_error
-                else -> null
-            }, lines = if (type == "long_text") 3 else 1) { set(customValue(type, it, currency)) }
+            "number" -> FormInput(typed?.text(TYPED) ?: value, name, enabled, KeyboardType.Decimal, modifier, support) { set(obj(TYPED to it)) }
+            else -> FormInput(value, name, enabled, if (type == "url") KeyboardType.Uri else KeyboardType.Text, modifier, support,
+                lines = if (type == "long_text") 3 else 1) { set(it.ifBlank { null }) }
         }
         if (choosing == field.id) {
             val none = Choice("", stringResource(R.string.no_value), Glyph.Unlink)
-            when (field.text("type")) {
+            when (type) {
                 "item_link" -> ItemPickSheet(api, group, { choosing = "" }) { set(it?.id); choosing = "" }
                 "boolean" -> ChoiceSheet(name, listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no))),
                     value, { choosing = "" }) { set(it.ifBlank { null }?.toBooleanStrict()); choosing = "" }
-                else -> ChoiceSheet(name, listOf(none) + field.values.optJSONArray("options")?.objects().orEmpty().map { Choice(it.text("id"), it.text("label")) },
+                else -> ChoiceSheet(name, listOf(none) + field.options().map { Choice(it.text("id"), it.text("label")) },
                     value, { choosing = "" }) { set(it.ifBlank { null }); choosing = "" }
             }
         }
@@ -773,9 +813,10 @@ private fun CustomInputs(
 
 @Composable
 private fun FormInput(
-    value: String, name: String, enabled: Boolean, keyboard: KeyboardType, modifier: Modifier, problem: Int? = null, lines: Int = 1, change: (String) -> Unit,
+    value: String, name: String, enabled: Boolean, keyboard: KeyboardType, modifier: Modifier, problem: String? = null, lines: Int = 1,
+    change: (String) -> Unit,
 ) = OutlinedTextField(value, change, modifier, enabled = enabled, label = { Text(name, maxLines = 1) }, singleLine = lines == 1, minLines = lines,
-    isError = problem != null, supportingText = problem?.let { { Text(stringResource(it)) } }, shape = MaterialTheme.shapes.medium,
+    isError = problem != null, supportingText = problem?.let { { Text(it) } }, shape = MaterialTheme.shapes.medium,
     keyboardOptions = KeyboardOptions(keyboardType = keyboard))
 
 @Composable
@@ -838,13 +879,14 @@ private fun FieldRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun PickField(
     value: String, label: String, glyph: Glyph, enabled: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), suggested: Boolean = false,
-    open: () -> Unit,
+    problem: String? = null, open: () -> Unit,
 ) {
     val presses = remember { MutableInteractionSource() }
     val latest by rememberUpdatedState(open)
     LaunchedEffect(presses) { presses.interactions.collect { if (it is PressInteraction.Release) latest() } }
     OutlinedTextField(
         value, {}, modifier, enabled = enabled, readOnly = true, singleLine = true, label = { Text(label, maxLines = 1) },
+        isError = problem != null, supportingText = problem?.let { { Text(it) } },
         leadingIcon = { GlyphIcon(glyph) }, trailingIcon = { if (suggested) SuggestionMark() else GlyphIcon(Glyph.Down) },
         interactionSource = presses, shape = MaterialTheme.shapes.medium,
     )
@@ -852,10 +894,11 @@ internal fun PickField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DateField(value: String, label: Int, enabled: Boolean, suggested: Boolean = false, required: Boolean = false,
-    name: String? = null, change: (String) -> Unit) {
+internal fun DateField(value: String, label: Int, enabled: Boolean, modifier: Modifier = Modifier, suggested: Boolean = false, required: Boolean = false,
+    name: String? = null, problem: String? = null, change: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickField(value.takeIf(String::isNotBlank)?.let { trackingDate(it) }.orEmpty(), name ?: stringResource(label), Glyph.Calendar, enabled, suggested = suggested) { open = true }
+    PickField(value.takeIf(String::isNotBlank)?.let { trackingDate(it) }.orEmpty(), name ?: stringResource(label), Glyph.Calendar, enabled,
+        modifier.fillMaxWidth(), suggested, problem) { open = true }
     if (open) {
         val state = rememberDatePickerState(runCatching { LocalDate.parse(value) }.getOrElse { LocalDate.now() }
             .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
