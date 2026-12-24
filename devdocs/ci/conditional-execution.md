@@ -124,9 +124,11 @@ under `dorny/paths-filter`'s default semantics.
   skips the backend and web workflows through `paths-ignore`. On a pull
   request the `ci` filter leaves `mobile-parity.yml` out.
 - The unit tests of both apps read `apps/parity/vectors/**`, so a change there
-  also runs `android.yml` with the published backend, and `apple.yml`. When only
-  the Apple values in `manifest.json` change, the router skips the Android jobs.
-  `apple.yml` has no router and starts for every change of the folder.
+  also runs `android.yml` and `apple.yml` with the published backend. So does a
+  change of `apps/parity/tools/oracle.py`, which checks the server after the UI
+  tests of both apps. When only the values of one app change in
+  `vectors/manifest.json` or `scenarios.toml`, the router skips the jobs of the
+  other one.
 
 ## Android build and release
 
@@ -146,14 +148,32 @@ under `dorny/paths-filter`'s default semantics.
 
 ## Apple build
 
-- `apple.yml` runs on pull requests and pushes to `master` that change
-  `apps/apple/**`, `apps/parity/vectors/**` or the workflow itself. Its jobs
-  run on GitHub's `xcode-27` image and select Xcode 27.2, because the default
-  Xcode of the image is another version. `checks` runs SwiftLint and the core
-  tests. `device` runs the unit and UI tests of both apps, once on an iPhone
-  and once on an iPad simulator, each on a runner of its own: two simulators
-  on one runner slow each other down until a UI test gives up. All jobs call
-  `apps/apple/tools/test.sh`, which runs the same checks on a developer's Mac.
+- `apple.yml` starts on pull requests and pushes to `master` that match its path
+  prefilter. As for Android, the job `changes` then asks
+  `apps/parity/tools/route_ci.py` whether the change concerns the apps and
+  whether it changes the server they use. The other jobs are skipped when it does
+  not, for example for a change of `apps/apple/README.md`.
+- The jobs with tests run on GitHub's `xcode-27` image and select Xcode 27.2,
+  because the default Xcode of the image is another version. `checks` runs
+  SwiftLint and the core tests. `device` runs the unit and UI tests of both apps,
+  once on an iPhone and once on an iPad simulator, each on a runner of its own:
+  two simulators on one runner slow each other down until a UI test gives up. All
+  jobs call `apps/apple/tools/test.sh`, which runs the same checks on a
+  developer's Mac.
+- `device` tests with the latest released server, which is the first line of
+  `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
+  `server` builds it once for macOS on an Ubuntu runner, and both devices use that
+  one. The prefilter names the Go files behind the few operations that the Apple
+  apps call, and grows with them; `test_route_ci.py` fails when a handler is
+  missing. A pull request for another part of the backend starts no macOS runner.
+- A run that tested nothing fails: `test.sh` counts the tests that passed in each
+  target and in the scenario tests, and `apps/parity/tools/oracle.py` looks at the
+  state that the scenarios leave on the server. Every start is a new server, so
+  nothing is left from another run.
+- At 02:00 UTC, and when somebody starts the workflow by hand, `device` runs with
+  the server of `master` and with the other releases in `fixture.txt`.
+- The screenshots of the scenario tests are the artifact
+  `inventario-apple-screenshots`, with a folder for each device and server.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
   `apple.yml` out. A push to `master` with only such changes skips their

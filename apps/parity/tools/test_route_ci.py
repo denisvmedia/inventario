@@ -19,11 +19,17 @@ sys.dont_write_bytecode = True
 import route_ci as router  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
-WORKFLOW = (ROOT / router.APPS["android"].workflow).read_text("utf-8")
+WORKFLOWS = {name: (ROOT / app.workflow).read_text("utf-8") for name, app in router.APPS.items()}
+WORKFLOW = WORKFLOWS["android"]
 
 
 def setUpModule() -> None:
     os.chdir(ROOT)
+
+
+def paths(trigger: str) -> list[str]:
+    """The `paths` of one trigger of a workflow."""
+    return re.findall(r"^      - '([^']+)'", trigger, re.M)
 
 
 class ChangedFiles(unittest.TestCase):
@@ -39,10 +45,13 @@ class ChangedFiles(unittest.TestCase):
             "apps/parity/tools/route_ci.py",
         ], (True, False))
 
-    def test_the_shared_vectors_run_both_apps(self) -> None:
-        for app in router.APPS.values():
-            self.assertTrue(router.is_app_change("apps/parity/vectors/endpoint.json", app))
-        self.expect(["apps/parity/vectors/endpoint.json"], (True, False))
+    def test_a_change_of_the_apple_app_uses_the_released_server(self) -> None:
+        self.expect(["apps/apple/UITests/Shared/AppTestCase.swift", "apps/apple/tools/ios26-runtime.txt", ".github/workflows/apple.yml"], (True, False), "apple")
+        self.expect(["apps/apple/README.md", "apps/android/app/src/main/AndroidManifest.xml", ".github/workflows/android.yml"], (False, False), "apple")
+
+    def test_what_the_apps_share_runs_both(self) -> None:
+        for app in router.APPS:
+            self.expect(["apps/parity/vectors/endpoint.json", "apps/parity/tools/oracle.py"], (True, False), app)
 
     def test_documents_and_pictures_do_not_run_the_app(self) -> None:
         self.expect([
@@ -137,6 +146,16 @@ class ChangedFiles(unittest.TestCase):
             "go/services/imageprocessor/orientation.go",
         ], (True, True))
 
+    def test_a_change_of_the_sign_in_uses_the_changed_server_on_apple(self) -> None:
+        self.expect([
+            "go/apiserver/auth.go",
+            "go/apiserver/backoffice_auth_mfa.go",
+            "go/apiserver/feature_flags.go",
+            "go/jsonapi/errors.go",
+            "go/registry/memory/refresh_tokens.go",
+        ], (True, True), "apple")
+        self.expect(["go/apiserver/commodities.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
+
     def test_other_changes_do_not_run_the_app(self) -> None:
         self.expect([
             "frontend/src/pages/Overview.tsx",
@@ -156,20 +175,25 @@ class ChangedFiles(unittest.TestCase):
             if not path.name.endswith("_test.go"):
                 for route in re.findall(r"@Router\s+(\S+)", path.read_text("utf-8")):
                     handlers.setdefault(route, set()).add(path.relative_to(ROOT).as_posix())
-        sources = router.server_files(WORKFLOW)
-        called = router.called_paths("android")
-        self.assertGreater(len(called), 100)
-        for path in sorted(called):
-            self.assertIn(path, handlers, "no @Router comment in go/apiserver has this path")
-            for name in sorted(handlers[path]):
-                self.assertTrue(sources.fullmatch(name), f"the app calls {path}; add {name} to the paths of android.yml")
+        for app, at_least in (("android", 100), ("apple", 10)):
+            sources = router.server_files(WORKFLOWS[app])
+            called = router.called_paths(app)
+            self.assertGreater(len(called), at_least)
+            for path in sorted(called):
+                self.assertIn(path, handlers, "no @Router comment in go/apiserver has this path")
+                for name in sorted(handlers[path]):
+                    self.assertTrue(sources.fullmatch(name), f"the app calls {path}; add {name} to the paths of {app}.yml")
 
 
 class Workflow(unittest.TestCase):
-    def test_the_shared_vectors_start_both_workflows(self) -> None:
-        for app in router.APPS.values():
-            workflow = (ROOT / app.workflow).read_text("utf-8")
-            self.assertIn("      - 'apps/parity/vectors/**'\n", workflow.split("\n  push:\n")[0], app.workflow)
+    def test_what_the_apps_share_starts_both_workflows(self) -> None:
+        for app, workflow in WORKFLOWS.items():
+            for path in ("apps/parity/vectors/**", router.SCENARIOS, router.ORACLE, router.ROUTER, router.SWAGGER):
+                self.assertIn(f"      - '{path}'\n", workflow.split("\n  push:\n")[0], app)
+
+    def test_a_push_starts_the_apple_workflow_by_the_same_list(self) -> None:
+        request, push = WORKFLOWS["apple"].split("\npermissions:\n")[0].split("\n  push:\n")
+        self.assertEqual(paths(push), paths(request))
 
     def test_reads_the_filters_as_github_does(self) -> None:
         sources = router.server_files("""\
@@ -217,9 +241,10 @@ on:
 
     def test_the_exceptions_are_at_the_end_of_the_list(self) -> None:
         """GitHub lets a later entry win, and route_ci.py lets an exception win. At the end both are the same."""
-        entries = re.findall(r"^      - '([^']+)'", WORKFLOW.split("\n  push:\n")[0], re.M)
-        exceptions = [entry.startswith("!") for entry in entries]
-        self.assertEqual(exceptions, sorted(exceptions))
+        for app, workflow in WORKFLOWS.items():
+            exceptions = [entry.startswith("!") for entry in paths(workflow.split("\n  push:\n")[0])]
+            self.assertIn(True, exceptions, app)
+            self.assertEqual(exceptions, sorted(exceptions), app)
 
     def test_a_workflow_without_the_list_is_an_error(self) -> None:
         with self.assertRaises(router.ToolError):
@@ -260,6 +285,18 @@ class Manifest(unittest.TestCase):
                     patch.object(sys, "argv", ["route_ci.py", "--app", "android", "--base", "base", "--output", f"{directory}/out"]):
                 router.main()
                 self.assertIn("run=true\n", Path(directory, "out").read_text("utf-8"))
+
+
+class Scenarios(unittest.TestCase):
+    def test_a_scenario_runs_the_app_that_finished_it(self) -> None:
+        def scenario(android: str, apple: str, title: str = "") -> bytes:
+            return f'[[scenario]]\nid = "S01"\ntitle = "{title}"\nandroid.status = "{android}"\napple.status = "{apple}"\n'.encode()
+        before = scenario("done", "pending")
+        for after, android, apple in ((scenario("done", "done"), False, True), (scenario("done", "pending", "New"), False, False), (b"", True, False)):
+            for app, expected in (("android", android), ("apple", apple)):
+                answers = [f"{router.SCENARIOS}\0".encode(), before, after or b"scenario = []"]
+                with self.subTest(app=app, after=after), patch.object(router, "git", side_effect=answers):
+                    self.assertEqual(router.route(app, "base", "head"), (expected, False))
 
 
 class Renames(unittest.TestCase):

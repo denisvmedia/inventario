@@ -24,6 +24,7 @@ The server and web app use the repository's [MIT License](../../LICENSE).
 - XcodeGen and SwiftLint in the versions of [`mise.toml`](mise.toml). With
   [mise](https://mise.jdx.dev) run `mise install` in this folder. The scripts stop
   when they find another version.
+- Python 3.11 or newer for the UI tests.
 
 ## Generate, build and test
 
@@ -50,7 +51,8 @@ tools/test.sh --unit --only ipad
 ```
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
-your own when tests run in two worktrees at once.
+your own when tests run in two worktrees at once, and give one of them another
+`--port` for its [server](#scenario-tests).
 
 A UI test that fails runs one more time, because a busy simulator sometimes does not
 start an app. A test that passes the second time does not fail the run, but the script
@@ -74,6 +76,66 @@ for macOS, which has no UIKit.
 
 The core tests also run the test vectors that both mobile apps share.
 [`apps/parity`](../parity/README.md#shared-vectors) explains how to add a runner.
+
+### Scenario tests
+
+Most UI tests use a small server inside the test. The scenario tests, such as
+`UITests/Inventory/InventoryScenarioTests.swift`, use a real one and go through
+the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
+has their list.
+
+`tools/test.sh --ui` does all of this for each simulator: it starts a new
+Inventario server with the seeded data in memory, runs the tests, and lets
+`apps/parity/tools/oracle.py` check what they left on the server. It fails when no
+scenario test ran. The server is the release in the first line of
+[`tools/fixture.txt`](tools/fixture.txt). It is downloaded once, into `build/servers/`,
+and compared with the checksums of the release. `--server` takes another release or
+a program that you built:
+
+```bash
+tools/test.sh --ui --only iphone --server v0.10.0
+(cd ../../go && go build -o /tmp/inventario ./cmd/inventario)
+tools/test.sh --ui --only iphone --server /tmp/inventario
+```
+
+The pictures that the tests take are in `build/results/screenshots/`, and the log of
+the server is next to them.
+
+To run one scenario, start the server yourself. It runs until you stop it:
+
+```bash
+tools/smoke-server.sh "$(tools/released-server.sh v0.11.0 build/servers)"
+```
+
+Then, in another terminal:
+
+```bash
+tools/generate.sh
+TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 xcodebuild test \
+  -project Inventario.xcodeproj -scheme Inventario \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn
+python3 ../parity/tools/oracle.py check S02 --server http://127.0.0.1:33460
+```
+
+Without `INVENTARIO_SERVER`, as in Xcode, the scenario tests are skipped and say why.
+
+A new scenario test is a method of a subclass of `ScenarioTestCase`, with the
+comment `// parity:<id>` above it. All tests of a run share one server, so a test must
+also pass after the others and after its own first try. `keepPicture` takes a picture
+under a fixed name.
+
+### CI
+
+`.github/workflows/apple.yml` runs `tools/test.sh` on an iPhone 18 Pro and an iPad
+Pro 11-inch (M5) with iOS 27.2. The server is the release in the first line of
+`tools/fixture.txt`, or one built from the change when it touches a part of the server
+that the apps use. Every night the same tests run against the server of `master` and
+the other releases in `tools/fixture.txt`. To run them, start the workflow by hand on
+GitHub.
+
+CI has simulators only. Test on a device what a simulator does not have: the question
+of iOS about access to the local network, the camera, and the speed of an old iPad.
 
 ### Signing
 
@@ -103,7 +165,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 | `InventarioKit/Tests/` | Unit tests of the three modules |
 | `HostedTests/` | Unit tests that run inside the app `Inventario`, such as those of the Keychain |
 | `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
-| `UITests/Shared/` | The base class of the UI tests and the server that answers the app in them |
+| `UITests/Shared/` | The base classes of the UI tests and the small server that answers the app in most of them |
 | `tools/` | Scripts for generating, testing and CI |
 
 The app `Inventario` links `InventarioApp` only, so it contains no administration
