@@ -54,8 +54,8 @@ What you can change depends on
 
 **Items** opens with your list. Type in the search bar to look for a name or an
 asset ID. Under it are **Filters**, your saved **Views**, and quick filters
-such as **Lent out**. The filters you choose stay at the top while you scroll,
-with **Reset** beside them. Tapping **Items** again also takes you back to the
+such as **Lent out**. The search bar stays at the top while you scroll, and so
+do the filters you choose, with **Reset** beside them. Tapping **Items** again also takes you back to the
 full list. The menu with three dots switches between a list and photo tiles, and
 the app remembers your choice.
 

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import java.util.UUID
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -66,6 +68,9 @@ internal fun FilesScreen(
     // Chosen filters stay in sight while the files scroll below them.
     val pinned = !picking && (category.isNotEmpty() || tagged.isNotEmpty())
     val filterRow = rememberScrollState()
+    val grid = rememberLazyGridState()
+    // What was found starts at the top, also when the search began in the middle of the list.
+    LaunchedEffect(grid) { snapshotFlow { Triple(search, category, tagged) }.drop(1).collect { grid.scrollToItem(0) } }
     val filters: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
         Row(Modifier.horizontalScroll(filterRow).padding(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tags.isNotEmpty() || tagged.isNotEmpty()) {
@@ -88,7 +93,7 @@ internal fun FilesScreen(
             if (picking) ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
             else SearchPill(search, { search = it }, stringResource(R.string.search_files), gap = 0.dp) { AccountButton() }
         },
-        back = if (picking) ::stop else null, close = picking, hidesOnScroll = !picking,
+        back = if (picking) ::stop else null, close = picking, hidesOnScroll = false, atTop = { !grid.canScrollBackward },
         below = { if (pinned) Box(Modifier.padding(bottom = 4.dp)) { filters(16.dp) } },
         actions = {
             if (picking) {
@@ -127,12 +132,12 @@ internal fun FilesScreen(
                 EmptyInventory(Glyph.Documents, stringResource(if (narrowed) R.string.no_group_files else R.string.no_files))
             }
             if (shape.tiles) LazyVerticalGrid(
-                PhotoColumns, Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
+                PhotoColumns, Modifier.fillMaxSize(), grid, horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
             ) {
                 item(key = "filters", span = FullRow) { chips(0.dp) }
                 paged(list, Attachment::id, nothing) { FileTile(it, photos, mark(it), hold(it), owner(it), menu(it)) { open(it) } }
-            } else LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+            } else LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), grid, contentPadding = padding.withButton()) {
                 item(key = "filters", span = FullRow) { chips(16.dp) }
                 paged(list, Attachment::id, nothing) { file ->
                     AttachmentRow(file, photos, hold(file), mark(file), owner = owner(file), menu = menu(file)?.let { show -> {

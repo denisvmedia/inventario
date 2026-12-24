@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 89bad0643f15baa8943ec3ba8d4a6f187a276bc4
+sourceHash: 9ff7e97b8bc1f794185ad1f13da1592a9974e1c5
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -56,8 +56,8 @@ stejně jako na webu [vaše role](../groups-and-sharing/#members-and-roles).
 
 Část **Položky** začíná vaším seznamem. Do vyhledávacího pole napište název nebo
 inventární číslo. Pod polem jsou **Filtry**, uložené **Pohledy** a rychlé filtry,
-například **Půjčeno**. Zvolené filtry zůstávají při posouvání nahoře a vedle nich
-je **Obnovit**. K celému seznamu se vrátíte i dalším klepnutím na **Položky**.
+například **Půjčeno**. Vyhledávací pole zůstává při posouvání nahoře, stejně jako
+zvolené filtry, vedle kterých je **Obnovit**. K celému seznamu se vrátíte i dalším klepnutím na **Položky**.
 V nabídce se třemi tečkami přepnete mezi seznamem a dlaždicemi s fotkami.
 Aplikace si volbu zapamatuje.
 
