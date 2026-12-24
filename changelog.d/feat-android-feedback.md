@@ -39,3 +39,6 @@
 - The Android app no longer waits up to 45 seconds on a connection that has died.
   It asks again on a new one after 10 seconds
   ([#3475](https://github.com/denisvmedia/inventario/pull/3475)).
+- In the Android app, choosing a tag and **No tags** in the filters no longer ends
+  in an error. Each of them takes the other one away
+  ([#3475](https://github.com/denisvmedia/inventario/pull/3475)).

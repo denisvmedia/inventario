@@ -64,7 +64,7 @@ internal fun CatalogFilters(
                 change(query.copy(warranty = it))
             }
             if (lookups.tags.isNotEmpty()) ToggleGroup(R.string.web_tags, lookups.tags.map { it.text("slug") to it.text("label") }, query.tags) {
-                change(query.copy(tags = it))
+                change(query.tagged(it))
             }
             if (lookups.sellers.isNotEmpty() && start.seller.isEmpty()) ListItem(
                 headlineContent = {
@@ -81,8 +81,9 @@ internal fun CatalogFilters(
             if (!start.archived) ToggleGroup(R.string.show_also, listOf("all" to stringResource(R.string.archive_and_drafts)), listOfNotNull("all".takeIf { !query.active })) {
                 change(query.copy(active = "all" !in it))
             }
-            ToggleGroup(R.string.missing_data, CatalogQuery.gaps.map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
-                change(query.copy(missing = it.toSet()))
+            ToggleGroup(R.string.missing_data, CatalogQuery.gaps.filter { it != CatalogQuery.NO_TAGS || start.tags.isEmpty() }
+                .map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
+                change(query.lacking(it.toSet()))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

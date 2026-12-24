@@ -62,12 +62,34 @@ class CatalogQueryTest {
         assertTrue(work.fits(tools))
         assertEquals(listOf("tags" to "tools,work"), work.within(tools).parameters())
 
+        assertFalse("the server refuses a tag together with items without tags", CatalogQuery.parse("no_tags=true").fits(tools))
+        assertFalse(CatalogQuery.parse("tags_exclude=work,tools").fits(tools))
+        assertFalse(CatalogQuery.parse("tags_exclude=work&tags_exclude=tools").fits(tools))
+        assertTrue(CatalogQuery.parse("tags_exclude=work").fits(tools))
+
+        val garage = CatalogQuery(area = "garage")
+        assertTrue(CatalogQuery.parse("area_id=garage&type=tool").fits(garage))
+        assertFalse(CatalogQuery.parse("area_id=attic").fits(garage))
+        assertFalse(CatalogQuery.parse("unassigned=true").fits(garage))
+        assertFalse("a second type would widen the list", CatalogQuery.parse("type=tool&type=book").fits(CatalogQuery(type = "tool")))
+
         val archive = CatalogQuery(archived = true)
         assertFalse(CatalogQuery.parse("status=in_use").fits(archive))
         assertFalse(CatalogQuery.parse("status=sold&status=in_use").fits(archive))
         val sold = CatalogQuery.parse("status=sold&status=lost")
         assertTrue(sold.fits(archive))
         assertEquals(listOf("status" to "sold", "status" to "lost"), sold.within(archive).parameters())
+    }
+
+    @Test fun tagsAndItemsWithoutTagsReplaceEachOther() {
+        val view = CatalogQuery.parse("tags=work&tag_mode=any&tags_exclude=old,home&no_photo=true")
+        assertEquals(setOf("no_photo" to "true", "no_tags" to "true", "include_inactive" to "false"),
+            view.copy(active = true).lacking(view.missing + "no_tags").parameters().toSet())
+        val untagged = CatalogQuery.parse("no_tags=true&no_photo=true")
+        assertEquals(setOf("no_photo"), untagged.tagged(listOf("work")).missing)
+        assertEquals("taking the last tag away changes nothing else", untagged, untagged.tagged(emptyList()))
+        assertEquals(listOf("tags" to "work,home", "no_photo" to "true", "tag_mode" to "any", "tags_exclude" to "old"),
+            view.tagged(listOf("work", "home")).parameters())
     }
 
     @Test fun clearingTheFiltersKeepsTheSearchAndTheOrder() {

@@ -38,11 +38,28 @@ internal data class CatalogQuery(
         other = if (start.tags.isEmpty()) other else other - anyTag,
     )
 
-    /** Whether [within] keeps all of this. A list of one tag cannot ask for any of several others, nor an archive for items in use. */
-    fun fits(start: CatalogQuery) = (start.tags.isEmpty() || tags.size < 2 || anyTag !in other) &&
-        (!start.archived || (statuses + status).all { it.isEmpty() || it in gone })
+    /**
+     * Whether [within] keeps all of this. A list of one place, type or seller cannot show another one, a list of one tag can ask
+     * neither for any of several others nor for items without it, and an archive has no items in use.
+     */
+    fun fits(start: CatalogQuery) =
+        listOf(Triple("area_id", start.area, area), Triple("location_id", start.place, place), Triple("type", start.type, type),
+            Triple("seller_id", start.seller, seller)).all { (key, own, asked) -> own.isEmpty() || (more(key) + asked).all { it.isEmpty() || it == own } } &&
+            (!unassigned || start.area.isEmpty() && start.place.isEmpty()) &&
+            (start.tags.isEmpty() || (tags.size < 2 || anyTag !in other) && NO_TAGS !in missing && start.tags.none(excluded::contains)) &&
+            (!start.archived || (statuses + status).all { it.isEmpty() || it in gone })
 
-    private val statuses get() = other.filter { it.first == "status" }.map { it.second }
+    /** Items with the tags [chosen]. Such an item is not without tags, and none of its tags is left out. */
+    fun tagged(chosen: List<String>) = if (chosen.isEmpty()) copy(tags = chosen) else copy(tags = chosen, missing = missing - NO_TAGS,
+        other = other.filter { it.first != EXCLUDED } + (excluded - chosen.toSet()).map { EXCLUDED to it })
+
+    /** Items that lack everything in [gaps]. An item without tags has none to look for or to leave out. */
+    fun lacking(gaps: Set<String>) = if (NO_TAGS !in gaps) copy(missing = gaps)
+        else copy(missing = gaps, tags = emptyList(), other = other.filter { it.first != EXCLUDED && it.first != "tag_mode" })
+
+    private fun more(key: String) = other.filter { it.first == key }.map { it.second }
+    private val statuses get() = more("status")
+    private val excluded get() = more(EXCLUDED).flatMap { it.split(',') }.map(String::trim).filter(String::isNotEmpty)
 
     /** The archive of what this query looks through, or null when the query says itself which statuses it wants. */
     val archive get() = if (status.isNotEmpty() || archived || !active || statuses.isNotEmpty()) null else copy(archived = true)
@@ -83,7 +100,9 @@ internal data class CatalogQuery(
     companion object {
         private val gone = ItemStatus.entries.filter { it != ItemStatus.InUse }.map(ItemStatus::code)
         private val anyTag = "tag_mode" to "any"
-        val gaps = listOf("no_photo", "no_purchase_price", "no_purchase_date", "no_tags")
+        const val NO_TAGS = "no_tags"
+        private const val EXCLUDED = "tags_exclude"
+        val gaps = listOf("no_photo", "no_purchase_price", "no_purchase_date", NO_TAGS)
         private val single = setOf("q", "area_id", "location_id", "type", "status", "warranty_status", "seller_id", "tags", "sort")
         val Saver = Saver<CatalogQuery, String>({ it.text() }, ::parse)
 
