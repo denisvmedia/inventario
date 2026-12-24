@@ -37,15 +37,11 @@
   },
   "download-urls.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "endpoint.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "enums.json": {
     "android": "done",
@@ -75,9 +71,7 @@
   },
   "labels.json": {
     "android": "done",
-    "apple": {
-      "pending": 3480
-    }
+    "apple": "done"
   },
   "lock.json": {
     "android": "done",
