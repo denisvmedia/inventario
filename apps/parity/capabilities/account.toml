@@ -110,7 +110,7 @@ apple.issue = 3497
 
 [[capability]]
 id = "account.delete"
-title = "Delete the account from Settings"
+title = "Delete the account from Settings; the confirmation counts the files not yet uploaded"
 apps = ["inventory"]
 operations = ["GET /auth/me", "DELETE /auth/me"]
 android.status = "done"

@@ -121,8 +121,9 @@ then, the item and **Files** show how many are waiting, with **Try again** and
 **Delete**.
 
 If another account signs in on the phone before these files are uploaded, the app
-says how many of them it would delete. Tap **Cancel** to keep them, and sign in
-with the account they belong to.
+asks whether to delete them and says how many there are. Tap **Cancel** to keep
+them, and sign in with the account they belong to. **Delete and sign in** goes
+on without them.
 
 ### Lend, repair, and maintain
 

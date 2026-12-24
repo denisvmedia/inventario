@@ -131,9 +131,9 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
     var choosing by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(api, retry) {
         failure = null
         attempt({ failure = it }) {
@@ -183,10 +183,11 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
             }
             if (!current.borrowed) {
                 TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
-                TextButton(onClick = { scope.launch { attempt({ failure = it }) { signOut() } } }) { Text(stringResource(R.string.sign_out)) }
+                TextButton(onClick = { leaving = true }) { Text(stringResource(R.string.sign_out)) }
             }
         }
     }
+    if (leaving) ConfirmSignOut({ leaving = false }, signOut)
     if (creating) NewInventorySheet(api, group?.currency ?: localCurrency(), { creating = false }) { slug ->
         creating = false
         groupSlug = slug

@@ -278,8 +278,8 @@ internal class OtherAccount(private val queue: () -> UploadQueue) {
 @Composable
 internal fun OtherAccountQuestion(asker: OtherAccount) {
     val question = asker.question.collectAsStateWithLifecycle().value ?: return
-    ConfirmInventoryAction(R.string.sign_in, stringResource(R.string.other_account_before) + " " +
-        pluralStringResource(R.plurals.unsent_files_deleted, question.files, question.files), false, null,
+    ConfirmInventoryAction(R.string.other_account_title, R.string.other_account_action, stringResource(R.string.other_account_before) + " " +
+        pluralStringResource(R.plurals.other_account_files, question.files, question.files), false, null,
         { question.answer(false) }) { question.answer(true) }
 }
 

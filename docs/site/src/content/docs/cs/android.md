@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 3b382f064308c80700b93699c7e299efdb29e7f5
+sourceHash: 80d8dbb5b1405cc40bbb7239e83342ae5026371f
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -124,8 +124,9 @@ položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit zn
 a **Smazat**.
 
 Pokud se v telefonu přihlásí jiný účet dřív, než se tyto soubory nahrají,
-aplikace řekne, kolik by jich smazala. Klepnutím na **Zrušit** je zachováte. Pak
-se přihlaste k účtu, kterému patří.
+aplikace se zeptá, jestli je má smazat, a řekne, kolik jich je. Klepnutím na
+**Zrušit** je zachováte. Pak se přihlaste k účtu, kterému patří. Volba
+**Smazat a přihlásit se** pokračuje bez nich.
 
 ### Půjčky, opravy a údržba {#lend-repair-and-maintain}
 
