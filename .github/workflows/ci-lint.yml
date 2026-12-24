@@ -8,10 +8,13 @@ on:
       - master
     paths-ignore:
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
   pull_request:
     paths-ignore:
       - 'apps/android/**'
+      - 'apps/apple/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

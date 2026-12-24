@@ -8,11 +8,12 @@
 # evaluate every filter to `true` and defeat the whole optimization.
 #
 # Pull requests skip jobs whose ecosystem filter is false. Backend and web
-# workflows exclude Android-only pushes to master. The standalone Android
-# workflow routes its own checks and uses the android/v* tag namespace.
+# workflows exclude Android-only and Apple-only pushes to master. The
+# standalone Android workflow routes its own checks and uses the android/v*
+# tag namespace. The Apple workflow is standalone too.
 #
 # Edits to shared workflows and actions, mise.toml, or this file set ci=true.
-# Edits to the Android workflow do not set it.
+# Edits to the Android and Apple workflows do not set it.
 #
 # A doc-only change inside one of these subtrees (e.g. `go/README.md`) will
 # match the ecosystem filter and trigger that ecosystem's checks. The
@@ -239,7 +240,7 @@ markdown:
 # purpose — when CI is being edited we want every check to confirm the edit
 # didn't break it.
 ci:
-  - '.github/workflows/!(android.yml)'
+  - '.github/workflows/!(android.yml|apple.yml)'
   - '.github/actions/**'
   - '.github/filters.yml'
   - 'mise.toml'

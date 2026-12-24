@@ -77,7 +77,7 @@ Android workflow.
 | `image_inputs`     | Anything that makes a fresh Docker image necessary or that a lane testing the image (the e2e, kind and Helm kind lanes of `docker.yml`) needs an image for: `Dockerfile`, `.dockerignore`, `docker-compose*.yaml`, `go/**`, `frontend/**`, `scripts/**`, `init-scripts/**`, `Makefile`, `.goreleaser.yaml`, `e2e/**`, `k8s/dev/**` |
 | `helm_kind`        | `Dockerfile`, `go/**`, `helm/**`, `infra/argocd/**`, `infra/helm-overlays/**`, `.github/scripts/preview-manifests.py`: what the Helm kind lane of `docker.yml` installs into kind. Gates that lane on pull requests together with `ci`; the image itself is built whenever `image_inputs` or `ci` matches |
 | `markdown`         | Any `**/*.md`, plus the linter's own config (`.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`), `.github/scripts/changelog-assemble.sh` and `.github/scripts/readme-translations.sh`. Gates `markdown-lint.yml`, which also runs the changelog fragment check and the README translation check |
-| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`                                                                        |
+| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml` and `apple.yml`                                                        |
 
 Markdown-only diffs at the repository root (e.g. `README.md`) match only the
 `markdown` filter, so the markdown-lint workflow is the only PR-gated job
@@ -122,6 +122,26 @@ under `dorny/paths-filter`'s default semantics.
   `apps/android/tools/route-ci.py` define that boundary.
 - `android/v*` tags build and publish Android artifacts. Backend version
   discovery only considers root `v*` tags.
+
+## Apple build
+
+- `apple.yml` runs on pull requests and pushes to `master` that change
+  `apps/apple/**` or the workflow itself. Its two jobs run on GitHub's
+  `xcode-27` image and select Xcode 27.2, because the default Xcode of the
+  image is another version. `unit` runs SwiftLint, the core tests, and the
+  unit tests of the interface modules. `launch` starts both apps on an iPhone
+  and an iPad simulator. Both call `apps/apple/tools/test.sh`, which runs the
+  same checks on a developer's Mac.
+- A pull request that changes only `apps/apple/**` starts none of the backend
+  or web suites: their `changes` jobs match no filter, and `ci` leaves
+  `apple.yml` out. A push to `master` with only such changes skips their
+  workflows through `paths-ignore`. Markdown Lint does run on a pull request
+  that changes `apps/apple/README.md`.
+- XcodeGen and SwiftLint are not on the image.
+  `apps/apple/tools/install-tools.sh` downloads the versions pinned in
+  `apps/apple/mise.toml` and compares them with the checksums it holds, so a
+  new version needs a new checksum there.
+- Nothing is signed.
 
 ## e2e browser-matrix scoping
 

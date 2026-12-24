@@ -19,7 +19,9 @@ on:
   push:
     paths-ignore:
       - 'apps/android/**'
+      - 'apps/apple/**'
       - '.github/workflows/android.yml'
+      - '.github/workflows/apple.yml'
     branches:
       - master
   pull_request:
