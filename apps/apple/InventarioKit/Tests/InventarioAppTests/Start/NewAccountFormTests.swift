@@ -19,6 +19,13 @@ struct NewAccountFormTests {
     }
 
     @Test
+    func aFormKeepsItsContentToItself() throws {
+        let form = try form()
+        #expect("\(form)" == "NewAccountForm")
+        #expect(Mirror(reflecting: form).children.isEmpty)
+    }
+
+    @Test
     func aMissingFieldIsNotAProblemButKeepsTheButtonOff() throws {
         for field in [\NewAccountForm.name, \.email, \.password] {
             var form = try form()

@@ -47,6 +47,7 @@ public actor Connection {
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
+    private var calls = CallsUnderWay()
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?
     /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
@@ -202,6 +203,8 @@ extension Connection {
         as start: SignedIn? = nil, _ work: (Session) async throws -> Result
     ) async throws -> Result {
         let start = try start ?? current()
+        calls.begin()
+        defer { calls.end() }
         if !isStored { await storeAgain() }
         var present = try latest(of: start)
         if present.session.expiresAt.timeIntervalSince(now()) < Self.shortestRest {
@@ -220,6 +223,14 @@ extension Connection {
 extension Connection {
     /// Waits for the renewal that is under way.
     func renewalEnds() async { _ = await renewal?.task.result }
+
+    /// Waits until no call with the session and no renewal is under way. The answer to a call can lead to a renewal.
+    func settled() async {
+        while !calls.isEmpty || renewal != nil {
+            await renewalEnds()
+            await withCheckedContinuation { calls.onEnd($0) }
+        }
+    }
 
     /// The session that follows `old`, from the renewal that is under way, or that another call has got already.
     private func renewed(_ old: SignedIn) async throws -> SignedIn {

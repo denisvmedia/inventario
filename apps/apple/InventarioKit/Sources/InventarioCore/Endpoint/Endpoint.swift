@@ -298,10 +298,18 @@ extension Endpoint {
     public func invitation(_ text: String) -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.contains("/") else { return Self.isInvitation(text) ? text : nil }
-        guard !text.hasPrefix("/"), let end = link(text, if: shares)?.segments.suffix(2), end.first == "invite",
-            let token = end.last?.removingPercentEncoding, Self.isInvitation(token)
+        guard !text.hasPrefix("/"), let end = link(Self.withEncodedHost(text), if: shares)?.segments.suffix(2),
+            end.first == "invite", let token = end.last?.removingPercentEncoding, Self.isInvitation(token)
         else { return nil }
         return token
+    }
+
+    /// A link as a person has it, with an international name of its host in Punycode. Any other text stays as it is.
+    private static func withEncodedHost(_ text: String) -> String {
+        guard let start = text.range(of: "://")?.upperBound else { return text }
+        let end = text[start...].firstIndex { "/:?#".contains($0) } ?? text.endIndex
+        guard let host = try? hostName(String(text[start..<end])) else { return text }
+        return text.replacingCharacters(in: start..<end, with: host)
     }
 
     private static func isInvitation(_ text: String) -> Bool {
