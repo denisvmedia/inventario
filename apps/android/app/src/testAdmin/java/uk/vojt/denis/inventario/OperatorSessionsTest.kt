@@ -12,6 +12,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OperatorSessionsTest {
+    /** The server renews a session only for its own public address. Behind another one the operator has to sign in again. */
+    @Test fun aRenewalFromAnotherAddressEndsTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val connections = Connections(store, Plane.Operator)
+            a.enqueue(MockResponse().setResponseCode(403).setBody("Invalid origin"))
+            assertEquals(Failure.Forbidden, failure { connections.active.value!!.connection.api("backoffice", "auth", "me") })
+            assertNull(connections.active.value!!.account)
+            assertNull(store.read()?.session)
+            a.enqueue(operatorReply("new"))
+            assertTrue(connections.active.value!!.connection.login("ops@example.org", "fixture") is LoginResult.Accepted)
+        }
+    }
+
     @Test fun theOperatorSignsInOnTheBackOfficeAndStaysSignedIn() = runBlocking {
         servers { a, _ ->
             val store = MemoryStore(SavedConnection(endpoint(a), "scope", null))

@@ -21,7 +21,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal data class SavedConnection(val endpoint: Endpoint, val scope: String, val session: Session?)
+/** [ended] is true when there is no [session] any more although nobody has signed out. */
+internal data class SavedConnection(val endpoint: Endpoint, val scope: String, val session: Session?, val ended: Boolean = false)
 internal interface ConnectionStore {
     fun read(): SavedConnection?
     fun write(value: SavedConnection)
@@ -36,14 +37,15 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
         val scope = preferences.getString("scope", null) ?: UUID.randomUUID().toString()
         val encrypted = preferences.getString("session", null)
         val session = encrypted?.let { runCatching { decrypt(it, endpoint) }.getOrNull() }
-        return SavedConnection(endpoint, scope, session)
+        // A session that cannot be read any more is over, too.
+        return SavedConnection(endpoint, scope, session, session == null && (encrypted != null || preferences.getBoolean("ended", false)))
     }
 
     override fun write(value: SavedConnection) {
         try {
             val encoded = value.session?.let { encrypt(it, value.endpoint) }
             val saved = preferences.edit().putString("endpoint", value.endpoint.display).putString("scope", value.scope)
-                .putString("session", encoded).commit()
+                .putString("session", encoded).putBoolean("ended", value.ended).commit()
             if (!saved) throw AppError(Failure.Storage)
         } catch (_: Exception) {
             throw AppError(Failure.Storage)
@@ -91,14 +93,23 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
     }
 }
 
-/** [until] is the end of a session that an operator holds as somebody else, or 0 for the own session of this phone. */
-internal data class Active(val connection: Connection, val account: Account?, val scope: String, val until: Long = 0) {
+/**
+ * [until] is the end of a session that an operator holds as somebody else, or 0 for the own session of this phone. [ended] is true
+ * when nobody is signed in because the session is over, and false after signing out.
+ */
+internal data class Active(
+    val connection: Connection, val account: Account?, val scope: String, val until: Long = 0, val ended: Boolean = false,
+) {
     val borrowed get() = until > 0
 }
 
-/** [signedOut] runs after signing out, not after a session expires. */
+/**
+ * [signedOut] runs after signing out, not after a session expires. [admits] has the last word on who signs in, before the phone
+ * keeps the new session.
+ */
 internal class Connections(
-    private val store: ConnectionStore, val plane: Plane = Plane.Inventory, private val signedOut: () -> Unit = {},
+    private val store: ConnectionStore, val plane: Plane = Plane.Inventory,
+    private val admits: suspend (Active) -> Boolean = { true }, private val signedOut: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
@@ -108,7 +119,8 @@ internal class Connections(
     private var leaving: Connection? = null
 
     private fun open(value: SavedConnection) = Active(
-        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane), value.session?.user, value.scope,
+        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane,
+            admits = { owner, account -> admits(Active(owner, account, value.scope)) }), value.session?.user, value.scope, ended = value.ended,
     )
 
     // Closing a pooled TLS socket can write a close notification to the network.
@@ -152,7 +164,7 @@ internal class Connections(
         }
         try {
             // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
-            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
+            attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { previous?.revokeSession() } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 synchronized(this@Connections) {
@@ -170,13 +182,13 @@ internal class Connections(
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
         // Clear the previous credential before the server can rotate it. A process
         // death or failed replacement write will require sign-in on next launch.
-        if (owner !== leaving) store.write(SavedConnection(owner.endpoint, current.scope, null))
+        if (owner !== leaving) store.write(SavedConnection(owner.endpoint, current.scope, null, ended = true))
     }
 
     @Synchronized
     private fun sessionChanged(owner: Connection, session: Session?, refreshed: Boolean) {
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
         if (owner !== leaving && (!refreshed || session != null)) store.write(SavedConnection(owner.endpoint, current.scope, session))
-        state.value = current.copy(account = session?.user)
+        state.value = current.copy(account = session?.user, ended = session == null)
     }
 }

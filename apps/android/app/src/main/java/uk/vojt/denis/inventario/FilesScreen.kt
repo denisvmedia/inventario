@@ -69,6 +69,7 @@ internal fun FilesScreen(
     val pinned = !picking && (category.isNotEmpty() || tagged.isNotEmpty())
     val filterRow = rememberScrollState()
     val grid = rememberLazyGridState()
+    ShowNewUploads(uploads, grid)
     // What was found starts at the top, also when the search began in the middle of the list.
     LaunchedEffect(grid) { snapshotFlow { Triple(search, category, tagged) }.drop(1).collect { grid.requestScrollToItem(0) } }
     val filters: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->

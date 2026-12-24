@@ -53,11 +53,15 @@ internal fun MembersScreen(
     fun link(record: Record) = endpoint.site("invite", record.text("token")).toString()
     fun close() { chosen = null; invite = null; inviting = false; step = ""; mutation.reset() }
     fun finish(text: Int) { close(); reload(); reloadInvites(); scope.launch { message.showSnackbar(resources.getString(text)) } }
+    // After a refusal the members on the screen may be old.
+    fun change(done: Int, action: suspend () -> Unit) = mutation.run({ finish(done) }) {
+        try { action() } catch (error: AppError) { reload(); throw error }
+    }
 
     AppScreen(
         { ScreenTitle(stringResource(R.string.members)) }, back = back,
         fab = {
-            if (group.canManagePlaces) ExtendedFloatingActionButton(onClick = { inviting = true }, text = { Text(stringResource(R.string.invite)) },
+            if (group.canManagePlaces) ExtendedFloatingActionButton(onClick = { mutation.reset(); inviting = true }, text = { Text(stringResource(R.string.invite)) },
                 icon = { GlyphIcon(Glyph.PersonAdd, description = stringResource(R.string.invite)) })
         },
     ) { padding ->
@@ -76,7 +80,7 @@ internal fun MembersScreen(
                     supportingContent = { Text(user?.text("email").orEmpty()) },
                     leadingContent = { Avatar(name, 40.dp, "", own = own) },
                     trailingContent = { Text(roleName(member.text("role")), style = MaterialTheme.typography.labelLarge) },
-                    modifier = Modifier.clickable(enabled = editable) { step = ""; chosen = member },
+                    modifier = Modifier.clickable(enabled = editable) { mutation.reset(); step = ""; chosen = member },
                 )
             }
             if (!invites.isNullOrEmpty()) item { SectionLabel(stringResource(R.string.pending_invites)) }
@@ -87,12 +91,12 @@ internal fun MembersScreen(
                         Text(stringResource(R.string.invite_details, roleName(record.text("role").ifBlank { "user" }), trackingDate(record.text("expires_at"))))
                     },
                     leadingContent = { GlyphTile(Glyph.Mail) },
-                    modifier = Modifier.clickable { invite = record },
+                    modifier = Modifier.clickable { mutation.reset(); invite = record },
                 )
             }
         }
     }
-    val member = chosen
+    val member = chosen?.let { old -> members?.find { it.id == old.id } ?: old }
     when {
         inviting -> FormSheet(stringResource(R.string.invite), listOf(
             FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(rolesToInvite), glyph = Glyph.Group),
@@ -107,7 +111,7 @@ internal fun MembersScreen(
             }
         }
         member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close, mutation) { role ->
-            mutation.run({ finish(R.string.changes_saved) }) {
+            change(R.string.changes_saved) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))
             }
@@ -115,7 +119,7 @@ internal fun MembersScreen(
         member != null && step == "remove" -> ConfirmInventoryAction(R.string.remove_member,
             stringResource(R.string.remove_member_confirmation, member.values.optJSONObject("user")?.text("email").orEmpty()),
             mutation.busy, mutation.failure, ::close) {
-            mutation.run({ finish(R.string.member_removed) }) { api.remove("groups", group.id, "members", member.text("member_user_id")) }
+            change(R.string.member_removed) { api.remove("groups", group.id, "members", member.text("member_user_id")) }
         }
         member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name"), busy = false) {
             SheetAction(Glyph.Key, stringResource(R.string.change_role), roleName(member.text("role"))) { step = "role" }

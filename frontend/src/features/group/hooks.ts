@@ -265,7 +265,8 @@ export function useChangeMemberRole() {
   const queryClient = useQueryClient()
   return useMutation<void, Error, ChangeRoleVars>({
     mutationFn: ({ groupId, memberUserId, role }) => changeMemberRole(groupId, memberUserId, role),
-    onSuccess: (_void, { groupId }) => {
+    // Also after a refusal: it means that the roles on the page are old.
+    onSettled: (_void, _err, { groupId }) => {
       queryClient.invalidateQueries({ queryKey: groupKeys.members(groupId) })
     },
   })
@@ -280,7 +281,7 @@ export function useRemoveMember() {
   const queryClient = useQueryClient()
   return useMutation<void, Error, RemoveMemberVars>({
     mutationFn: ({ groupId, memberUserId }) => removeMember(groupId, memberUserId),
-    onSuccess: (_void, { groupId }) => {
+    onSettled: (_void, _err, { groupId }) => {
       queryClient.invalidateQueries({ queryKey: groupKeys.members(groupId) })
     },
   })

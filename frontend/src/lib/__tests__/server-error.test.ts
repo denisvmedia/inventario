@@ -6,6 +6,7 @@ import {
   extractFieldErrorCodes,
   extractFieldErrors,
   isAccountDisabledError,
+  isGroupAdminRequiredError,
   isRetryableKind,
   parseServerError,
 } from "@/lib/server-error"
@@ -81,6 +82,29 @@ describe("isAccountDisabledError", () => {
     ["not an HTTP error", new Error("User account disabled"), false],
   ])("%s", (_, err, want) => {
     expect(isAccountDisabledError(err)).toBe(want)
+  })
+})
+
+describe("isGroupAdminRequiredError", () => {
+  it.each([
+    [
+      "a member below administrator",
+      new HttpError("x", 403, "/groups/g1/members/u2", "Group admin access required\n"),
+      true,
+    ],
+    [
+      "a caller who is not in the group",
+      new HttpError("x", 403, "/groups/g1/members/u2", "Group membership required\n"),
+      true,
+    ],
+    [
+      "another 403",
+      new HttpError("x", 403, "/groups/g1/members/u2", "CSRF token required\n"),
+      false,
+    ],
+    ["not an HTTP error", new Error("Group admin access required"), false],
+  ])("%s", (_, err, want) => {
+    expect(isGroupAdminRequiredError(err)).toBe(want)
   })
 })
 

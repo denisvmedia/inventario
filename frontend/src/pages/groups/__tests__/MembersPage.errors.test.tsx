@@ -37,37 +37,35 @@ const userMeHandler = msw.get(api("/auth/me"), () =>
   HttpResponse.json({ id: "u1", email: "alex@example.com", name: "Alex" })
 )
 
+const ownerRow = {
+  id: "m1",
+  type: "memberships",
+  attributes: {
+    group_id: "g1",
+    member_user_id: "u1",
+    role: "owner",
+    joined_at: "2026-04-01T00:00:00Z",
+    user: { id: "u1", name: "Alex Doe", email: "alex@example.com" },
+  },
+}
+const otherRow = {
+  id: "m2",
+  type: "memberships",
+  attributes: {
+    group_id: "g1",
+    member_user_id: "u2-other",
+    role: "user",
+    joined_at: "2026-04-02T00:00:00Z",
+    user: { id: "u2-other", name: "Bea Smith", email: "bea@example.com" },
+  },
+}
+
 // Two-row roster: the current user is the owner, plus a second non-self
 // member whose row exposes the actions dropdown (self-row is gated out
 // by the page). The remove button on the non-self row is the surface we
 // drive in these tests.
 const twoMemberRoster = msw.get(api("/groups/g1/members"), () =>
-  HttpResponse.json({
-    data: [
-      {
-        id: "m1",
-        type: "memberships",
-        attributes: {
-          group_id: "g1",
-          member_user_id: "u1",
-          role: "owner",
-          joined_at: "2026-04-01T00:00:00Z",
-          user: { id: "u1", name: "Alex Doe", email: "alex@example.com" },
-        },
-      },
-      {
-        id: "m2",
-        type: "memberships",
-        attributes: {
-          group_id: "g1",
-          member_user_id: "u2-other",
-          role: "user",
-          joined_at: "2026-04-02T00:00:00Z",
-          user: { id: "u2-other", name: "Bea Smith", email: "bea@example.com" },
-        },
-      },
-    ],
-  })
+  HttpResponse.json({ data: [ownerRow, otherRow] })
 )
 
 const invitesEmpty = msw.get(api("/groups/g1/invites"), () => HttpResponse.json({ data: [] }))
@@ -228,5 +226,100 @@ describe("<MembersPage /> typed error toasts (#1652)", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
     expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/last owner/i)
+  })
+})
+
+// The page offers an admin neither the owner role nor a menu on an owner's
+// row, so these answers arrive when a role changed after the page loaded.
+describe("<MembersPage /> refusals by the caller's role", () => {
+  it("says that an owner has to do it and reads the members again when PATCH returns group.owner_required", async () => {
+    let refused = false
+    const nowAdmin = { ...ownerRow, attributes: { ...ownerRow.attributes, role: "admin" } }
+    server.use(
+      groupsHandler,
+      userMeHandler,
+      msw.get(api("/groups/g1/members"), () =>
+        HttpResponse.json({ data: [refused ? nowAdmin : ownerRow, otherRow] })
+      ),
+      invitesEmpty,
+      msw.patch(api("/groups/g1/members/u2-other"), () => {
+        refused = true
+        return HttpResponse.json(
+          { errors: [{ code: "group.owner_required", status: "Forbidden" }] },
+          { status: 403 }
+        )
+      })
+    )
+    const user = userEvent.setup()
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u2-other"))
+    await user.click(await screen.findByTestId("member-role-u2-other-owner"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/only an owner can/i)
+    await waitFor(() => expect(screen.getByTestId("member-row-u1")).toHaveTextContent(/admin/i))
+  })
+
+  it.each([
+    [
+      "group.admin_required",
+      () =>
+        HttpResponse.json(
+          { errors: [{ code: "group.admin_required", status: "Forbidden" }] },
+          { status: 403 }
+        ),
+    ],
+    [
+      "a 403 without a code",
+      () => new HttpResponse("Group admin access required\n", { status: 403 }),
+    ],
+  ])("says that the caller is no longer an admin when DELETE returns %s", async (_name, answer) => {
+    server.use(
+      groupsHandler,
+      userMeHandler,
+      twoMemberRoster,
+      invitesEmpty,
+      msw.delete(api("/groups/g1/members/u2-other"), answer)
+    )
+    const user = userEvent.setup()
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u2-other"))
+    await user.click(await screen.findByTestId("remove-member-btn-u2-other"))
+    await user.click(await screen.findByTestId("confirm-accept"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(
+      /no longer an administrator/i
+    )
+  })
+
+  it("says that the person has left and reads the members again when DELETE returns group.member_not_found", async () => {
+    let gone = false
+    server.use(
+      groupsHandler,
+      userMeHandler,
+      msw.get(api("/groups/g1/members"), () =>
+        HttpResponse.json({ data: gone ? [ownerRow] : [ownerRow, otherRow] })
+      ),
+      invitesEmpty,
+      msw.delete(api("/groups/g1/members/u2-other"), () => {
+        gone = true
+        return HttpResponse.json(
+          { errors: [{ code: "group.member_not_found", status: "Not Found" }] },
+          { status: 404 }
+        )
+      })
+    )
+    const user = userEvent.setup()
+    renderMembers()
+    await user.click(await screen.findByTestId("member-actions-u2-other"))
+    await user.click(await screen.findByTestId("remove-member-btn-u2-other"))
+    await user.click(await screen.findByTestId("confirm-accept"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect((toast.error as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(
+      /no longer a member/i
+    )
+    await waitFor(() => expect(screen.queryByText("Bea Smith")).not.toBeInTheDocument())
   })
 })

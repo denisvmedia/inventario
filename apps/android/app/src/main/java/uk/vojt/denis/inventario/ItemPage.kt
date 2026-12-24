@@ -160,6 +160,8 @@ internal fun ItemPage(
     }
     val colors = MaterialTheme.colorScheme
     val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
+    // The bar covers the first lines of the list.
+    val bar = with(density) { 64.dp.roundToPx() } + WindowInsets.statusBars.getTop(density)
     val barColor by animateColorAsState(if (covered) colors.surface else Color.Transparent, label = "bar")
     // A photo that does not take the whole width starts below the status bar, whose icons are over other things too.
     LightStatusBarIcons(!covered && !besideRail)
@@ -224,6 +226,8 @@ internal fun ItemPage(
                                 Text(stringResource(R.string.add))
                             }
                         }
+                        // The card with the buttons comes after the photos, the title and a failure of the page.
+                        UploadsLine(uploading) { scope.launch { list.animateScrollToItem(if (failure == null) 2 else 3, -bar) } }
                         FailureRow(extras?.filesFailure, refresh)
                         when {
                             extras == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
@@ -405,8 +409,11 @@ private fun ItemHeading(item: Item, group: Group, area: Area?, places: List<Plac
 }
 
 @Composable
-internal fun Notice(glyph: Glyph, text: String, action: String? = null, enabled: Boolean = true, click: () -> Unit = {}) {
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.medium,
+internal fun Notice(
+    glyph: Glyph, text: String, action: String? = null, enabled: Boolean = true,
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), click: () -> Unit = {},
+) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.padding(start = 14.dp, end = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {

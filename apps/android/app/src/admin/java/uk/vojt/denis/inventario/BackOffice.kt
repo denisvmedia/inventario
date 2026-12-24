@@ -95,7 +95,8 @@ internal fun BackOffice(current: Active, acting: Acting, signOut: suspend () -> 
 }
 
 @Composable
-internal fun OperatorSignIn(connection: Connection, locked: Boolean, changeServer: () -> Unit) {
+internal fun OperatorSignIn(active: Active, locked: Boolean, changeServer: () -> Unit) {
+    val connection = active.connection
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -114,6 +115,7 @@ internal fun OperatorSignIn(connection: Connection, locked: Boolean, changeServe
     }
     val ready = !mutation.busy && if (second) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()
     SingleForm(stringResource(if (second) R.string.mfa_title else R.string.sign_in), stringResource(R.string.office_sign_in_intro).takeUnless { second }) {
+        SessionEnded(active)
         ServerRow(connection.endpoint, !mutation.busy, changeServer)
         if (second) CodeFields(code, { code = it }, backup, { backup = it; code = ""; mutation.reset() }, !mutation.busy) { if (ready) submit() }
         else {

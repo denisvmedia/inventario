@@ -106,10 +106,16 @@ internal fun LightStatusBarIcons(onPicture: Boolean, full: Boolean = false) {
 internal fun ConfirmInventoryAction(
     @StringRes label: Int, description: String, busy: Boolean, failure: Failure?,
     close: () -> Unit, confirm: () -> Unit,
+) = ConfirmInventoryAction(label, label, description, busy, failure, close, confirm)
+
+@Composable
+internal fun ConfirmInventoryAction(
+    @StringRes title: Int, @StringRes action: Int, description: String, busy: Boolean, failure: Failure?,
+    close: () -> Unit, confirm: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
-        title = { Text(stringResource(label)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(description)
@@ -120,7 +126,7 @@ internal fun ConfirmInventoryAction(
         confirmButton = {
             TextButton(enabled = !busy, onClick = confirm,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text(stringResource(label))
+                Text(stringResource(action))
             }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = close) { Text(stringResource(R.string.cancel)) } },

@@ -2,10 +2,18 @@ package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -30,6 +38,8 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.resume
 
@@ -38,14 +48,16 @@ internal enum class Failure {
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
-    LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
+    LastOwner, LastMember, OwnerRole, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
 }
-internal class AppError(val failure: Failure) : IOException()
+/** [status] is the HTTP status of the answer, or 0 when there is none to tell. */
+internal class AppError(val failure: Failure, val status: Int = 0) : IOException()
 
 /** The reasons a server names itself. For the others the HTTP status has to do. */
 private val refusals = mapOf(
     "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
+    "group.owner_required" to Failure.OwnerRole,
     "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
     "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
     "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
@@ -53,6 +65,9 @@ private val refusals = mapOf(
     "admin.impersonate.target_is_admin" to Failure.OperatorAccount, "admin.impersonate.target_blocked" to Failure.UserBlocked,
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
 )
+
+/** How long the app waits for the server to end a session, in milliseconds. */
+internal const val SIGN_OUT_WAIT = 2500L
 
 /** What an answer with this HTTP [status] means. The code in its [body] says more than the status. */
 internal fun refusal(status: Int, body: String): Failure {
@@ -78,17 +93,26 @@ internal enum class Plane(val cookie: String, vararg val path: String) {
     Operator("backoffice_refresh_token", "backoffice", "auth"),
 }
 
-/** An empty [refresh] marks a session that the server does not renew. */
+/** One sign-in, with all sessions that follow from it. As part of a coroutine it says which sign-in the calls belong to. */
+internal class SignIn : AbstractCoroutineContextElement(SignIn) {
+    companion object Key : CoroutineContext.Key<SignIn>
+}
+
+/** An empty [refresh] marks a session that the server does not renew. A renewed session keeps the [signIn] of the one before. */
 internal class Session(
     val user: Account,
     val access: String,
     val refresh: String,
     val csrf: String,
     val expiresAt: Long,
+    val signIn: SignIn = SignIn(),
 )
 internal sealed interface LoginResult {
     data class Accepted(val session: Session) : LoginResult
     data class Challenge(val token: String) : LoginResult
+
+    /** The person changed their mind, and nobody is signed in. */
+    data object Declined : LoginResult
 }
 
 private val jsonType = "application/json".toMediaType()
@@ -131,8 +155,10 @@ internal class Connection(
     private val now: () -> Long = System::currentTimeMillis,
     private val plane: Plane = Plane.Inventory,
     private val firstWait: Long = 10_000,
+    private val admits: suspend (Connection, Account) -> Boolean = { _, _ -> true },
 ) {
     private val lock = Any()
+    /** Held while the session is renewed or somebody signs in, so the result of a renewal never meets a newer session. */
     private val refreshLock = Mutex()
     private val client = OkHttpClient.Builder()
         .cookieJar(CookieJar.NO_COOKIES)
@@ -147,8 +173,13 @@ internal class Connection(
     // The length of a transfer depends on the file. It ends when the other side goes silent.
     private val transfers = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
     @Volatile private var closed = false
-    @Volatile private var signingOut = false
+    /** Whether the session is ending. A question to the person who signs in ends then, too. */
+    private val leaving = MutableStateFlow(false)
+    private var signingOut by leaving::value
     @Volatile private var session = initialSession
+
+    /** Why the last renewal that left the session as it was has failed. */
+    @Volatile private var notRenewed: Exception? = null
 
     fun close() = synchronized(lock) {
         closed = true
@@ -310,10 +341,10 @@ internal class Connection(
         }
     }
 
-    suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult {
+    suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult = signingIn {
         val url = endpoint.api("auth", "oauth", "mobile", "exchange")
         val body = obj("grant" to grant, "code_verifier" to verifier).body()
-        val payload = send(request(url, "POST", body, auth = null, access = false)) { response ->
+        send(request(url, "POST", body, auth = null, access = false)) { response ->
             when (response.code) {
                 401 -> throw AppError(Failure.SsoExpired)
                 403 -> when (runCatching { JSONObject(response.body.string()).optString("error") }.getOrNull()) {
@@ -325,25 +356,47 @@ internal class Connection(
             requireSuccess(response)
             Payload(JSONObject(response.body.string()), Cookie.parseAll(url, response.headers))
         }
-        return loginResult(payload)
     }
 
     private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult =
-        loginResult(json(endpoint.api(*plane.path, *path), "POST", data.body()))
+        signingIn { json(endpoint.api(*plane.path, *path), "POST", data.body()) }
 
-    private fun loginResult(payload: Payload): LoginResult {
-        if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
-        return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
+    /**
+     * Signs in with the answer to [ask]. A change of the password ends every session on the server, and a renewal of the one before
+     * would end the new session too. So a renewal that is under way ends first, and a new one waits until the sign-in is over.
+     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in.
+     */
+    private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
+        if (signingOut) throw CancellationException()
+        val before = currentCoroutineContext()[SignIn]
+        if (before != null && session.let { it != null && it.signIn !== before }) return@withLock LoginResult.Declined
+        val payload = ask()
+        if (payload.json.optBoolean("mfa_required")) return@withLock LoginResult.Challenge(payload.json.getString("mfa_token"))
+        val next = decodeSession(payload)
+        var kept = false
+        try {
+            // Nobody signs in any more on a connection that is being left, whatever the answer is.
+            val admitted = merge(flow { emit(admits(this@Connection, next.user)) }, leaving.filter { it }.map { false }).first()
+            if (!admitted) return@withLock LoginResult.Declined
+            replaceSession(next)
+            kept = true
+            LoginResult.Accepted(next)
+        } finally {
+            if (!kept) withContext(NonCancellable) { attempt({}) { withTimeoutOrNull(SIGN_OUT_WAIT) { end(next) } } }
+        }
     }
 
-    private fun decodeSession(payload: Payload): Session {
+    private fun decodeSession(payload: Payload, signIn: SignIn = SignIn()): Session {
         val data = payload.json
         val refresh = payload.cookies.lastOrNull {
             it.name == plane.cookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
         }?.value ?: throw AppError(Failure.Unexpected)
         return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
-            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000)
+            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000, signIn)
     }
+
+    /** The present sign-in, or null when nobody is signed in. */
+    val signIn get() = session?.signIn
 
     /** False once the session is ending or over. */
     val open get() = !closed && !signingOut
@@ -359,34 +412,62 @@ internal class Connection(
     }
 
     suspend fun revokeSession() {
-        refreshLock.withLock {
-            val current = session ?: return
-            // parity-ops: POST /auth/logout, POST /backoffice/auth/logout
-            json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
+        refreshLock.withLock { end(session ?: return) }
+    }
+
+    private suspend fun end(session: Session) {
+        // parity-ops: POST /auth/logout, POST /backoffice/auth/logout
+        json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, session)
+    }
+
+    /** The session for a new call. Inside [inOneSignIn] it is one of that sign-in. */
+    private suspend fun current(): Session {
+        if (signingOut) throw CancellationException()
+        val signIn = currentCoroutineContext()[SignIn]
+        return session?.takeIf { signIn == null || it.signIn === signIn } ?: throw AppError(Failure.Expired)
+    }
+
+    /** Binds all calls of [work] to the present sign-in. Once it is over they end as expired, also when somebody signs in again. */
+    suspend fun <T> inOneSignIn(work: suspend () -> T): T = withContext(current().signIn) { work() }
+
+    /**
+     * What the session [old] has become, because another call can have renewed it. Once it is over, somebody else can sign in on
+     * this connection. Their session is not for an earlier call.
+     */
+    private suspend fun following(old: Session): Session =
+        current().takeIf { it.signIn === old.signIn } ?: throw AppError(Failure.Expired)
+
+    /** Renews the session [old]. Calls that wait for a renewal share its result, also when it fails and the session stays. */
+    private suspend fun refresh(old: Session): Session {
+        val earlier = notRenewed
+        return refreshLock.withLock {
+            val active = following(old)
+            if (active !== old) return@withLock active
+            notRenewed?.let { if (it !== earlier) throw it }
+            renew(old)
         }
     }
 
-    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
-        if (signingOut) throw CancellationException()
-        val active = session ?: throw AppError(Failure.Expired)
-        if (active !== old) return@withLock active
+    private suspend fun renew(old: Session): Session {
         if (old.refresh.isEmpty()) {
             replaceSession(null, refreshed = true)
             throw AppError(Failure.Expired)
         }
         // The server can consume the old token even if the initiating screen goes away.
-        withContext(NonCancellable) {
+        return withContext(NonCancellable) {
             refreshStarting(this@Connection)
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
                 // parity-ops: POST /auth/refresh, POST /backoffice/auth/refresh
-                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http))
+                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http), old.signIn)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                // Without a connection nothing was sent, so the old token is still good.
-                if (error is IOException && error !is AppError && !sending.started) {
+                // The old token is still good when nothing was sent, or when the server counts the requests and did not read this one.
+                val unused = if (error is AppError) error.failure == Failure.RateLimited else error is IOException && !sending.started
+                if (unused) {
+                    notRenewed = error
                     replaceSession(old, refreshed = true)
                     throw error
                 }
@@ -401,9 +482,9 @@ internal class Connection(
         }
     }
 
-    private suspend fun <T> authorized(work: suspend (Session) -> T): T {
-        val current = session ?: throw AppError(Failure.Expired)
-        val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
+    private suspend fun <T> authorized(start: Session? = null, work: suspend (Session) -> T): T {
+        val first = start ?: current()
+        val valid = if (first.expiresAt - now() < 15_000) refresh(first) else first
         if (signingOut) throw CancellationException()
         return try {
             work(valid)
@@ -443,15 +524,9 @@ internal class Connection(
         json(endpoint.api(*path), "POST", body, auth, http = transfers).json
     }
 
-    /** Reads a file at an address the server gave out. The address must be on the same server. */
-    suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
-        // parity-ops: GET /files/download/files/{fileID}, GET /data-exports/{id}
-        val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
-        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames), transfers) {
-            requireSuccess(it)
-            read(it)
-        }
-    }
+    /** Reads a file at an address of the API that needs no signature. */
+    suspend fun <T> fetch(vararg path: String, read: (Response) -> T): T =
+        authorized { auth -> transfer(endpoint.api(*path), auth, access = true, read) }
 
     /** Asks the server to describe the products on the photos. Nothing is stored. */
     suspend fun scan(group: String, photos: List<StagedFile>): JSONObject = authorized { auth ->
@@ -471,46 +546,54 @@ internal class Connection(
         }
     }
 
-    suspend fun <T> download(
+    suspend fun <T : Any> download(
         group: String, file: Attachment, thumbnail: Boolean, wide: Boolean = false, read: (Response) -> T,
-    ): T? {
-        val auth = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        val listed = file.urls?.address(thumbnail, wide).orEmpty()
-        if (listed.isNotBlank()) {
-            try {
-                return readDownload(listed, auth, thumbnailOnly = thumbnail, read = read)
-            } catch (error: AppError) {
-                if (error.failure != Failure.Credentials) throw error
-            }
-        }
-        val fresh = authorized { current -> fileLinks(group, file.id, current) }
-            ?.let(Wire::attachmentUrls)?.address(thumbnail, wide).orEmpty()
-        val current = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        if (fresh.isBlank()) {
-            if (thumbnail) return null
-            throw AppError(Failure.Missing)
-        }
-        return readDownload(fresh, current, thumbnailOnly = thumbnail, read = read)
-    }
+    ): T? = signed(file.urls?.address(thumbnail, wide)?.ifBlank { null }, { auth ->
+        fileLinks(group, file.id, auth)?.let(Wire::attachmentUrls)?.address(thumbnail, wide)
+    }) { link, auth -> readFile(link, auth, thumbnailOnly = thumbnail, read = read) }
+        ?: if (thumbnail) null else throw AppError(Failure.Missing)
 
-    suspend fun <T> downloadCover(group: String, cover: ItemCover, size: CoverSize, read: (Response) -> T): T? {
-        val auth = session ?: throw AppError(Failure.Expired)
-        if (signingOut) throw CancellationException()
-        val address = cover.preview(size)
+    suspend fun <T : Any> downloadCover(group: String, cover: ItemCover, size: CoverSize, read: (Response) -> T): T? =
+        signed(cover.preview(size), { auth ->
+            fileLinks(group, cover.fileId, auth)?.optJSONObject("thumbnails")?.let {
+                ItemCover(cover.fileId, it.text("small"), it.text("medium"), it.text("large")).preview(size)
+            }
+        }) { link, auth -> readFile(link, auth, thumbnailOnly = true, read = read) }
+
+    /** Reads the file of a finished backup. */
+    suspend fun <T : Any> downloadBackup(group: String, id: String, read: (Response) -> T): T = signed(null, { auth ->
+        json(endpoint.api("g", group, "exports", id, "signed-url"), "GET", auth = auth).json.attributes().text("url")
+    }) { link, auth -> readFile(link, auth, read = read) } ?: throw AppError(Failure.Missing)
+
+    /** Reads the archive with the data of the account. */
+    suspend fun <T : Any> downloadDataExport(id: String, read: (Response) -> T): T = signed(null, { auth ->
+        json(endpoint.api("users", "me", "data-exports", id, "download-url"), "POST", emptyBody, auth).json.text("url")
+    }) { link, auth ->
+        // parity-ops: GET /data-exports/{id}
+        val url = endpoint.download(link, "data-exports") ?: throw AppError(Failure.Unexpected)
+        transfer(url, auth, access = false, read)
+    } ?: throw AppError(Failure.Missing)
+
+    /**
+     * Reads a file at a signed address: at [known] when the app has one already, or at a new one from [ask]. The server ties an
+     * address to the refresh token of the session that asks for it. So the same session reads the file, and when the server refuses
+     * the address, the app asks for a new one, one time, and does not renew the session. Null means that there is no address.
+     */
+    private suspend fun <T : Any> signed(
+        known: String?, ask: suspend (Session) -> String?, open: suspend (String, Session) -> T,
+    ): T? {
+        val start = current()
+        suspend fun fresh() = authorized(following(start)) { auth -> ask(auth)?.ifBlank { null } to auth }
+            // The sign-in can end while the server answers.
+            .also { following(start) }
+        val (first, auth) = if (known == null) fresh() else known to start
         try {
-            return readDownload(address, auth, thumbnailOnly = true, read = read)
+            return first?.let { open(it, auth) }
         } catch (error: AppError) {
             if (error.failure != Failure.Credentials) throw error
         }
-        // Cover URLs can expire independently of the current sign-in session.
-        val sizes = authorized { current -> fileLinks(group, cover.fileId, current)?.optJSONObject("thumbnails") }
-            ?: return null
-        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(size)
-        val current = session ?: throw AppError(Failure.Expired)
-        return if (preview.isBlank() || signingOut) null
-        else readDownload(preview, current, thumbnailOnly = true, read = read)
+        val (second, later) = fresh()
+        return second?.let { open(it, later) }
     }
 
     // The read endpoint issues links for every member who can see the file, including viewers.
@@ -518,22 +601,23 @@ internal class Connection(
         json(endpoint.api("g", group, "files", id), "GET", auth = auth).json
             .optJSONObject("meta")?.optJSONObject("signed_urls")?.optJSONObject(id)
 
-    private suspend fun <T> readDownload(
-        address: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T,
-    ): T {
+    private suspend fun <T> readFile(link: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T): T {
         // parity-ops: GET /files/download/files/{fileID}, GET /files/download/thumbnails/{fileID}/{size}
-        val url = endpoint.download(address) ?: throw AppError(Failure.Unexpected)
+        val url = endpoint.download(link) ?: throw AppError(Failure.Unexpected)
         if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
             throw AppError(Failure.Unexpected)
         }
-        return send(request(url, "GET", null, auth, access = false), transfers) {
+        return transfer(url, auth, access = false, read)
+    }
+
+    private suspend fun <T> transfer(url: HttpUrl, auth: Session, access: Boolean, read: (Response) -> T): T =
+        send(request(url, "GET", null, auth, access), transfers) {
             requireSuccess(it)
             read(it)
         }
-    }
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return
-        throw AppError(refusal(response.code, runCatching { response.peekBody(16_384).string() }.getOrDefault("")))
+        throw AppError(refusal(response.code, runCatching { response.peekBody(16_384).string() }.getOrDefault("")), response.code)
     }
 }

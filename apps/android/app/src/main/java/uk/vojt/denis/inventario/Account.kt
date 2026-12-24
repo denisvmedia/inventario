@@ -139,11 +139,21 @@ internal fun AccountScreen(
             FormLine("new_password", R.string.new_password, Input.Password, required = true, hint = R.string.password_rules),
         ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
             mutation.run({ finish(R.string.password_changed) }) {
-                api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
-                // The server has ended every session. A second factor is asked for on the sign-in screen.
-                attempt({}) { api.connection.login(me?.text("email").orEmpty(), values["new_password"].orEmpty()) }
+                changePassword(api, me?.text("email").orEmpty(), values)
             }
         }
+    }
+}
+
+/**
+ * Changes the password and signs in again. Both go to their end when the screen goes away, because it does so as soon as the server
+ * refuses the session before.
+ */
+internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
+    api.connection.inOneSignIn {
+        api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+        // The server has ended every session. A second factor is asked for on the sign-in screen.
+        attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
     }
 }
 
@@ -153,7 +163,7 @@ internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutable
 internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
     if (api.call("auth", "me").text("avatar_path").isBlank()) return null
     // parity-ops: GET /auth/me/avatar
-    return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
+    return api.connection.fetch("auth", "me", "avatar") { BitmapFactory.decodeStream(it.body.byteStream()) }
 }
 
 /** The photo of the signed-in user, or the initials of [name]. Of other people the server shows no photo. */
@@ -503,8 +513,7 @@ internal fun PersonalExportScreen(api: InventoryApi, message: SnackbarHostState,
                             {
                                 TextButton({
                                     saving.save("inventario-${export.text("created_at").take(10)}.tar.gz", "application/gzip") { output ->
-                                        val url = api.call("users", "me", "data-exports", export.id, "download-url", method = "POST").text("url")
-                                        api.connection.fetch(url) { it.body.byteStream().copyTo(output) }
+                                        api.connection.downloadDataExport(export.id) { it.body.byteStream().copyTo(output) }
                                     }
                                 }, enabled = !saving.busy) { Text(stringResource(R.string.download)) }
                             }

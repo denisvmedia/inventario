@@ -5,8 +5,8 @@ apps = ["inventory", "admin"]
 vectors = ["endpoint.json"]
 android.status = "done"
 android.evidence = ["Endpoint.kt#Endpoint"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Endpoint.swift#Endpoint"]
 
 [[capability]]
 id = "server.probe"
@@ -15,8 +15,8 @@ apps = ["inventory", "admin"]
 operations = ["GET /feature-flags"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection", "Sessions.kt#Connections"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Connections.swift#check", "Connection.swift#probe"]
 
 [[capability]]
 id = "server.remember"
@@ -24,8 +24,8 @@ title = "The confirmed server stays selected across restarts"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Sessions.kt#KeystoreStore"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["KeychainSessionStore.swift#KeychainSessionStore", "Connections.swift#restore"]
 
 [[capability]]
 id = "server.switch-isolation"
@@ -34,8 +34,8 @@ apps = ["inventory", "admin"]
 operations = ["POST /auth/logout"]
 android.status = "done"
 android.evidence = ["Sessions.kt#Connections", "Connection.kt#Connection"]
-apple.status = "pending"
-apple.issue = 3480
+apple.status = "done"
+apple.evidence = ["Connections.swift#select", "Connection.swift#Connection"]
 
 [[capability]]
 id = "server.setup-screen"

@@ -19,7 +19,7 @@ import org.json.JSONObject
 /** The app for the people who run a server. Its account is an operator, who is not a user of the inventories. */
 private class AdminEdition(private val app: InventarioApplication) : Edition {
     private val store = OperatorStore(KeystoreStore(app)) { app.lock.enabled }
-    override val connections = Connections(store, Plane.Operator, app::signedOut)
+    override val connections = Connections(store, Plane.Operator, signedOut = app::signedOut)
     private val acting = Acting(connections)
     override val shown get() = acting.active.value
 
@@ -44,7 +44,7 @@ private class AdminEdition(private val app: InventarioApplication) : Edition {
             ActingBanner(current, acting)
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { key(current.scope) { SignedIn(current, acting::stop) {} } }
         } else screens.SaveableStateProvider("office") {
-            ServerGate(connections, { active, changeServer -> OperatorSignIn(active.connection, app.lock.enabled, changeServer) }) { active, changeServer ->
+            ServerGate(connections, { active, changeServer -> OperatorSignIn(active, app.lock.enabled, changeServer) }) { active, changeServer ->
                 BackOffice(active, acting, ::signOut, changeServer)
             }
         }

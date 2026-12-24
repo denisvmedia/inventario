@@ -34,13 +34,22 @@ internal data class Endpoint private constructor(val base: HttpUrl) {
 
     private fun HttpUrl.hasDefaultPort() = port == HttpUrl.defaultPort(scheme)
 
-    fun download(value: String): HttpUrl? {
-        val address = if (prefix.isNotEmpty() && value.startsWith("/api/v1/files/download/"))
-            "/" + prefix.joinToString("/") + value else value
-        return base.resolve(address)?.takeIf {
-            owns(it) && it.fragment == null &&
-                it.pathSegments.take(base.pathSize + 2) == base.pathSegments + listOf("files", "download")
+    /**
+     * The address behind a [link] to a file that the server gave out, or null when the link leads out of [place]. The files of the
+     * inventories have the default one. The server does not know the path that a proxy adds, so a link without a host can lack it.
+     */
+    fun download(link: String, vararg place: String = arrayOf("files", "download")): HttpUrl? {
+        val address = when {
+            link.startsWith("/api/v1/") -> display.removeSuffix("/api/v1") + link
+            link.startsWith("/") -> origin + link
+            else -> link
         }
+        val url = address.toHttpUrlOrNull()?.takeIf { owns(it) && it.fragment == null } ?: return null
+        val folder = base.pathSegments + place
+        val rest = url.pathSegments.drop(folder.size)
+        // A proxy can decode a slash before it looks at the path.
+        val plain = rest.isNotEmpty() && rest.none { it.isEmpty() || '/' in it || '\\' in it }
+        return url.takeIf { plain && it.pathSegments.take(folder.size) == folder }
     }
 
     fun label(value: String): ItemLabel? {

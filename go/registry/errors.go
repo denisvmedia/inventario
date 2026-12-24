@@ -139,6 +139,17 @@ var (
 	// invariant still blocks the leave. #1652.
 	ErrLastMember = errx.NewSentinel("cannot remove the last member from a group")
 
+	// ErrGroupOwnerRequired signals that a GroupActor who is not an owner of
+	// the group asked for a change only an owner makes: to make a member an
+	// owner, to change the role of an owner, or to remove an owner.
+	ErrGroupOwnerRequired = errx.NewSentinel("only an owner can make a member an owner, change the role of an owner, or remove an owner")
+
+	// ErrGroupAdminRequired signals that a GroupActor who is neither an
+	// administrator nor an owner of the group asked to manage its members.
+	// The routes check the role before the request gets this far, so a caller
+	// sees it when their role changed in the meantime.
+	ErrGroupAdminRequired = errx.NewSentinel("only an administrator or an owner can manage the members of a group")
+
 	// ErrNotAGroupMember signals that APITokenRegistry.Create refused a
 	// token limited to a group its user is not a member of. The check
 	// runs under the group's membership lock, so a removal that commits

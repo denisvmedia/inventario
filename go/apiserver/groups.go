@@ -789,15 +789,17 @@ func (api *groupsAPI) listMembers(w http.ResponseWriter, r *http.Request) {
 
 // removeMember removes a member from a group.
 // @Summary Remove group member
-// @Description Removes a user from a location group. Cannot remove the last admin. Requires group admin role.
+// @Description Removes a user from a location group. Requires group admin role; only an owner may remove an owner,
+// @Description and anybody else gets 403 with `group.owner_required`. Cannot remove the last owner.
 // @Tags groups
 // @Accept json-api
 // @Produce json-api
 // @Param groupID path string true "Group ID"
 // @Param memberUserID path string true "User ID of the member to remove"
 // @Success 204 "No Content"
-// @Failure 403 {string} string "Forbidden - not a group admin"
-// @Failure 422 {object} jsonapi.Errors "Cannot remove the last admin"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`)"
+// @Failure 404 {object} jsonapi.Errors "The user is not a member of the group (`group.member_not_found`)"
+// @Failure 422 {object} jsonapi.Errors "Cannot remove the last owner"
 // @Router /groups/{groupID}/members/{memberUserID} [delete].
 func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
 	group := groupFromContext(r.Context())
@@ -812,7 +814,13 @@ func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := api.groupService.RemoveMember(r.Context(), group.ID, memberUserID)
+	user := GetUserFromRequest(r)
+	if user == nil {
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	err := api.groupService.RemoveMember(r.Context(), registry.ActingMember(user.ID), group.ID, memberUserID)
 	if err != nil {
 		renderEntityError(w, r, err)
 		return
@@ -823,7 +831,9 @@ func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
 
 // updateMemberRole changes a member's role within a group.
 // @Summary Update member role
-// @Description Changes a member's role (admin/user) within a location group. Cannot demote the last admin. Requires group admin role.
+// @Description Changes a member's role (viewer/user/admin/owner) within a location group. Requires group admin role; only an owner
+// @Description may make a member an owner or change the role of an owner, and anybody else gets 403 with `group.owner_required`.
+// @Description Cannot demote the last owner.
 // @Tags groups
 // @Accept json-api
 // @Produce json-api
@@ -831,8 +841,9 @@ func (api *groupsAPI) removeMember(w http.ResponseWriter, r *http.Request) {
 // @Param memberUserID path string true "User ID of the member"
 // @Param data body jsonapi.GroupMembershipRoleRequest true "New role"
 // @Success 200 {object} jsonapi.GroupMembershipResponse "OK"
-// @Failure 403 {string} string "Forbidden - not a group admin"
-// @Failure 422 {object} jsonapi.Errors "Cannot demote the last admin"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`)"
+// @Failure 404 {object} jsonapi.Errors "The user is not a member of the group (`group.member_not_found`)"
+// @Failure 422 {object} jsonapi.Errors "Cannot demote the last owner"
 // @Router /groups/{groupID}/members/{memberUserID} [patch].
 func (api *groupsAPI) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 	group := groupFromContext(r.Context())
@@ -847,13 +858,19 @@ func (api *groupsAPI) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user := GetUserFromRequest(r)
+	if user == nil {
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
 	var input jsonapi.GroupMembershipRoleRequest
 	if err := render.Bind(r, &input); err != nil {
 		unprocessableEntityError(w, r, err)
 		return
 	}
 
-	membership, err := api.groupService.UpdateMemberRole(r.Context(), group.ID, memberUserID, input.Data.Attributes.Role)
+	membership, err := api.groupService.UpdateMemberRole(r.Context(), registry.ActingMember(user.ID), group.ID, memberUserID, input.Data.Attributes.Role)
 	if err != nil {
 		renderEntityError(w, r, err)
 		return
@@ -868,14 +885,15 @@ func (api *groupsAPI) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 
 // leaveGroup allows the current user to leave a group.
 // @Summary Leave group
-// @Description Removes the current user from a location group. Cannot leave if you are the last admin.
+// @Description Removes the current user from a location group. Cannot leave if you are the last owner.
 // @Tags groups
 // @Accept json-api
 // @Produce json-api
 // @Param groupID path string true "Group ID"
 // @Success 204 "No Content"
 // @Failure 403 {string} string "Forbidden - not a group member"
-// @Failure 422 {object} jsonapi.Errors "Cannot leave as the last admin"
+// @Failure 404 {object} jsonapi.Errors "The user was removed from the group meanwhile (`group.member_not_found`)"
+// @Failure 422 {object} jsonapi.Errors "Cannot leave as the last owner"
 // @Router /groups/{groupID}/leave [post].
 func (api *groupsAPI) leaveGroup(w http.ResponseWriter, r *http.Request) {
 	group := groupFromContext(r.Context())
@@ -1010,7 +1028,7 @@ func (api *groupsAPI) createInvite(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} jsonapi.GroupInviteResponse "OK"
 // @Failure 403 {string} string "Forbidden - not a group admin"
 // @Failure 404 {object} jsonapi.Errors "Invite not found"
-// @Failure 422 {object} jsonapi.Errors "Invite already used, belongs to another group, or has no invitee email"
+// @Failure 422 {object} jsonapi.Errors "Invite already used, belongs to another group, has no invitee email, or has the owner role (`invite.owner_role`)"
 // @Router /groups/{groupID}/invites/{inviteID}/resend [post].
 func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 	group := groupFromContext(r.Context())
@@ -1230,6 +1248,7 @@ func (api *groupsAPI) getInviteInfo(w http.ResponseWriter, r *http.Request) {
 // acceptInvite accepts an invite and joins the group.
 // @Summary Accept invite
 // @Description Accepts a single-use invite link and joins the group with the role stored on the invite. Requires auth. If invitee_email is set, user email must match (trimmed, case-insensitive); else 422 `invite.email_mismatch`.
+// @Description An invite with the owner role gives 422 `invite.owner_role`.
 // @Tags invites
 // @Accept json-api
 // @Produce json-api
@@ -1237,7 +1256,7 @@ func (api *groupsAPI) getInviteInfo(w http.ResponseWriter, r *http.Request) {
 // @Success 201 {object} jsonapi.GroupMembershipResponse "Created"
 // @Failure 401 {string} string "Unauthorized"
 // @Failure 404 {object} jsonapi.Errors "Invite not found"
-// @Failure 422 {object} jsonapi.Errors "Invite expired, already used, user already a member, or user email (trim + case-insensitive) does not match invitee email"
+// @Failure 422 {object} jsonapi.Errors "Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role"
 // @Router /invites/{token}/accept [post].
 func (api *groupsAPI) acceptInvite(w http.ResponseWriter, r *http.Request) {
 	token := chi.URLParam(r, "token")

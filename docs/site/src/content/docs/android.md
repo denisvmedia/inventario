@@ -118,7 +118,17 @@ Tap **Upload file** to add a file. In a file's menu, choose
 You can add photos and files without a connection. They wait on the phone, even
 after you close the app, and upload when the server can be reached again. Until
 then, the item and **Files** show how many are waiting, with **Try again** and
-**Delete**.
+**Delete**. When the server answers with an error, the open app tries a photo or
+file again by itself three times over about 10 minutes. After that, the file waits
+until you tap **Try again**, start the app again, or sign in again.
+
+When your session ends, the sign-in page says so and shows how many files wait on
+the phone. They upload after you sign in to the same account.
+
+If another account signs in on the phone before these files are uploaded, the app
+asks whether to delete them and says how many there are. Tap **Cancel** to keep
+them, and sign in with the account they belong to. **Delete and sign in** goes
+on without them.
 
 ### Lend, repair, and maintain
 

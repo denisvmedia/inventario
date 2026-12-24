@@ -16010,7 +16010,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Invite already used, belongs to another group, or has no invitee email */
+                /** @description Invite already used, belongs to another group, has no invitee email, or has the owner role (`invite.owner_role`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -16038,7 +16038,7 @@ export type paths = {
         put?: never;
         /**
          * Leave group
-         * @description Removes the current user from a location group. Cannot leave if you are the last admin.
+         * @description Removes the current user from a location group. Cannot leave if you are the last owner.
          */
         post: {
             parameters: {
@@ -16068,7 +16068,16 @@ export type paths = {
                         "application/vnd.api+json": string;
                     };
                 };
-                /** @description Cannot leave as the last admin */
+                /** @description The user was removed from the group meanwhile (`group.member_not_found`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Cannot leave as the last owner */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -16148,7 +16157,8 @@ export type paths = {
         post?: never;
         /**
          * Remove group member
-         * @description Removes a user from a location group. Cannot remove the last admin. Requires group admin role.
+         * @description Removes a user from a location group. Requires group admin role; only an owner may remove an owner,
+         *     and anybody else gets 403 with `group.owner_required`. Cannot remove the last owner.
          */
         delete: {
             parameters: {
@@ -16171,16 +16181,25 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description Forbidden - not a group admin */
+                /** @description Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/vnd.api+json": string;
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Cannot remove the last admin */
+                /** @description The user is not a member of the group (`group.member_not_found`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Cannot remove the last owner */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -16195,7 +16214,9 @@ export type paths = {
         head?: never;
         /**
          * Update member role
-         * @description Changes a member's role (admin/user) within a location group. Cannot demote the last admin. Requires group admin role.
+         * @description Changes a member's role (viewer/user/admin/owner) within a location group. Requires group admin role; only an owner
+         *     may make a member an owner or change the role of an owner, and anybody else gets 403 with `group.owner_required`.
+         *     Cannot demote the last owner.
          */
         patch: {
             parameters: {
@@ -16225,16 +16246,25 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.GroupMembershipResponse"];
                     };
                 };
-                /** @description Forbidden - not a group admin */
+                /** @description Forbidden - not a group admin (`group.admin_required` or plain text), or the change needs an owner (`group.owner_required`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/vnd.api+json": string;
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Cannot demote the last admin */
+                /** @description The user is not a member of the group (`group.member_not_found`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Cannot demote the last owner */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -16369,6 +16399,7 @@ export type paths = {
         /**
          * Accept invite
          * @description Accepts a single-use invite link and joins the group with the role stored on the invite. Requires auth. If invitee_email is set, user email must match (trimmed, case-insensitive); else 422 `invite.email_mismatch`.
+         *     An invite with the owner role gives 422 `invite.owner_role`.
          */
         post: {
             parameters: {
@@ -16409,7 +16440,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Invite expired, already used, user already a member, or user email (trim + case-insensitive) does not match invitee email */
+                /** @description Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role */
                 422: {
                     headers: {
                         [name: string]: unknown;

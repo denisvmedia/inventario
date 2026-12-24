@@ -786,7 +786,9 @@ var ErrUserSoleOwnerOfSharedGroup = errx.NewSentinel("the user is the only owner
 //	   so content in the user's private groups counts too;
 //	b) purge the user's auth/identity dependent rows (UserPurger): refresh
 //	   tokens, login events, MFA secret, OAuth identities, memberships, …,
-//	   and hand the group rows they created to another member;
+//	   and hand the group rows they created to another member. This counts
+//	   the owners again under the locks of the groups and refuses, changing
+//	   nothing, when another owner left after (a);
 //	c) drop the users row itself.
 func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	// Validate the user exists (and resolve email -> id + tenant).
@@ -820,6 +822,9 @@ func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	// (b) Purge the user's auth / identity dependent rows so the parent
 	// users row has no remaining NO ACTION children from those tables.
 	if err := s.factorySet.UserPurger.PurgeUserDependents(ctx, user.TenantID, user.ID); err != nil {
+		if errors.Is(err, registry.ErrLastOwner) {
+			return s.lateSoleOwnerError(ctx, user)
+		}
 		return errxtrace.Wrap("failed to purge user dependents", err)
 	}
 
@@ -865,6 +870,17 @@ func (s *Service) soleOwnerError(ctx context.Context, user *models.User, groupID
 		),
 		ErrUserSoleOwnerOfSharedGroup,
 	)
+}
+
+// lateSoleOwnerError is soleOwnerError for a user who became the only owner
+// of a group while they were being deleted. The group is looked up again, best
+// effort too.
+func (s *Service) lateSoleOwnerError(ctx context.Context, user *models.User) error {
+	groupID, err := services.SoleOwnedSharedGroup(ctx, s.factorySet.GroupMembershipRegistry, user.TenantID, user.ID)
+	if err != nil || groupID == "" {
+		return errxtrace.Classify(ErrUserSoleOwnerOfSharedGroup)
+	}
+	return s.soleOwnerError(ctx, user, groupID)
 }
 
 // ResetUserMFA removes the user's `user_mfa_secrets` row (if any), ends

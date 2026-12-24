@@ -89,7 +89,7 @@ func TestIntakeDocumentPurges_Memory(t *testing.T) {
 	for _, m := range []struct {
 		user string
 		role models.GroupRole
-	}{{"user-1", models.GroupRoleOwner}, {"user-3", models.GroupRoleUser}} {
+	}{{"user-1", models.GroupRoleUser}, {"user-3", models.GroupRoleOwner}} {
 		_, err := fs.GroupMembershipRegistry.Create(t.Context(), models.GroupMembership{
 			TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
 			GroupID:             "group-c",

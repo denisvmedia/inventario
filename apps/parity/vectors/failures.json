@@ -14,6 +14,12 @@
       "expect": "LastMember"
     },
     {
+      "name": "a change that only an owner can make",
+      "rule": "refusal",
+      "input": {"status": 403, "answer": {"errors": [{"status": "Forbidden", "code": "group.owner_required"}]}},
+      "expect": "OwnerRole"
+    },
+    {
       "name": "an operator without the role",
       "rule": "refusal",
       "input": {"status": 403, "answer": {"errors": [{"code": "admin.role_required"}]}},
@@ -183,6 +189,14 @@
       "rule": "text",
       "input": {"failure": "Network"},
       "expect": "error_network"
+    },
+    {
+      "name": "the text of LocalNetworkDenied",
+      "rule": "text",
+      "input": {"failure": "LocalNetworkDenied"},
+      "expect": "error_local_network",
+      "platforms": ["apple"],
+      "reason": "Android has no permission for the local network, so a blocked network cannot be told from an unreachable server."
     },
     {
       "name": "the text of Certificate",
@@ -357,6 +371,12 @@
       "rule": "text",
       "input": {"failure": "LastMember"},
       "expect": "error_last_member"
+    },
+    {
+      "name": "the text of OwnerRole",
+      "rule": "text",
+      "input": {"failure": "OwnerRole"},
+      "expect": "error_owner_role"
     },
     {
       "name": "the text of WrongSlug",

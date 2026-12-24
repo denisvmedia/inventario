@@ -134,7 +134,7 @@ func TestGroupService_RemoveMember_RemovesWhatWasPersonalToTheMember(t *testing.
 	groupToken := createToken("group-token-hash", &group.ID)
 	anyGroupToken := createToken("any-group-token-hash", nil)
 
-	c.Assert(svc.RemoveMember(ctx, group.ID, member.ID), qt.IsNil)
+	c.Assert(svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, member.ID), qt.IsNil)
 
 	views := fs.SavedViewRegistryFactory.CreateServiceRegistry()
 	_, err = views.Get(ctx, personal.ID)
@@ -191,7 +191,7 @@ func TestGroupService_RemoveMember_RefusesAGroupTokenStoredAfterTheRemoval(t *te
 	group := seedAccountGroupCreatedBy(c, ctx, fs, "late-token-group-slug-00000000", owner.ID, owner.ID, models.GroupRoleOwner)
 	_, err := svc.AddMember(ctx, "tenant-a", group.ID, member.ID, models.GroupRoleUser)
 	c.Assert(err, qt.IsNil)
-	c.Assert(svc.RemoveMember(ctx, group.ID, member.ID), qt.IsNil)
+	c.Assert(svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, member.ID), qt.IsNil)
 
 	tokenFor := func(user *models.User) models.APIToken {
 		gen, err := models.GenerateAPIToken()

@@ -490,19 +490,11 @@ func (r *GroupMembershipRegistry) CountByGroups(ctx context.Context, groupIDs []
 	return out, nil
 }
 
-// lockGroupAndReadMembershipRole resolves the membership's group_id,
-// acquires the shared per-group leave/role advisory lock, then re-reads
-// the membership's role under that lock. The pre-lock group_id read is
-// safe because group_id never mutates on an existing row; the role
-// re-read is the one that matters: a concurrent owner-demotion could
-// have flipped the role while this tx waited for the lock, and acting
-// on the stale pre-lock view would let the owner invariants slip.
-// Used by both DeleteWithMemberInvariants and UpdateRoleWithMemberInvariants
-// so the two paths share both the lock key AND the freshly-read role
-// they branch on (#1652, Copilot review on PR #1666).
 // lockGroupMemberships takes the per-group lock that serializes removing a
-// member, changing a role and creating an API token limited to the group,
-// until tx ends.
+// member, changing a role, purging a user who is a member and creating an API
+// token limited to the group, until tx ends. A transaction that locks several
+// groups takes them in the order of hashtext(group_id), as lockGroupsOfUser
+// does.
 func lockGroupMemberships(ctx context.Context, tx *sqlx.Tx, groupID string) error {
 	if _, err := tx.ExecContext(ctx,
 		`SELECT pg_advisory_xact_lock(hashtext('group_membership_leave'), hashtext($1))`,
@@ -513,35 +505,72 @@ func lockGroupMemberships(ctx context.Context, tx *sqlx.Tx, groupID string) erro
 	return nil
 }
 
-func (r *GroupMembershipRegistry) lockGroupAndReadMembershipRole(ctx context.Context, tx *sqlx.Tx, membershipID string) (groupID, role string, err error) {
+// lockedMembership is a membership about to change, as it reads under the
+// lock of its group.
+type lockedMembership struct {
+	groupID      string
+	memberUserID string
+	role         models.GroupRole
+	// actorRole is the role in the group of the user who asks for the
+	// change, or "" when they are not a member of it.
+	actorRole models.GroupRole
+}
+
+// lockGroupAndReadMembership resolves the membership's group_id, acquires
+// the shared per-group leave/role advisory lock, then re-reads the
+// membership's role and reads the role of actor under that lock. The
+// pre-lock group_id read is safe because group_id never mutates on an
+// existing row; the roles are the ones that matter: a concurrent change
+// could have flipped either while this tx waited for the lock, and acting
+// on the pre-lock view would let the owner invariants or the rules of
+// registry.GroupActor slip. The reads after the lock see what committed
+// before it only under READ COMMITTED, so this sets it and has to be the
+// first query of tx. Used by both DeleteWithMemberInvariants and
+// UpdateRoleWithMemberInvariants so the two paths share both the lock key
+// AND the freshly-read roles they branch on (#1652).
+func (r *GroupMembershipRegistry) lockGroupAndReadMembership(ctx context.Context, tx *sqlx.Tx, actor registry.GroupActor, membershipID string) (lockedMembership, error) {
+	if err := readCommitted(ctx, tx); err != nil {
+		return lockedMembership{}, err
+	}
+
+	var locked lockedMembership
 	lookup := fmt.Sprintf(`SELECT group_id FROM %s WHERE id = $1`, r.tableNames.GroupMemberships())
-	if scanErr := tx.QueryRowContext(ctx, lookup, membershipID).Scan(&groupID); scanErr != nil {
+	if scanErr := tx.QueryRowContext(ctx, lookup, membershipID).Scan(&locked.groupID); scanErr != nil {
 		if errors.Is(scanErr, sql.ErrNoRows) {
-			return "", "", errxtrace.Classify(registry.ErrNotFound, errx.Attrs(
+			return lockedMembership{}, errxtrace.Classify(registry.ErrNotFound, errx.Attrs(
 				"entity_type", "GroupMembership",
 				"entity_id", membershipID,
 			))
 		}
-		return "", "", errxtrace.Wrap("failed to look up membership group_id", scanErr)
+		return lockedMembership{}, errxtrace.Wrap("failed to look up membership group_id", scanErr)
 	}
 
-	if lockErr := lockGroupMemberships(ctx, tx, groupID); lockErr != nil {
-		return "", "", lockErr
+	if lockErr := lockGroupMemberships(ctx, tx, locked.groupID); lockErr != nil {
+		return lockedMembership{}, lockErr
 	}
 
-	roleQuery := fmt.Sprintf(`SELECT role FROM %s WHERE id = $1`, r.tableNames.GroupMemberships())
-	if scanErr := tx.QueryRowContext(ctx, roleQuery, membershipID).Scan(&role); scanErr != nil {
+	memberQuery := fmt.Sprintf(`SELECT member_user_id, role FROM %s WHERE id = $1`, r.tableNames.GroupMemberships())
+	if scanErr := tx.QueryRowContext(ctx, memberQuery, membershipID).Scan(&locked.memberUserID, &locked.role); scanErr != nil {
 		if errors.Is(scanErr, sql.ErrNoRows) {
 			// The row vanished while we waited for the lock —
 			// a concurrent leave already won the race.
-			return "", "", errxtrace.Classify(registry.ErrNotFound, errx.Attrs(
+			return lockedMembership{}, errxtrace.Classify(registry.ErrNotFound, errx.Attrs(
 				"entity_type", "GroupMembership",
 				"entity_id", membershipID,
 			))
 		}
-		return "", "", errxtrace.Wrap("failed to re-read membership role under leave lock", scanErr)
+		return lockedMembership{}, errxtrace.Wrap("failed to re-read membership role under leave lock", scanErr)
 	}
-	return groupID, role, nil
+
+	if actor.MemberUserID() == "" {
+		return locked, nil
+	}
+	actorQuery := fmt.Sprintf(`SELECT role FROM %s WHERE group_id = $1 AND member_user_id = $2`, r.tableNames.GroupMemberships())
+	scanErr := tx.QueryRowContext(ctx, actorQuery, locked.groupID, actor.MemberUserID()).Scan(&locked.actorRole)
+	if scanErr != nil && !errors.Is(scanErr, sql.ErrNoRows) {
+		return lockedMembership{}, errxtrace.Wrap("failed to read the actor's role under leave lock", scanErr)
+	}
+	return locked, nil
 }
 
 // DeleteWithMemberInvariants atomically removes a membership while
@@ -558,17 +587,26 @@ func (r *GroupMembershipRegistry) lockGroupAndReadMembershipRole(ctx context.Con
 // where role data has drifted so the owner check passes vacuously).
 // The same transaction removes the rows that were personal to the member
 // in the group; see removeDepartedMemberRows.
+// Whether actor may remove the member is decided first, on the roles read
+// under the lock.
 // Returns ErrNotFound if no row with the given id exists.
-func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context, membershipID string) error {
+func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context, actor registry.GroupActor, membershipID string) error {
 	if membershipID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	if err := actor.Validate(); err != nil {
+		return err
 	}
 
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		groupID, currentRole, lockErr := r.lockGroupAndReadMembershipRole(ctx, tx, membershipID)
+		locked, lockErr := r.lockGroupAndReadMembership(ctx, tx, actor, membershipID)
 		if lockErr != nil {
 			return lockErr
+		}
+		groupID := locked.groupID
+		if err := actor.CheckRemoval(locked.actorRole, locked.memberUserID, locked.role); err != nil {
+			return err
 		}
 
 		// Invariant A — ≥1 owner. Checked first so a sole-owner self-
@@ -577,7 +615,7 @@ func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context
 		// ownership first" path that's directly actionable. The
 		// member-count fallback only fires when the owner check
 		// passes vacuously (role data drift; defense-in-depth).
-		if currentRole == string(models.GroupRoleOwner) {
+		if locked.role == models.GroupRoleOwner {
 			var ownerCount int
 			countOwners := fmt.Sprintf(
 				`SELECT COUNT(*) FROM %s WHERE group_id = $1 AND role = $2`,
@@ -619,7 +657,9 @@ func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context
 	if err != nil {
 		// Pass-through the classified sentinels so callers can
 		// errors.Is them; wrap only genuinely-unexpected paths.
-		if errors.Is(err, registry.ErrLastOwner) ||
+		if errors.Is(err, registry.ErrGroupOwnerRequired) ||
+			errors.Is(err, registry.ErrGroupAdminRequired) ||
+			errors.Is(err, registry.ErrLastOwner) ||
 			errors.Is(err, registry.ErrLastMember) ||
 			errors.Is(err, registry.ErrNotFound) ||
 			errors.Is(err, registry.ErrFieldRequired) {
@@ -636,10 +676,14 @@ func (r *GroupMembershipRegistry) DeleteWithMemberInvariants(ctx context.Context
 // owner-demotion pair could both observe ownerCount=2 before either
 // committed and both commit — leaving the group with zero owners.
 // With it the second op (whichever wins the lock second) sees the
-// first op's effect and bails out with ErrLastOwner.
-func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(ctx context.Context, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error) {
+// first op's effect and bails out with ErrLastOwner. Whether actor may
+// make the change is decided first, on the roles read under the lock.
+func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(ctx context.Context, actor registry.GroupActor, membershipID string, newRole models.GroupRole) (*models.GroupMembership, error) {
 	if membershipID == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	if err := actor.Validate(); err != nil {
+		return nil, err
 	}
 	if err := newRole.Validate(); err != nil {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "Role"))
@@ -648,15 +692,19 @@ func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(ctx context.Con
 	var updated models.GroupMembership
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		groupID, currentRole, lockErr := r.lockGroupAndReadMembershipRole(ctx, tx, membershipID)
+		locked, lockErr := r.lockGroupAndReadMembership(ctx, tx, actor, membershipID)
 		if lockErr != nil {
 			return lockErr
 		}
+		groupID := locked.groupID
+		if err := actor.CheckRoleChange(locked.actorRole, locked.role, newRole); err != nil {
+			return err
+		}
 
 		// Owner-count check only when transitioning out of owner.
-		// `currentRole` is the post-lock value so a concurrent
+		// `locked.role` is the post-lock value so a concurrent
 		// demotion that already landed isn't double-counted.
-		if currentRole == string(models.GroupRoleOwner) && newRole != models.GroupRoleOwner {
+		if locked.role == models.GroupRoleOwner && newRole != models.GroupRoleOwner {
 			var ownerCount int
 			countOwners := fmt.Sprintf(
 				`SELECT COUNT(*) FROM %s WHERE group_id = $1 AND role = $2`,
@@ -683,7 +731,9 @@ func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(ctx context.Con
 		return nil
 	})
 	if err != nil {
-		if errors.Is(err, registry.ErrLastOwner) ||
+		if errors.Is(err, registry.ErrGroupOwnerRequired) ||
+			errors.Is(err, registry.ErrGroupAdminRequired) ||
+			errors.Is(err, registry.ErrLastOwner) ||
 			errors.Is(err, registry.ErrNotFound) ||
 			errors.Is(err, registry.ErrFieldRequired) {
 			return nil, err

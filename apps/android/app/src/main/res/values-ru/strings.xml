@@ -965,6 +965,7 @@
         <item quantity="other">Включён, осталось %d резервного кода</item>
     </plurals>
     <string name="upload_waits">Хранится на этом телефоне, пока сервер недоступен.</string>
+    <string name="upload_again">Хранится на этом телефоне. Приложение скоро попробует снова.</string>
     <string name="upload_offline">Нет связи. Файлы хранятся на этом телефоне.</string>
     <string name="icon">Картинка</string>
     <string name="field_default">Значение по умолчанию · %1$s</string>
@@ -986,11 +987,26 @@
         <item quantity="many">Закрыть камеру и удалить %d фото?</item>
         <item quantity="other">Закрыть камеру и удалить %d фото?</item>
     </plurals>
+    <string name="other_account_title">Удалить незагруженные файлы?</string>
+    <string name="other_account_action">Удалить и войти</string>
+    <string name="other_account_before">Раньше здесь был другой аккаунт.</string>
+    <plurals name="other_account_files">
+        <item quantity="one">Если вы войдёте, будет удалён %d файл, которого ещё нет на сервере.</item>
+        <item quantity="few">Если вы войдёте, будут удалены %d файла, которых ещё нет на сервере.</item>
+        <item quantity="many">Если вы войдёте, будет удалено %d файлов, которых ещё нет на сервере.</item>
+        <item quantity="other">Если вы войдёте, будут удалены %d файла, которых ещё нет на сервере.</item>
+    </plurals>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d файл, которого ещё нет на сервере, будет удалён.</item>
         <item quantity="few">%d файла, которых ещё нет на сервере, будут удалены.</item>
-        <item quantity="many">%d файлов, которых ещё нет на сервере, будут удалены.</item>
+        <item quantity="many">%d файлов, которых ещё нет на сервере, будет удалено.</item>
         <item quantity="other">%d файла, которых ещё нет на сервере, будут удалены.</item>
+    </plurals>
+    <plurals name="files_wait_for_sign_in">
+        <item quantity="one">На этом телефоне ждёт %d файл. Он загрузится после входа в тот же аккаунт.</item>
+        <item quantity="few">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="many">На этом телефоне ждёт %d файлов. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="other">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: значение сотрётся у %2$d предмета.</item>
@@ -1014,6 +1030,7 @@
     <string name="ai_groups_allowed_hint">Тогда администратор инвентаря сможет задать своих провайдеров или выключить распознавание.</string>
     <string name="error_last_owner">Это последний владелец. Сначала назначьте другого.</string>
     <string name="error_last_member">Это последний участник. Удалите вместо этого инвентарь.</string>
+    <string name="error_owner_role">Это может только владелец инвентаря.</string>
     <string name="error_wrong_slug">Это не slug этого тенанта.</string>
     <string name="error_operator_two_step">Для этого оператора обязательна двухэтапная проверка, но она ещё не настроена. Выполните на сервере эту команду и войдите снова:</string>
     <string name="error_operator_role">Это может только администратор платформы.</string>

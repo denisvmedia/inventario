@@ -67,7 +67,10 @@ var (
 //     views, ...) and hands the group rows they created in retained groups
 //     (the groups themselves, item history, loans, service records,
 //     maintenance, item types, ...) to another member. Every other row that
-//     references the user is one the pre-check in step 1.5 refused on.
+//     references the user is one the pre-check in step 1.5 refused on. It
+//     counts the owners of the user's groups again under their locks: when
+//     another owner left after step 1, it deletes nothing and the result is
+//     ErrAccountSoleOwnerOfSharedGroup.
 //  4. UserRegistry.Delete. A foreign-key violation here (SQLSTATE 23503) means a
 //     concurrent request re-created user-owned content after the pre-check (a
 //     TOCTOU race) -> ErrAccountStillOwnsContent. Any other error -> 500.
@@ -75,8 +78,9 @@ var (
 //     covered by the group purge.
 //
 // The classify-first / pre-check-first / abort-before-mutating ordering is the
-// safety contract: both the sole-owner-of-shared and the still-owns-content
-// rejections touch nothing.
+// safety contract: the sole-owner-of-shared and the still-owns-content
+// rejections of steps 1 and 1.5 touch nothing. The ones of steps 3 and 4 are
+// for what changed since; the private groups are gone by then.
 type AccountDeletionService struct {
 	factorySet *registry.FactorySet
 	purger     *GroupPurgeService
@@ -157,6 +161,9 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 	// 3) Purge the user's auth/identity dependent rows (and any remaining
 	// membership rows in groups left untouched in step 1).
 	if err := s.factorySet.UserPurger.PurgeUserDependents(ctx, tenantID, userID); err != nil {
+		if errors.Is(err, registry.ErrLastOwner) {
+			return errxtrace.Classify(ErrAccountSoleOwnerOfSharedGroup)
+		}
 		return errxtrace.Wrap("failed to purge user dependents", err)
 	}
 

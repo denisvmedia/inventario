@@ -60,6 +60,9 @@ import org.json.JSONObject
 
 internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
+/** Whether files under the [mediaKey] of an account stay on this phone. While nobody is signed in, they wait for their account. */
+internal fun Active.keeps(key: String) = if (account == null) key.startsWith(scope.asFileName()) else key == mediaKey()
+
 /** Files of another server or account than the ones in [kept] do not stay on this phone. [lost] gets the number of files that were not sent. */
 @Composable
 internal fun KeepOnlyFilesOf(kept: List<Active>, lost: (Int) -> Unit = {}) {
@@ -71,7 +74,7 @@ internal fun KeepOnlyFilesOf(kept: List<Active>, lost: (Int) -> Unit = {}) {
             mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
-        lost(context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } })
+        lost(context.uploads.keepOnly { key -> kept.any { it.keeps(key) } })
     }
 }
 
@@ -128,9 +131,9 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
     var choosing by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(api, retry) {
         failure = null
         attempt({ failure = it }) {
@@ -180,10 +183,11 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
             }
             if (!current.borrowed) {
                 TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
-                TextButton(onClick = { scope.launch { attempt({ failure = it }) { signOut() } } }) { Text(stringResource(R.string.sign_out)) }
+                TextButton(onClick = { leaving = true }) { Text(stringResource(R.string.sign_out)) }
             }
         }
     }
+    if (leaving) ConfirmSignOut({ leaving = false }, signOut)
     if (creating) NewInventorySheet(api, group?.currency ?: localCurrency(), { creating = false }) { slug ->
         creating = false
         groupSlug = slug
@@ -301,11 +305,10 @@ private fun InventoryWorkspace(
         queue.resume()
         if (home.catalog.failure == Failure.Network || placeError == Failure.Network) reload++
     }
-    val stuck = uploads.firstNotNullOfOrNull(Upload::failure)
+    val stuck = uploads.firstNotNullOfOrNull { it.note(R.string.upload_offline) }
     LaunchedEffect(stuck) {
         // An item page and the list of files say it themselves.
-        if (stuck != null && route != ITEM && route != Tab.Files.route)
-            message.showSnackbar(resources.getString(if (stuck == Failure.Network) R.string.upload_offline else stuck.message()))
+        if (stuck != null && route != ITEM && route != Tab.Files.route) message.showSnackbar(resources.getString(stuck))
     }
     LaunchedEffect(photos) { photos.trim() }
     LaunchedEffect(home, home.query, reload) { home.load(reload) }

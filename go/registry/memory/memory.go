@@ -228,7 +228,7 @@ func NewFactorySet() *registry.FactorySet {
 		fs.PasswordResetRegistry,
 		fs.EmailVerificationRegistry,
 		fs.MagicLinkTokenRegistry,
-		fs.GroupMembershipRegistry,
+		membershipReg,
 		fs.SystemAdminGrantRegistry,
 		fs.GroupInviteAuditRegistry,
 		commodityReminderFactory,

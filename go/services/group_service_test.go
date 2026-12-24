@@ -198,7 +198,7 @@ func TestGroupService_RemoveMember(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 
 	// Remove the second member
-	err = svc.RemoveMember(ctx, group.ID, "user-2")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-2")
 	c.Assert(err, qt.IsNil)
 
 	// Verify they're gone
@@ -216,7 +216,7 @@ func TestGroupService_RemoveMember_LastOwnerProtection(t *testing.T) {
 	// The sole owner cannot be removed — would leave the group without
 	// anyone able to delete it. ErrorIs guards against the check being
 	// skipped in favor of a generic failure (NotFound etc.).
-	err = svc.RemoveMember(ctx, group.ID, "user-1")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-1")
 	c.Assert(err, qt.ErrorIs, services.ErrLastOwner)
 	c.Assert(svc.IsGroupMember(ctx, group.ID, "user-1"), qt.IsTrue)
 
@@ -224,13 +224,13 @@ func TestGroupService_RemoveMember_LastOwnerProtection(t *testing.T) {
 	// exists — the owner count stays at 1, invariant preserved.
 	_, err = svc.AddMember(ctx, "tenant-1", group.ID, "user-2", models.GroupRoleUser)
 	c.Assert(err, qt.IsNil)
-	err = svc.RemoveMember(ctx, group.ID, "user-2")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-2")
 	c.Assert(err, qt.IsNil)
 
 	// Once a second owner exists the original owner can be removed.
 	_, err = svc.AddMember(ctx, "tenant-1", group.ID, "user-3", models.GroupRoleOwner)
 	c.Assert(err, qt.IsNil)
-	err = svc.RemoveMember(ctx, group.ID, "user-1")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-1")
 	c.Assert(err, qt.IsNil)
 	c.Assert(svc.IsGroupMember(ctx, group.ID, "user-1"), qt.IsFalse)
 }
@@ -268,7 +268,7 @@ func TestGroupService_RemoveMember_LastMemberProtection(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	err = svc.RemoveMember(ctx, group.ID, "user-1")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-1")
 	c.Assert(err, qt.ErrorIs, services.ErrLastMember)
 	c.Assert(svc.IsGroupMember(ctx, group.ID, "user-1"), qt.IsTrue)
 }
@@ -299,7 +299,7 @@ func TestGroupService_RemoveMember_LastMember_AdminInitiated(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	err = svc.RemoveMember(ctx, group.ID, "user-1")
+	err = svc.RemoveMember(ctx, registry.ActingServerAdmin(), group.ID, "user-1")
 	c.Assert(err, qt.ErrorIs, services.ErrLastMember)
 }
 
@@ -454,7 +454,7 @@ func TestGroupService_UpdateMemberRole_RacesLeaveOnSameLock(t *testing.T) {
 	wg.Go(func() {
 		ready.Done()
 		<-start
-		_, demoteErr = svc.UpdateMemberRole(ctx, group.ID, "user-b", models.GroupRoleViewer)
+		_, demoteErr = svc.UpdateMemberRole(ctx, registry.ActingServerAdmin(), group.ID, "user-b", models.GroupRoleViewer)
 	})
 	ready.Wait()
 	close(start)
@@ -498,13 +498,13 @@ func TestGroupService_UpdateMemberRole(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 
 	// Demote user-1 (there's still user-2 as owner).
-	membership, err := svc.UpdateMemberRole(ctx, group.ID, "user-1", models.GroupRoleAdmin)
+	membership, err := svc.UpdateMemberRole(ctx, registry.ActingServerAdmin(), group.ID, "user-1", models.GroupRoleAdmin)
 	c.Assert(err, qt.IsNil)
 	c.Assert(membership.Role, qt.Equals, models.GroupRoleAdmin)
 
 	// Demote a user-2 owner all the way down to viewer fails because
 	// it would leave zero owners.
-	_, err = svc.UpdateMemberRole(ctx, group.ID, "user-2", models.GroupRoleViewer)
+	_, err = svc.UpdateMemberRole(ctx, registry.ActingServerAdmin(), group.ID, "user-2", models.GroupRoleViewer)
 	c.Assert(err, qt.ErrorIs, services.ErrLastOwner)
 }
 
@@ -517,7 +517,7 @@ func TestGroupService_UpdateMemberRole_LastOwnerProtection(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 
 	// Cannot demote the last owner.
-	_, err = svc.UpdateMemberRole(ctx, group.ID, "user-1", models.GroupRoleAdmin)
+	_, err = svc.UpdateMemberRole(ctx, registry.ActingServerAdmin(), group.ID, "user-1", models.GroupRoleAdmin)
 	c.Assert(err, qt.ErrorIs, services.ErrLastOwner)
 }
 
