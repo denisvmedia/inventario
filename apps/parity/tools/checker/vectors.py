@@ -12,7 +12,7 @@ from .problem import Problem
 from .source import source
 from .tree import MANIFEST, VECTORS, Tree
 
-FIELDS = ("name", "rule", "input", "expect", "platforms", "reason", "swagger")
+FIELDS = ("name", "rule", "input", "expect", "platforms", "reason", "swagger", "unused")
 DONE = "done"
 
 
@@ -29,12 +29,13 @@ class VectorFile:
 
 @dataclass(frozen=True)
 class Enum:
-    """A list of values in a case that has to be the one of a definition in swagger.json."""
+    """A list of values in a case that has to be the one at a place of swagger.json."""
     path: str
     line: int
     case: str
-    definition: str
+    place: str
     values: tuple[str, ...]
+    unused: tuple[str, ...]  # the values of the server that the apps do not offer
 
 
 @dataclass
@@ -133,7 +134,9 @@ def _file(tree: Tree, path: str, found: Vectors) -> None:
     def wrong(what: str, todo: str, near: str = "") -> None:
         found.problems.append(Problem("E-FORMAT", path, _line(text, near) if near else 0, what, todo))
     try:
-        data = json.loads(text)
+        data = json.loads(text, object_pairs_hook=_object)
+    except _Twice as error:
+        return wrong(f'An object has the name "{error}" twice, and only the last one counts.', "Remove or rename one of them.")
     except ValueError as error:
         return wrong(f"This is not valid JSON: {error}.", "Fix the line.")
     if not isinstance(data, dict) or set(data) != {"description", "cases"} or not _text(data["description"]) \
@@ -152,16 +155,34 @@ def _file(tree: Tree, path: str, found: Vectors) -> None:
         seen.add(title)
         for mistake, todo in _mistakes(case):
             wrong(f'"{title}": {mistake}', todo, near)
-        if _text(definition := case.get("swagger")):
+        if _text(place := case.get("swagger")):
             values = case.get("expect")
-            if isinstance(values, list) and all(isinstance(value, str) for value in values):
-                found.enums.append(Enum(path, _line(text, near), title, definition, tuple(values)))
+            if _texts(values):
+                unused = case.get("unused", [])
+                found.enums.append(Enum(path, _line(text, near), title, place, tuple(values), tuple(unused) if _texts(unused) else ()))
             else:
                 wrong(f'"{title}": "swagger" needs a list of texts in "expect".', "Remove the field, or list the values.", near)
 
 
+class _Twice(ValueError):
+    """A name that an object has twice."""
+
+
+def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    found: dict[str, Any] = {}
+    for name, value in pairs:
+        if name in found:
+            raise _Twice(name)
+        found[name] = value
+    return found
+
+
 def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def _texts(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(entry, str) for entry in value)
 
 
 def _mistakes(case: Mapping[str, Any]) -> Iterable[tuple[str, str]]:
@@ -174,6 +195,8 @@ def _mistakes(case: Mapping[str, Any]) -> Iterable[tuple[str, str]]:
     for name in ("rule", "swagger"):
         if name in case and not _text(case[name]):
             yield f'"{name}" has to be a text and not empty.', "Write it, or remove the field."
+    if "unused" in case and ("swagger" not in case or not _texts(case["unused"]) or not case["unused"]):
+        yield '"unused" has to be a list of texts, next to "swagger".', "List the values of the server that the apps do not offer, or remove the field."
     if "platforms" in case:
         if not isinstance(case["platforms"], list) or len(case["platforms"]) != 1 or case["platforms"][0] not in PLATFORMS:
             yield '"platforms" names the one platform that has the case.', f'Write ["{PLATFORMS[0]}"] or ["{PLATFORMS[1]}"], or remove the field.'

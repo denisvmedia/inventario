@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -14,8 +13,7 @@ class ParityVectorsTest {
     /** Runs the other tests of this class again, so that the answer does not depend on which of them ran before. */
     @Test fun everyFileAndCaseHasARunner() {
         ParityVectors.read.clear()
-        javaClass.declaredMethods.filter { it.isAnnotationPresent(Test::class.java) && it.name != "everyFileAndCaseHasARunner" }
-            .forEach { runCatching { it.invoke(ParityVectorsTest()) } }
+        ParityVectors.runners(javaClass).filter { it.name != "everyFileAndCaseHasARunner" }.forEach { runCatching { it.invoke(ParityVectorsTest()) } }
         assertEquals("", ParityVectors.mistakes().joinToString("\n"))
     }
 
@@ -56,10 +54,10 @@ class ParityVectorsTest {
         }
     }
 
-    @Test fun failures() = cases("failures.json").check {
+    @Test fun failures() = cases("failures.json").check(every = mapOf("failure" to Failure.entries.map { it.name })) {
         when (rule) {
             "refusal" -> refusal(number("status").toInt(), value("answer").toString()).name
-            "texts" -> Failure.entries.associate { it.name to textKey(it.message()) }
+            "text" -> textKey(Failure.valueOf(text("failure")).message())
             else -> unknown()
         }
     }
@@ -98,7 +96,7 @@ class ParityVectorsTest {
         when (rule) {
             "rights" -> group().let { mapOf("changeItems" to it.canWrite, "managePlaces" to it.canManagePlaces, "deleteInventory" to it.isOwner) }
             "gives" -> rolesToGive(group().isOwner)
-            "invites" -> rolesToGive(owner = false)
+            "invites" -> rolesToInvite
             "member" -> group().canChangeMember(text("member"), flag("own"))
             else -> unknown()
         }
@@ -118,38 +116,39 @@ class ParityVectorsTest {
     @Test fun formRules() = cases("form-rules.json").check {
         when (rule) {
             "problem" -> FormLine("line", 0, inputOf(text("kind"))).problem(text("value"))?.let(::textKey)
-            "ready" -> formIsValid(rows("lines").map { line ->
-                val condition = line.optJSONObject("shownWhen")
-                FormLine(line.getString("key"), 0, inputOf(line.optString("kind", "text")), line.optBoolean("required")) { values ->
-                    condition == null || condition.keyNames().all { values[it] == condition.getString(it) }
+            "ready" -> formIsValid(parts("lines").map { line ->
+                val condition = if (line.has("shownWhen")) line.raw("shownWhen") else JSONObject()
+                FormLine(line.text("key"), 0, inputOf(line.text("kind", "text")), line.flag("required", false)) { values ->
+                    condition.keyNames().all { values[it] == condition.getString(it) }
                 }
-            }, fields("values").let { values -> values.keyNames().associateWith(values::getString) })
+            }, raw("values").let { values -> values.keyNames().associateWith(values::getString) })
             else -> unknown()
         }
     }
 
     @Test fun customFields() = cases("custom-fields.json").check {
         when (rule) {
-            "valid" -> customValid(rows("fields").map(Record::of), fields("values"))
-            "options" -> keepOptions((value("before") as JSONArray).pairs(), texts("written"))
-            "defaults" -> withDefaults(rows("fields").map(Record::of), text("type"), fields("values"))
+            "valid" -> customValid(rawRows("fields").map(Record::of), raw("values"))
+            "sent" -> customValue(text("type"), text("typed"), text("currency", ""))
+            "options" -> keepOptions(pairs("before"), texts("written"))
+            "defaults" -> withDefaults(rawRows("fields").map(Record::of), text("type"), raw("values"))
             else -> unknown()
         }
     }
 
     @Test fun wire() = cases("wire.json").check {
         when (rule) {
-            "rows" -> try { fields("answer").rows().map { it.getString("id") } } catch (_: JSONException) { null }
-            "products" -> Wire.scannedProducts(fields("answer")).map(ScannedProduct::values)
-            "worth" -> item(fields("item")).worth(text("currency"))?.toPlainString()
-            "web links" -> Wire.webAddresses(fields("values"))
-            "file" -> Wire.file(fields("file")).let { mapOf("title" to it.title, "backup" to it.isBackup) }
-            "item type" -> Wire.itemType(fields("row")).let { mapOf("slug" to it.slug, "name" to it.name) }
+            "rows" -> try { raw("answer").rows().map { it.getString("id") } } catch (_: JSONException) { null }
+            "products" -> Wire.scannedProducts(raw("answer")).map { mapOf("name" to it.name, "values" to it.values) }
+            "worth" -> item(raw("item")).worth(text("currency"))?.toPlainString()
+            "web links" -> Wire.webAddresses(raw("values"))
+            "file" -> Wire.file(raw("file")).let { mapOf("title" to it.title, "backup" to it.isBackup) }
+            "item type" -> Wire.itemType(raw("row")).let { mapOf("slug" to it.slug, "name" to it.name) }
             "cut" -> text("text").takeRunes(number("limit").toInt())
             "kept fields" -> Wire.writableItemFields
-            "edit" -> Wire.editAttributes(fields("item"), form())
-            "new" -> Wire.newAttributes(form(), text("currency"), text("type"), fields("draft"))
-            "draft" -> Wire.draftValues(form(), text("type"), fields("draft"))
+            "edit" -> Wire.editAttributes(raw("item"), form())
+            "new" -> Wire.newAttributes(form(), text("currency"), text("type"), raw("draft"))
+            "draft" -> Wire.draftValues(form(), text("type"), raw("draft"))
             else -> unknown()
         }
     }
@@ -167,7 +166,7 @@ class ParityVectorsTest {
             "digits" -> mapOf("shortest" to AppLock.SHORTEST, "longest" to AppLock.LONGEST)
             "delays" -> AppLock.DELAYS
             "easy" -> AppLock.isEasy(text("pin"))
-            "wait" -> AppLock.pause(number("misses").toInt()) / 1000
+            "wait" -> AppLock.pause(number("misses").toInt())
             "locks" -> {
                 var now = 0L
                 val store = object : LockStore {
@@ -188,23 +187,19 @@ class ParityVectorsTest {
     }
 
     @Test fun uploadMatch() = cases("upload-match.json").check {
-        arrivedCopy(rows("files"), text("sha256"), Instant.parse(text("tried")), texts("taken").toSet())
+        arrivedCopy(rawRows("files"), text("sha256"), Instant.parse(text("tried")), texts("taken").toSet())
     }
 
-    @Test fun fileNames() = cases("file-names.json").check {
-        when (rule) {
-            "saved" -> Attachment(text("id"), text("title"), "", "").fileName(textOrNull("extension"))
-            "staged" -> stagedName(text("name"), flag("asPhoto"), text("photo"), text("document"))
-            else -> unknown()
-        }
-    }
+    @Test fun fileNames() = cases("file-names.json").check { Attachment(text("id"), text("title"), "", "").fileName(textOrNull("extension")) }
+
+    @Test fun stagedNames() = cases("staged-names.json").check { stagedName(text("name"), flag("asPhoto"), text("photo"), text("document")) }
 
     @Test fun deviceNames() = cases("device-names.json").check { deviceName(text("agent")) }
 
     @Test fun csv() = cases("csv.json").check {
         when (rule) {
             "columns" -> csvColumns.joinToString(",")
-            "row" -> csvRow(item(fields("item")), text("place"), text("currency"))
+            "row" -> csvRow(item(raw("item")), text("place"), text("currency"))
             "cell" -> csvCell(text("text"))
             else -> unknown()
         }
@@ -219,18 +214,16 @@ class ParityVectorsTest {
     private fun item(attributes: JSONObject) =
         Wire.item(obj("id" to "i", "attributes" to JSONObject(attributes.toString()).apply { if (!has("name")) put("name", "Item") }))
 
-    private fun JSONArray.pairs() = values().map { (it as JSONArray).getString(0) to it.getString(1) }
-
-    private fun VectorCase.form(): ItemFields = fields("form").let { form ->
-        ItemFields(form.getString("name"), form.text("brand"), form.text("model"), form.text("serial"), form.text("comments"), form.text("area").ifBlank { null },
-            count = if (form.has("count")) form.getInt("count") else null,
-            purchase = form.optJSONObject("purchase")?.let {
-                PurchaseFields(it.getString("price"), it.getString("currency"), it.getString("value"), it.getString("date"), it.getString("warranty"),
-                    it.optBoolean("keepConversion"))
+    private fun VectorCase.form(): ItemFields = part("form").let { form ->
+        ItemFields(form.text("name"), form.text("brand", ""), form.text("model", ""), form.text("serial", ""), form.text("comments", ""),
+            form.text("area", "").ifBlank { null },
+            count = if (form.has("count")) form.number("count").toInt() else null,
+            purchase = if (!form.has("purchase")) null else form.part("purchase").let {
+                PurchaseFields(it.text("price"), it.text("currency"), it.text("value"), it.text("date"), it.text("warranty"), it.flag("keepConversion", false))
             },
-            more = form.optJSONObject("more")?.let {
-                MoreFields(it.getString("shortName"), it.strings("tags"), it.getString("seller"), it.getString("warrantyNotes"), it.strings("serials"),
-                    it.strings("partNumbers"), it.strings("urls"), it.getJSONObject("custom"))
+            more = if (!form.has("more")) null else form.part("more").let {
+                MoreFields(it.text("shortName"), it.texts("tags"), it.text("seller"), it.text("warrantyNotes"), it.texts("serials"),
+                    it.texts("partNumbers"), it.texts("urls"), it.raw("custom"))
             })
     }
 
@@ -241,11 +234,11 @@ class ParityVectorsTest {
     private fun CatalogQuery.members() = allMembers().filter { (key, value) -> value != usual[key] }
 
     private fun VectorCase.query(key: String): CatalogQuery {
-        val given = value(key) as? JSONObject ?: return CatalogQuery.parse(text(key))
-        require(usual.keys.containsAll(given.keyNames())) { "a query has no such value: ${given.keyNames() - usual.keys}" }
-        return CatalogQuery(given.text("search"), given.text("area"), given.optBoolean("unassigned"), given.text("type"), given.text("status"), given.text("sort"),
-            given.text("warranty"), given.optBoolean("lent"), given.text("place"), given.text("seller"), given.strings("tags"), given.strings("missing").toSet(),
-            given.optBoolean("active", true), given.optBoolean("archived"),
-            given.optJSONArray("other")?.pairs().orEmpty())
+        if (value(key) !is JSONObject) return CatalogQuery.parse(text(key))
+        val given = part(key)
+        return CatalogQuery(given.text("search", ""), given.text("area", ""), given.flag("unassigned", false), given.text("type", ""), given.text("status", ""),
+            given.text("sort", ""), given.text("warranty", ""), given.flag("lent", false), given.text("place", ""), given.text("seller", ""),
+            given.texts("tags", emptyList()), given.texts("missing", emptyList()).toSet(), given.flag("active", true), given.flag("archived", false),
+            if (given.has("other")) given.pairs("other") else emptyList())
     }
 }

@@ -1,0 +1,55 @@
+{
+  "description": "The name that a file from this device gets on the server: the one the other app gives, or photo or document when that is no name.",
+  "cases": [
+    {
+      "name": "a photo with a name",
+      "input": {"name": "IMG_1.jpg", "asPhoto": true, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "IMG_1.jpg"
+    },
+    {
+      "name": "a photo whose name is only a number",
+      "input": {"name": "1000012345.jpg", "asPhoto": true, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "Photo.jpg"
+    },
+    {
+      "name": "a document whose name is only a number",
+      "input": {"name": "1000012345.pdf", "asPhoto": false, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "1000012345.pdf"
+    },
+    {
+      "name": "a photo without a name",
+      "input": {"name": "", "asPhoto": true, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "Photo.jpg"
+    },
+    {
+      "name": "a document without a name",
+      "input": {"name": "", "asPhoto": false, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "Document"
+    },
+    {
+      "name": "a name with folders",
+      "input": {"name": "papers/2026/scan.pdf", "asPhoto": false, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "scan.pdf"
+    },
+    {
+      "name": "a name with folders of Windows",
+      "input": {"name": "C:\\papers\\scan.pdf", "asPhoto": false, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "scan.pdf"
+    },
+    {
+      "name": "a name with a line break",
+      "input": {"name": "scan\n1.pdf", "asPhoto": false, "photo": "Photo.jpg", "document": "Document"},
+      "expect": "scan1.pdf"
+    },
+    {
+      "name": "a name of more than 200 code points",
+      "input": {
+        "name": "🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲",
+        "asPhoto": false,
+        "photo": "Photo.jpg",
+        "document": "Document"
+      },
+      "expect": "🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲🚲"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. \"valid\" tells whether the server takes the values, which are sent by the id of the field; null clears one. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds; null is a field that was cleared. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -126,6 +126,42 @@
         "values": {"money": "10"}
       },
       "expect": false
+    },
+    {
+      "name": "a comma in a number is sent as a point",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "1,5"},
+      "expect": "1.5"
+    },
+    {
+      "name": "a number below zero is sent as it is",
+      "rule": "sent",
+      "input": {"type": "number", "typed": "-4"},
+      "expect": "-4"
+    },
+    {
+      "name": "an empty number clears the value",
+      "rule": "sent",
+      "input": {"type": "number", "typed": ""},
+      "expect": null
+    },
+    {
+      "name": "money is sent without spaces, with a point and with its currency",
+      "rule": "sent",
+      "input": {"type": "money", "typed": "1 200,50", "currency": "CZK"},
+      "expect": {"amount": "1200.50", "currency": "CZK"}
+    },
+    {
+      "name": "empty money clears the value",
+      "rule": "sent",
+      "input": {"type": "money", "typed": " ", "currency": "CZK"},
+      "expect": null
+    },
+    {
+      "name": "a comma in a text stays",
+      "rule": "sent",
+      "input": {"type": "text", "typed": "1,5 m, blue"},
+      "expect": "1,5 m, blue"
     },
     {
       "name": "a renamed choice keeps its id",

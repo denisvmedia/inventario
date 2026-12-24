@@ -1,5 +1,5 @@
 {
-  "description": "What went wrong, by a name that both apps use. \"refusal\" gives it for an answer with an HTTP status; the code in the answer says more than the status. answer is JSON, or a text when the server sends something else. \"texts\" are all failures with the keys of their texts, so none can exist in one app only.",
+  "description": "What went wrong, by a name that both apps use. \"refusal\" gives it for an answer with an HTTP status; the code in the answer says more than the status. answer is JSON, or a text when the server sends something else. \"text\" gives the key of the text for a failure. Every failure of an app needs such a case.",
   "cases": [
     {
       "name": "the last owner of an inventory",
@@ -173,54 +173,262 @@
       "expect": "Missing"
     },
     {
-      "name": "every failure has its text",
-      "rule": "texts",
-      "input": {},
-      "expect": {
-        "InvalidAddress": "error_address",
-        "Network": "error_network",
-        "Certificate": "error_certificate",
-        "Unexpected": "error_unexpected",
-        "Credentials": "error_credentials",
-        "WrongCode": "error_wrong_code",
-        "Expired": "error_expired",
-        "Forbidden": "error_forbidden",
-        "RateLimited": "error_rate",
-        "Missing": "error_missing",
-        "Conflict": "error_conflict",
-        "LastSignIn": "error_last_sign_in",
-        "InvalidFields": "error_fields",
-        "TooLarge": "error_size",
-        "Storage": "error_storage",
-        "Camera": "error_camera",
-        "Label": "error_label",
-        "SsoCanceled": "sso_canceled",
-        "SsoUnavailable": "sso_unavailable",
-        "SsoExpired": "sso_expired",
-        "SsoBrowser": "sso_browser",
-        "SsoLinkRequired": "sso_link_required",
-        "SsoTaken": "sso_taken",
-        "SsoSecondAccount": "sso_second_account",
-        "SsoPendingApproval": "sso_pending_approval",
-        "ExportChanged": "export_changed",
-        "BatchChanged": "batch_changed",
-        "ScanUnavailable": "scan_unavailable",
-        "ScanFailed": "scan_failed",
-        "LastOwner": "error_last_owner",
-        "LastMember": "error_last_member",
-        "WrongSlug": "error_wrong_slug",
-        "OperatorTwoStep": "error_operator_two_step",
-        "OperatorRole": "error_operator_role",
-        "SlugTaken": "error_slug_taken",
-        "DomainTaken": "error_domain_taken",
-        "DomainReserved": "error_domain_reserved",
-        "OwnAddress": "error_own_address",
-        "OwnAccount": "error_own_account",
-        "OperatorAccount": "error_operator_account",
-        "UserBlocked": "error_user_blocked",
-        "TenantStopped": "error_tenant_stopped",
-        "SettingsChanged": "error_settings_changed"
-      }
+      "name": "the text of InvalidAddress",
+      "rule": "text",
+      "input": {"failure": "InvalidAddress"},
+      "expect": "error_address"
+    },
+    {
+      "name": "the text of Network",
+      "rule": "text",
+      "input": {"failure": "Network"},
+      "expect": "error_network"
+    },
+    {
+      "name": "the text of Certificate",
+      "rule": "text",
+      "input": {"failure": "Certificate"},
+      "expect": "error_certificate"
+    },
+    {
+      "name": "the text of Unexpected",
+      "rule": "text",
+      "input": {"failure": "Unexpected"},
+      "expect": "error_unexpected"
+    },
+    {
+      "name": "the text of Credentials",
+      "rule": "text",
+      "input": {"failure": "Credentials"},
+      "expect": "error_credentials"
+    },
+    {
+      "name": "the text of WrongCode",
+      "rule": "text",
+      "input": {"failure": "WrongCode"},
+      "expect": "error_wrong_code"
+    },
+    {
+      "name": "the text of Expired",
+      "rule": "text",
+      "input": {"failure": "Expired"},
+      "expect": "error_expired"
+    },
+    {
+      "name": "the text of Forbidden",
+      "rule": "text",
+      "input": {"failure": "Forbidden"},
+      "expect": "error_forbidden"
+    },
+    {
+      "name": "the text of RateLimited",
+      "rule": "text",
+      "input": {"failure": "RateLimited"},
+      "expect": "error_rate"
+    },
+    {
+      "name": "the text of Missing",
+      "rule": "text",
+      "input": {"failure": "Missing"},
+      "expect": "error_missing"
+    },
+    {
+      "name": "the text of Conflict",
+      "rule": "text",
+      "input": {"failure": "Conflict"},
+      "expect": "error_conflict"
+    },
+    {
+      "name": "the text of LastSignIn",
+      "rule": "text",
+      "input": {"failure": "LastSignIn"},
+      "expect": "error_last_sign_in"
+    },
+    {
+      "name": "the text of InvalidFields",
+      "rule": "text",
+      "input": {"failure": "InvalidFields"},
+      "expect": "error_fields"
+    },
+    {
+      "name": "the text of TooLarge",
+      "rule": "text",
+      "input": {"failure": "TooLarge"},
+      "expect": "error_size"
+    },
+    {
+      "name": "the text of Storage",
+      "rule": "text",
+      "input": {"failure": "Storage"},
+      "expect": "error_storage"
+    },
+    {
+      "name": "the text of Camera",
+      "rule": "text",
+      "input": {"failure": "Camera"},
+      "expect": "error_camera"
+    },
+    {
+      "name": "the text of Label",
+      "rule": "text",
+      "input": {"failure": "Label"},
+      "expect": "error_label"
+    },
+    {
+      "name": "the text of SsoCanceled",
+      "rule": "text",
+      "input": {"failure": "SsoCanceled"},
+      "expect": "sso_canceled"
+    },
+    {
+      "name": "the text of SsoUnavailable",
+      "rule": "text",
+      "input": {"failure": "SsoUnavailable"},
+      "expect": "sso_unavailable"
+    },
+    {
+      "name": "the text of SsoExpired",
+      "rule": "text",
+      "input": {"failure": "SsoExpired"},
+      "expect": "sso_expired"
+    },
+    {
+      "name": "the text of SsoBrowser",
+      "rule": "text",
+      "input": {"failure": "SsoBrowser"},
+      "expect": "sso_browser"
+    },
+    {
+      "name": "the text of SsoLinkRequired",
+      "rule": "text",
+      "input": {"failure": "SsoLinkRequired"},
+      "expect": "sso_link_required"
+    },
+    {
+      "name": "the text of SsoTaken",
+      "rule": "text",
+      "input": {"failure": "SsoTaken"},
+      "expect": "sso_taken"
+    },
+    {
+      "name": "the text of SsoSecondAccount",
+      "rule": "text",
+      "input": {"failure": "SsoSecondAccount"},
+      "expect": "sso_second_account"
+    },
+    {
+      "name": "the text of SsoPendingApproval",
+      "rule": "text",
+      "input": {"failure": "SsoPendingApproval"},
+      "expect": "sso_pending_approval"
+    },
+    {
+      "name": "the text of ExportChanged",
+      "rule": "text",
+      "input": {"failure": "ExportChanged"},
+      "expect": "export_changed"
+    },
+    {
+      "name": "the text of BatchChanged",
+      "rule": "text",
+      "input": {"failure": "BatchChanged"},
+      "expect": "batch_changed"
+    },
+    {
+      "name": "the text of ScanUnavailable",
+      "rule": "text",
+      "input": {"failure": "ScanUnavailable"},
+      "expect": "scan_unavailable"
+    },
+    {
+      "name": "the text of ScanFailed",
+      "rule": "text",
+      "input": {"failure": "ScanFailed"},
+      "expect": "scan_failed"
+    },
+    {
+      "name": "the text of LastOwner",
+      "rule": "text",
+      "input": {"failure": "LastOwner"},
+      "expect": "error_last_owner"
+    },
+    {
+      "name": "the text of LastMember",
+      "rule": "text",
+      "input": {"failure": "LastMember"},
+      "expect": "error_last_member"
+    },
+    {
+      "name": "the text of WrongSlug",
+      "rule": "text",
+      "input": {"failure": "WrongSlug"},
+      "expect": "error_wrong_slug"
+    },
+    {
+      "name": "the text of OperatorTwoStep",
+      "rule": "text",
+      "input": {"failure": "OperatorTwoStep"},
+      "expect": "error_operator_two_step"
+    },
+    {
+      "name": "the text of OperatorRole",
+      "rule": "text",
+      "input": {"failure": "OperatorRole"},
+      "expect": "error_operator_role"
+    },
+    {
+      "name": "the text of SlugTaken",
+      "rule": "text",
+      "input": {"failure": "SlugTaken"},
+      "expect": "error_slug_taken"
+    },
+    {
+      "name": "the text of DomainTaken",
+      "rule": "text",
+      "input": {"failure": "DomainTaken"},
+      "expect": "error_domain_taken"
+    },
+    {
+      "name": "the text of DomainReserved",
+      "rule": "text",
+      "input": {"failure": "DomainReserved"},
+      "expect": "error_domain_reserved"
+    },
+    {
+      "name": "the text of OwnAddress",
+      "rule": "text",
+      "input": {"failure": "OwnAddress"},
+      "expect": "error_own_address"
+    },
+    {
+      "name": "the text of OwnAccount",
+      "rule": "text",
+      "input": {"failure": "OwnAccount"},
+      "expect": "error_own_account"
+    },
+    {
+      "name": "the text of OperatorAccount",
+      "rule": "text",
+      "input": {"failure": "OperatorAccount"},
+      "expect": "error_operator_account"
+    },
+    {
+      "name": "the text of UserBlocked",
+      "rule": "text",
+      "input": {"failure": "UserBlocked"},
+      "expect": "error_user_blocked"
+    },
+    {
+      "name": "the text of TenantStopped",
+      "rule": "text",
+      "input": {"failure": "TenantStopped"},
+      "expect": "error_tenant_stopped"
+    },
+    {
+      "name": "the text of SettingsChanged",
+      "rule": "text",
+      "input": {"failure": "SettingsChanged"},
+      "expect": "error_settings_changed"
     }
   ]
 }

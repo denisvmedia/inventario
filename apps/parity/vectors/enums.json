@@ -1,5 +1,5 @@
 {
-  "description": "The lists of choices with the values the server takes, in the order the apps show them. An empty value stands for \"all\" or \"the usual one\". \"swagger\" names the definition in go/docs/swagger.json that has the same values; parity.py check compares them.",
+  "description": "The lists of choices with the values the server takes, in the order the apps show them. An empty value stands for \"all\" or \"the usual one\". \"swagger\" names the place in go/docs/swagger.json that has the same values, and \"unused\" the values there that the apps do not offer; parity.py check compares them.",
   "cases": [
     {
       "name": "statuses of an item",
@@ -64,7 +64,8 @@
     {
       "name": "reasons to be in the inbox",
       "input": {"list": "inbox reasons"},
-      "expect": ["", "draft", "item_draft", "intake"]
+      "expect": ["", "draft", "item_draft", "intake"],
+      "swagger": "GET /g/{groupSlug}/inbox?reason"
     },
     {
       "name": "lists of the activity screen",
@@ -79,12 +80,16 @@
     {
       "name": "states of loans",
       "input": {"list": "activity filters", "of": "loans"},
-      "expect": ["open", "overdue", "returned"]
+      "expect": ["open", "overdue", "returned"],
+      "swagger": "GET /g/{groupSlug}/loans?state",
+      "unused": ["all"]
     },
     {
       "name": "states of services",
       "input": {"list": "activity filters", "of": "services"},
-      "expect": ["open", "overdue", "completed"]
+      "expect": ["open", "overdue", "completed"],
+      "swagger": "GET /g/{groupSlug}/services?state",
+      "unused": ["all"]
     },
     {
       "name": "maintenance has one list",
@@ -131,7 +136,8 @@
     {
       "name": "kinds of feedback",
       "input": {"list": "feedback kinds"},
-      "expect": ["feedback", "bug", "feature", "question"]
+      "expect": ["feedback", "bug", "feature", "question"],
+      "swagger": "apiserver.FeedbackRequest#type"
     },
     {
       "name": "rows in one request of a list that grows as it is scrolled, of the records of a settings screen, and of a list that is read to its end",

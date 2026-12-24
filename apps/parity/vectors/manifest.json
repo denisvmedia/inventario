@@ -101,6 +101,12 @@
       "pending": 3480
     }
   },
+  "staged-names.json": {
+    "android": "done",
+    "apple": {
+      "pending": 3488
+    }
+  },
   "upload-match.json": {
     "android": "done",
     "apple": {

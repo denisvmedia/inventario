@@ -795,6 +795,9 @@ class Vectors(Case):
                                (comma, f'{comma} "swagger": "models.ItemStatus",', "needs a list of texts"),
                                (',\n      "reason": "A simulator has no such address."', "", "has no reason"),
                                ('"cases": [', '"cases": [,', "not valid JSON"),
+                               ('{"text": "1,5"}', '{"text": "1,5", "text": "1.5"}', 'has the name "text" twice'),
+                               (comma, f'{comma} "name": "another",', 'has the name "name" twice'),
+                               (comma, f'{comma} "unused": ["1"],', '"unused" has to be a list of texts, next to "swagger"'),
                                ('"description": "An amount as people type it, and as it is sent.",', "", "has a description")):
             with self.subTest(part):
                 self.expect(self.replaced(AMOUNTS, old, new), ("E-FORMAT", part))
@@ -804,7 +807,22 @@ class Vectors(Case):
         self.expect(self.replaced(SWAGGER, '["sold", "in_use"]', '["in_use"]'), ("E-ENUM", "the vectors also have sold"))
         self.expect(self.replaced(ENUMS, '["in_use", "sold"]', '["in_use", "sold", "sold"]'), ("E-ENUM", "a value twice"))
         self.expect(self.replaced(ENUMS, "models.ItemStatus", "models.ItemState"), ("E-ENUM", "Did you mean models.ItemStatus?"))
-        self.expect(self.replaced(ENUMS, "models.ItemStatus", "models.Item"), ("E-ENUM", "has no list of values models.Item."))
+        self.expect(self.replaced(ENUMS, "models.ItemStatus", "models.Item"), ("E-ENUM", "has no list of values at models.Item."))
+
+    def test_a_list_inside_a_definition_or_of_a_parameter(self) -> None:
+        self.expect(self.replaced(SWAGGER, '["tool", "toy"]', '["tool", "toy", "book"]'),
+                    ("E-ENUM", '"kinds" is not models.Item#kinds: go/docs/swagger.json also has book.'))
+        self.expect(self.replaced(SWAGGER, '["all", "open", "returned"]', '["all", "open", "returned", "overdue"]'),
+                    ("E-ENUM", "also has overdue"))
+        for old, new in (("#kinds", "#kind"), ("?state", "?status"), ("GET /g/{groupSlug}/loans", "POST /g/{groupSlug}/loans"), ("/loans?", "/lent?")):
+            with self.subTest(new):
+                self.expect(self.replaced(ENUMS, old, new), ("E-ENUM", "has no list of values at"))
+
+    def test_values_that_no_app_offers(self) -> None:
+        self.expect(self.replaced(ENUMS, ',\n      "unused": ["all"]', ""), ("E-ENUM", "also has all"))
+        self.expect(self.replaced(ENUMS, '["all"]', '["all", "lost"]'), ("E-ENUM", 'lost is under "unused"'))
+        self.expect(self.replaced(ENUMS, '["all"]', '["all", "open"]'), ("E-ENUM", 'open is under "unused"'))
+        self.expect(self.replaced(ENUMS, '["all"]', '"all"'), ("E-ENUM", "also has all"), ("E-FORMAT", '"unused" has to be a list of texts'))
 
 
 class Options(Case):

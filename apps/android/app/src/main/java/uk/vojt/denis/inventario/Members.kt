@@ -22,11 +22,14 @@ internal val roles = linkedMapOf(
 @Composable
 internal fun roleName(role: String) = roles[role]?.let { stringResource(it.first) } ?: role
 
-/** The roles to give to somebody. Only an [owner] makes another one, and an invitation never does. */
+/** The roles that a member can get. Only an [owner] makes another one. */
 internal fun rolesToGive(owner: Boolean) = roles.keys.filter { it != "owner" || owner }
 
+/** The roles of an invitation, which makes nobody an owner. */
+internal val rolesToInvite = roles.keys - "owner"
+
 @Composable
-internal fun roleChoices(owner: Boolean) = rolesToGive(owner).map { key ->
+internal fun roleChoices(keys: Collection<String>) = keys.map { key ->
     val (name, hint) = roles.getValue(key)
     Choice(key, stringResource(name), description = stringResource(hint))
 }
@@ -92,7 +95,7 @@ internal fun MembersScreen(
     val member = chosen
     when {
         inviting -> FormSheet(stringResource(R.string.invite), listOf(
-            FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(false), glyph = Glyph.Group),
+            FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(rolesToInvite), glyph = Glyph.Group),
             FormLine("email", R.string.invite_email, Input.Email, limit = 254, hint = R.string.invite_email_hint),
         ), mapOf("role" to "user"), mutation, ::close, R.string.create_invite) { values ->
             mutation.run({ finish(R.string.invite_created) }) {
@@ -103,7 +106,7 @@ internal fun MembersScreen(
                 if (values["email"].orEmpty().isBlank()) shareText(context, link(made))
             }
         }
-        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(group.isOwner), member.text("role"), ::close) { role ->
+        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(rolesToGive(group.isOwner)), member.text("role"), ::close) { role ->
             mutation.run({ finish(R.string.changes_saved) }) {
                 api.call("groups", group.id, "members", member.text("member_user_id"), method = "PATCH",
                     body = obj("data" to obj("type" to "memberships", "attributes" to obj("role" to role))))

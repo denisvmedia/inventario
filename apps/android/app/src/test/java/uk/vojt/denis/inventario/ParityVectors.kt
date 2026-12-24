@@ -3,7 +3,10 @@ package uk.vojt.denis.inventario
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.fail
+import org.junit.Ignore
+import org.junit.Test
 import java.io.File
+import java.lang.reflect.Method
 import java.math.BigDecimal
 
 /** The test vectors that the apps for Android and Apple share. apps/parity/README.md explains their format. */
@@ -26,6 +29,10 @@ internal object ParityVectors {
         names += foreign.map { it.getString("name") }
         return own.map { VectorCase(it) { name -> names += name } }
     }
+
+    /** The tests of [type], without those that are ignored: a runner that does not run is none. */
+    fun runners(type: Class<*>): List<Method> =
+        type.declaredMethods.filter { it.isAnnotationPresent(Test::class.java) && !it.isAnnotationPresent(Ignore::class.java) }
 
     /** What the runners and the manifest say about each other. */
     fun mistakes(): List<String> {
@@ -52,35 +59,66 @@ internal fun JSONArray.values(): List<Any> = List(length(), ::get)
 /** The cases of a file that this app has to answer. */
 internal fun cases(file: String) = ParityVectors.cases(file)
 
-/** Compares each expected value with the [answer] of the app. */
-internal fun List<VectorCase>.check(answer: VectorCase.() -> Any?) {
-    val mistakes = mapNotNull { case -> case.mistake(answer)?.let { "\"${case.name}\": $it" } }
+/**
+ * Compares each expected value with the [answer] of the app. [every] has the lists of the app that need a case for each value, by the name
+ * that the value has in the input.
+ */
+internal fun List<VectorCase>.check(every: Map<String, List<String>> = emptyMap(), answer: VectorCase.() -> Any?) {
+    val mistakes = mapNotNull { case -> case.mistake(answer)?.let { "\"${case.name}\": $it" } } + every.flatMap { (key, values) ->
+        (values - mapNotNull { it.given(key) }.toSet()).map { "there is no case with the $key $it" }
+    }
     if (mistakes.isNotEmpty()) fail(mistakes.joinToString("\n"))
 }
 
-internal class VectorCase(private val json: JSONObject, private val answered: (String) -> Unit) {
+/**
+ * Values with names that belong to the vectors. It remembers which of them the runner has used, so that a misspelled name is noticed.
+ * That goes for the objects inside, too, when the runner takes them with [part] and [parts].
+ */
+internal open class VectorInput(private val json: JSONObject) {
+    private val used = mutableSetOf<String>()
+    private val inside = mutableMapOf<String, VectorInput>()
+
+    private fun <T> use(key: String, get: (String) -> T): T = get(key).also { used += key }
+    private fun inside(name: String, json: JSONObject) = inside.getOrPut(name) { VectorInput(json) }
+
+    fun has(key: String): Boolean = json.has(key)
+    /** The text under [key] when there is one. It does not count as used. */
+    fun given(key: String): String? = json.opt(key) as? String
+    fun text(key: String): String = use(key, json::getString)
+    fun textOrNull(key: String): String? = use(key) { if (json.isNull(it)) null else json.getString(it) }
+    fun text(key: String, otherwise: String): String = if (has(key)) text(key) else otherwise
+    fun number(key: String): Long = use(key, json::getLong)
+    fun flag(key: String): Boolean = use(key, json::getBoolean)
+    fun flag(key: String, otherwise: Boolean): Boolean = if (has(key)) flag(key) else otherwise
+    fun texts(key: String): List<String> = use(key) { json.getJSONArray(it).values().map { text -> text as String } }
+    fun texts(key: String, otherwise: List<String>): List<String> = if (has(key)) texts(key) else otherwise
+    /** Pairs of texts, such as a parameter and its value. */
+    fun pairs(key: String): List<Pair<String, String>> = use(key) {
+        json.getJSONArray(it).values().map { pair -> (pair as JSONArray).getString(0) to pair.getString(1) }
+    }
+
+    fun part(key: String): VectorInput = inside(key, use(key, json::getJSONObject))
+    fun parts(key: String): List<VectorInput> = use(key) { json.getJSONArray(it).objects() }.mapIndexed { n, part -> inside("$key[$n]", part) }
+
+    /** A value as it is, for data that is not the vectors' own: an answer of the server, or values by the id of a field. */
+    fun value(key: String): Any = use(key, json::get)
+    fun raw(key: String): JSONObject = use(key, json::getJSONObject)
+    fun rawRows(key: String): List<JSONObject> = use(key) { json.getJSONArray(it).objects() }
+
+    fun unused(): List<String> = (json.keyNames() - used).sorted() + inside.flatMap { (name, part) -> part.unused().map { "$name.$it" } }
+}
+
+internal class VectorCase(private val json: JSONObject, private val answered: (String) -> Unit) : VectorInput(json.getJSONObject("input")) {
     val name: String = json.getString("name")
     /** Which of the rules of its file the case is about. */
     val rule: String = json.optString("rule")
-    private val input = json.getJSONObject("input")
-    private val used = mutableSetOf<String>()
-
-    private fun <T> use(key: String, get: (String) -> T): T = get(key).also { used += key }
-    fun value(key: String): Any = use(key, input::get)
-    fun text(key: String): String = use(key, input::getString)
-    fun textOrNull(key: String): String? = use(key) { if (input.isNull(it)) null else input.getString(it) }
-    fun number(key: String): Long = use(key, input::getLong)
-    fun flag(key: String): Boolean = use(key, input::getBoolean)
-    fun fields(key: String): JSONObject = use(key, input::getJSONObject)
-    fun rows(key: String): List<JSONObject> = use(key) { input.getJSONArray(it).objects() }
-    fun texts(key: String): List<String> = use(key) { input.getJSONArray(it); input.strings(it) }
 
     fun unknown(): Nothing = error("there is no runner for this rule")
 
     fun mistake(answer: VectorCase.() -> Any?): String? {
         val actual = runCatching { answer() }.getOrElse { return "the runner failed with $it" }
         answered(name)
-        val unused = input.keyNames() - used
+        val unused = unused()
         if (unused.isNotEmpty()) return "the runner does not use ${unused.joinToString()}"
         return difference(plain(json.get("expect")), plain(actual))
     }

@@ -139,10 +139,16 @@ A file covers one topic:
 | `description` | What the file covers, and whatever a runner has to know about `input` and `expect` |
 | `name` | What the case shows. It is unique in the file, and a failure prints it. |
 | `rule` | Which rule of the file the case is about, when there is more than one |
-| `input` | The values the rule gets, each with a name. A runner has to use all of them. |
+| `input` | The values the rule gets, each with a name. A runner has to use all of them, also those inside an object. |
 | `expect` | What the rule gives, or `null` for nothing. Numbers are compared by value, and the order of a list counts. |
 | `platforms`, `reason` | For a case that one platform cannot have: `["android"]` or `["apple"]`, and why |
-| `swagger` | For a list of values: the definition in `swagger.json` that has the same ones, such as `models.CommodityStatus`. `check` compares them. |
+| `swagger` | For a list of values: the place in `swagger.json` that has the same ones. `check` compares them. |
+| `unused` | Next to `swagger`: the values of the server that the apps do not offer |
+
+A place is a definition (`models.CommodityStatus`), a property of one
+(`apiserver.FeedbackRequest#type`), or a parameter
+(`GET /g/{groupSlug}/loans?state`). An empty value in the list of the apps stands
+for "all" and is not compared.
 
 `vectors/manifest.json` says for each file whether a platform runs it:
 
@@ -161,7 +167,9 @@ fails on any other layout.
 
 In each app one test reads the manifest. It fails when a file is `done` and has
 no runner, when it has a runner and is still pending, when the directory and the
-manifest do not list the same files, and when no runner answered a case.
+manifest do not list the same files, and when no runner answered a case. A runner
+with `@Ignore` counts as missing. On Apple the same test also compares the
+answers, so there is no test of a single file that could be disabled.
 
 ### Add a case
 
@@ -175,6 +183,10 @@ apps/apple/tools/test.sh --core
 
 An app that fails has to change its code, in the same pull request. If only one
 platform can have the case, add `platforms` and `reason`.
+
+A runner can name a list of the app that needs a case for each value: `every` in
+`check` on Android and in the runner on Apple. `failures.json` uses it, so a new
+failure in one app needs a case with its text.
 
 ### Add a file
 
@@ -201,6 +213,11 @@ platform can have the case, add `platforms` and `reason`.
    ```
 
 4. Change the entry of the platform to `"done"`.
+
+A runner takes an object with names of the vectors, such as a form, with `part`,
+and a list of them with `parts`. A misspelled name in there then fails the test.
+`raw` and `value` hand a value over as it is, for an answer of the server or for
+values by the id of a field. Nobody checks the names inside.
 
 `check` finds a runner by the name of the file, written as a text in the tests of
 the platform. Do not write that name in another test.
@@ -229,7 +246,7 @@ A failure has a code, the place, what was found, and what to do.
 | `E-ID-GONE` | With `--base <commit>`: a capability of that commit is no longer in the catalog. CI compares with the commit before the change. |
 | `E-FORMAT` | A catalog or vector file has a mistake in its syntax, a field, or a value, or the manifest has another layout. |
 | `E-VECTOR` | A vector file is done without a runner, or pending with one. Or the directory, the manifest, and the capabilities do not name the same files. |
-| `E-ENUM` | A list of values in the vectors is not the one of the definition it names in `swagger.json`. |
+| `E-ENUM` | A list of values in the vectors is not the one at the place it names in `swagger.json`. |
 | `E-TRANSLATION` | A text lacks English, Czech, or Russian. |
 | `E-PLURAL` | A plural has other forms than its language needs. |
 | `E-PLACEHOLDER` | The placeholders of a text differ between languages. |

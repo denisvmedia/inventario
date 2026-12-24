@@ -1,6 +1,6 @@
 {
   "definitions": {
-    "models.Item": {"type": "object"},
+    "models.Item": {"type": "object", "properties": {"kinds": {"type": "array", "items": {"type": "string", "enum": ["tool", "toy"]}}}},
     "models.ItemStatus": {"type": "string", "enum": ["sold", "in_use"]}
   },
   "paths": {
@@ -13,7 +13,7 @@
     "/g/{groupSlug}/items": {"get": {}, "post": {}},
     "/g/{groupSlug}/items/{itemID}": {"get": {}, "patch": {}, "delete": {}},
     "/g/{groupSlug}/items/{itemID}/photos": {"post": {}},
-    "/g/{groupSlug}/loans": {"get": {}},
+    "/g/{groupSlug}/loans": {"get": {"parameters": [{"name": "state", "in": "query", "enum": ["all", "open", "returned"]}]}},
     "/g/{groupSlug}/services": {"get": {}}
   }
 }

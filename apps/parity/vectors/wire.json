@@ -1,5 +1,5 @@
 {
-  "description": "How the answers of the server are read and what a change of an item sends. \"rows\" are the ids of the entries of a list, or null when the answer has none. \"products\" are the fields of the products a recognition found. \"worth\" is what an item adds to the total in the currency of its inventory, or null when that is unknown. \"web links\", \"file\" and \"item type\" read these parts. \"cut\" shortens a text. \"kept fields\" are the fields that a change sends back although the form does not show them. \"edit\", \"new\" and \"draft\" give the fields that are sent. A form has the texts name, brand, model, serial and comments, blank unless they are given, area, count, purchase for the prices and dates, and more for the rest of the full form.",
+  "description": "How the answers of the server are read and what a change of an item sends. \"rows\" are the ids of the entries of a list, or null when the answer has none. \"products\" are the products a recognition found, each with its name and with the values for the form. \"worth\" is what an item adds to the total in the currency of its inventory, or null when that is unknown. \"web links\", \"file\" and \"item type\" read these parts. \"cut\" shortens a text. \"kept fields\" are the fields that a change sends back although the form does not show them. \"edit\", \"new\" and \"draft\" give the fields that are sent. A form has the texts name, brand, model, serial and comments, blank unless they are given, area, count, purchase for the prices and dates, and more for the rest of the full form.",
   "cases": [
     {
       "name": "a list",
@@ -37,7 +37,7 @@
           }
         }
       },
-      "expect": [{"name": "Lamp", "count": 2}]
+      "expect": [{"name": "Lamp", "values": {"name": "Lamp", "count": 2}}]
     },
     {
       "name": "several recognized products, without the ones that have no fields",
@@ -56,7 +56,7 @@
           }
         }
       },
-      "expect": [{"name": "Lamp"}, {"name": "Chair"}]
+      "expect": [{"name": "Lamp", "values": {"name": "Lamp"}}, {"name": "Chair", "values": {"name": "Chair"}}]
     },
     {
       "name": "a photo with nothing on it",

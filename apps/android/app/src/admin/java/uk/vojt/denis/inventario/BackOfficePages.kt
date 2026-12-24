@@ -167,7 +167,7 @@ internal fun OfficeInventoryPage(office: Office, id: String, back: () -> Unit, o
         }
         step == "delete" -> ConfirmInventoryAction(R.string.delete_inventory, stringResource(R.string.office_delete_inventory_text, name),
             mutation.busy, mutation.failure, ::close) { mutation.run({ finish(R.string.inventory_being_deleted) }) { office.api.remove("admin", "groups", id) } }
-        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(true), member.text("role"), { step = "" }) { role ->
+        member != null && step == "role" -> ChoiceSheet(stringResource(R.string.role), roleChoices(roles.keys), member.text("role"), { step = "" }) { role ->
             step = ""
             mutation.run({ finish(R.string.changes_saved) }) {
                 office.api.call("admin", "groups", id, "members", member.text("member_user_id"), method = "PATCH", body = obj("role" to role))
@@ -201,7 +201,7 @@ private fun AddMember(office: Office, group: String, tenant: String, present: Se
         }
     }
     val chosen = user
-    if (chosen != null) ChoiceSheet(chosen.text("name").ifBlank { chosen.text("email") }, roleChoices(true), null, { user = null }) { role ->
+    if (chosen != null) ChoiceSheet(chosen.text("name").ifBlank { chosen.text("email") }, roleChoices(roles.keys), null, { user = null }) { role ->
         user = null
         mutation.run(done) { office.api.call("admin", "groups", group, "members", method = "POST", body = obj("userID" to chosen.id, "role" to role)) }
     }

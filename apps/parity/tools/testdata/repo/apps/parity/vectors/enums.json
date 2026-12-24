@@ -7,6 +7,21 @@
       "input": {},
       "expect": ["in_use", "sold"],
       "swagger": "models.ItemStatus"
+    },
+    {
+      "name": "kinds",
+      "rule": "list",
+      "input": {},
+      "expect": ["", "tool", "toy"],
+      "swagger": "models.Item#kinds"
+    },
+    {
+      "name": "states of loans",
+      "rule": "list",
+      "input": {},
+      "expect": ["open", "returned"],
+      "swagger": "GET /g/{groupSlug}/loans?state",
+      "unused": ["all"]
     }
   ]
 }

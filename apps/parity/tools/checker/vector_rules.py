@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from difflib import get_close_matches
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .problem import Problem
 from .tree import CONFIG, MANIFEST, SWAGGER, VECTORS
@@ -68,16 +68,37 @@ def named(facts: Facts) -> Iterator[Problem]:
 def enums(facts: Facts) -> Iterator[Problem]:
     if not facts.vectors.enums:
         return
-    definitions = json.loads(facts.tree.files[SWAGGER]).get("definitions", {})
+    document = json.loads(facts.tree.files[SWAGGER])
     for enum in facts.vectors.enums:
-        values = definitions.get(enum.definition, {}).get("enum")
-        if values is None:
-            close = get_close_matches(enum.definition, sorted(name for name, d in definitions.items() if "enum" in d), 1)
-            yield Problem("E-ENUM", enum.path, enum.line, f'"{enum.case}": {SWAGGER} has no list of values {enum.definition}.',
-                          "Write the new name of the definition, or remove the field." + (f" Did you mean {close[0]}?" if close else ""))
-        elif set(values) != set(enum.values) or len(enum.values) != len(set(enum.values)):
-            differences = [f"{SWAGGER} also has {', '.join(sorted(set(values) - set(enum.values)))}"] if set(values) - set(enum.values) else []
-            differences += [f"the vectors also have {', '.join(sorted(set(enum.values) - set(values)))}"] if set(enum.values) - set(values) else []
-            yield Problem("E-ENUM", enum.path, enum.line,
-                          f'"{enum.case}" is not {enum.definition}: {" and ".join(differences) or "the vectors have a value twice"}.',
-                          "The apps have to know every value that the server has. Change the list here, and then both apps.")
+        found = values_at(document, enum.place)
+        if not found:
+            close = get_close_matches(enum.place, sorted(name for name, d in document.get("definitions", {}).items() if "enum" in d), 1)
+            yield Problem("E-ENUM", enum.path, enum.line, f'"{enum.case}": {SWAGGER} has no list of values at {enum.place}.',
+                          "Write the new name of the place, or remove the field." + (f" Did you mean {close[0]}?" if close else ""))
+            continue
+        # In a list of the apps an empty value stands for "all", or for "the usual one".
+        server, apps = set(found) - {""}, set(enum.values) - {""}
+        differences = [f"{SWAGGER} also has {', '.join(sorted(more))}"] if (more := server - apps - set(enum.unused)) else []
+        differences += [f"the vectors also have {', '.join(sorted(more))}"] if (more := apps - server) else []
+        differences += [f"{', '.join(sorted(more))} is under \"unused\""] if (more := set(enum.unused) - (server - apps)) else []
+        differences += ["the vectors have a value twice"] if len(enum.values) != len(set(enum.values)) else []
+        if differences:
+            yield Problem("E-ENUM", enum.path, enum.line, f'"{enum.case}" is not {enum.place}: {" and ".join(differences)}.',
+                          "The apps have to know every value that the server has. Change the list here, and then both apps. "
+                          'A value that no app offers goes under "unused".')
+
+
+def values_at(document: Mapping[str, Any], place: str) -> list[str]:
+    """The list of values at a place of swagger.json: `definition`, `definition#property`, or `METHOD /path?parameter`."""
+    found: Mapping[str, Any]
+    if " " in place:
+        operation, _, name = place.partition("?")
+        method, _, path = operation.partition(" ")
+        parameters = document["paths"].get(path, {}).get(method.lower(), {}).get("parameters", [])
+        found = next((parameter for parameter in parameters if parameter.get("name") == name), {})
+    else:
+        definition, _, name = place.partition("#")
+        found = document.get("definitions", {}).get(definition, {})
+        if name:
+            found = found.get("properties", {}).get(name, {})
+    return found.get("enum") or found.get("items", {}).get("enum") or []

@@ -65,7 +65,7 @@ swift test --test-product InventarioCoreTests
 `swift test` without the option also compiles the interface modules for macOS. It
 works only while none of them uses UIKit or another API that macOS lacks.
 
-They also run the test vectors that both mobile apps share.
+The core tests also run the test vectors that both mobile apps share.
 [`apps/parity`](../parity/README.md#shared-vectors) explains how to add a runner.
 
 ### Signing

@@ -1,7 +1,7 @@
 import Foundation
 
-/// A value of JSON. The order of a list counts, that of the keys of an object does not, and 5 equals 5.0.
-enum VectorValue: Equatable, Sendable {
+/// A value of JSON. The order of a list counts, that of the names in an object does not, and 5 equals 5.0.
+enum VectorValue: Sendable {
     case null
     case flag(Bool)
     case number(Decimal)
@@ -12,6 +12,34 @@ enum VectorValue: Equatable, Sendable {
     /// `null` for nil.
     init(_ text: String?) {
         self = text.map(VectorValue.text) ?? .null
+    }
+}
+
+extension VectorValue: Equatable {
+    static func == (left: VectorValue, right: VectorValue) -> Bool {
+        switch (left, right) {
+        case (.null, .null): true
+        case (.flag(let left), .flag(let right)): left == right
+        case (.number(let left), .number(let right)): left == right
+        case (.text(let left), .text(let right)): left.hasSameCodePoints(as: right)
+        case (.list(let left), .list(let right)): left == right
+        case (.object(let left), .object(let right)):
+            left.count == right.count && left.allSatisfy { name, value in right.value(named: name) == value }
+        default: false
+        }
+    }
+}
+
+extension String {
+    /// Swift takes "é" and "e" with an accent for the same text. The server and Kotlin do not.
+    fileprivate func hasSameCodePoints(as other: String) -> Bool {
+        unicodeScalars.elementsEqual(other.unicodeScalars)
+    }
+}
+
+extension [String: VectorValue] {
+    fileprivate func value(named name: String) -> VectorValue? {
+        index(forKey: name).flatMap { self[$0].key.hasSameCodePoints(as: name) ? self[$0].value : nil }
     }
 }
 
@@ -52,12 +80,14 @@ extension VectorValue {
     /// Where `actual` is not the expected value, or nil.
     func difference(to actual: VectorValue, at place: String = "") -> String? {
         guard case .object(let expected) = self, case .object(let found) = actual else {
-            return self == actual ? nil : "\(place)expected \(self), got \(actual)"
+            if self == actual { return nil }
+            let look = description == actual.description ? ", which looks the same and has other code points" : ""
+            return "\(place)expected \(self), got \(actual)\(look)"
         }
-        for key in Set(expected.keys).union(found.keys).sorted() {
-            guard let value = found[key] else { return "\(place)\(key) is missing" }
-            guard let wanted = expected[key] else { return "\(place)\(key) is not expected" }
-            if let difference = wanted.difference(to: value, at: "\(place)\(key): ") { return difference }
+        for name in Set(expected.keys).union(found.keys).sorted() {
+            guard let value = found.value(named: name) else { return "\(place)\(name) is missing" }
+            guard let wanted = expected.value(named: name) else { return "\(place)\(name) is not expected" }
+            if let difference = wanted.difference(to: value, at: "\(place)\(name): ") { return difference }
         }
         return nil
     }

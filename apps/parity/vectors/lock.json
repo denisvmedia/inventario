@@ -1,5 +1,5 @@
 {
-  "description": "The lock of the app with its own PIN. \"digits\" is the length of a PIN and \"delays\" are the minutes to choose from. \"easy\" tells whether a PIN is refused because it is the first one a child tries. \"wait\" is the number of seconds before the next attempt. \"locks\" tells whether an open app asks for the PIN when it comes back.",
+  "description": "The lock of the app with its own PIN. \"digits\" is the length of a PIN and \"delays\" are the minutes to choose from. \"easy\" tells whether a PIN is refused because it is the first one a child tries. \"wait\" is the number of milliseconds before the next attempt. \"locks\" tells whether an open app asks for the PIN when it comes back.",
   "cases": [
     {
       "name": "a PIN has 4 to 8 digits",
@@ -77,43 +77,43 @@
       "name": "after 5 wrong PINs",
       "rule": "wait",
       "input": {"misses": 5},
-      "expect": 30
+      "expect": 30000
     },
     {
       "name": "after 6 wrong PINs",
       "rule": "wait",
       "input": {"misses": 6},
-      "expect": 60
+      "expect": 60000
     },
     {
       "name": "after 7 wrong PINs",
       "rule": "wait",
       "input": {"misses": 7},
-      "expect": 120
+      "expect": 120000
     },
     {
       "name": "after 8 wrong PINs",
       "rule": "wait",
       "input": {"misses": 8},
-      "expect": 240
+      "expect": 240000
     },
     {
       "name": "after 9 wrong PINs",
       "rule": "wait",
       "input": {"misses": 9},
-      "expect": 480
+      "expect": 480000
     },
     {
       "name": "after 10 wrong PINs",
       "rule": "wait",
       "input": {"misses": 10},
-      "expect": 900
+      "expect": 900000
     },
     {
       "name": "after 60 wrong PINs",
       "rule": "wait",
       "input": {"misses": 60},
-      "expect": 900
+      "expect": 900000
     },
     {
       "name": "back before the minute is over",

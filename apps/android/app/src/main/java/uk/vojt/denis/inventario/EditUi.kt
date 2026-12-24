@@ -664,7 +664,7 @@ private fun Record.shownFor(type: ItemType?, values: String): Boolean {
 
 internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
 
-/** The first field of the inventory's own whose value the server would refuse. */
+/** The first field of the inventory's own whose value does not fit its type. */
 private fun customProblem(fields: List<Record>, values: JSONObject): String? = fields.filter { !values.isNull(it.id) }.firstOrNull { field ->
     val good = when (field.text("type")) {
         "url" -> values.text(field.id).isWebAddress()
@@ -674,6 +674,14 @@ private fun customProblem(fields: List<Record>, values: JSONObject): String? = f
     }
     !good
 }?.id
+
+/** What the server gets for the text [typed] into a field of this [type]. A null clears the value. */
+internal fun customValue(type: String, typed: String, currency: String): Any? = when {
+    typed.isBlank() -> null
+    type == "money" -> obj("amount" to typed.take(20).asAmount(), "currency" to currency)
+    type == "number" -> typed.replace(',', '.')
+    else -> typed
+}
 
 /** The fields the inventory defines itself, with the control that fits their type. */
 @Composable
@@ -702,9 +710,7 @@ private fun CustomInputs(
                     val amount = money?.text("amount").orEmpty()
                     val code = money?.text("currency")?.ifBlank { null } ?: currency
                     FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
-                        R.string.amount_error.takeIf { !amount.isAmount() }) {
-                        set(if (it.isBlank()) null else obj("amount" to it.take(20).asAmount(), "currency" to code))
-                    }
+                        R.string.amount_error.takeIf { !amount.isAmount() }) { set(customValue(type, it, code)) }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
                         set(obj("amount" to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
                     }
@@ -719,7 +725,7 @@ private fun CustomInputs(
                 type == "url" && !value.isWebAddress() -> R.string.web_address_error
                 type == "number" && value.asAmount().toBigDecimalOrNull() == null -> R.string.amount_error
                 else -> null
-            }, lines = if (type == "long_text") 3 else 1) { set(if (type == "number") it.replace(',', '.').ifBlank { null } else it.ifBlank { null }) }
+            }, lines = if (type == "long_text") 3 else 1) { set(customValue(type, it, currency)) }
         }
         if (choosing == field.id) {
             val none = Choice("", stringResource(R.string.no_value), Glyph.Unlink)

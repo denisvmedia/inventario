@@ -211,10 +211,10 @@ def vectors_without_runner(facts: Facts, platform: Platform) -> Change:
 
 
 def changed_enum(facts: Facts, _: Platform) -> Change:
-    enum = _first(facts.vectors.enums, "no list of values that names a definition")
     document = json.loads(facts.tree.files[SWAGGER])
-    document["definitions"][enum.definition]["enum"].append(ID)
-    return Change({SWAGGER: json.dumps(document)}, enum.definition)
+    enum = _first((enum for enum in facts.vectors.enums if enum.place in document["definitions"]), "no list of values that names a definition")
+    document["definitions"][enum.place]["enum"].append(ID)
+    return Change({SWAGGER: json.dumps(document)}, enum.place)
 
 
 CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] = (
