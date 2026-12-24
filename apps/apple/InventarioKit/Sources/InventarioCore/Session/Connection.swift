@@ -47,7 +47,6 @@ public actor Connection {
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
-    /// The calls with the session.
     private var calls = CallsUnderWay()
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?

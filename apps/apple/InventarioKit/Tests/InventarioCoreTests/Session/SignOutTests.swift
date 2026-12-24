@@ -132,7 +132,7 @@ struct SignOutTests {
             return answered.value
         }
         // The actor has taken up the wait when it answers this.
-        #expect(await connections.active?.account == nil)
+        #expect(await connections.active == active)
         held.open()
 
         #expect(await waiting.value)
