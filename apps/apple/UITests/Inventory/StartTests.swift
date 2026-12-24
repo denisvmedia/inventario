@@ -13,8 +13,8 @@ final class StartTests: AppTestCase {
         see(app.staticTexts["legal-text"])
     }
 
-    func testAMalformedAddressIsAnErrorWithoutARequest() async throws {
-        let server = try await StubInventario.start()
+    func testAMalformedAddressIsAnErrorWithoutARequest() throws {
+        let server = try startServer()
         launch()
 
         type("127.0.0.1:\(server.port)/?query", into: field("address"))
@@ -26,12 +26,12 @@ final class StartTests: AppTestCase {
         wait("The error stays after an edit") { !self.error.exists }
     }
 
-    func testEachReasonOfAFailedCheckHasItsText() async throws {
-        let silent = try await StubServer()
+    func testEachReasonOfAFailedCheckHasItsText() throws {
+        let silent = try finish { try await StubServer() }
         let port = silent.port
-        await silent.stop()
-        let secured = try await StubServer(tls: TestIdentity.options())
-        let other = try await StubServer { _ in .json(#"{"name": "Another program"}"#) }
+        try finish { await silent.stop() }
+        let secured = try finish { try await StubServer(tls: TestIdentity.options()) }
+        let other = try finish { try await StubServer { _ in .json(#"{"name": "Another program"}"#) } }
         launch()
 
         for (address, text) in [
@@ -46,8 +46,8 @@ final class StartTests: AppTestCase {
         XCTAssertTrue(field("address").exists)
     }
 
-    func testReturnConnects() async throws {
-        let server = try await StubInventario.start()
+    func testReturnConnects() throws {
+        let server = try startServer()
         launch()
 
         type("\(server.address)\n", into: field("address"))
@@ -56,8 +56,8 @@ final class StartTests: AppTestCase {
         seeFocus(field("email"))
     }
 
-    func testChangingTheServerAsksFirst() async throws {
-        let (first, second) = (try await StubInventario.start(), try await StubInventario.start())
+    func testChangingTheServerAsksFirst() throws {
+        let (first, second) = (try startServer(), try startServer())
         launch()
         connect(to: first.address)
         signIn()
@@ -83,8 +83,8 @@ final class StartTests: AppTestCase {
         XCTAssertTrue(first.targets.contains("POST /api/v1/auth/logout"))
     }
 
-    func testTheSameServerNeedsNoQuestion() async throws {
-        let server = try await StubInventario.start()
+    func testTheSameServerNeedsNoQuestion() throws {
+        let server = try startServer()
         launch()
         connect(to: server.address)
 

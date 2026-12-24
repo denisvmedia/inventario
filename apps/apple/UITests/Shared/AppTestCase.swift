@@ -2,6 +2,9 @@ import XCTest
 
 /// A test that uses the app the way a person does. Elements are found by their identifiers, which are the same in every
 /// language.
+///
+/// The tests and `setUpWithError` must not be `async`. XCTest ends the process of an asynchronous test at its first
+/// failure, and such a test gets no second try. `finish` waits for asynchronous work.
 @MainActor
 class AppTestCase: XCTestCase {
     /// How long something may take to appear. A busy Mac is slow.
@@ -9,7 +12,7 @@ class AppTestCase: XCTestCase {
 
     let app = XCUIApplication()
 
-    override func setUp() async throws {
+    override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
     }
@@ -18,6 +21,22 @@ class AppTestCase: XCTestCase {
     func launch(_ arguments: String...) {
         app.launchArguments = ["-inventario-reset"] + arguments
         app.launch()
+    }
+
+    /// Waits for asynchronous work, such as the start of a server.
+    func finish<Value: Sendable>(_ work: @escaping @Sendable () async throws -> Value) throws -> Value {
+        let done = expectation(description: "The work is done")
+        var result: Result<Value, any Error>?
+        Task {
+            do { result = .success(try await work()) } catch { result = .failure(error) }
+            done.fulfill()
+        }
+        wait(for: [done], timeout: Self.patience)
+        return try XCTUnwrap(result).get()
+    }
+
+    func startServer(delay: Duration = .zero) throws -> StubServer {
+        try finish { try await StubInventario.start(delay: delay) }
     }
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }

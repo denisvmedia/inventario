@@ -1,8 +1,8 @@
 import XCTest
 
 final class LaunchTests: AppTestCase {
-    func testAsksForAServerFirst() async throws {
-        let server = try await StubInventario.start()
+    func testAsksForAServerFirst() throws {
+        let server = try startServer()
         launch()
 
         see("Connect to a server")

@@ -3,9 +3,9 @@ import XCTest
 final class SignInTests: AppTestCase {
     private var server: StubServer!
 
-    override func setUp() async throws {
-        try await super.setUp()
-        server = try await StubInventario.start()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        server = try startServer()
         launch()
         connect(to: server.address)
     }

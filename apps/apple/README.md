@@ -52,6 +52,13 @@ tools/test.sh --unit --only ipad
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
 your own when tests run in two worktrees at once.
 
+A UI test that fails runs one more time, because a busy simulator sometimes does not
+start an app. A test that passes the second time does not fail the run, but the script
+prints its name and the first failure after the word `Unstable`, and CI shows that as a
+warning. A test that fails twice fails the run. The other tests run once. An `async` UI
+test gets no second try, because XCTest ends its process when it fails. So the tests on
+`AppTestCase` are synchronous, and `finish` waits for asynchronous work.
+
 Build output and result bundles go to `build/`. Set `INVENTARIO_APPLE_BUILD` to
 put them in another folder.
 

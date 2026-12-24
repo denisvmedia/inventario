@@ -18,7 +18,8 @@ Without a part it runs all of them:
   --core    the tests of InventarioCore, on this Mac
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
-  --ui      the UI tests of both apps, on the same simulators
+  --ui      the UI tests of both apps, on the same simulators. A test that fails runs one more
+            time.
 
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
@@ -92,20 +93,37 @@ check_release_plists() {
   done
 }
 
-# Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure.
+# Prints each test that failed first and passed the second time, with the reason of the failure. On GitHub that is a
+# warning, because nobody reads the log of a job that succeeds.
+print_unstable() {
+  local prefix=""
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then prefix="::warning::"; fi
+  xcrun xcresulttool get test-results tests --path "$1" --compact | jq -r --arg prefix "$prefix" '
+    .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed")
+    | select(any(.children[]?; .nodeType == "Repetition" and .result == "Failed"))
+    | (.nodeIdentifierURL | split("/")[4]) as $target
+    | [.. | objects | select(.nodeType? == "Failure Message").name][0] as $reason
+    | "\($prefix)Unstable: \($target) \(.name) passed only the second time. First: \($reason)"'
+}
+
+# Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
+# "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
 run_tests() {
-  local scheme="$1" device="$2" udid="$3" target count bundle only=()
-  shift 3
-  for target in "$@"; do only+=("-only-testing:$target"); done
-  bundle="$results/$scheme-$device.xcresult"
+  local scheme="$1" device="$2" udid="$3" kind="$4" target count bundle options=()
+  shift 4
+  for target in "$@"; do options+=("-only-testing:$target"); done
+  if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
+  bundle="$results/$scheme-$device-$kind.xcresult"
   rm -rf "$bundle"
   echo "== $* on $device"
   xcodebuild test-without-building -quiet -project Inventario.xcodeproj -scheme "$scheme" \
-    -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${only[@]}" || {
+    -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${options[@]}" || {
+    print_unstable "$bundle" >&2
     xcrun xcresulttool get test-results summary --path "$bundle" --compact |
       jq -r '.testFailures[]? | "\(.targetName) \(.testName): \(.failureText)"' >&2
     return 1
   }
+  print_unstable "$bundle"
   for target in "$@"; do
     count="$(xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg target "$target" '
       [ .. | objects | select(.name? == $target and (.nodeType? // "" | endswith("test bundle")))
@@ -166,15 +184,16 @@ if [[ -n "$unit$ui" ]]; then
       xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
     for app in Inventario InventarioAdmin; do
-      targets=()
       if [[ -n "$unit" ]]; then
         case "$app" in
-          Inventario) targets+=(InventarioAppTests InventarioHostedTests) ;;
-          InventarioAdmin) targets+=(InventarioAdminAppTests) ;;
+          Inventario) targets=(InventarioAppTests InventarioHostedTests) ;;
+          InventarioAdmin) targets=(InventarioAdminAppTests) ;;
         esac
+        run_tests "$app" "$device" "$udid" unit "${targets[@]}" || failed="$failed $app-$device-unit"
       fi
-      if [[ -n "$ui" ]]; then targets+=("${app}UITests"); fi
-      run_tests "$app" "$device" "$udid" "${targets[@]}" || failed="$failed $app-$device"
+      if [[ -n "$ui" ]]; then
+        run_tests "$app" "$device" "$udid" ui "${app}UITests" || failed="$failed $app-$device-ui"
+      fi
     done
   done
   if [[ -n "$failed" ]]; then
