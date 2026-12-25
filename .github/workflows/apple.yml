@@ -31,6 +31,7 @@ on:
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/tag*.go'
+      - 'go/**/thumbnail_generation*.go'
       - 'go/apiserver/auth.go'
       - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
@@ -72,6 +73,7 @@ on:
       - 'go/services/file_service.go'
       - 'go/services/file_signing_service.go'
       - 'go/services/group_service.go'
+      - 'go/services/intake_inbox_source.go'
       - 'go/services/mfa_service.go'
       - 'go/services/thumbnail_sizes.go'
       - 'go/services/token_blacklist.go'
@@ -102,6 +104,7 @@ on:
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/tag*.go'
+      - 'go/**/thumbnail_generation*.go'
       - 'go/apiserver/auth.go'
       - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
@@ -143,6 +146,7 @@ on:
       - 'go/services/file_service.go'
       - 'go/services/file_signing_service.go'
       - 'go/services/group_service.go'
+      - 'go/services/intake_inbox_source.go'
       - 'go/services/mfa_service.go'
       - 'go/services/thumbnail_sizes.go'
       - 'go/services/token_blacklist.go'
@@ -366,11 +370,6 @@ jobs:
             while read -r runtime; do
               xcrun simctl runtime delete "$runtime" || echo "The runtime $runtime stays."
             done
-          # The deletion goes on after the command has ended, and a simulator that runs meanwhile can lose its runtime.
-          for ((second = 0; second < 600; second += 10)); do
-            if ! xcrun simctl runtime list --json | jq -e 'any(.[]; .state == "Deleting")' > /dev/null; then break; fi
-            sleep 10
-          done
           xcrun simctl runtime list
           df -h /
       - name: Install iOS 26 and create the simulators
@@ -378,7 +377,25 @@ jobs:
         run: apps/apple/tools/ios26-simulators.sh
       - name: Test both apps on both devices
         timeout-minutes: 100
-        run: apps/apple/tools/test.sh --unit --ui --iphone ios26-iphone --ipad ios26-ipad
+        run: |
+          # macOS can mount a new runtime once more, up to 20 minutes after its installation. That shuts down the
+          # simulator that runs on it, so the tests of this device start again.
+          losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
+          result=0
+          for device in iphone ipad; do
+            for try in 1 2 3; do
+              before="$(losses)"
+              if apps/apple/tools/test.sh --unit --ui --only "$device" --iphone ios26-iphone --ipad ios26-ipad; then
+                break
+              fi
+              if [[ "$try" == 3 || "$(losses)" == "$before" ]]; then
+                result=1
+                break
+              fi
+              echo "::warning::The simulator of the $device has lost its runtime. Its tests start again."
+            done
+          done
+          exit "$result"
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
