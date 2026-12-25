@@ -101,14 +101,19 @@ class AppTestCase: XCTestCase {
 
     /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
     /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
-    private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         wait("\(element) cannot be pressed", file: file, line: line) {
             if element.isEnabled && element.isHittable { return true }
-            let notNow = self.app.buttons["Not Now"].firstMatch
-            if notNow.exists { notNow.tap() }
+            self.savePasswordLater()
             return false
         }
+    }
+
+    /// Answers the question of iOS, if it is there.
+    func savePasswordLater() {
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.exists { notNow.tap() }
     }
 
     /// A field that has the focus gets no tap. The tap would open the menu of iOS, which covers other fields.

@@ -35,7 +35,8 @@ enum StubItems {
         Item(id: 8, name: "Guitar", type: "music", area: "living", value: 8900, tags: ["home"]),
         Item(id: 9, name: "Headphones", type: "electronics", value: 6200, tags: ["work"], isLent: true),
         Item(id: 10, name: "Laptop", type: "electronics", area: "office", value: 45000, tags: ["work"]),
-        Item(id: 11, name: "Old phone", type: "electronics", area: "office", status: "sold", value: 900),
+        Item(id: 11, name: "Old phone", type: "electronics", area: "office", status: "sold", value: 900,
+             tags: ["work"]),
         Item(id: 12, name: "Tent", area: "cottage", value: 7300, tags: ["travel"]),
         Item(id: 13, name: "Umbrella", type: "clothes", status: "lost")
     ]
