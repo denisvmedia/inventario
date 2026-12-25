@@ -430,10 +430,10 @@ jobs:
     name: Scan image for vulnerabilities
     needs: merge
     # `merge` is skipped on fork PRs and on PRs that change no image input
-    # (its `build` dependency is gated), so this job is skipped with it. Gate
-    # to PR and master-push events: tag releases reuse master HEAD's already
-    # scanned layers, and the SARIF upload is only meaningful for PRs / the
-    # default branch.
+    # (its `build` dependency is gated), so this job is skipped with it. A
+    # release is scanned under its own version tag: the master build of the
+    # same commit can be canceled by a later merge, and then no sha-<7> tag
+    # exists for it.
     if: |
       github.event_name == 'push' ||
       (github.event_name == 'pull_request' && github.event.action != 'closed')
@@ -443,22 +443,15 @@ jobs:
       # Required to publish results to the GitHub Security > Code scanning tab.
       security-events: write
     env:
-      IMAGE: ghcr.io/${{ github.repository }}
-      # The merge job tags every commit's manifest list with an immutable
-      # sha-<7> tag — pull that exact ref so the scan can't race onto a stale
-      # pr-N / edge pointer, the same reference the merge job reports.
-      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The reference that the merge job has just published and reports to the
+      # other consumers: sha-<7> of the commit, or vX.Y.Z for a release. It
+      # never is a moving pointer such as pr-N or edge.
+      SCANNED_IMAGE: ${{ needs.merge.outputs.image }}
     steps:
       - name: Checkout code
         # Brings .trivyignore (repo-root allowlist) into the workspace so the
         # scanner honours documented, time-boxed CVE exceptions.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Compute image ref
-        id: ref
-        run: |
-          set -euo pipefail
-          echo "image=${IMAGE}:sha-${COMMIT_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -473,7 +466,7 @@ jobs:
         # run time. `.trivyignore` in the workspace is auto-discovered.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.ref.outputs.image }}
+          image-ref: ${{ env.SCANNED_IMAGE }}
           format: sarif
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
@@ -497,7 +490,7 @@ jobs:
         # via the action's `skip-setup-trivy`/cache is implicit on the runner).
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ steps.ref.outputs.image }}
+          image-ref: ${{ env.SCANNED_IMAGE }}
           format: table
           severity: HIGH,CRITICAL
           exit-code: '1'
