@@ -40,7 +40,7 @@ public struct ErrorText: View {
 
 /// The error of an `ActionForm`, as the row below the field that it is about.
 public struct ErrorRow: View {
-    static let id = "error"
+    @Environment(\.errorPlace) private var place
     private let text: LocalizedStringResource
 
     public init(_ text: LocalizedStringResource) {
@@ -49,12 +49,19 @@ public struct ErrorRow: View {
 
     public var body: some View {
         ErrorText(text)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frames[name] = $0 })
+            .onDisappear { place?.frames[name] = nil }
             .listRowBackground(Color.brandSurface)
             .listRowSeparator(.hidden, edges: .top)
             .listRowInsets(.top, 0)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            .id(Self.id)
+            .id(Self.id(name))
     }
+
+    private var name: String { String(localized: text) }
+
+    /// A form can have an error at more than one field.
+    static func id(_ text: String) -> String { "error: \(text)" }
 }
 
 /// Stands in for something that could not be loaded, and loads it again.

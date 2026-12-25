@@ -42,15 +42,29 @@ final class StartTests: AppTestCase {
         type("127.0.0.1:1/?x\n", into: field("address"))
 
         see(error)
-        wait("The button covers the error") {
-            self.error.frame.maxY <= self.button("main-action").frame.minY && self.error.isHittable
-        }
+        seeErrorAboveTheButton()
         XCUIDevice.shared.orientation = .portrait
         wait("The app does not turn") { self.app.frame.width < self.app.frame.height }
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
-        wait("The button covers the error after a turn") {
-            self.error.frame.maxY <= self.button("main-action").frame.minY && self.error.isHittable
+        seeErrorAboveTheButton()
+
+        // On an iPad the whole form is in sight, so there is nothing to move.
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let middle = error.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 150)))
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
+        XCTAssertGreaterThan(
+            error.frame.minY, button("main-action").frame.minY, "The form does not stay where the person puts it"
+        )
+    }
+
+    /// Compares the frames, because `isHittable` ends the test when it meets a row that moves.
+    private func seeErrorAboveTheButton(file: StaticString = #filePath, line: UInt = #line) {
+        wait("The error is not between the bar and the button", file: file, line: line) {
+            guard self.error.exists, !self.error.frame.isEmpty else { return false }
+            return self.error.frame.minY >= self.app.navigationBars.firstMatch.frame.maxY
+                && self.error.frame.maxY <= self.button("main-action").frame.minY
         }
     }
 
