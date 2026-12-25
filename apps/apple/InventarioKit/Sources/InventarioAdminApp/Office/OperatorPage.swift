@@ -45,6 +45,7 @@ struct OperatorPage: View {
         .readableRows()
         .scrollContentBackground(.hidden)
         .background { Color.brandBackground.ignoresSafeArea() }
+        .onChange(of: leaving.failure) { leaving.failure?.text.announce() }
         .alert(Text(.Shared.signOut), isPresented: $isAskedToLeave) {
             Button(.Shared.cancel, role: .cancel) {}
             Button(.Shared.signOut, role: .destructive) { leaving.run(signOut) {} }
@@ -71,14 +72,16 @@ struct OperatorPage: View {
     }
 
     private var signOutRow: some View {
-        Button(role: .destructive) { isAskedToLeave = true } label: {
+        // The row stays enabled during the request, because VoiceOver would lose its place.
+        Button(role: .destructive) {
+            if !leaving.isBusy { isAskedToLeave = true }
+        } label: {
             HStack {
                 Text(.Shared.signOut).foregroundStyle(.brandDanger)
                 Spacer()
                 if leaving.isBusy { ProgressView() }
             }
         }
-        .disabled(leaving.isBusy)
         .accessibilityIdentifier("sign-out")
     }
 }

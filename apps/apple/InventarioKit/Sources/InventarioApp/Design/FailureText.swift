@@ -11,7 +11,7 @@ extension Failure {
 
 extension LocalizedStringResource {
     /// Lets VoiceOver read it now. Otherwise the name of the control that has the focus would interrupt it.
-    func announce() {
+    public func announce() {
         var announcement = AttributedString(String(localized: self))
         announcement.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(announcement).post()
