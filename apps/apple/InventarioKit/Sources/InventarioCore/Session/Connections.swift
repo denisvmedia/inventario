@@ -158,8 +158,8 @@ extension Connections {
 
     /// Returns when no sign-out, no change of the server and no call that can need a renewal of the session is under
     /// way. The answer to a renewal is lost when the system suspends the app in the middle of it, and then the person
-    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. The download
-    /// of a signed link never renews the session, so it does not count.
+    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. A download
+    /// counts, too: when the server refuses its link, the question for a new one can need a renewal.
     public func settled() async {
         var ended: Task<Void, any Error>?
         repeat {

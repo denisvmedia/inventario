@@ -272,3 +272,59 @@ struct StoredRenewalTests {
         _ = try await reading.limitedValue
     }
 }
+
+extension StoredRenewalTests {
+    /// The server refuses the link of a picture, and then the session for the question that follows.
+    @Test
+    func theAppCanWaitForAPictureThatNeedsARenewal() async throws {
+        let held = Latch()
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("refresh") { return .signedIn("B") }
+            if request.target.hasSuffix("sig=expired") {
+                await held.wait()
+                return .status(401)
+            }
+            if request.target.contains("/files/download/") { return .picture() }
+            return request["Authorization"] == "Bearer access-A" ? .status(401) : .json(Links.answer("photo"))
+        }
+        let (store, folder) = (TestStore(), try Folder())
+        let connections = try await Connections.sample(server, store: store)
+        let cache = FileCache(in: folder.url, for: "home", from: try await connections.connection)
+        let loading = Task { try await cache.picture(of: .sample(signature: "expired"), .row) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return (store.read()?.session, server.requests.count)
+        }
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        let (session, requests) = await waiting.value
+        #expect(session?.access == Secret("access-B"))
+        #expect(requests == 5)
+        #expect(try await loading.limitedValue != nil)
+    }
+
+    @Test
+    func theAppCanWaitForADownload() async throws {
+        let held = Latch()
+        let server = try await StubServer { _ in
+            await held.wait()
+            return .picture()
+        }
+        let folder = try Folder()
+        let connections = try await Connections.sample(server)
+        let connection = try await connections.connection
+        let loading = Task { try await connection.fetch(Files.original, at: Links.original("a"), to: folder.file("a")) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return try folder.names
+        }
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        #expect(try await waiting.limitedValue == ["a"])
+        _ = try await loading.limitedValue
+    }
+}
