@@ -151,6 +151,7 @@ func (api *OAuthAPI) handleMobileCallback(w http.ResponseWriter, r *http.Request
 	}
 	grant, err := api.state.SealMobileGrant(st, code, api.registry)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "Could not make the grant of a native sign-in", "provider", provider, "error", err)
 		http.Error(w, "Failed to complete sign-in", http.StatusInternalServerError)
 		return
 	}

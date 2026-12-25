@@ -77,6 +77,15 @@ func TestMobileGrantNamesTheServerThatTheAppsExpect(t *testing.T) {
 	c.Assert(compared > 0, qt.IsTrue)
 }
 
+func TestMobileGrantNamesAnIPv4AddressInOneWay(t *testing.T) {
+	c := qt.New(t)
+	short, _, err := grantOfServer(c, "http://192.168.1.20:3333"+callbackPath)
+	c.Assert(err, qt.IsNil)
+	mapped, _, err := grantOfServer(c, "http://[::ffff:192.168.1.20]:3333"+callbackPath)
+	c.Assert(err, qt.IsNil)
+	c.Assert(mapped[:hostMarkLength], qt.Equals, short[:hostMarkLength])
+}
+
 func TestMobileGrantWithoutItsMarkCannotLookMarked(t *testing.T) {
 	c := qt.New(t)
 	grant, _, err := grantOfServer(c, "https://home.example.test"+callbackPath)

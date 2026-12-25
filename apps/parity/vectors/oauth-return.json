@@ -170,6 +170,15 @@
       "expect": {"grant": "h1-lwymtz6vJjCmuNaqWfEGQzu-gLFeP51CevQ2PlvORDYAQvK3pXw8Zc"}
     },
     {
+      "name": "a server with letters outside ASCII and an underscore",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-Ha1mD1EVPZ1d1SOWDkE-EGFM8yTOeUfCZgOuxlXsDKcAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://my_box.Bücher.example"
+      },
+      "expect": {"grant": "h1-Ha1mD1EVPZ1d1SOWDkE-EGFM8yTOeUfCZgOuxlXsDKcAQvK3pXw8Zc"}
+    },
+    {
       "name": "a server with a letter that older rules replace by two",
       "input": {
         "address": "{app}:/oauth2redirect?state=current&grant=h1-laa_UMtlJTYd_hs1ViGBeGFUxZzVw24VAwC5w4hTYW8AQvK3pXw8Zc",

@@ -25,6 +25,12 @@ const (
 	mobileHostMarkLength = len(mobileHostMarker) + 43
 )
 
+// mobileHostProfile takes the hosts that the apps can connect to, also those
+// with an underscore or with a hyphen at the edge of a label.
+var mobileHostProfile = idna.New(
+	idna.MapForLookup(), idna.Transitional(false), idna.StrictDomainName(false), idna.CheckHyphens(false),
+)
+
 // mobileHostMark returns the mark of the server at address.
 func mobileHostMark(address string) (string, error) {
 	host, err := mobileHost(address)
@@ -39,7 +45,8 @@ func mobileHostMark(address string) (string, error) {
 //
 //   - lower case, and punycode for letters outside ASCII,
 //   - no port, and no dot at the end,
-//   - an IPv6 address in its short form (RFC 5952) and without brackets.
+//   - an IPv6 address in its short form (RFC 5952) and without brackets, and
+//     as IPv4 when it stands for an IPv4 address.
 //
 // The apps follow the same rule, and apps/parity/vectors/oauth-return.json has
 // the cases for it.
@@ -50,10 +57,10 @@ func mobileHost(address string) (string, error) {
 	}
 	host := parsed.Hostname()
 	if ip, err := netip.ParseAddr(host); err == nil {
-		return ip.String(), nil
+		return ip.Unmap().String(), nil
 	}
 	if strings.ContainsFunc(host, func(r rune) bool { return r > unicode.MaxASCII }) {
-		if host, err = idna.Lookup.ToASCII(host); err != nil {
+		if host, err = mobileHostProfile.ToASCII(host); err != nil {
 			return "", errxtrace.Wrap("oauth: server host", err)
 		}
 	}
