@@ -71,7 +71,9 @@ public struct SignInScreen: View {
             }
             // It would be empty, and the keyboard leaves little room.
             .toolbarVisibility(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
+            .navigationDestination(isPresented: needsCode) {
+                SecondStepScreen(model).environment(\.isCovered, isBehind)
+            }
         }
         .sheet(item: $request, onDismiss: showAnswer) { request in
             switch request {
@@ -197,13 +199,14 @@ public struct SignInScreen: View {
         if !model.isBusy { refusals += 1 }
     }
 
-    /// Behind a sheet, a question or the second step, a field would take the keyboard away from there.
-    private var canType: Bool {
-        !isCovered && request == nil && notice == nil && !model.needsCode && !model.isBusy
-    }
+    /// Whether something is in front of both steps. A field would take the keyboard away from there.
+    private var isBehind: Bool { isCovered || request != nil || notice != nil }
+
+    private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
 
     /// Puts the cursor where the next text goes.
     private func type() {
+        guard canType else { return }
         let field = model.email.isBlank ? Field.email : .password
         (focus, wish) = (field, field)
     }

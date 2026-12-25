@@ -273,7 +273,7 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   the links for a forgotten password and a new account, which operators do not have.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
   focus. A page that comes in this way also uses `insists(on:focus:)`, which sets the
-  focus again until the field has the keyboard.
+  focus again until the field has the keyboard. It knows a field by its `focusMark`.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.

@@ -4,20 +4,37 @@ import UIKit
 
 @testable import InventarioApp
 
-/// Runs inside the app, because only a field in a window gets the keyboard.
+/// Runs inside the app, because only a field in a window gets the keyboard. There is one keyboard, so everything that
+/// needs it is in this suite.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct FocusWishTests {
+    @MainActor
     @Observable
     final class Page {
         var wish: Int? = 1
-        /// The fields that are on the screen.
+        /// The fields that are on the screen. Each one has its number as its text.
         var fields = [1, 2]
         /// How many times the focus goes away again, as it does while a page comes in.
         var losses = 0
         /// What the person taps.
         var tapped: Int?
-        fileprivate(set) var focus: Int?
+        /// A field of the page that goes.
+        let old = OldField()
+    }
+
+    /// Keeps the keyboard until the page is gone.
+    final class OldField: UITextField {
+        var isGone = false
+
+        override func resignFirstResponder() -> Bool { isGone && super.resignFirstResponder() }
+    }
+
+    private struct OldPage: UIViewRepresentable {
+        let field: OldField
+
+        func makeUIView(context: Context) -> OldField { field }
+        func updateUIView(_ field: OldField, context: Context) {}
     }
 
     private struct Sample: View {
@@ -26,8 +43,9 @@ struct FocusWishTests {
 
         var body: some View {
             VStack {
+                OldPage(field: page.old).frame(height: 44)
                 ForEach(page.fields, id: \.self) { id in
-                    TextField("Field", text: .constant("")).focused($focus, equals: id)
+                    FieldRow("Field", text: .constant("\(id)"), focus: $focus, id)
                 }
             }
             .insists(on: $page.wish, focus: $focus)
@@ -36,7 +54,6 @@ struct FocusWishTests {
             }
             .onChange(of: page.tapped) { focus = page.tapped }
             .onChange(of: focus) {
-                page.focus = focus
                 if focus != nil, page.losses > 0 { (focus, page.losses) = (nil, page.losses - 1) }
             }
         }
@@ -44,42 +61,56 @@ struct FocusWishTests {
 
     private let page = Page()
 
-    /// Shows the page, does something to it, and waits until the wish is gone.
-    private func show(meanwhile act: () async throws -> Void = {}) async throws {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: Sample(page: page))
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        try await act()
-        while page.wish != nil { try await Task.sleep(for: .milliseconds(50)) }
+    /// Shows the page, does something to it, and waits until the wish is gone. Returns the text of the field that has
+    /// the keyboard then.
+    private func show(meanwhile act: (HostedWindow) async throws -> Void = { _ in }) async throws -> String? {
+        let window = try HostedWindow(Sample(page: page))
+        defer { window.close() }
+        try await act(window)
+        try await wait { page.wish == nil }
+        return window.focused?.text
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func aFieldThatComesLaterGetsTheKeyboard() async throws {
         page.fields = [2]
-        try await show {
+        let focused = try await show { _ in
             try await Task.sleep(for: .milliseconds(300))
             page.fields = [1, 2]
         }
-        #expect(page.focus == 1)
+        #expect(focused == "1")
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func aFocusThatGetsLostIsSetAgain() async throws {
         page.losses = 2
-        try await show()
-        #expect(page.focus == 1)
+        #expect(try await show() == "1")
         #expect(page.losses == 0)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func theFieldThatThePersonChoosesKeepsTheKeyboard() async throws {
-        try await show {
-            while page.focus != 1 { try await Task.sleep(for: .milliseconds(10)) }
+        let focused = try await show { window in
+            try await wait { window.focused?.text == "1" }
             page.tapped = 2
-            while page.focus != 2 { try await Task.sleep(for: .milliseconds(10)) }
+            try await wait { window.focused?.text == "2" }
         }
-        #expect(page.focus == 2)
+        #expect(focused == "2")
+    }
+
+    @Test
+    func aFieldOfThePageThatGoesDoesNotCount() async throws {
+        page.wish = nil
+        let focused = try await show { window in
+            try await wait { page.old.becomeFirstResponder() }
+            page.wish = 1
+            // Some looks at the window.
+            try await Task.sleep(for: .milliseconds(700))
+            #expect(window.focused === page.old)
+            #expect(!UIApplication.shared.hasKeyboard(1))
+            #expect(page.wish == 1)
+            page.old.isGone = true
+        }
+        #expect(focused == "1")
     }
 }
