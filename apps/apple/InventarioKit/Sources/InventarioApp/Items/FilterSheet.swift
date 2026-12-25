@@ -68,7 +68,9 @@ struct FilterSheet: View {
                         if list.catalog.archived > 0 {
                             Text(list.catalog.archived, format: .number).foregroundStyle(.brandMuted)
                         }
-                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.brandMuted)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.brandMuted)
                             .accessibilityHidden(true)
                     }
                 }

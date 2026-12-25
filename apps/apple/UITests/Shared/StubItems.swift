@@ -71,7 +71,8 @@ enum StubItems {
         case "sellers": list([row("ikea", ["name": "Furniture shop"])])
         case "saved-views":
             list(views.enumerated().map { number, view in
-                #"{"id": "\#(number)", "attributes": {"name": "\#(view.0)", "query": "\#(view.1)", "query_error": \#(view.2)}}"#
+                let attributes = #""name": "\#(view.0)", "query": "\#(view.1)", "query_error": \#(view.2)"#
+                return "{\"id\": \"\(number)\", \"attributes\": {\(attributes)}}"
             })
         default: nil
         }
@@ -84,7 +85,8 @@ enum StubItems {
         let (page, size) = (number("page"), number("per_page"))
         let rows = sorted.dropFirst((page - 1) * size).prefix(size)
         let covers = rows.filter(\.hasCover).map { item in
-            #""\#(item.id)": {"file_id": "\#(item.id)", "thumbnails": {"medium": "/api/v1/files/download/thumbnails/\#(item.id)/medium"}}"#
+            let link = "/api/v1/files/download/thumbnails/\(item.id)/medium"
+            return #""\#(item.id)": {"file_id": "\#(item.id)", "thumbnails": {"medium": "\#(link)"}}"#
         }
         return """
             {"data": [\(rows.map(json).joined(separator: ","))], "meta": {"commodities": \(found.count),
@@ -98,23 +100,23 @@ enum StubItems {
 
     private static func matches(_ item: Item, _ condition: URLQueryItem, _ statuses: [String]) -> Bool {
         let value = condition.value ?? ""
-        return switch condition.name {
-        case "q": item.name.localizedCaseInsensitiveContains(value) || assetID(item).contains(value)
-        case "area_id": item.area == value
-        case "location_id": areas.contains { $0.id == item.area && $0.location == value }
-        case "unassigned": item.area == nil
-        case "type": item.type == value
-        case "status": statuses.contains(item.status)
-        // The usual list has no archive, unless somebody asks for it.
-        case "include_inactive": !statuses.isEmpty || item.status == "in_use"
-        case "warranty_status": value == "expired" && !item.warranty.isEmpty
-        case "seller_id": item.seller == value
-        case "tags": value.split(separator: ",").allSatisfy { item.tags.contains(String($0)) }
-        case "lent_out": item.isLent
-        case "no_photo": !item.hasCover
-        case "no_tags": item.tags.isEmpty
-        default: true
-        }
+        let rules: [String: () -> Bool] = [
+            "q": { item.name.localizedCaseInsensitiveContains(value) || assetID(item).contains(value) },
+            "area_id": { item.area == value },
+            "location_id": { areas.contains { $0.id == item.area && $0.location == value } },
+            "unassigned": { item.area == nil },
+            "type": { item.type == value },
+            "status": { statuses.contains(item.status) },
+            // The usual list has no archive, unless somebody asks for it.
+            "include_inactive": { !statuses.isEmpty || item.status == "in_use" },
+            "warranty_status": { value == "expired" && !item.warranty.isEmpty },
+            "seller_id": { item.seller == value },
+            "tags": { value.split(separator: ",").allSatisfy { item.tags.contains(String($0)) } },
+            "lent_out": { item.isLent },
+            "no_photo": { !item.hasCover },
+            "no_tags": { item.tags.isEmpty }
+        ]
+        return rules[condition.name]?() ?? true
     }
 
     private static func assetID(_ item: Item) -> String { "A-" + String(format: "%04d", item.id) }
@@ -131,13 +133,15 @@ enum StubItems {
         _ query: [URLQueryItem], of items: [Item], _ isSet: KeyPath<Item, Bool>
     ) -> String {
         let ids = Set(query.compactMap(\.value))
-        let counts = items.filter { ids.contains(String($0.id)) }.map { #""\#($0.id)": \#($0[keyPath: isSet] ? 1 : 0)"# }
+        let counts = items.filter { ids.contains(String($0.id)) }.map { item in
+            "\"\(item.id)\": \(item[keyPath: isSet] ? 1 : 0)"
+        }
         return "{\"data\": {\(counts.joined(separator: ","))}}"
     }
 
     private static func row(_ id: String, _ attributes: [String: Any]) -> String {
         let data = (try? JSONSerialization.data(withJSONObject: ["id": id, "attributes": attributes])) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+        return String(bytes: data, encoding: .utf8) ?? "{}"
     }
 
     private static func list(_ rows: [String], total: String = "total") -> String {

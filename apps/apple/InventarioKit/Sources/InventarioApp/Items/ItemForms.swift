@@ -62,6 +62,7 @@ struct ItemRows<Top: View, Bottom: View>: View {
     private func row(_ item: ListedItem, _ sight: ListSight) -> some View {
         let cell = cell(item, sight)
         return cell
+            .equatable()
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if cell.canWrite {
                     Button(.Items.moveToTrash, systemImage: "trash") { cell.act(.trash) }.tint(.brandDanger)
@@ -71,6 +72,14 @@ struct ItemRows<Top: View, Bottom: View>: View {
             .listRowBackground(cell.look.isOpen ? Color.accentColor.opacity(0.15) : Color.brandSurface)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
     }
+}
+
+/// Draws a cell again only when it is not equal to the last one. `equatable()` does nothing for a view that is directly
+/// in a `ForEach`, so it needs this view around it. The modifiers of a row do the same.
+private struct CalmCell: View {
+    let cell: ItemCell
+
+    var body: some View { cell.equatable() }
 }
 
 /// A section without the looks of one, as wide as the list.
@@ -118,9 +127,9 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         let sight = made.value { ListSight(form) }
         ScrollView {
             VStack(spacing: 0) {
-                top
+                VStack(spacing: 0) { top }.onGeometryChange(for: CGFloat.self, of: \.size.height) { sight.head = $0 }
                 LazyVGrid(columns: GridSize.columns(form.columns), spacing: GridSize.gap) {
-                    ForEach(list.catalog.rows ?? []) { cell($0, sight) }
+                    ForEach(list.catalog.rows ?? []) { CalmCell(cell: cell($0, sight)) }
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, BarSize.margin)
@@ -128,7 +137,7 @@ struct ItemGrid<Top: View, Bottom: View>: View {
             }
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 }
+        .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 - sight.head }
         .onAppear { list.place.settle(sight) }
         .onChange(of: list.beginnings) { position.scrollTo(edge: .top) }
         .onChange(of: list.returns) { withAnimation { position.scrollTo(edge: .top) } }

@@ -60,7 +60,7 @@ struct ListPage<Content: View>: View {
 
     @ViewBuilder private var page: some View {
         if depth > 0 {
-            content
+            list
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         field
@@ -102,8 +102,11 @@ struct ListPage<Content: View>: View {
     }
 
     @ViewBuilder private var scrolled: some View {
-        if layout.hasScanButton { content.modifier(ScanButtonBelow()) } else { content }
+        if layout.hasScanButton { list.modifier(ScanButtonBelow()) } else { list }
     }
+
+    /// Without a container of its own, VoiceOver finds the rows that lie under the bar in the place of its buttons.
+    private var list: some View { content.accessibilityElement(children: .contain) }
 }
 
 /// The row with the filter button and the account button, and what is left of them.

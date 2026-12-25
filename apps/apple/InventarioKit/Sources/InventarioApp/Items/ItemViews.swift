@@ -54,7 +54,7 @@ struct ItemRow: View {
         .frame(minHeight: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
+        .counted(look.id)
     }
 
     private var detail: String {
@@ -112,12 +112,12 @@ struct ItemCard: View {
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
+        .counted(look.id)
     }
 }
 
 /// The size of the cards for a text size and the height of the window.
-struct CardSize: Equatable {
+nonisolated struct CardSize: Equatable {
     let isLow: Bool
     let photo: CGFloat
     let height: CGFloat
@@ -162,7 +162,7 @@ struct ItemTile: View {
         .background(look.isOpen ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
+        .counted(look.id)
     }
 }
 
@@ -204,17 +204,17 @@ extension View {
 
 // MARK: - Counting
 
-/// How often the rows, cards and tiles have been drawn. Only the tests read it.
+/// How often the row, card or tile of each item has been drawn. Only the tests read it.
 enum DrawnItems {
     #if DEBUG
-    static var count = 0
+    static var counts: [ListedItem.ID: Int] = [:]
     #endif
 }
 
 extension View {
-    fileprivate func counted() -> Self {
+    fileprivate func counted(_ item: ListedItem.ID) -> Self {
         #if DEBUG
-        DrawnItems.count += 1
+        DrawnItems.counts[item, default: 0] += 1
         #endif
         return self
     }

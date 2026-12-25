@@ -191,4 +191,51 @@ struct NavigatorTests {
 
         #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
     }
+
+    // MARK: - What a page keeps
+
+    private final class Page: KeptPage {
+        let kept: String?
+
+        init(_ kept: String?) { self.kept = kept }
+    }
+
+    @Test
+    func aPageGetsBackWhatItHasKept() throws {
+        let (list, silent) = (Page("query"), Page(nil))
+        navigator.open(.items(query: "tag=a"), after: root)
+        navigator.keep(list, at: page(1))
+        navigator.keep(silent, at: root)
+        let place = navigator.place(in: "home")
+        #expect(place.kept == [.items: [1: "query"]])
+        #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
+
+        let next = Navigator(place, in: "home")
+        // A page that nobody has opened yet keeps what it has.
+        #expect(next.place(in: "home").kept == place.kept)
+        #expect(next.takeKept(at: page(1)) == "query")
+        #expect(next.takeKept(at: page(1)) == nil)
+    }
+
+    @Test
+    func anotherPageInTheSamePlaceStartsNew() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [.items: [.items(query: "tag=a")]], sheet: nil,
+            kept: [.items: [0: "root", 1: "query"]]
+        )
+        let navigator = Navigator(place, in: "home")
+
+        navigator.open(.items(query: "tag=b"), after: root)
+
+        #expect(navigator.takeKept(at: page(1)) == nil)
+        #expect(navigator.takeKept(at: root) == "root")
+    }
+
+    @Test
+    func theListsOfAnotherInventoryAreForgotten() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [:], sheet: nil, kept: [.items: [0: "root"]]
+        )
+        #expect(Navigator(place, in: "office").takeKept(at: root) == nil)
+    }
 }

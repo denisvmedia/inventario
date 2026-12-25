@@ -51,8 +51,8 @@ extension CatalogQuery {
     /// How many filters are set. The search and the order are none.
     public var filterCount: Int {
         let single = [
-            !area.isEmpty || isUnassigned || !location.isEmpty, !type.isEmpty, !status.isEmpty, !warranty.isEmpty, isLent,
-            !seller.isEmpty, !tags.isEmpty, !isActiveOnly, isArchive
+            !area.isEmpty || isUnassigned || !location.isEmpty, !type.isEmpty, !status.isEmpty, !warranty.isEmpty,
+            !seller.isEmpty, !tags.isEmpty, isLent, !isActiveOnly, isArchive
         ]
         return single.count { $0 } + missing.count + other.count
     }
@@ -108,7 +108,8 @@ extension CatalogQuery {
         return result
     }
 
-    /// Whether it asks for one place, type, seller or tag, or for the archive of one or of everything, and nothing else.
+    /// Whether it asks for one place, type, seller or tag, or for the archive of one or of everything, and nothing
+    /// else.
     public var isSubject: Bool {
         let subjects = [area, location, type, seller, tags.count == 1 ? tags[0] : ""].count { !$0.isEmpty }
         guard subjects == 1 || subjects == 0 && isArchive else { return false }
@@ -152,8 +153,8 @@ extension CatalogQuery {
         return result
     }
 
-    /// Whether `within` keeps all of this. A list of one place, type or seller cannot show another one, a list of one tag
-    /// can ask neither for any of several others nor for items without it, and an archive has no items in use.
+    /// Whether `within` keeps all of this. A list of one place, type or seller cannot show another one, a list of one
+    /// tag can ask neither for any of several others nor for items without it, and an archive has no items in use.
     public func fits(_ start: CatalogQuery) -> Bool {
         let own = [
             (Name.area, start.area, area), (Name.location, start.location, location), (Name.type, start.type, type),
@@ -162,8 +163,9 @@ extension CatalogQuery {
         let keepsOwn = own.allSatisfy { name, own, asked in
             own.isEmpty || (values(of: name) + [asked]).allSatisfy { $0.isEmpty || $0 == own }
         }
+        let statuses = values(of: Name.status) + [status]
         return keepsOwn && (!isUnassigned || start.area.isEmpty && start.location.isEmpty) && fitsTags(start)
-            && (!start.isArchive || (values(of: Name.status) + [status]).allSatisfy { $0.isEmpty || Self.gone.contains($0) })
+            && (!start.isArchive || statuses.allSatisfy { $0.isEmpty || Self.gone.contains($0) })
     }
 
     private func fitsTags(_ start: CatalogQuery) -> Bool {

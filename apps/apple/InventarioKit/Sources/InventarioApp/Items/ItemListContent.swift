@@ -48,8 +48,9 @@ struct ItemListContent<Header: View>: View {
         let card = CardSize(layout, scale: scale)
         return { [openItem, canWrite = workspace.canWrite] item, sight in
             ItemCell(
-                look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem), kind: form.kind, card: card,
-                canWrite: canWrite, sight: sight, open: { open(.item(id: item.id)) }, act: { act($0, item) },
+                item: item, look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem),
+                kind: form.kind, card: card, canWrite: canWrite, sight: sight,
+                open: { open(.item(id: item.id)) }, act: { act($0, item) },
                 nearEnd: { if list.catalog.tail.contains(item.id) { Task { await list.loadMore() } } }
             )
         }
@@ -59,7 +60,7 @@ struct ItemListContent<Header: View>: View {
 
     @ViewBuilder private func top(_ form: ListForm) -> some View {
         header
-        if !list.isFiltered, list.catalog.rows?.isEmpty != true || list.catalog.isLoading {
+        if !list.isFiltered, list.isNarrowed || list.catalog.rows?.isEmpty != true || list.catalog.isLoading {
             FilterRow(list: list, workspace: workspace)
         }
         if let failure = list.catalog.failure {
@@ -78,8 +79,9 @@ struct ItemListContent<Header: View>: View {
         return Text(list.start == CatalogQuery() ? .Items.emptyInventory : .Items.noItemsHere)
     }
 
+    /// The camera button is on the root of the tab.
     private var emptyHint: Text? {
-        list.isNarrowed || !workspace.canWrite || list.start.isArchive ? nil : Text(.Items.emptyInventoryHint)
+        !list.isNarrowed && workspace.canWrite && list.start == CatalogQuery() ? Text(.Items.emptyInventoryHint) : nil
     }
 
     @ViewBuilder private var bottom: some View {
@@ -94,6 +96,7 @@ struct ItemListContent<Header: View>: View {
     }
 }
 
+@MainActor
 extension ListForm {
     init(_ shape: ListShape, in layout: FrameLayout, scale: CGFloat) {
         let width = (layout.isNarrowed ? layout.listWidth : layout.size.width) - 2 * BarSize.margin
@@ -117,8 +120,10 @@ extension ListForm {
     }
 }
 
-/// An item in one of the three forms, with everything that a person can do with it.
+/// An item in one of the three forms, with everything that a person can do with it. A new page or a new count changes
+/// the list around the items in sight, and equal cells are not drawn again then.
 struct ItemCell: View {
+    let item: ListedItem
     let look: ItemLook
     let kind: ListForm.Kind
     let card: CardSize
@@ -149,6 +154,15 @@ struct ItemCell: View {
             }
         }
         .onDisappear { sight.items.remove(look.id) }
+    }
+}
+
+extension ItemCell: nonisolated Equatable {
+    /// The closures do the same for the same item. SwiftUI also compares away from the main actor. A comparison that is
+    /// bound to it is not used there, and each cell counts as changed.
+    nonisolated static func == (left: ItemCell, right: ItemCell) -> Bool {
+        left.look == right.look && left.item == right.item && left.kind == right.kind && left.card == right.card
+            && left.canWrite == right.canWrite && left.sight === right.sight
     }
 }
 

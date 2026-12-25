@@ -122,7 +122,7 @@ final class ItemList {
 extension ItemList: KeptPage {
     var kept: String? {
         let kept = Kept(query: query.text, pages: catalog.pages, item: place.first(of: catalog.rows ?? []))
-        return (try? JSONEncoder().encode(kept)).map { String(decoding: $0, as: UTF8.self) }
+        return (try? JSONEncoder().encode(kept)).flatMap { String(bytes: $0, encoding: .utf8) }
     }
 
     static func kept(_ text: String?) -> Kept? {

@@ -56,7 +56,7 @@ struct AreaChoice: View {
         ChoicePage(title: .Items.area, count: workspace.areas.count + workspace.locations.count) { text in
             if text.isEmpty {
                 Section {
-                    row(Text(.Items.allAreas), isChosen: query.area.isEmpty && !query.isUnassigned && !hasLocation) { _ in }
+                    row(Text(.Items.allAreas), isChosen: !hasPlace) { _ in }
                     if list.start.location.isEmpty {
                         row(Text(.Items.unassigned), isChosen: query.isUnassigned) { $0.isUnassigned = true }
                     }
@@ -87,7 +87,9 @@ struct AreaChoice: View {
     }
 
     private var query: CatalogQuery { list.query }
-    private var hasLocation: Bool { !query.location.isEmpty && list.start.location.isEmpty }
+    private var hasPlace: Bool {
+        !query.area.isEmpty || query.isUnassigned || !query.location.isEmpty && list.start.location.isEmpty
+    }
 
     private var locations: [Location] {
         workspace.locations.filter { list.start.location.isEmpty || $0.id == list.start.location }

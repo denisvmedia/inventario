@@ -36,7 +36,8 @@ final class Catalog {
     @ObservationIgnored private(set) var pages = 1
     /// Counts the loads. Whatever an earlier one still does is out of date.
     @ObservationIgnored private var turn = 0
-    @ObservationIgnored private var isLoadingMore = false
+    /// The turn whose next page is on its way.
+    @ObservationIgnored private var turnOfMore: Int?
     @ObservationIgnored private let inventory: Inventory
     @ObservationIgnored private let service: any ItemService
 
@@ -97,11 +98,11 @@ final class Catalog {
 
     /// Loads the next page, if there is one and nothing else is on its way. False when there are no new rows.
     func loadMore() async -> Bool {
-        guard let query, !isLoading, !isLoadingMore, hasMore else { return false }
-        isLoadingMore = true
-        defer { isLoadingMore = false }
-        nextFailure = nil
         let own = turn
+        guard let query, !isLoading, turnOfMore != own, hasMore else { return false }
+        turnOfMore = own
+        defer { if turnOfMore == own { turnOfMore = nil } }
+        nextFailure = nil
         do {
             let page = try await service.items(of: inventory, query, page: pages + 1, size: PageSize.scrolled)
             guard own == turn else { return false }

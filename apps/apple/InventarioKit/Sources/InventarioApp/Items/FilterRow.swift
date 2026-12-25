@@ -34,46 +34,63 @@ struct FilterChip: Identifiable {
 extension ItemList {
     /// The chosen conditions, without the ones that the list was opened for.
     func chosen(in workspace: Workspace) -> [FilterChip] {
-        var chips: [FilterChip] = []
-        func add(_ id: String, _ text: String?, _ change: (inout CatalogQuery) -> Void) {
-            var next = query
-            change(&next)
-            chips.append(FilterChip(id: id, text: text ?? "", isOn: true, next: next))
-        }
-        func named(_ text: LocalizedStringResource) -> String { String(localized: text) }
+        subjects(in: workspace) + states
+    }
 
+    private func off(_ id: String, _ text: String, _ change: (inout CatalogQuery) -> Void) -> FilterChip {
+        var next = query
+        change(&next)
+        return FilterChip(id: id, text: text, isOn: true, next: next)
+    }
+
+    /// Where the items are and what they are.
+    private func subjects(in workspace: Workspace) -> [FilterChip] {
+        var chips: [FilterChip] = []
+        let place = String(localized: .Items.area)
         if !query.area.isEmpty, start.area.isEmpty {
             let name = workspace.areas.first { $0.id == query.area }?.name
-            add("area", name ?? named(.Items.area)) { $0.area = "" }
+            chips.append(off("area", name ?? place) { $0.area = "" })
         }
         if !query.location.isEmpty, start.location.isEmpty {
             let name = workspace.locations.first { $0.id == query.location }?.name
-            add("location", name ?? named(.Items.area)) { $0.location = "" }
+            chips.append(off("location", name ?? place) { $0.location = "" })
         }
         if !query.type.isEmpty, start.type.isEmpty {
-            add("type", workspace.itemTypes.first { $0.slug == query.type }?.label ?? query.type) { $0.type = "" }
+            let name = workspace.itemTypes.first { $0.slug == query.type }?.label
+            chips.append(off("type", name ?? query.type) { $0.type = "" })
         }
         if !query.seller.isEmpty, start.seller.isEmpty {
             let name = workspace.sellers.first { $0.id == query.seller }?.name
-            add("seller", name ?? named(.Items.seller)) { $0.seller = "" }
+            chips.append(off("seller", name ?? String(localized: .Items.seller)) { $0.seller = "" })
         }
-        for tag in query.tags where !start.tags.contains(tag) {
-            add("tag-\(tag)", workspace.label(ofTag: tag)) { $0.tags.removeAll { $0 == tag } }
+        return chips + query.tags.filter { !start.tags.contains($0) }.map { tag in
+            off("tag-\(tag)", workspace.label(ofTag: tag)) { $0.tags.removeAll { $0 == tag } }
         }
-        for gap in ItemGap.allCases where query.missing.contains(gap) {
-            add(gap.rawValue, named(gap.label)) { $0.missing.remove(gap) }
+    }
+
+    /// What is missing or has happened to them, and what the app has no control for.
+    private var states: [FilterChip] {
+        var chips = ItemGap.allCases.filter(query.missing.contains).map { gap in
+            off(gap.rawValue, String(localized: gap.label)) { $0.missing.remove(gap) }
         }
-        if query.isArchive, !start.isArchive { add("archive", named(.Items.archive)) { $0.isArchive = false } }
-        if !query.isActiveOnly { add("inactive", named(.Items.withArchive)) { $0.isActiveOnly = true } }
+        if query.isArchive, !start.isArchive {
+            chips.append(off("archive", String(localized: .Items.archive)) { $0.isArchive = false })
+        }
+        if !query.isActiveOnly {
+            chips.append(off("inactive", String(localized: .Items.withArchive)) { $0.isActiveOnly = true })
+        }
         if !query.other.isEmpty {
-            add("other", named(.Items.otherConditions(query.other.count))) { $0.other = [] }
+            let text = String(localized: .Items.otherConditions(query.other.count))
+            chips.append(off("other", text) { $0.other = [] })
         }
         if !query.status.isEmpty {
-            add("status", ItemStatus(rawValue: query.status).map { named($0.label) } ?? query.status) { $0.status = "" }
+            let text = ItemStatus(rawValue: query.status).map { String(localized: $0.label) }
+            chips.append(off("status", text ?? query.status) { $0.status = "" })
         }
+        // An expiring warranty has a quick filter.
         if !query.warranty.isEmpty, query.warranty != WarrantyState.expiring.rawValue {
-            let state = WarrantyState(rawValue: query.warranty)
-            add("warranty", state.map { named($0.label) } ?? query.warranty) { $0.warranty = "" }
+            let text = WarrantyState(rawValue: query.warranty).map { String(localized: $0.label) }
+            chips.append(off("warranty", text ?? query.warranty) { $0.warranty = "" })
         }
         return chips
     }

@@ -76,7 +76,8 @@ struct ItemActionLayer: ViewModifier {
             case .trash:
                 ModalPlaceholder(
                     title: Text(.Items.moveToTrash), symbol: "trash",
-                    text: "The item is still in the list. Moving it to Trash is not built yet.", capability: "item.trash"
+                    text: "The item is still in the list. Moving it to Trash is not built yet.",
+                    capability: "item.trash"
                 )
             case .select:
                 ModalPlaceholder(
