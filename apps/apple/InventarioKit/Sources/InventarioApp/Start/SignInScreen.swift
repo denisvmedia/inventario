@@ -26,6 +26,8 @@ public struct SignInScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
     @State private var model: SignInModel
     @State private var offer: ProviderOffer
     @State private var web = ProviderSheet()
@@ -83,6 +85,10 @@ public struct SignInScreen: View {
         // The system ends a request some time after the app has left the screen.
         .task(id: scenePhase == .background) {
             if scenePhase != .background { await offer.follow() }
+        }
+        .insists(on: $wish, focus: $focus)
+        .onChange(of: canType) {
+            if !canType { wish = nil }
         }
         .onChange(of: offer.providers) { withAnimation { begin() } }
         .onChange(of: isCovered) { begin() }
@@ -237,16 +243,19 @@ public struct SignInScreen: View {
     /// Opens the keyboard for a person who has only the password to sign in with, or has begun to enter it. For anybody
     /// else it would hide the buttons of the providers.
     private func begin() {
-        // Behind a sheet, a question or the second step, a field would take the keyboard away from there.
-        guard let providers = offer.providers, !isCovered, request == nil, notice == nil, !model.needsCode,
-            !model.isBusy
-        else { return }
-        if providers.isEmpty || !model.email.isBlank { type() } else { focus = nil }
+        guard let providers = offer.providers, canType else { return }
+        if providers.isEmpty || !model.email.isBlank { type() } else { (focus, wish) = (nil, nil) }
+    }
+
+    /// Behind a sheet, a question or the second step, a field would take the keyboard away from there.
+    private var canType: Bool {
+        !isCovered && request == nil && notice == nil && !model.needsCode && !model.isBusy
     }
 
     /// Puts the cursor where the next text goes.
     private func type() {
-        focus = model.email.isBlank ? .email : .password
+        let field = model.email.isBlank ? Field.email : .password
+        (focus, wish) = (field, field)
     }
 }
 

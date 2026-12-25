@@ -212,6 +212,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Keyboard.** `SignInScreen` opens it by itself only when it is known that the server
   has no provider, or when an email is there already. On a small iPhone it would hide
   the buttons of the providers.
+- **First focus.** While a page takes the place of another one, SwiftUI can drop a new
+  focus. A page that comes in this way also uses `insists(on:focus:)`, which sets the
+  focus again until the field has the keyboard.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
