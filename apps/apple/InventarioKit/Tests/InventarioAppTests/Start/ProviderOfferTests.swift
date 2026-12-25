@@ -37,7 +37,7 @@ struct ProviderOfferTests {
     func aRequestThatDidNotArriveIsRepeatedWhenTheNetworkReturns(failure: Failure) async throws {
         let server = Server(.failure(failure), .failure(.network), .success(try sample()))
         let following = Task { await server.offer.follow() }
-        while server.count == 0 { await Task.yield() }
+        while server.offer.providers == nil { await Task.yield() }
         #expect(server.offer.providers == [])
 
         server.network.yield()
