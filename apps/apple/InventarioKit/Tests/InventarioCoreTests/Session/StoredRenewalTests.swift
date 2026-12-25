@@ -16,12 +16,13 @@ struct StoredRenewalTests {
         let reading = Task { try await connection.api(Things.list) }
 
         try await server.request(0)
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         held.open()
         _ = try await reading.limitedValue
 
         #expect(store.read()?.session?.refresh == Secret("refresh-B"))
         #expect(store.read()?.scope == "scope")
+        #expect(store.read()?.hasEnded == false)
     }
 
     @Test
@@ -126,7 +127,7 @@ struct StoredRenewalTests {
 
         _ = try await reading.limitedValue
         #expect(try server.sent(3)["Authorization"] == "Bearer access-B")
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         held.open()
         await #expect(throws: Failure.credentials) { try await writing.limitedValue }
         #expect(store.read()?.session?.refresh == Secret("refresh-C"))
@@ -214,9 +215,60 @@ struct StoredRenewalTests {
 
         await #expect(throws: Failure.network) { try await connections.connection.api(Things.list) }
 
-        #expect(store.read() == (try SavedConnection(server, session: nil)))
+        #expect(store.read() == (try SavedConnection(server, session: nil, hasEnded: true)))
         let active = try #require(await connections.active)
         #expect(active.account == nil)
+        #expect(active.hasEnded)
         #expect(active.scope == "scope")
+    }
+
+    @Test
+    func theAppCanWaitUntilARenewalIsStored() async throws {
+        let held = Latch()
+        let server = try await StubServer.renewing(held)
+        let store = TestStore()
+        let connections = try await Connections.sample(server, session: .sample(isExpired: true), store: store)
+        let connection = try await connections.connection
+        let reading = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return store.read()?.session
+        }
+        // The actor has taken up the wait when it answers this.
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        #expect(await waiting.value?.access == Secret("access-B"))
+        _ = try await reading.limitedValue
+        await connections.settled()
+    }
+
+    /// The server refuses the session only after the app has begun to wait.
+    @Test
+    func theAppCanWaitForACallThatNeedsARenewal() async throws {
+        let held = Latch()
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("refresh") { return .signedIn("B") }
+            guard request["Authorization"] == "Bearer access-A" else { return .json("{}") }
+            await held.wait()
+            return .status(401)
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, store: store)
+        let connection = try await connections.connection
+        let reading = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return (store.read()?.session, server.requests.count)
+        }
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        let (session, requests) = await waiting.value
+        #expect(session?.access == Secret("access-B"))
+        #expect(requests == 3)
+        _ = try await reading.limitedValue
     }
 }

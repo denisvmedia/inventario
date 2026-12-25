@@ -1,6 +1,5 @@
 import Foundation
 import Network
-import Testing
 
 /// An HTTP server on this Mac. The rules about lost answers depend on what the system reports about real connections,
 /// so the tests need one.
@@ -80,12 +79,6 @@ final class StubServer: Sendable {
             defer { state.connections = [] }
             return state.connections
         }.forEach { $0.cancel() }
-    }
-
-    /// The request with this number, which has arrived already.
-    func sent(_ index: Int, sourceLocation: SourceLocation = #_sourceLocation) throws -> Request {
-        let requests = requests
-        return try #require(requests.indices.contains(index) ? requests[index] : nil, sourceLocation: sourceLocation)
     }
 
     /// The request with this number, as soon as it has arrived.

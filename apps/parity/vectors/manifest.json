@@ -65,9 +65,7 @@
   },
   "invitations.json": {
     "android": "done",
-    "apple": {
-      "pending": 3481
-    }
+    "apple": "done"
   },
   "labels.json": {
     "android": "done",

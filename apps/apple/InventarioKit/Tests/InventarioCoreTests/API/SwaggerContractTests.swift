@@ -55,7 +55,7 @@ struct SwaggerContractTests {
     /// Every type that names a definition. A new one is missing here until it is added, and the next test says so.
     private let models: [any WireModel.Type] = [
         Account.self, Session.self, Inventory.self, ItemType.self, Attachment.self, Attachment.Link.self,
-        ItemPrices.self, ItemFields.self
+        ItemPrices.self, ItemFields.self, NewAccount.Status.self
     ]
 
     @Test
@@ -81,7 +81,8 @@ struct SwaggerContractTests {
         (UserSession.verify, "apiserver.LoginResponse"), (UserSession.refresh, "apiserver.LoginResponse"),
         (OperatorSession.login, "apiserver.BackofficeLoginResponse"),
         (OperatorSession.verify, "apiserver.BackofficeLoginResponse"),
-        (OperatorSession.refresh, "apiserver.BackofficeLoginResponse")
+        (OperatorSession.refresh, "apiserver.BackofficeLoginResponse"),
+        (Registration.register, "apiserver.RegisterResponse")
     ])
     func anOperationAnswersWithTheDefinitionThatTheAppReads(operation: APIOperation, definition: String) throws {
         let answers = paths[operation.path]?[operation.method.rawValue.lowercased()]["responses"]

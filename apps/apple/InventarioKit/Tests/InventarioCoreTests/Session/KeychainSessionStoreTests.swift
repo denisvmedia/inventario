@@ -23,8 +23,10 @@ struct KeychainSessionStoreTests {
         KeychainSessionStore(plane: plane, installation: Installation(mark: folder.file("mark")), vault: vault)
     }
 
-    private func saved(_ address: String = "https://example.org", session: Session? = nil) throws -> SavedConnection {
-        SavedConnection(endpoint: try Endpoint(address), scope: "scope", session: session)
+    private func saved(
+        _ address: String = "https://example.org", session: Session? = nil, hasEnded: Bool = false
+    ) throws -> SavedConnection {
+        SavedConnection(endpoint: try Endpoint(address), scope: "scope", session: session, hasEnded: hasEnded)
     }
 
     private func setAccess(_ permissions: Int) throws {
@@ -46,6 +48,9 @@ struct KeychainSessionStoreTests {
         )
         try store().write(saved(session: borrowed))
         #expect(try store().read() == (try saved(session: borrowed)))
+
+        try store().write(saved(hasEnded: true))
+        #expect(try store().read() == (try saved(hasEnded: true)))
 
         try store().write(saved())
         #expect(try store().read() == (try saved()))
@@ -119,10 +124,19 @@ struct KeychainSessionStoreTests {
         #expect(try store().read() == nil)
     }
 
-    @Test(arguments: ["null", "1", "{}", #"{"account":{"id":"1"}}"#, #"{"account":{"id":"1"},"access":"a"}"#])
-    func aSessionInAnotherFormKeepsTheServer(content: String) throws {
+    @Test(arguments: ["1", "{}", #"{"account":{"id":"1"}}"#, #"{"account":{"id":"1"},"access":"a"}"#])
+    func aSessionInAnotherFormKeepsTheServerAndHasEnded(content: String) throws {
         try store().write(saved())
         let item = #"{"endpoint":"https://example.org/api/v1","scope":"scope","session":\#(content)}"#
+        try vault.write(Data(item.utf8), as: "inventory")
+
+        #expect(try store().read() == (try saved(hasEnded: true)))
+    }
+
+    @Test(arguments: [#","session":null"#, "", #","hasEnded":1"#])
+    func anItemWithoutASessionTellsNothingAboutItsEnd(rest: String) throws {
+        try store().write(saved())
+        let item = #"{"endpoint":"https://example.org/api/v1","scope":"scope"\#(rest)}"#
         try vault.write(Data(item.utf8), as: "inventory")
 
         #expect(try store().read() == (try saved()))
