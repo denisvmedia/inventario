@@ -2,11 +2,15 @@ import Foundation
 import ImageIO
 
 enum PictureFile {
-    /// Whether a JPEG is complete. The server writes every thumbnail itself, and the last two bytes of such a file mark
-    /// its end. They are nowhere else in it.
+    /// Whether a thumbnail is complete. The server writes each one itself, as a JPEG whose last two bytes mark its end.
+    /// The data of a picture never has these two.
     static func hasEnd(_ file: URL) -> Bool {
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
-        return data.suffix(2).elementsEqual([0xFF, 0xD9])
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? handle.close() }
+        guard let bytes = try? handle.seekToEnd(), bytes >= 2, (try? handle.seek(toOffset: bytes - 2)) != nil else {
+            return false
+        }
+        return (try? handle.readToEnd()) == Data([0xFF, 0xD9])
     }
 
     /// The picture of a file, upright and with at most `longerSide` pixels on its longer side. Nil when the system
