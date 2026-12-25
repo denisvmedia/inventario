@@ -9,13 +9,33 @@ extension String {
     func hasNewTab(after old: String) -> Bool { self != old && filter { $0 != "\t" } == old }
 }
 
-extension Binding<String> {
-    /// Puts `right` in the place of what the person has just typed. The field has to show `typed` first: on iOS 26 it
-    /// misses a value that changes and goes back in one update, and keeps the wrong text on the screen.
-    @MainActor
-    fileprivate func correct(_ typed: String, to right: String) {
-        guard right != typed else { return }
-        Task { if wrappedValue == typed { wrappedValue = right } }
+/// What a field shows, and what becomes of the keys. A key gets to the owner of the text at once. `onChange` would
+/// come too late for that: SwiftUI leaves it out when several keys come almost at the same moment.
+@MainActor
+struct Entry: DynamicProperty {
+    @Binding var text: String
+    /// What the person has typed, while the owner has made something else of it.
+    @State private var wrong: String?
+
+    /// `tab` is called for the Tab key, which leaves nothing in the text.
+    func shown(tab: @escaping () -> Void) -> Binding<String> {
+        Binding {
+            wrong ?? text
+        } set: { new in
+            var right = new
+            if let wrong, new.hasPrefix(wrong) { right = text + new.dropFirst(wrong.count) }
+            let isTab = right.hasNewTab(after: text)
+            if !isTab { text = right }
+            wrong = text == new ? nil : new
+            if isTab { tab() }
+            guard wrong != nil else { return }
+            // The field has to show the wrong text first. On iOS 26 it misses a value that changes and goes back in one
+            // update, and keeps the wrong text on the screen.
+            Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                if wrong == new { wrong = nil }
+            }
+        }
     }
 }
 
@@ -52,15 +72,13 @@ private struct NamedRow<Field: View>: View {
 /// One line of text in a form. What the owner of the text does not take, such as a letter in a number, disappears from
 /// the field at once.
 public struct FieldRow<ID: Hashable>: View {
-    /// What the field shows.
-    @State private var entry: String
     private let name: LocalizedStringResource
     private let prompt: String
     private let hint: LocalizedStringResource?
     private let id: ID
     private let next: ID?
     private let focus: FocusState<ID?>.Binding
-    @Binding private var text: String
+    private let entry: Entry
 
     /// The prompt is an example, which is the same in every language. `next` is the field that Return and Tab go to.
     public init(
@@ -73,28 +91,23 @@ public struct FieldRow<ID: Hashable>: View {
         self.id = id
         self.next = next
         self.focus = focus
-        _text = text
-        _entry = State(initialValue: text.wrappedValue)
+        entry = Entry(text: text)
     }
 
     public var body: some View {
         NamedRow(name: name, hint: hint) {
             focus.wrappedValue = id
         } field: {
-            TextField(name, text: $entry, prompt: Text(verbatim: prompt))
+            TextField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: prompt))
                 .focused(focus, equals: id)
                 .focusMark(id)
         }
         .id(id)
         .modifier(NextField(focus: focus, next: next))
-        // A text field does not look at its binding again when the value there has stayed the same.
-        .onChange(of: entry) { old, new in
-            let isTab = new.hasNewTab(after: old)
-            if !isTab { text = new }
-            $entry.correct(new, to: isTab ? old : text)
-            if isTab, let next { focus.wrappedValue = next }
-        }
-        .onChange(of: text) { entry = text }
+    }
+
+    private func goOn() {
+        if let next { focus.wrappedValue = next }
     }
 }
 
@@ -125,7 +138,7 @@ public struct PasswordRow<ID: Hashable>: View {
     private let id: ID
     private let next: ID?
     private let focus: FocusState<ID?>.Binding
-    @Binding private var password: String
+    private let entry: Entry
 
     /// `next` is the field that Return and Tab go to.
     public init(
@@ -136,7 +149,7 @@ public struct PasswordRow<ID: Hashable>: View {
         self.id = id
         self.next = next
         self.focus = focus
-        _password = password
+        entry = Entry(text: password)
     }
 
     public var body: some View {
@@ -159,11 +172,6 @@ public struct PasswordRow<ID: Hashable>: View {
         }
         .id(id)
         .modifier(NextField(focus: focus, next: next))
-        .onChange(of: password) { old, new in
-            guard new.hasNewTab(after: old) else { return }
-            $password.correct(new, to: old)
-            if let next { focus.wrappedValue = next }
-        }
         .onChange(of: scenePhase) {
             if scenePhase != .active { isShown = false }
         }
@@ -171,19 +179,23 @@ public struct PasswordRow<ID: Hashable>: View {
             if isTakingOver, focus.wrappedValue == nil { focus.wrappedValue = id }
             isTakingOver = false
         }
-        .onChange(of: password.isEmpty) {
-            if password.isEmpty { isShown = false }
+        .onChange(of: entry.text.isEmpty) {
+            if entry.text.isEmpty { isShown = false }
         }
     }
 
     @ViewBuilder private var field: some View {
         if isShown {
-            TextField(.Common.password, text: $password, prompt: Text(verbatim: ""))
+            TextField(.Common.password, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         } else {
-            SecureField(.Common.password, text: $password, prompt: Text(verbatim: ""))
+            SecureField(.Common.password, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
         }
+    }
+
+    private func goOn() {
+        if let next { focus.wrappedValue = next }
     }
 
     private func toggle() {
