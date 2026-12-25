@@ -10,23 +10,27 @@ struct ScanButtonBelow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // The bar shrinks and grows some time after the list has moved. A list does not report the end of a scroll.
+            .onScrollGeometryChange(for: Int.self) { Int($0.contentOffset.y / 24) } action: { _, _ in
+                tabBar.lookSoon()
+            }
             .contentMargins(.bottom, ScanButton.size + 2 * Self.gap, for: .scrollContent)
-            // The bar shrinks and grows some time after the list has begun to move.
-            .onScrollGeometryChange(for: Int.self) { Int($0.contentOffset.y / 24) } action: { _, _ in tabBar.look() }
-            .onScrollPhaseChange { _, phase in if phase == .idle { tabBar.lookSoon() } }
-            .overlay(alignment: .bottomTrailing) {
-                ScanButton()
-                    .padding(.trailing, layout.isWide ? 20 : 21)
-                    // The center comes to the center of the small bar. An offset would move the picture only, and
-                    // VoiceOver would press what is below it.
-                    .padding(.bottom, tabBar.shrunkCenter.map { -$0 - ScanButton.size / 2 } ?? Self.gap)
-                    .animation(.snappy, value: tabBar.shrunkCenter)
-                    // The keyboard covers the button, as it covers the tabs.
-                    .ignoresSafeArea(.keyboard)
+            .overlay {
+                // The keyboard covers the button, as it covers the tabs.
+                Color.clear.overlay(alignment: .bottomTrailing) { button }.ignoresSafeArea(.keyboard)
             }
             .background { TabBarFinder(watch: tabBar) }
             .onAppear { tabBar.lookSoon() }
             .onChange(of: layout) { tabBar.lookSoon() }
+    }
+
+    private var button: some View {
+        ScanButton()
+            .padding(.trailing, layout.isWide ? 20 : 21)
+            // The center comes to the center of the small bar. An offset would move the picture only, and VoiceOver
+            // would press what is below it.
+            .padding(.bottom, tabBar.shrunkCenter.map { -$0 - ScanButton.size / 2 } ?? Self.gap)
+            .animation(.snappy, value: tabBar.shrunkCenter)
     }
 }
 
@@ -78,13 +82,13 @@ final class TabBarWatch {
         if center != shrunkCenter { shrunkCenter = center }
     }
 
-    /// Looks now and again when the animation of the bar has ended.
+    /// Looks now and for two more seconds. The bar can be late on a slow device.
     func lookSoon() {
         look()
         later?.cancel()
         later = Task {
-            for _ in 0..<4 {
-                guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            for _ in 0..<10 {
+                guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
                 look()
             }
         }

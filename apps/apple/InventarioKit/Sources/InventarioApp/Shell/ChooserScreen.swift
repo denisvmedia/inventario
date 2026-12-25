@@ -60,7 +60,12 @@ struct PersonHeader: View {
             VStack(alignment: .leading) {
                 Text(verbatim: account.displayName).font(.headline).foregroundStyle(Color.primary)
                 if account.displayName != account.email {
-                    Text(verbatim: account.email).font(.subheadline).foregroundStyle(.brandMuted)
+                    // On two lines, some languages add a hyphen, which is not a part of the address.
+                    Text(verbatim: account.email)
+                        .font(.subheadline)
+                        .foregroundStyle(.brandMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
             }
         }
@@ -79,7 +84,7 @@ struct InventoryRow: View {
         Button(action: open) {
             HStack(spacing: 12) {
                 if inventory.icon.isEmpty {
-                    Image(systemName: "shippingbox").foregroundStyle(.tint).frame(width: 32)
+                    Image(systemName: "shippingbox").foregroundStyle(.tint).frame(minWidth: 32)
                 } else {
                     Text(verbatim: inventory.icon).font(.title2).frame(minWidth: 32)
                 }

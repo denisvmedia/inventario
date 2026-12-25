@@ -41,6 +41,11 @@ class AppTestCase: XCTestCase {
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
+    /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
+    /// in a row of plain buttons.
+    func tab(_ title: String) -> XCUIElement {
+        (app.tabBars.firstMatch.exists ? app.tabBars.buttons[title] : app.buttons[title]).firstMatch
+    }
     var password: XCUIElement { app.secureTextFields["password"].firstMatch }
     /// The one in the form for a new account. The first one is on the page below the sheet.
     var newPassword: XCUIElement { app.secureTextFields.matching(identifier: "password").element(boundBy: 1) }

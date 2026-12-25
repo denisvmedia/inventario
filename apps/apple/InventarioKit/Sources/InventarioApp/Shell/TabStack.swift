@@ -54,7 +54,7 @@ struct TabStack<Root: View>: View {
 
     private var layout: FrameLayout {
         FrameLayout(
-            size: size, windowTop: windowTop, top: insets.top, isLow: height == .compact,
+            size: size, windowTop: windowTop, top: insets.top, tabsWidth: AppTab.rowWidth, isLow: height == .compact,
             isLargeText: typeSize.isAccessibilitySize, hasScanButton: tab == .items && workspace.canWrite
         )
     }

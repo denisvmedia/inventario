@@ -6,7 +6,11 @@ extension View {
         navigationTitle(Text(title))
             .toolbarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { AccountButton() }
+                // The glass of the bar is wider than the button, which has the same size on each tab.
+                ToolbarItem(placement: .topBarTrailing) {
+                    AccountButton().glassEffect(.regular.interactive(), in: .circle)
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
     }
 }

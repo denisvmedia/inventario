@@ -23,8 +23,8 @@ struct NarrowListRoot<Content: View>: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: isSearching ? 0 : room).accessibilityHidden(true)
             }
-            .onScrollGeometryChange(for: CGFloat.self) { [room] in
-                min($0.contentOffset.y + $0.contentInsets.top, room)
+            .onScrollGeometryChange(for: CGFloat.self) { [way] in
+                min($0.contentOffset.y + $0.contentInsets.top, way)
             } action: { _, new in
                 offset.value = new
             }
@@ -36,7 +36,7 @@ struct NarrowListRoot<Content: View>: View {
             .overlay(alignment: .top) {
                 CollapsingHeader(
                     title: title, text: $text, prompt: prompt, isSearching: $isSearching, offset: offset,
-                    titleHeight: titleHeight, trailing: trailing
+                    titleHeight: titleHeight, way: way, trailing: trailing
                 )
             }
             .animation(.snappy, value: isSearching)
@@ -46,6 +46,8 @@ struct NarrowListRoot<Content: View>: View {
     private var titleHeight: CGFloat { typeSize.isAccessibilitySize ? 56 : 44 }
     /// The height of the title and the field.
     private var room: CGFloat { titleHeight + BarSize.button + 8 }
+    /// How far the field moves until it is in the row of the buttons.
+    private var way: CGFloat { BarSize.row + titleHeight + 4 }
     /// The width of the buttons.
     private var trailing: CGFloat { (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing) }
 }
@@ -58,10 +60,10 @@ private struct CollapsingHeader: View {
     var isSearching: FocusState<Bool>.Binding
     let offset: ScrollOffset
     let titleHeight: CGFloat
+    let way: CGFloat
     let trailing: CGFloat
 
     var body: some View {
-        let way = titleHeight + 4 + (BarSize.row + BarSize.button) / 2
         let moved = isSearching.wrappedValue ? way : min(offset.value, way)
         // 1 when the field is next to the buttons.
         let near = min(max((moved - way + BarSize.button) / BarSize.button, 0), 1)
@@ -72,7 +74,6 @@ private struct CollapsingHeader: View {
                 .minimumScaleFactor(0.5)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(height: titleHeight)
-                .padding(.horizontal, 4)
                 .opacity(1 - Double(moved / titleHeight))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHidden(isSearching.wrappedValue)
@@ -94,7 +95,7 @@ private struct CollapsingHeader: View {
         } label: {
             Label { Text(.Common.close) } icon: { Image(systemName: "xmark") }
                 .labelStyle(.iconOnly)
-                .frame(width: 30, height: 30)
+                .barSymbol()
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
@@ -143,11 +144,12 @@ struct WideListRoot<Content: View>: View {
             Spacer()
             if isFieldOnTop {
                 SearchField(text: $text, prompt: prompt)
-                    .frame(width: 228)
+                    .frame(width: layout.fieldWidth)
                     .padding(.trailing, (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing))
             }
         }
-        .frame(height: BarSize.row)
+        .frame(height: BarSize.button)
+        .frame(height: BarSize.row, alignment: .top)
     }
 
     private var below: some View {

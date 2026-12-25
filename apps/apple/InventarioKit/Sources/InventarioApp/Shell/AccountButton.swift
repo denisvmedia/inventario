@@ -16,9 +16,12 @@ struct AccountButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(home.hasSeveral ? .Shell.inventoriesAndSettings : .Shell.settings))
+        .accessibilityLabel(Text(label))
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: "person.crop.circle") }
         .accessibilityIdentifier("account")
     }
+
+    private var label: LocalizedStringResource { home.hasSeveral ? .Shell.inventoriesAndSettings : .Shell.settings }
 }
 
 /// The letters of a person in the accent color.

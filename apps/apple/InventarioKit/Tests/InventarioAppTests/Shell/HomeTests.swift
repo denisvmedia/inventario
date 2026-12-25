@@ -149,6 +149,22 @@ struct HomeTests {
         #expect(home.inventories.count == 3)
     }
 
+    /// The list after the creation can fail, or a refresh can overtake it.
+    @Test
+    func aNewInventoryOpensWithTheFirstListThatHasIt() async throws {
+        let service = StubInventories(house)
+        let home = try await home(service)
+        await home.load()
+        service.change { $0.inventories = .failure(.missing) }
+        await home.load(opening: "new")
+        #expect(home.workspace?.inventory.id == "home")
+
+        service.change { $0.inventories = .success([house, .sample("new")]) }
+        await home.load()
+
+        #expect(home.workspace?.inventory.id == "new")
+    }
+
     @Test
     func aNewRoleReachesTheOpenInventory() async throws {
         let service = StubInventories(house)

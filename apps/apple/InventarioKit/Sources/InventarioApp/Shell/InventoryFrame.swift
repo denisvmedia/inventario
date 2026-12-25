@@ -22,7 +22,6 @@ struct InventoryFrame: View {
                     Label { Text(tab.title) } icon: { Image(systemName: tab.symbol) }
                 }
                 .badge(badge(of: tab))
-                .accessibilityIdentifier("tab-\(tab.rawValue)")
             }
         }
         .tabViewStyle(.sidebarAdaptable)

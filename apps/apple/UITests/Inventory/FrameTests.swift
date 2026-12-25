@@ -30,24 +30,24 @@ final class FrameTests: AppTestCase {
     func testTheTabStaysInAnotherInventory() {
         signIn(with: StubInventario.passwordWithTwoInventories)
         press(button("inventory-Home"))
-        press(tab("files"))
+        press(tab("Files"))
 
         press(button("account"))
         press(button("inventory-Office"))
-        wait("Another tab is open") { self.tab("files").isSelected }
+        wait("Another tab is open") { self.tab("Files").isSelected }
         XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") })
         press(button("account"))
         press(button("inventory-Home"))
-        wait("Another tab is open") { self.tab("files").isSelected }
+        wait("Another tab is open") { self.tab("Files").isSelected }
 
         // The next start leads to the same place, also when the system has ended the app.
         XCUIDevice.shared.press(.home)
-        wait("The app stays on the screen") { [.runningBackground, .runningBackgroundSuspended].contains(self.app.state) }
+        wait("The app stays on the screen") { self.app.state != .runningForeground }
         app.terminate()
         app.launchArguments = []
         app.launch()
         seeInventory()
-        wait("Another tab is open") { self.tab("files").isSelected }
+        wait("Another tab is open") { self.tab("Files").isSelected }
     }
 
     func testAnInvitationLeadsToItsInventory() {
@@ -87,12 +87,10 @@ final class FrameTests: AppTestCase {
 
         press(button("close"))
         see(button("history"))
-        press(tab("places"))
-        press(tab("items"))
+        press(tab("Places"))
+        press(tab("Items"))
         see(button("history"))
     }
 
     private let club = NSPredicate(format: "label CONTAINS 'Club'")
-
-    private func tab(_ name: String) -> XCUIElement { button("tab-\(name)") }
 }

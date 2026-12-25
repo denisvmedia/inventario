@@ -26,3 +26,13 @@ nonisolated enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
         }
     }
 }
+
+extension AppTab {
+    /// About how wide the row with the tabs is on an iPad, in the language and the text size of the person. SwiftUI
+    /// does not tell it. A row that would be wider scrolls.
+    @MainActor static var rowWidth: CGFloat {
+        let font = UIFont.preferredFont(forTextStyle: .body)
+        let titles = allCases.map { String(localized: $0.title).size(withAttributes: [.font: font]).width }
+        return min(titles.reduce(80) { $0 + $1 + 32 }, 600)
+    }
+}

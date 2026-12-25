@@ -29,6 +29,8 @@ final class Home {
     @ObservationIgnored private var last: Inventory.ID?
     /// Counts the requests for the list. An answer that a later request has overtaken could lack a new inventory.
     @ObservationIgnored private var request = 0
+    /// The one that the person has just created or joined. It opens with the first list that has it.
+    @ObservationIgnored private var chosen: Inventory.ID?
 
     /// Opens the last inventory at once, without the server.
     init(_ active: Connections.Active, account: Account, service: any InventoryService, folders: AccountFolders) {
@@ -55,21 +57,22 @@ final class Home {
 
     // MARK: - Loading
 
-    /// Loads the list, and opens what the person expects when nothing is open. `chosen` is an inventory that they have
+    /// Loads the list, and opens what the person expects when nothing is open. `new` is an inventory that they have
     /// just created or joined.
-    func load(opening chosen: Inventory.ID? = nil) async {
+    func load(opening new: Inventory.ID? = nil) async {
+        if let new { chosen = new }
         request += 1
         let number = request
         do {
-            let new = try await service.inventories()
+            let list = try await service.inventories()
             guard number == request else { return }
             failure = nil
-            inventories = new
-            if let chosen, let inventory = new.first(where: { $0.id == chosen }) {
+            inventories = list
+            if let chosen, let inventory = list.first(where: { $0.id == chosen }) {
                 show(inventory)
             } else if let workspace {
-                if let inventory = new.first(where: { $0.id == workspace.inventory.id }) {
-                    workspace.update(inventory, among: new)
+                if let inventory = list.first(where: { $0.id == workspace.inventory.id }) {
+                    workspace.update(inventory, among: list)
                 } else {
                     // The person is no longer a member, or the inventory is gone.
                     try await decide()
@@ -133,6 +136,7 @@ final class Home {
         let workspace = Workspace(inventory, among: inventories, active: active, owner: owner, service: service)
         stage = .open(workspace, Navigator(place, in: inventory.id))
         last = inventory.id
+        chosen = nil
     }
 
     // MARK: - The memory of the device

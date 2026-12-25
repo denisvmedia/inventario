@@ -70,7 +70,9 @@ struct ListPage<Content: View>: View {
             WideListRoot(title: title, text: $text, prompt: prompt, filter: filter, content: scrolled)
         } else if layout.isLow {
             scrolled.safeAreaBar(edge: .top, spacing: 0) {
+                // An iPhone on its side has no safe area above the row.
                 TopButtons(filter: filter) { SearchField(text: $text, prompt: prompt) }
+                    .padding(.top, BarSize.row - BarSize.button)
             }
         } else {
             NarrowListRoot(title: title, text: $text, prompt: prompt, filter: filter, content: scrolled)
@@ -100,7 +102,7 @@ struct TopButtons<Leading: View>: View {
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .padding(.horizontal, BarSize.margin)
-            .frame(height: BarSize.row)
+            .frame(height: BarSize.row, alignment: .top)
         }
     }
 }
@@ -117,7 +119,7 @@ struct FilterButton: View {
                     .symbolVariant(filter.count > 0 ? .circle.fill : .none)
             }
             .labelStyle(.iconOnly)
-            .frame(width: 30, height: 30)
+            .barSymbol()
         }
         .accessibilityValue(filter.count > 0 ? Text(filter.count, format: .number) : Text(verbatim: ""))
         .accessibilityIdentifier("filters")

@@ -218,13 +218,15 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has. Elements are found by accessibility identifiers, which are
-the same in every language. After a sign-in, iOS sometimes offers to save the password.
-That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
+with one made-up account, and the password says which inventories it has. Elements are
+found by accessibility identifiers, which are the same in every language. After a
+sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
 would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
+`AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
+only after the first change of the bar.
 
 ## Navigation
 

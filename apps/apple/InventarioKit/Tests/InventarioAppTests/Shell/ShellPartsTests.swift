@@ -129,4 +129,18 @@ struct ShellPartsTests {
         #expect(!layout(834, isLargeText: true).hasTwoColumns)
         #expect(layout(1210, isLargeText: true).hasTwoColumns)
     }
+
+    /// The titles of the tabs are longer in Russian than in English, and the field must not cover them.
+    @Test
+    func theSearchFieldStaysBetweenTheTabsAndTheButtons() {
+        func layout(_ width: CGFloat, tabs: CGFloat, isLargeText: Bool = false) -> FrameLayout {
+            FrameLayout(size: CGSize(width: width, height: 800), top: 80, tabsWidth: tabs, isLargeText: isLargeText)
+        }
+        #expect(layout(1210, tabs: 460).fieldWidth == 228)
+        let russian = layout(1210, tabs: 570)
+        #expect(russian.hasRoomOnTop)
+        #expect(605 + 570 / 2 + russian.fieldWidth < 1210 - 104 - BarSize.margin)
+        #expect(!layout(1210, tabs: 600, isLargeText: true).hasRoomOnTop)
+        #expect(!layout(834, tabs: 460).hasRoomOnTop)
+    }
 }

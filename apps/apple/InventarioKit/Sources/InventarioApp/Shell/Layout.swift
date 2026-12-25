@@ -14,6 +14,8 @@ struct FrameLayout: Equatable {
     /// they are in the top row.
     var windowTop: CGFloat = 0
     var top: CGFloat = 0
+    /// How wide the row with the tabs is. It is in the middle of the window.
+    var tabsWidth: CGFloat = 0
     var isLow = false
     var isLargeText = false
     /// Whether an item stands next to the list.
@@ -29,7 +31,18 @@ struct FrameLayout: Equatable {
     /// Whether the tabs are in the top row, and not in a sidebar.
     var hasTabsOnTop: Bool { isWide && top > windowTop }
     /// Whether the title and the search field fit into the top row.
-    var hasRoomOnTop: Bool { !hasTabsOnTop || size.width >= Self.roomy }
+    var hasRoomOnTop: Bool {
+        !hasTabsOnTop || size.width >= Self.roomy && fieldWidth >= (isLargeText ? Self.usualField : 160)
+    }
+
+    /// The width of the search field in the top row, between the tabs and two buttons.
+    var fieldWidth: CGFloat {
+        guard hasTabsOnTop else { return Self.usualField }
+        let buttons = 2 * (BarSize.button + BarSize.spacing) + BarSize.margin
+        return min((size.width - tabsWidth) / 2 - buttons - 12, Self.usualField)
+    }
+
+    private static let usualField: CGFloat = 228
 }
 
 extension EnvironmentValues {
@@ -44,6 +57,16 @@ enum BarSize {
     static let button: CGFloat = 44
     static let spacing: CGFloat = 8
     static let margin: CGFloat = 16
+}
+
+extension View {
+    /// A symbol of a round button in the top row. It keeps its size, as in the bars of the system, and a long press
+    /// shows it large to a person with large text.
+    func barSymbol() -> some View {
+        font(.system(size: 18, weight: .medium))
+            .frame(width: 30, height: 30)
+            .accessibilityShowsLargeContentViewer()
+    }
 }
 
 /// Takes the filter button of an item list out of the list, which can be too narrow for it. The buttons stay at the
