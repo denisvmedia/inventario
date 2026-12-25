@@ -1,7 +1,8 @@
 import InventarioCore
 import SwiftUI
 
-/// Asks for the email and the password of an account, and for the second step if it has one.
+/// Asks for the email and the password of an account, or offers the providers that know the person. Then it asks for
+/// the second step if the account has one.
 public struct SignInScreen: View {
     private enum Field {
         case email, password
@@ -22,9 +23,12 @@ public struct SignInScreen: View {
     @Environment(\.changeServer) private var changeServer
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
     @State private var model: SignInModel
+    @State private var offer: ProviderOffer
+    @State private var web = ProviderSheet()
     @State private var request: Request?
     /// The answer to a request. It is shown when the sheet of the request is gone.
     @State private var answer: Notice?
@@ -36,34 +40,36 @@ public struct SignInScreen: View {
     private let hasEnded: Bool
     private let offersAccounts: Bool
 
-    /// `offersAccounts` adds the ways to a new account and to a new password.
+    /// `offersAccounts` adds the ways to a new account and to a new password, and the providers.
     public init(_ active: Connections.Active, offersAccounts: Bool) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
         _model = State(initialValue: SignInModel(active.connection))
+        _offer = State(initialValue: ProviderOffer { [connection] in
+            offersAccounts ? try await connection.signInProviders() : []
+        })
     }
 
     public var body: some View {
         NavigationStack {
             StartPage {
-                ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
+                ActionForm(error: failure?.text, focus: focus) {
                     PageHeader(.Start.signIn)
                     if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
                     Section { server }
-                    Section { credentials }
-                    if offersAccounts && !hasRoom {
-                        Section {
-                            forgotPassword
-                            createAccount
-                        }
-                        .listRowBackground(Color.brandSurface)
+                    if let step = model.providerStep {
+                        Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
+                    } else {
+                        form
                     }
                 } action: {
-                    VStack(spacing: 4) {
-                        MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
-                            .disabled(!model.canSignIn && !model.isBusy)
-                        if offersAccounts && hasRoom { links }
+                    if model.providerStep == nil {
+                        VStack(spacing: 4) {
+                            MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
+                                .disabled(!model.canSignIn && !model.isBusy)
+                            if offersAccounts && hasRoom { links }
+                        }
                     }
                 }
             }
@@ -89,19 +95,39 @@ public struct SignInScreen: View {
         .onAppear {
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
-        .onChange(of: isCovered, initial: true) {
-            if !isCovered { type() }
+        // The system ends a request some time after the app has left the screen.
+        .task(id: scenePhase == .background) {
+            if scenePhase != .background { await offer.follow() }
         }
+        .onChange(of: offer.providers) { withAnimation { begin() } }
+        .onChange(of: isCovered) { begin() }
         .onChange(of: model.isBusy) {
-            if !model.isBusy, !model.needsCode { type() }
+            if !model.isBusy, !model.needsCode, model.way == .password { type() }
         }
         .onChange(of: refusals) { type() }
         .onChange(of: model.needsCode) {
-            if !model.needsCode { type() }
+            if !model.needsCode { begin() }
         }
     }
 
     // MARK: Parts
+
+    @ViewBuilder private var form: some View {
+        if let providers = offer.providers, !providers.isEmpty {
+            Section {
+                ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn)
+                if let failure, model.way == .provider { ErrorRow(failure.text) }
+            }
+        }
+        Section { credentials }
+        if offersAccounts && !hasRoom {
+            Section {
+                forgotPassword
+                createAccount
+            }
+            .listRowBackground(Color.brandSurface)
+        }
+    }
 
     private var server: some View {
         let layout = typeSize.isAccessibilitySize
@@ -135,7 +161,7 @@ public struct SignInScreen: View {
             .textContentType(.password)
             .submitLabel(.go)
             .onSubmit(submit)
-        if let failure = model.failure, !model.needsCode { ErrorRow(failure.text) }
+        if let failure, model.way == .password { ErrorRow(failure.text) }
     }
 
     private var links: some View {
@@ -168,6 +194,9 @@ public struct SignInScreen: View {
 
     // MARK: State
 
+    /// The second step shows its own.
+    private var failure: Failure? { model.needsCode ? nil : model.failure }
+
     private var needsCode: Binding<Bool> {
         Binding { model.needsCode } set: { if !$0 { model.cancelSecondStep() } }
     }
@@ -176,19 +205,31 @@ public struct SignInScreen: View {
         Binding { notice != nil } set: { isShown in
             guard !isShown else { return }
             notice = nil
-            type()
+            begin()
         }
     }
 
     private func showAnswer() {
         (notice, answer) = (answer, nil)
-        if notice == nil { type() }
+        if notice == nil { begin() }
+    }
+
+    private func signIn(with provider: SignInProvider) {
+        focus = nil
+        model.signIn(with: provider, in: web)
     }
 
     /// Return takes the focus away, also when nothing was sent because a field is empty.
     private func submit() {
         model.signIn()
         if !model.isBusy { refusals += 1 }
+    }
+
+    /// Opens the keyboard for a person who has only the password to sign in with, or has begun to enter it. For anybody
+    /// else it would hide the buttons of the providers.
+    private func begin() {
+        guard let providers = offer.providers, !isCovered else { return }
+        if providers.isEmpty || !model.email.isBlank { type() } else { focus = nil }
     }
 
     /// Puts the cursor where the next text goes.

@@ -35,8 +35,8 @@ class AppTestCase: XCTestCase {
         return try XCTUnwrap(result).get()
     }
 
-    func startServer(delay: Duration = .zero) throws -> StubServer {
-        try finish { try await StubInventario.start(delay: delay) }
+    func startServer(delay: Duration = .zero, offersProvider: Bool = false) throws -> StubServer {
+        try finish { try await StubInventario.start(delay: delay, offersProvider: offersProvider) }
     }
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }

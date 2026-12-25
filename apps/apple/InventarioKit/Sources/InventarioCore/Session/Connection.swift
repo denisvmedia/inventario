@@ -88,21 +88,8 @@ extension Connection {
         return try await json(Call(method: operation.method, url: url, body: body.map(Call.Body.json) ?? .empty)).value
     }
 
-    public func login(email: String, password: Secret) async throws -> SignInResult {
-        try await signIn(plane.login, ["email": .text(email), "password": .text(password.value)])
-    }
-
-    /// Sends the code of the second step. `token` is the one of `SignInResult.needsCode`.
-    public func verify(_ token: Secret, code: Secret, isBackup: Bool) async throws -> SignInResult {
-        do {
-            let field = isBackup ? "backup_code" : "totp_code"
-            return try await signIn(plane.verify, ["mfa_token": .text(token.value), field: .text(code.value.trimmed)])
-        } catch Failure.credentials {
-            throw Failure.wrongCode
-        }
-    }
-
-    private func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
+    /// Sends what proves who the person is.
+    func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
         let url = try endpoint.api(operation)
         guard await turn.enter() else { throw CancellationError() }
         defer { await turn.leave() }
@@ -181,6 +168,13 @@ extension Connection {
         let target = Target(file: file, limit: limit)
         if link.isSigned { return try await save(call, to: target, as: try current().session, bearer: false) }
         return try await authorized { try await self.save(call, to: target, as: $0) }
+    }
+
+    /// The number of the sign-in that is open, or nil when nobody is signed in. Work that takes a while outside of the
+    /// app finds out with it whether it is still about the same person.
+    func presentSignIn() throws -> Int? {
+        guard phase == .open else { throw CancellationError() }
+        return signedIn?.signIn
     }
 
     private func current() throws -> SignedIn {

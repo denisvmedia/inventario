@@ -8,7 +8,7 @@ public enum Failure: Error, CaseIterable, Sendable {
     case invalidAddress, network, localNetworkDenied, certificate, server, unexpected
     case credentials, wrongCode, expired, forbidden, rateLimited, missing, conflict, lastSignIn, invalidFields, tooLarge
     case storage, camera, label
-    case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
+    case ssoCanceled, ssoUnavailable, ssoExpired, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
     case lastOwner, lastMember, ownerRole, wrongSlug
@@ -42,7 +42,6 @@ extension Failure {
         case .ssoCanceled: "sso_canceled"
         case .ssoUnavailable: "sso_unavailable"
         case .ssoExpired: "sso_expired"
-        case .ssoBrowser: "sso_browser"
         case .ssoLinkRequired: "sso_link_required"
         case .ssoTaken: "sso_taken"
         case .ssoSecondAccount: "sso_second_account"
@@ -80,7 +79,7 @@ extension Failure {
 
     private static func reason(in answer: Data) -> Failure? {
         guard let answer = try? JSONValue(json: answer) else { return nil }
-        return reasons[(answer["errors"].list.first ?? answer)["code"].text]
+        return reasons[(answer["errors"].list.first ?? answer)["code"].text] ?? providerReasons[answer["error"].text]
     }
 
     private static let reasons: [String: Failure] = [
@@ -99,6 +98,12 @@ extension Failure {
         "admin.impersonate.target_blocked": .userBlocked,
         "tenant.not_active": .tenantStopped,
         "admin.tenant.ai_vision_conflict": .settingsChanged
+    ]
+
+    /// The sign-in with a provider has its reasons in another field.
+    private static let providerReasons: [String: Failure] = [
+        "link_required": .ssoLinkRequired,
+        "pending_approval": .ssoPendingApproval
     ]
 
     private static func meaning(of status: Int) -> Failure {
