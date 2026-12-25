@@ -54,7 +54,7 @@ public struct CoverImage: View {
     }
 
     public var body: some View {
-        Group {
+        ZStack {
             if let picture {
                 Color.clear
                     .overlay { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
@@ -63,12 +63,15 @@ public struct CoverImage: View {
                 Rectangle()
                     .fill(.fill.tertiary)
                     .overlay {
-                        Image(systemName: symbol)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 40, maxHeight: 40)
-                            .padding(12)
-                            .foregroundStyle(.brandMuted)
+                        GeometryReader { place in
+                            let side = min(min(place.size.width, place.size.height) / 2, 40)
+                            Image(systemName: symbol)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: side, height: side)
+                                .foregroundStyle(.brandMuted)
+                                .frame(width: place.size.width, height: place.size.height)
+                        }
                     }
             }
         }
