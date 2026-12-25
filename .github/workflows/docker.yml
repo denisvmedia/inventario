@@ -431,9 +431,9 @@ jobs:
     needs: merge
     # `merge` is skipped on fork PRs and on PRs that change no image input
     # (its `build` dependency is gated), so this job is skipped with it. A
-    # release is scanned under its own version tag: the master build of the
-    # same commit can be canceled by a later merge, and then no sha-<7> tag
-    # exists for it.
+    # release is scanned under its own version tag: the master run of the
+    # same commit is canceled if a newer push arrives while it is pending, and
+    # then no sha-<7> tag exists for it.
     if: |
       github.event_name == 'push' ||
       (github.event_name == 'pull_request' && github.event.action != 'closed')
@@ -597,7 +597,8 @@ jobs:
     # that never appears blocks the merge forever (#2569). The `gate` step
     # below decides whether there is anything to run. `!cancelled()` rather
     # than `always()`, so a superseded pull request run still cancels promptly.
-    # Tag pushes run no e2e lane: the tag's commit was tested on master.
+    # Tag pushes run no e2e lane: the tag's commit was tested on master, or
+    # with a newer push that took the place of its pending run.
     if: >-
       !cancelled() && needs.changes.result == 'success' &&
       (github.event_name == 'pull_request' || github.ref == 'refs/heads/master')
