@@ -243,4 +243,32 @@ struct StoredRenewalTests {
         _ = try await reading.limitedValue
         await connections.settled()
     }
+
+    /// The server refuses the session only after the app has begun to wait.
+    @Test
+    func theAppCanWaitForACallThatNeedsARenewal() async throws {
+        let held = Latch()
+        let server = try await StubServer { request in
+            if request.target.hasSuffix("refresh") { return .signedIn("B") }
+            guard request["Authorization"] == "Bearer access-A" else { return .json("{}") }
+            await held.wait()
+            return .status(401)
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, store: store)
+        let connection = try await connections.connection
+        let reading = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return (store.read()?.session, server.requests.count)
+        }
+        #expect(await connections.active?.account == .sample)
+        held.open()
+
+        let (session, requests) = await waiting.value
+        #expect(session?.access == Secret("access-B"))
+        #expect(requests == 3)
+        _ = try await reading.limitedValue
+    }
 }

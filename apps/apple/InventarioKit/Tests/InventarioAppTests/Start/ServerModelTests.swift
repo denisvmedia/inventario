@@ -92,6 +92,22 @@ struct ServerModelTests {
         #expect(servers.selected.isEmpty)
     }
 
+    /// The answer is there already when the person edits the address.
+    @Test
+    func anEditEndsACheckThatHasItsAnswer() async throws {
+        for current in [nil, try #require(other)] {
+            let model = servers.model(current: current)
+            servers.onCheck = { model.address = "third.example" }
+            model.address = "home.example"
+
+            model.connect()
+            await model.work?.value
+
+            #expect(model.phase == .editing)
+            #expect(servers.selected.isEmpty)
+        }
+    }
+
     @Test
     func onlyOneCheckRunsAtATime() async {
         let model = servers.model()

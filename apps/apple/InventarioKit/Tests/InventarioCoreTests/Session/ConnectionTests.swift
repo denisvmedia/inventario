@@ -118,12 +118,19 @@ struct ConnectionTests {
 
     @Test(arguments: [
         Reply.json(#"{"public_scan": true}"#), .json(#"{"public_scan": "true", "plans": "false"}"#), .json("[]"),
-        .json("<html></html>"), .json(""), .status(401), .status(404), .status(500), .status(503)
+        .json("<html></html>"), .json(""), .status(401), .status(404)
     ])
     func anythingElseIsNoInventarioServer(reply: Reply) async throws {
         let server = try await StubServer { _ in reply }
 
         await #expect(throws: Failure.unexpected) { try await Connection.sample(server, session: nil).probe() }
+    }
+
+    @Test(arguments: [500, 502, 503])
+    func aServerWithAProblemCanHaveTheRightAddress(status: Int) async throws {
+        let server = try await StubServer { _ in .status(status) }
+
+        await #expect(throws: Failure.server) { try await Connection.sample(server, session: nil).probe() }
     }
 
     @Test

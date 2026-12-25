@@ -20,6 +20,19 @@
       "expect": "ewzB8W70oOVLkMI-TCAT8w"
     },
     {
+      "name": "a link with an international name",
+      "input": {"server": "https://bücher.example", "value": "https://bücher.example/invite/ewzB8W70oOVLkMI-TCAT8w"},
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
+      "name": "a link with the same name in Punycode",
+      "input": {
+        "server": "https://bücher.example",
+        "value": "https://xn--bcher-kva.example/invite/ewzB8W70oOVLkMI-TCAT8w"
+      },
+      "expect": "ewzB8W70oOVLkMI-TCAT8w"
+    },
+    {
       "name": "spaces around a link",
       "input": {
         "server": "https://home.example/inventory",

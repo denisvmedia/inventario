@@ -127,6 +127,22 @@ final class SignInTests: AppTestCase {
         XCTAssertTrue(server.targets.contains("POST /api/v1/forgot-password"))
     }
 
+    func testASheetStaysWhileItsRequestIsUnderWay() {
+        press(button("create-account"))
+        seeFocus(field("new-name"))
+        field("new-name").typeText(StubInventario.patientPerson + "\n")
+        seeFocus(field("new-email"))
+        field("new-email").typeText("new@example.org\n")
+        app.typeText("Password3")
+
+        press(app.buttons.matching(identifier: "main-action").element(boundBy: 1))
+
+        wait("Cancel can be pressed") { !self.button("cancel").isEnabled }
+        app.navigationBars["Create account"].swipeDown(velocity: .fast)
+        XCTAssertTrue(field("new-name").waitForExistence(timeout: 2))
+        XCTAssertEqual(field("new-name").value as? String, StubInventario.patientPerson)
+    }
+
     func testANewAccount() {
         press(button("create-account"))
         seeFocus(field("new-name"))

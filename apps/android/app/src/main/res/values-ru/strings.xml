@@ -63,6 +63,7 @@
     <string name="error_address">Введите HTTPS-адрес сервера или API Inventario.</string>
     <string name="error_network">Не удалось связаться с сервером. Проверьте подключение и повторите.</string>
     <string name="error_certificate">Не удалось проверить сертификат сервера. Проверьте адрес и сертификат.</string>
+    <string name="error_server">На сервере произошла ошибка. Попробуйте позже.</string>
     <string name="error_unexpected">Сервер вернул неожиданный ответ. Проверьте, что это сервер Inventario.</string>
     <string name="error_wrong_code">Код неверный или устарел. Введите текущий код либо отмените вход и начните заново.</string>
     <string name="error_credentials">Сервер не принял данные для входа.</string>

@@ -16,7 +16,7 @@ operations = ["GET /feature-flags"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection", "Sessions.kt#Connections"]
 apple.status = "done"
-apple.evidence = ["Connections.swift#check", "Connection.swift#probe"]
+apple.evidence = ["Connections.swift#check", "ServerCheck.swift#probe"]
 
 [[capability]]
 id = "server.remember"

@@ -35,6 +35,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.InvalidAddress -> R.string.error_address
     Failure.Network -> R.string.error_network
     Failure.Certificate -> R.string.error_certificate
+    Failure.Server -> R.string.error_server
     Failure.Unexpected -> R.string.error_unexpected
     Failure.Credentials -> R.string.error_credentials
     Failure.WrongCode -> R.string.error_wrong_code

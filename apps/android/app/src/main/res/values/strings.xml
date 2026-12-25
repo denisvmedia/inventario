@@ -64,6 +64,7 @@
     <string name="error_address">Enter an HTTPS server address or Inventario API address.</string>
     <string name="error_network">Could not reach the server. Check your connection and try again.</string>
     <string name="error_certificate">The server certificate could not be verified. Check the address and certificate.</string>
+    <string name="error_server">The server has a problem. Try again later.</string>
     <string name="error_unexpected">The server sent an unexpected response. Check whether this is an Inventario server.</string>
     <string name="error_wrong_code">The code is wrong or has expired. Enter the current one, or cancel and sign in again.</string>
     <string name="error_credentials">The server did not accept your sign-in details.</string>

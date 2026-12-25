@@ -68,6 +68,8 @@ final class ServerModel {
         phase = .checking
         run { model in
             try await model.reach(endpoint)
+            // An edit can come between the answer and this step.
+            try Task.checkCancellation()
             if let current = model.current, current != endpoint {
                 model.phase = .confirming(endpoint)
             } else {

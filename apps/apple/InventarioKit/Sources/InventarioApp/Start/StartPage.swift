@@ -28,7 +28,7 @@ struct StartPage<Content: View>: View {
                 .frame(maxWidth: width == .regular ? 520 : .infinity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: width == .regular ? .center : .top)
         }
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .background { Color.brandBackground.ignoresSafeArea() }
     }
 }
 

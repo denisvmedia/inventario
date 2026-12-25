@@ -42,6 +42,8 @@ public struct SignInScreen<Remedy: View>: View {
     /// The answer to a request. It is shown when the sheet of the request is gone.
     @State private var answer: Notice?
     @State private var notice: Notice?
+    /// Counts the times that Return has sent nothing.
+    @State private var refusals = 0
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
@@ -116,6 +118,7 @@ public struct SignInScreen<Remedy: View>: View {
             // Typing does not help against this refusal, and the keyboard would cover what does.
             if model.failure == .operatorTwoStep { focus = nil } else { type() }
         }
+        .onChange(of: refusals) { type() }
         .onChange(of: model.needsCode) {
             if !model.needsCode { type() }
         }
@@ -133,7 +136,7 @@ public struct SignInScreen<Remedy: View>: View {
         PasswordRow($model.password, focus: $focus, .password)
             .textContentType(.password)
             .submitLabel(.go)
-            .onSubmit(model.signIn)
+            .onSubmit(submit)
         if let failure = model.failure, !model.needsCode {
             ErrorRow(failure.text) { remedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
@@ -184,6 +187,12 @@ public struct SignInScreen<Remedy: View>: View {
     private func showAnswer() {
         (notice, answer) = (answer, nil)
         if notice == nil { type() }
+    }
+
+    /// Return takes the focus away, also when nothing was sent because a field is empty.
+    private func submit() {
+        model.signIn()
+        if !model.isBusy { refusals += 1 }
     }
 
     /// Puts the cursor where the next text goes.
