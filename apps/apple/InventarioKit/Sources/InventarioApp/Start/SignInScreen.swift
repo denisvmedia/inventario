@@ -25,6 +25,8 @@ public struct SignInScreen: View {
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
     @State private var model: SignInModel
+    /// Whether the code is the first page, because the session has ended and the server knows the password already.
+    @State private var beginsWithCode: Bool
     @State private var request: Request?
     /// The answer to a request. It is shown when the sheet of the request is gone.
     @State private var answer: Notice?
@@ -42,34 +44,17 @@ public struct SignInScreen: View {
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
         _model = State(initialValue: SignInModel(active.connection, token: active.secondStep))
+        beginsWithCode = active.secondStep != nil
     }
 
     public var body: some View {
         NavigationStack {
-            StartPage {
-                ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
-                    PageHeader(.Start.signIn)
-                    if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
-                    Section { server }
-                    Section { credentials }
-                    if offersAccounts && !hasRoom {
-                        Section {
-                            forgotPassword
-                            createAccount
-                        }
-                        .listRowBackground(Color.brandSurface)
-                    }
-                } action: {
-                    VStack(spacing: 4) {
-                        MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
-                            .disabled(!model.canSignIn && !model.isBusy)
-                        if offersAccounts && hasRoom { links }
-                    }
-                }
+            if beginsWithCode {
+                // When it is pushed in the moment in which the stack appears, SwiftUI can build it hundreds of times.
+                SecondStepScreen(model)
+            } else {
+                form
             }
-            // It would be empty, and the keyboard leaves little room.
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
         }
         .sheet(item: $request, onDismiss: showAnswer) { request in
             switch request {
@@ -90,18 +75,47 @@ public struct SignInScreen: View {
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
         .onChange(of: isCovered, initial: true) {
-            if !isCovered { type() }
+            if !isCovered, !beginsWithCode { type() }
         }
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode { type() }
         }
         .onChange(of: refusals) { type() }
         .onChange(of: model.needsCode) {
-            if !model.needsCode { type() }
+            guard !model.needsCode else { return }
+            beginsWithCode = false
+            type()
         }
     }
 
     // MARK: Parts
+
+    private var form: some View {
+        StartPage {
+            ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
+                PageHeader(.Start.signIn)
+                if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                Section { server }
+                Section { credentials }
+                if offersAccounts && !hasRoom {
+                    Section {
+                        forgotPassword
+                        createAccount
+                    }
+                    .listRowBackground(Color.brandSurface)
+                }
+            } action: {
+                VStack(spacing: 4) {
+                    MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
+                        .disabled(!model.canSignIn && !model.isBusy)
+                    if offersAccounts && hasRoom { links }
+                }
+            }
+        }
+        // It would be empty, and the keyboard leaves little room.
+        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
+    }
 
     private var server: some View {
         let layout = typeSize.isAccessibilitySize

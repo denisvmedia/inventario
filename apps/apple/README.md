@@ -320,6 +320,7 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
 - **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
+  The code is then the first page of the stack, not one that is pushed.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
