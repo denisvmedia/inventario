@@ -14,7 +14,7 @@ final class Navigator {
 
     /// The page that opens another one or goes away. Its work can end after the person has left it, and then it must
     /// not touch the page that is in its place now.
-    enum Page: Equatable {
+    enum Page: Hashable {
         case root(AppTab)
         case step(AppTab, Step)
         case modal(Modal.ID)
