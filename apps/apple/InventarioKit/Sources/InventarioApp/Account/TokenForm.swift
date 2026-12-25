@@ -12,10 +12,33 @@ protocol TokenService: Sendable {
 
 extension Connection: TokenService {}
 
+/// What the person has to prove before the server creates a token.
+struct TokenNeeds: Equatable, Sendable {
+    let password: Bool
+    let code: Bool
+
+    init(password: Bool, code: Bool) {
+        self.password = password
+        self.code = code
+    }
+
+    init(of service: any TokenService) async throws {
+        async let profile = service.profile()
+        async let status = service.twoStepStatus()
+        self.init(password: try await profile.hasPassword, code: try await status != .off)
+    }
+}
+
 /// What is in the form for a new access token.
 struct TokenForm: Equatable, Confidential {
     enum Field: Hashable {
         case name, password, code
+    }
+
+    enum Answer: Equatable {
+        case created(TokenSecret)
+        /// The account has got a password or a second step on another device, and the form has no field for it.
+        case needsMore(TokenNeeds)
     }
 
     var name = "" {
@@ -30,13 +53,10 @@ struct TokenForm: Equatable, Confidential {
     var code = "" {
         didSet { code = SignInModel.digits(of: code) }
     }
-    /// Whether the server asks for the password and for the code before it creates a token.
-    let needsPassword: Bool
-    let needsCode: Bool
+    var needs: TokenNeeds
 
-    init(needsPassword: Bool, needsCode: Bool, today: Date = .now, calendar: Calendar = .current) {
-        self.needsPassword = needsPassword
-        self.needsCode = needsCode
+    init(_ needs: TokenNeeds, today: Date = .now, calendar: Calendar = .current) {
+        self.needs = needs
         lastDay = calendar.date(byAdding: .day, value: NewAccessToken.usualDays, to: today) ?? today
     }
 
@@ -44,21 +64,33 @@ struct TokenForm: Equatable, Confidential {
 
     /// Nil while the form cannot be sent.
     var token: NewAccessToken? {
-        guard !name.isBlank, scope != .intake || inventory != nil, !needsPassword || !password.isEmpty,
-            !needsCode || code.count == SignInModel.codeLength
+        guard !name.isBlank, scope != .intake || inventory != nil, !needs.password || !password.isEmpty,
+            !needs.code || code.count == SignInModel.codeLength
         else { return nil }
         return NewAccessToken(
             name: name, scope: scope, inventory: inventory, lastDay: hasEnd ? lastDay : nil,
-            password: needsPassword ? Secret(password) : nil, code: needsCode ? Secret(code) : nil
+            password: needs.password ? Secret(password) : nil, code: needs.code ? Secret(code) : nil
         )
     }
 
-    /// The field that an answer of the server is about, or nil if it is about none.
-    static func field(of failure: Failure?) -> Field? {
+    /// The field that a refusal is about. Nil if it is about none, or if the form does not have the field.
+    func field(of failure: Failure?) -> Field? {
         switch failure {
-        case .wrongPassword: .password
-        case .wrongCode: .code
+        case .wrongPassword where needs.password: .password
+        case .wrongCode where needs.code: .code
         default: nil
+        }
+    }
+
+    /// Creates the token.
+    func send(_ token: NewAccessToken, to service: any TokenService) async throws -> Answer {
+        do {
+            return .created(try await service.create(token, calendar: .current))
+        } catch let failure as Failure {
+            guard [.wrongPassword, .wrongCode].contains(failure), field(of: failure) == nil,
+                let new = try? await TokenNeeds(of: service), new != needs
+            else { throw failure }
+            return .needsMore(new)
         }
     }
 }

@@ -191,19 +191,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo."
+            "value" : "Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo. Při dvoufázovém přihlášení si vyžádá kód."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every device is signed out and API tokens stop working. This device signs in again by itself."
+            "value" : "Every device is signed out and API tokens stop working. This device signs in again by itself. With two-step sign-in, it asks for a code."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само."
+            "value" : "На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само. При двухэтапном входе оно попросит код."
           }
         }
       }
@@ -1464,6 +1464,29 @@
         }
       }
     },
+    "token_last_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslední den"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last day"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последний день"
+          }
+        }
+      }
+    },
     "token_name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1717,6 +1740,29 @@
         }
       }
     },
+    "turn_off_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every device is signed out and API tokens stop working. This device signs in again by itself."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само."
+          }
+        }
+      }
+    },
     "turn_on" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1934,6 +1980,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Добавьте аккаунт в приложение для кодов и введите код, который оно покажет."
+          }
+        }
+      }
+    },
+    "unknown_device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neznámé zařízení"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown device"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестное устройство"
           }
         }
       }

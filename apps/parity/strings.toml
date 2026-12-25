@@ -72,6 +72,72 @@ reason = "The Android app calls this entry of the sign-in history a failed sign-
 issue = 3497
 expires = 2027-12-01
 
+[[apple_only]]
+key = "delete_copy_hint"
+reason = "The Android app does not offer a copy of the data before it deletes the account."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_feedback_closed"
+reason = "The Android app says that the server has a problem."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_owns_content"
+reason = "The Android app has one text for every refused deletion."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_missing"
+reason = "The Android app has no text for a picture that it cannot read."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_refused"
+reason = "The Android app shows the text about the values of a form."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_sole_owner"
+reason = "The Android app has one text for every refused deletion."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_token_inventory"
+reason = "The Android app shows the text about the values of a form."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_token_limit"
+reason = "The Android app shows the text about the values of a form."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "token_last_day"
+reason = "Only the date picker of iOS has a name of its own, next to the switch."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "turn_off_hint"
+reason = "The Android app does not say that every session ends with the second step."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "unknown_device"
+reason = "The Android app shows nothing in the place of the name."
+issue = 3497
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
@@ -88,7 +154,7 @@ android_sha = "516d1d0d"
 
 [[wording]]
 key = "change_password_hint"
-reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+reason = "The Apple app also runs on an iPad, so its text says device and not phone. It also says that two-step sign-in asks for a code."
 issue = 3497
 expires = 2027-12-01
 android_sha = "0ceb0362"
@@ -127,3 +193,10 @@ reason = "The Apple app also runs on an iPad, so its text says device and not ph
 issue = 3497
 expires = 2027-12-01
 android_sha = "b4856e3a"
+
+[[wording]]
+key = "delete_intro"
+reason = "The Android text speaks of a request, but the server deletes the account at once, together with the inventories that nobody else uses."
+issue = 3497
+expires = 2027-12-01
+android_sha = "1a75de5d"

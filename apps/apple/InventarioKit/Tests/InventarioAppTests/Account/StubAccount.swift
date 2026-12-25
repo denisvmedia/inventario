@@ -6,9 +6,11 @@ import Synchronization
 @testable import InventarioCore
 
 /// The account of a person without a server. Every request is counted by its name, and a test can say what comes back.
-nonisolated final class StubAccount: PersonService, TwoStepService, CopyService {
+nonisolated final class StubAccount: PersonService, TwoStepService, TokenService, CopyService {
     struct Answers {
         var failure: Failure?
+        /// The failures of single requests, by the names of these.
+        var refusals: [String: Failure] = [:]
         var profile = AccountProfile.sample()
         /// The width of the photo tells the pictures apart.
         var photo = 1
@@ -33,7 +35,7 @@ nonisolated final class StubAccount: PersonService, TwoStepService, CopyService 
             return answers
         }
         await now.beforeAnswer?(request)
-        if let failure = now.failure { throw failure }
+        if let failure = now.failure ?? now.refusals[request] { throw failure }
         return now
     }
 
@@ -60,6 +62,14 @@ nonisolated final class StubAccount: PersonService, TwoStepService, CopyService 
 
     func turnOffTwoStep(password: Secret, code: Secret) async throws {
         try await answer("turn off \(password.value) \(code.value)")
+    }
+
+    func accessTokens() async throws -> [AccessToken] { [] }
+    func deleteAccessToken(_ id: AccessToken.ID) async throws {}
+
+    func create(_ token: NewAccessToken, calendar: Calendar) async throws -> TokenSecret {
+        try await answer("token")
+        return TokenSecret(text: "inv_secret")
     }
 
     private func codes(_ request: String) async throws -> BackupCodes {

@@ -7,8 +7,14 @@ struct PasswordForm: Equatable, Confidential {
         case old, new
     }
 
+    enum Answer {
+        case changed
+        /// The account has got a password on another device, and the form has no field for it.
+        case needsOld
+    }
+
     /// Whether the account has a password that the person has to know.
-    let hasOld: Bool
+    var hasOld: Bool
     var old = ""
     /// It is never cut: the person would not notice, and could not sign in with it later.
     var new = ""
@@ -17,10 +23,20 @@ struct PasswordForm: Equatable, Confidential {
     var isEdited: Bool { !old.isEmpty || !new.isEmpty }
     var isComplete: Bool { (!hasOld || !old.isEmpty) && !new.isEmpty && problem == nil }
 
-    /// The field that an answer of the server is about, or nil if it is about none.
-    static func field(of failure: Failure?) -> Field? {
+    /// The field that a refusal is about. Nil if it is about none, or if the form does not have the field.
+    func field(of failure: Failure?) -> Field? {
         if failure?.isAboutNewPassword == true { return .new }
-        return failure == .wrongPassword ? .old : nil
+        return failure == .wrongPassword && hasOld ? .old : nil
+    }
+
+    func send(to service: any PersonService) async throws -> Answer {
+        do {
+            try await service.changePassword(from: hasOld ? Secret(old) : nil, to: Secret(new))
+            return .changed
+        } catch Failure.wrongPassword where !hasOld {
+            guard let profile = try? await service.profile(), profile.hasPassword else { throw Failure.wrongPassword }
+            return .needsOld
+        }
     }
 }
 
@@ -83,7 +99,7 @@ struct PasswordSheet: View {
     }
 
     /// The field that the server has refused.
-    private var refused: Field? { PasswordForm.field(of: submission.failure) }
+    private var refused: Field? { form.field(of: submission.failure) }
     private var oldError: LocalizedStringResource? { refused == .old ? submission.failure?.text : nil }
 
     private var newError: LocalizedStringResource? {
@@ -107,12 +123,17 @@ struct PasswordSheet: View {
     private func change() {
         showsProblem = form.problem != nil
         guard form.isComplete else { return }
-        let (old, new) = (form.hasOld ? Secret(form.old) : nil, Secret(form.new))
-        submission.run { [service] in
-            try await service.changePassword(from: old, to: new)
-        } onSuccess: {
-            dismiss()
-            onChanged()
+        submission.run { [service, form] in
+            try await form.send(to: service)
+        } onSuccess: { answer in
+            switch answer {
+            case .changed:
+                dismiss()
+                onChanged()
+            case .needsOld:
+                form.hasOld = true
+                focus = .old
+            }
         }
     }
 }

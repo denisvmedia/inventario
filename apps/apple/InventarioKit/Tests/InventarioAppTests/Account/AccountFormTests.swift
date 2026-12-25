@@ -5,6 +5,7 @@ import Testing
 @testable import InventarioApp
 
 struct AccountFormTests {
+    private let server = StubAccount()
     private let calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Prague") ?? .gmt
@@ -14,7 +15,7 @@ struct AccountFormTests {
     // MARK: - Token
 
     private func form(needsPassword: Bool = true, needsCode: Bool = false) -> TokenForm {
-        var form = TokenForm(needsPassword: needsPassword, needsCode: needsCode)
+        var form = TokenForm(TokenNeeds(password: needsPassword, code: needsCode))
         form.name = "Scanner"
         return form
     }
@@ -22,7 +23,7 @@ struct AccountFormTests {
     @Test
     func aTokenEndsAfterNinetyDaysUnlessThePersonChoosesAnother() throws {
         let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 25)))
-        let form = TokenForm(needsPassword: true, needsCode: false, today: today, calendar: calendar)
+        let form = TokenForm(TokenNeeds(password: true, code: false), today: today, calendar: calendar)
 
         #expect(form.hasEnd)
         #expect(calendar.dateComponents([.year, .month, .day], from: form.lastDay)
@@ -75,6 +76,44 @@ struct AccountFormTests {
         #expect(form.name.count == 100)
     }
 
+    @Test(arguments: [
+        (Failure.wrongPassword, TokenForm.Field.password), (.wrongCode, .code), (.tokenLimit, nil), (nil, nil)
+    ])
+    func aRefusalOfATokenIsAtItsField(failure: Failure?, field: TokenForm.Field?) {
+        #expect(form(needsPassword: true, needsCode: true).field(of: failure) == field)
+        #expect(form(needsPassword: false, needsCode: false).field(of: failure) == nil)
+    }
+
+    private func send(_ form: TokenForm) async throws -> TokenForm.Answer {
+        var form = form
+        (form.password, form.code) = ("Password1", "123456")
+        return try await form.send(try #require(form.token), to: server)
+    }
+
+    /// The person has turned the second step on, or has set a password, on another device.
+    @Test
+    func aFormThatLacksAFieldGetsIt() async throws {
+        #expect(try await send(form()) == .created(TokenSecret(text: "inv_secret")))
+
+        server.change { ($0.refusals, $0.status) = (["token": .wrongCode], .active(backupCodes: 9)) }
+        #expect(try await send(form()) == .needsMore(TokenNeeds(password: true, code: true)))
+        await #expect(throws: Failure.wrongCode) { try await send(form(needsCode: true)) }
+
+        server.change { ($0.refusals, $0.status) = (["token": .wrongPassword], .off) }
+        #expect(try await send(form(needsPassword: false)) == .needsMore(TokenNeeds(password: true, code: false)))
+        await #expect(throws: Failure.wrongPassword) { try await send(form()) }
+    }
+
+    /// The person reads the refusal then, because there is nothing to add.
+    @Test
+    func aRefusalWithoutAReasonIsShown() async {
+        server.change { $0.refusals = ["token": .wrongCode] }
+        await #expect(throws: Failure.wrongCode) { try await send(form()) }
+
+        server.change { $0.refusals = ["token": .wrongCode, "status": .network] }
+        await #expect(throws: Failure.wrongCode) { try await send(form()) }
+    }
+
     // MARK: - Password
 
     @Test
@@ -98,7 +137,31 @@ struct AccountFormTests {
         (.passwordPattern, .new), (.passwordShort, .new), (.network, nil), (nil, nil)
     ])
     func aRefusalIsAtItsField(failure: Failure?, field: PasswordForm.Field?) {
-        #expect(PasswordForm.field(of: failure) == field)
+        #expect(PasswordForm(hasOld: true).field(of: failure) == field)
+        #expect(PasswordForm(hasOld: false).field(of: failure) == (field == .old ? nil : field))
+    }
+
+    /// The account has got its first password on another device.
+    @Test
+    func aFormWithoutTheOldPasswordGetsItsField() async throws {
+        server.change { $0.refusals = ["password": .wrongPassword] }
+        #expect(try await PasswordForm(hasOld: false).send(to: server) == .needsOld)
+        await #expect(throws: Failure.wrongPassword) { try await PasswordForm(hasOld: true).send(to: server) }
+
+        server.change { $0.profile = .sample(hasPassword: false) }
+        await #expect(throws: Failure.wrongPassword) { try await PasswordForm(hasOld: false).send(to: server) }
+
+        server.change { $0.refusals = [:] }
+        #expect(try await PasswordForm(hasOld: false).send(to: server) == .changed)
+    }
+
+    // MARK: - Device
+
+    @Test(arguments: [("Safari, iPhone", "Safari, iPhone"), ("", "Unknown device")])
+    func aDeviceHasATitle(name: String, title: String) {
+        // The samples have a type with this name, too.
+        let device = InventarioCore.Device(id: "1", name: name, isThisOne: false, signedIn: nil, address: "")
+        #expect(device.title == title)
     }
 
     // MARK: - Profile

@@ -225,7 +225,8 @@ The rules, in short:
   password, and after the second step was turned off. `changePassword` and
   `turnOffTwoStep` sign in again before any other call goes out. If the server asks for
   the code, the session is over and `Active.secondStep` lets the sign-in screen go on with
-  the code. If the sign-in fails, the session has ended like any other.
+  the code. If the sign-in fails, the session has ended like any other. This sign-in is
+  not another one: calls that are under way go on with the new session.
 - **Sign-out and another server.** The device forgets the session first, then the old
   server has 2.5 seconds to end it. If the device cannot store the change, nothing
   is sent and the session goes on. Everything that is kept for a server goes under
@@ -462,12 +463,14 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   be taken back, and shows why it did not work.
 - **Secrets on the screen.** The setup key, the backup codes and a new token are shown
   once, are only in memory, and disappear while the app is not in front
-  (`hiddenInAppSwitcher()`). `SecretRow` copies one with `UIPasteboard.setSecret`: it stays
-  on this device and goes away after five minutes.
+  (`hiddenInAppSwitcher()`). They are in sheets, because a tap on a tab takes its pages
+  away, and `OncePage` has no way out but its button. `SecretRow` copies one with
+  `UIPasteboard.setSecret`: it stays on this device and goes away after five minutes.
 - **Copy of the data.** `CopyDownloads` brings the archive into a folder of the account,
   also while another page is open. Then the page asks where to put it, or a banner
-  leads there. The system moves the file with `fileMover`, and the app deletes what is
-  left. A `fileExporter` would leave copies outside the folder of the account.
+  leads there. An archive without a place goes at the next start. The system moves the
+  file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
+  copies outside the folder of the account.
 
 ## Layout of the app
 

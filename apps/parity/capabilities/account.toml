@@ -49,7 +49,7 @@ android.status = "done"
 android.evidence = ["Account.kt#TwoStepScreen"]
 android.routes = ["two-step"]
 apple.status = "done"
-apple.evidence = ["TwoStepScreen.swift#TwoStepScreen", "TwoStepModel.swift#TwoStepModel"]
+apple.evidence = ["TwoStepScreen.swift#TwoStepScreen", "TwoStepSetupModel.swift#TwoStepSetupModel"]
 apple.routes = ["twoStep"]
 
 [[capability]]

@@ -94,10 +94,13 @@ class AppTestCase: XCTestCase {
     }
 
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
-    /// to it. It is an alert on some devices and a sheet on others.
-    private func refuseToSavePassword() {
+    /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
+    @discardableResult
+    private func refuseToSavePassword() -> Bool {
         let notNow = app.buttons["Not Now"].firstMatch
-        if notNow.exists { notNow.tap() }
+        guard notNow.exists else { return false }
+        notNow.tap()
+        return true
     }
 
     /// Waits until a tap gets to the element.
@@ -128,7 +131,8 @@ class AppTestCase: XCTestCase {
 
     /// Moves a list until the element is in sight. A list has no elements for the rows that are far below.
     func scroll(to element: XCUIElement) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { return }
             refuseToSavePassword()
             app.swipeUp()
         }
@@ -142,9 +146,15 @@ class AppTestCase: XCTestCase {
         see(button("open-account"))
     }
 
-    /// Goes to the page before.
+    /// Goes to the page before. The tap gets lost when the question about the password comes at the same moment.
     func goBack() {
+        let title = app.navigationBars.firstMatch.identifier
         press(app.navigationBars.buttons.firstMatch)
+        wait("The page \(title) stays") {
+            if self.app.navigationBars.firstMatch.identifier != title { return true }
+            if self.refuseToSavePassword() { self.press(self.app.navigationBars.buttons.firstMatch) }
+            return false
+        }
     }
 
     /// Opens About and licenses from the first screen, and reads both documents.

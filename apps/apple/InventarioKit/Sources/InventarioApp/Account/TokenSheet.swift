@@ -14,11 +14,7 @@ struct TokenSheet: View {
         self.service = service
         self.inventories = inventories
         self.onCreated = onCreated
-        _needs = State(initialValue: PageLoader {
-            async let profile = service.profile()
-            async let status = service.twoStepStatus()
-            return TokenNeeds(password: try await profile.hasPassword, code: try await status != .off)
-        })
+        _needs = State(initialValue: PageLoader { try await TokenNeeds(of: service) })
     }
 
     var body: some View {
@@ -46,16 +42,9 @@ struct TokenSheet: View {
     }
 }
 
-/// What the person has to prove before they get a token.
-private struct TokenNeeds: Sendable {
-    let password: Bool
-    let code: Bool
-}
-
 private struct TokenFormPage: View {
     private typealias Field = TokenForm.Field
 
-    @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     @State private var form: TokenForm
     @State private var submission = Submission()
@@ -70,7 +59,7 @@ private struct TokenFormPage: View {
         self.service = service
         self.inventories = inventories
         self.onCreated = onCreated
-        _form = State(initialValue: TokenForm(needsPassword: needs.password, needsCode: needs.code))
+        _form = State(initialValue: TokenForm(needs))
     }
 
     var body: some View {
@@ -96,10 +85,13 @@ private struct TokenFormPage: View {
             }
             .listRowBackground(Color.brandSurface)
             Section {
-                Toggle(.Account.tokenExpiry, isOn: $form.hasEnd).accessibilityIdentifier("token-ends")
+                Toggle(.Account.tokenExpiry, isOn: $form.hasEnd)
+                    .tint(Color.accentColor)
+                    .accessibilityIdentifier("token-ends")
                 if form.hasEnd {
+                    // Only VoiceOver reads the name.
                     DatePicker(
-                        .Account.tokenExpiry, selection: $form.lastDay, in: Date.now..., displayedComponents: .date
+                        .Account.tokenLastDay, selection: $form.lastDay, in: Date.now..., displayedComponents: .date
                     )
                     .datePickerStyle(.compact)
                     .labelsHidden()
@@ -132,49 +124,45 @@ private struct TokenFormPage: View {
     }
 
     @ViewBuilder private var proof: some View {
-        if form.needsPassword {
+        if form.needs.password {
             PasswordRow(
                 $form.password, name: .Account.currentPassword, focus: $focus, .password,
-                next: form.needsCode ? .code : nil
+                next: form.needs.code ? .code : nil
             )
             .textContentType(.password)
             if refused == .password, let failure = submission.failure { ErrorRow(failure.text) }
         }
-        if form.needsCode {
+        if form.needs.code {
             CodeRow(name: .Account.verificationCode, code: $form.code, focus: $focus, id: .code)
             if refused == .code, let failure = submission.failure { ErrorRow(failure.text) }
         }
     }
 
-    private var refused: Field? { TokenForm.field(of: submission.failure) }
+    private var refused: Field? { form.field(of: submission.failure) }
 
     private func create() {
         guard let token = form.token else { return }
-        submission.run { [service] in
-            try await service.create(token, calendar: .current)
-        } onSuccess: {
-            onCreated($0)
+        submission.run { [service, form] in
+            try await form.send(token, to: service)
+        } onSuccess: { answer in
+            switch answer {
+            case .created(let secret): onCreated(secret)
+            case .needsMore(let needs):
+                let isNewCode = needs.code && !form.needs.code
+                form.needs = needs
+                focus = isNewCode ? .code : .password
+            }
         }
     }
 }
 
 private struct TokenSecretPage: View {
-    @Environment(\.dismiss) private var dismiss
     let secret: TokenSecret
 
     var body: some View {
-        NavigationStack {
-            ActionForm(error: nil, focus: Int?.none) {
-                Section { NoticeRow(.Account.tokenOnce) }
-                Section { SecretRow(name: .Account.apiToken, secret: secret.text) }
-            } action: {
-                MainButton(.Common.close, isBusy: false) { dismiss() }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .pageBackground()
-            .navigationTitle(Text(.Account.apiToken))
-            .navigationBarTitleDisplayMode(.inline)
+        OncePage(title: .Account.apiToken, button: .Common.close) {
+            Section { NoticeRow(.Account.tokenOnce) }
+            Section { SecretRow(name: .Account.apiToken, secret: secret.text) }
         }
-        .interactiveDismissDisabled()
     }
 }

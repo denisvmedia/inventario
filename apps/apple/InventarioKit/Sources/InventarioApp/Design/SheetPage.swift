@@ -20,7 +20,7 @@ struct SheetPage<ID: Hashable, Fields: View, Action: View>: View {
                 if !isLow { action }
             }
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background { Color.brandBackground.ignoresSafeArea() }
+                .pageBackground()
                 .navigationTitle(Text(title))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -39,4 +39,27 @@ struct SheetPage<ID: Hashable, Fields: View, Action: View>: View {
 
     /// Whether the navigation bar, a button below the form and the keyboard would leave no room for a field.
     private var isLow: Bool { height == .compact }
+}
+
+/// A sheet with a secret that the server shows only once. Nothing but its button closes it.
+struct OncePage<Fields: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: LocalizedStringResource
+    let button: LocalizedStringResource
+    @ViewBuilder let fields: Fields
+
+    var body: some View {
+        NavigationStack {
+            ActionForm(error: nil, focus: Int?.none) {
+                fields
+            } action: {
+                MainButton(button, isBusy: false) { dismiss() }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .pageBackground()
+            .navigationTitle(Text(title))
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .interactiveDismissDisabled()
+    }
 }

@@ -139,12 +139,14 @@ final class TestStore: SessionStore {
 
 extension Reply {
     /// The answer to a sign-in or a renewal, with tokens that have `name` at their end.
-    static func signedIn(_ name: String, cookies: [String]? = nil, lifetime: Int = 900) -> Reply {
+    static func signedIn(
+        _ name: String, cookies: [String]? = nil, lifetime: Int = 900, account: String = "user"
+    ) -> Reply {
         let cookies = cookies ?? ["refresh_token=refresh-\(name); Path=/api/v1; HttpOnly"]
         return .json(
             """
             {"access_token": "access-\(name)", "csrf_token": "csrf-\(name)", "expires_in": \(lifetime),
-             "token_type": "Bearer", "user": {"id": "user", "name": "Person", "email": "person@example.org"}}
+             "token_type": "Bearer", "user": {"id": "\(account)", "name": "Person", "email": "person@example.org"}}
             """,
             headers: cookies.map { "Set-Cookie: \($0)" }
         )

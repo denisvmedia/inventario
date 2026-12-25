@@ -84,8 +84,8 @@ struct PersonTests {
     @Test
     func aCopyWaitsForItsPlaceAndThenLeavesTheDevice() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("left over".utf8).write(to: folder.appending(path: "old"))
         let downloads = person().downloads
+        try Data("left over".utf8).write(to: folder.appending(path: "old"))
         downloads.isPageInSight = true
         downloads.onArrival = { Issue.record("The page is in sight") }
 
@@ -99,6 +99,17 @@ struct PersonTests {
         downloads.finish()
         #expect(files == [])
         #expect(downloads.arrived == nil)
+    }
+
+    /// The app has ended before the person has chosen a place.
+    @Test
+    func aCopyThatIsLeftOverGoesAtTheNextStart() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("left over".utf8).write(to: folder.appending(path: "old"))
+
+        _ = person()
+
+        #expect(files == [])
     }
 
     @Test

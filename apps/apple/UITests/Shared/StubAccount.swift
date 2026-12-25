@@ -47,7 +47,8 @@ final class StubAccount: Sendable {
 
     private static func person(_ method: String, _ body: [String: Any], _ state: inout State) -> Reply {
         if method == "DELETE" {
-            return body["password"] as? String == StubInventario.password ? .status(204) : .status(422, "Refused")
+            return body["password"] as? String == StubInventario.password
+                ? .status(204) : .status(422, #"{"errors": [{"code": "auth.delete.invalid_password"}]}"#)
         }
         if let name = body["name"] as? String { state.name = name }
         if let inventory = body["default_group_id"] as? String { state.inventory = inventory }

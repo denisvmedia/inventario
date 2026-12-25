@@ -41,7 +41,7 @@ struct SettingsScreen: View {
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .feedback: FeedbackSheet(workspace.connection) { banners?.show(.Settings.feedbackSent) }
-            case .deletion: DeleteAccountSheet(workspace.connection)
+            case .deletion: DeleteAccountSheet(workspace.connection) { open(.personalExport) }
             }
         }
     }

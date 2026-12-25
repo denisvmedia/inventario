@@ -77,7 +77,7 @@ public actor Connections {
         stored.withLock { stored in
             if let connections = stored[plane] { return connections }
             // Nothing can be on its way before there are connections.
-            if stored.isEmpty { MultipartForm.removeLeftovers() }
+            if stored.isEmpty { TemporaryFile.removeLeftovers() }
             let connections = Connections(plane: plane, client: client, store: KeychainSessionStore(plane: plane))
             stored[plane] = connections
             return connections

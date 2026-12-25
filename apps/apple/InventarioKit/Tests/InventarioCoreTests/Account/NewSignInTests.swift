@@ -137,16 +137,17 @@ struct NewSignInTests {
         #expect(keeper.events.count == 1)
     }
 
-    /// The renewal would send the token that the change has ended, and the server would then end the new session.
-    @Test
-    func noRenewalComesInBetween() async throws {
+    /// The renewal would send the token that the change has ended, and the server would then end the new session. The
+    /// call goes on with the new session, unless that belongs to somebody else.
+    @Test(arguments: [("user", nil), ("another", Failure.expired)])
+    func noRenewalComesInBetween(account: String, failure: Failure?) async throws {
         let held = Latch()
         let server = try await StubServer { request in
             switch request.target {
             case "/api/v1/auth/login":
                 await held.wait()
-                return .signedIn("B")
-            case "/api/v1/things": return .status(401)
+                return .signedIn("B", account: account)
+            case "/api/v1/things": return request["Authorization"] == "Bearer access-B" ? .json("{}") : .status(401)
             default: return .json("{}")
             }
         }
@@ -159,8 +160,50 @@ struct NewSignInTests {
         held.open()
 
         try await change.limitedValue
-        await #expect(throws: Failure.expired) { try await call.limitedValue }
+        do {
+            _ = try await call.limitedValue
+            #expect(failure == nil)
+        } catch {
+            #expect(error as? Failure == failure)
+        }
+        #expect(server.targets.count { $0.hasSuffix("things") } == (failure == nil ? 2 : 1))
         #expect(!server.targets.contains { $0.hasSuffix("refresh") })
+    }
+
+    /// The answer to the call comes only after the new sign-in.
+    @Test
+    func aCallThatIsUnderWayGoesOnWithTheNewSession() async throws {
+        let held = Latch()
+        let server = try await StubServer { request in
+            guard request.target.hasSuffix("things") else { return .signedIn("B") }
+            guard request["Authorization"] == "Bearer access-A" else { return .json("{}") }
+            await held.wait()
+            return .status(401)
+        }
+        let connection = try Connection.sample(server)
+        let call = Task { try await connection.api(Things.list) }
+        try await server.request(0)
+
+        try await connection.changePassword(from: old, to: new)
+        held.open()
+
+        _ = try await call.limitedValue
+        #expect(try server.sent(3)["Authorization"] == "Bearer access-B")
+        #expect(server.requests.count == 4)
+    }
+
+    /// A sign-in of the person themselves is a new beginning, also after a silent one.
+    @Test
+    func theNextSignInIsAnotherOne() async throws {
+        let server = try await server()
+        let connection = try Connection.sample(server)
+        let first = try await connection.current()
+
+        try await connection.changePassword(from: old, to: new)
+        try await connection.latest(of: first)
+        _ = try await connection.login(email: "person@example.org", password: new)
+
+        await #expect(throws: Failure.expired) { try await connection.latest(of: first) }
     }
 
     @Test

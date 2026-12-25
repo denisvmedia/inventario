@@ -16,16 +16,19 @@ struct DeleteAccountSheet: View {
     /// Only a new answer of the server says whether the account has a password.
     @State private var loader: PageLoader<AccountProfile>
     private let service: any PersonService
+    private let openCopies: () -> Void
 
-    init(_ service: any PersonService) {
+    /// `openCopies` leads to the page with the copies of the personal data, after the sheet is closed.
+    init(_ service: any PersonService, openCopies: @escaping () -> Void) {
         self.service = service
+        self.openCopies = openCopies
         _loader = State(initialValue: PageLoader { try await service.profile() })
     }
 
     var body: some View {
         SheetPage(
-            title: .Settings.deleteAccount, isBusy: submission.isBusy, isEdited: !password.isEmpty, error: error,
-            focus: focus
+            title: .Settings.deleteAccount, isBusy: submission.isBusy, isEdited: !password.isEmpty,
+            error: submission.failure?.text, focus: focus
         ) {
             Section {
                 NoticeRow(
@@ -33,13 +36,22 @@ struct DeleteAccountSheet: View {
                 )
             }
             Section {
+                PageRow(.Account.personalExport, hint: .Settings.deleteCopyHint, symbol: "archivebox") {
+                    dismiss()
+                    openCopies()
+                }
+                .disabled(submission.isBusy)
+                .accessibilityIdentifier("copy-first")
+            }
+            .listRowBackground(Color.brandSurface)
+            Section {
                 if let profile = loader.value {
                     if profile.hasPassword {
                         PasswordRow($password, focus: $focus, .password)
                             .textContentType(.password)
                             .submitLabel(.done)
                     }
-                    if let error { ErrorRow(error) }
+                    if let failure = submission.failure { ErrorRow(failure.text) }
                 } else if let failure = loader.failure {
                     FailureRow(failure) { Task { await load() } }.listRowBackground(Color.brandSurface)
                 } else {
@@ -53,13 +65,9 @@ struct DeleteAccountSheet: View {
         }
         .task(load)
         .onChange(of: password, submission.reset)
-    }
-
-    /// The server gives one status for a wrong password and for an account that still owns something, so the text names
-    /// both. Without the network, nothing was refused.
-    private var error: LocalizedStringResource? {
-        guard let failure = submission.failure else { return nil }
-        return failure == .network || failure == .rateLimited ? failure.text : .Settings.deletionError
+        .onChange(of: submission.failure) {
+            if submission.failure == .wrongPassword, loader.value?.hasPassword == true { focus = .password }
+        }
     }
 
     private var canDelete: Bool { loader.value.map { !$0.hasPassword || !password.isEmpty } ?? false }

@@ -21,7 +21,8 @@ public actor Connection {
     /// A session and the sign-in that it goes back to. A renewal gives another session of the same sign-in.
     struct SignedIn: Equatable {
         let session: Session
-        /// Counts the sign-ins on this connection.
+        /// Counts the sign-ins on this connection. The one after a change of the password does not count, because the
+        /// same person goes on.
         let signIn: Int
     }
 
@@ -110,8 +111,11 @@ extension Connection {
         return try await signInNow(operation, body)
     }
 
-    /// The caller has its turn.
-    private func signInNow(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
+    /// The caller has its turn. `former` is the session that the new one takes the place of, when the app signs in by
+    /// itself. The calls of that session go on with the new one, if both belong to the same account.
+    private func signInNow(
+        _ operation: APIOperation, _ body: JSONValue, after former: SignedIn? = nil
+    ) async throws -> SignInResult {
         let url = try endpoint.api(operation)
         guard phase == .open else { throw CancellationError() }
         let (value, response) = try await json(
@@ -122,8 +126,14 @@ extension Connection {
         }
         let session = try Session(value, response, on: plane, of: endpoint, now: now())
         guard phase == .open else { throw CancellationError() }
-        signIns += 1
-        let (old, new) = (signedIn, SignedIn(session: session, signIn: signIns))
+        let number: Int
+        if let former, former.session.account.id == session.account.id {
+            number = former.signIn
+        } else {
+            signIns += 1
+            number = signIns
+        }
+        let (old, new) = (signedIn, SignedIn(session: session, signIn: number))
         signedIn = new
         do {
             try await keeper?.sessionChanged(of: self, to: session)
@@ -161,16 +171,16 @@ extension Connection {
                 } catch Failure.invalidFields {
                     throw unfit
                 }
-                try await signInNow(as: session.account, with: password)
+                try await signInNow(after: signedIn, with: password)
             }
         }
         try await work.value
     }
 
-    /// The server has ended the session, so there is none when this does not bring another.
-    private func signInNow(as account: Account, with password: Secret) async throws {
-        let body: JSONValue = ["email": .text(account.email), "password": .text(password.value)]
-        let result = try? await signInNow(plane.login, body)
+    /// The server has ended the session `former`, so there is none when this does not bring another.
+    private func signInNow(after former: SignedIn, with password: Secret) async throws {
+        let body: JSONValue = ["email": .text(former.session.account.email), "password": .text(password.value)]
+        let result = try? await signInNow(plane.login, body, after: former)
         if case .signedIn = result { return }
         guard phase == .open else { return }
         signedIn = nil
@@ -205,28 +215,6 @@ extension Connection {
         let url = try endpoint.api(operation, parameters, query: query)
         let call = Call(method: operation.method, url: url, body: body.map(Call.Body.json) ?? .empty)
         return try await authorized { try await self.json(call, as: $0).value }
-    }
-
-    /// Sends files as a form. `recognizes` is for an operation that lets a model look at them.
-    ///
-    /// `starts` runs right before each attempt to send them. From then on the server can have the files, whatever the
-    /// upload ends with. An error in it stops the upload.
-    public func upload(
-        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false,
-        starts: @Sendable () async throws -> Void = {}
-    ) async throws -> JSONValue {
-        let url = try endpoint.api(operation, parameters)
-        // Copying the files takes a while, and somebody else can sign in until it is done.
-        let start = try current()
-        let form = try await MultipartForm.write(files)
-        defer { form.remove() }
-        let call = Call(
-            method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
-        )
-        return try await authorized(as: start) { session in
-            try await starts()
-            return try await self.json(call, as: session).value
-        }
     }
 
     func current() throws -> SignedIn {
@@ -300,8 +288,9 @@ extension Connection {
         guard await turn.enter() else { throw CancellationError() }
         defer { await turn.leave() }
         try expectOpen()
-        // Another sign-in can have had its turn before.
-        guard signedIn == old else { throw Failure.expired }
+        // Another sign-in can have had its turn before. The session of a silent one takes the place of this renewal.
+        guard let present = signedIn, present.signIn == old.signIn else { throw Failure.expired }
+        guard present == old else { return present }
         guard old.session.refresh != nil else {
             try await end()
             throw Failure.expired

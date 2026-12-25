@@ -54,9 +54,8 @@ struct AccountScreen: View {
         }
         .pageList(.Account.account)
         .refreshable { await load() }
+        // Also when the person comes back, because the page of the second step can have changed it.
         .task(id: workspace.version) { await load() }
-        // The page of the second step can have changed it.
-        .onAppear { Task { await twoStep.load() } }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .profile(let profile):
@@ -100,8 +99,10 @@ struct AccountScreen: View {
     }
 
     private func load() async {
+        async let status: Void = twoStep.load()
         await person.load()
-        if let failure = person.failure { workspace.missed(failure) }
+        await status
+        if let failure = person.failure ?? twoStep.failure { workspace.missed(failure) }
     }
 }
 
@@ -178,7 +179,9 @@ private struct PhotoHeader: View {
     }
 
     private func use(_ item: PhotosPickerItem) async throws {
-        guard let picture = try? await item.loadTransferable(type: PickedPicture.self) else { throw Failure.storage }
+        guard let picture = try? await item.loadTransferable(type: PickedPicture.self) else {
+            throw Failure.photoMissing
+        }
         defer { try? FileManager.default.removeItem(at: picture.file) }
         try await person.setPhoto(picture.file)
     }
@@ -190,7 +193,7 @@ nonisolated private struct PickedPicture: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .image) { received in
-            let copy = URL.temporaryDirectory.appending(path: "picked-\(UUID().uuidString)")
+            let copy = TemporaryFile.picked.url()
             try FileManager.default.copyItem(at: received.file, to: copy)
             return PickedPicture(file: copy)
         }

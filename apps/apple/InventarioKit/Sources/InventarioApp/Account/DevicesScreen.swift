@@ -48,7 +48,7 @@ struct DevicesScreen: View {
 
     private func signOut(_ device: Device) -> Question {
         Question(
-            title: .Account.endSession, text: String(localized: .Account.endSessionConfirmation(device.name)),
+            title: .Account.endSession, text: String(localized: .Account.endSessionConfirmation(device.title)),
             button: .Account.endSession
         ) {
             try await service.signOut(device.id)
@@ -78,7 +78,7 @@ private struct DeviceRow: View {
         layout {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: device.name)
+                    Text(verbatim: device.title)
                     Text(verbatim: detail).font(.note).foregroundStyle(.brandMuted)
                 }
             } icon: {
@@ -91,7 +91,7 @@ private struct DeviceRow: View {
             if !device.isThisOne {
                 Button(.Account.endSession, role: .destructive, action: signOut)
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(verbatim: "\(String(localized: .Account.endSession)), \(device.name)"))
+                    .accessibilityLabel(Text(verbatim: "\(String(localized: .Account.endSession)), \(device.title)"))
                     .accessibilityIdentifier("end-session")
             }
         }
@@ -108,6 +108,11 @@ private struct DeviceRow: View {
         if name.contains("iPhone") { return "iphone" }
         return name.contains("Android") ? "candybarphone" : "desktopcomputer"
     }
+}
+
+extension Device {
+    /// The name that the person reads.
+    var title: String { name.isBlank ? String(localized: .Account.unknownDevice) : name }
 }
 
 extension String {

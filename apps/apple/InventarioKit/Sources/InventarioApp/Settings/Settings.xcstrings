@@ -185,48 +185,48 @@
         }
       }
     },
+    "delete_copy_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcete si ponechat kopii svých dat?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Want to keep a copy of your data?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хотите сохранить копию своих данных?"
+          }
+        }
+      }
+    },
     "delete_intro" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Požádejte o trvalé odstranění účtu na tomto serveru."
+            "value" : "Tímto trvale smažete svůj účet i všechny inventáře, které nikdo jiný nepoužívá. Tuto akci nelze vrátit zpět."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request permanent deletion of your account on this server."
+            "value" : "This permanently erases your account and every inventory that nobody else uses. It cannot be undone."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запросить окончательное удаление аккаунта на этом сервере."
-          }
-        }
-      }
-    },
-    "deletion_error" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Účet se nepodařilo smazat. Ověřte heslo a požadavky na serveru."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your account could not be deleted. Check the password and account requirements on your server."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось удалить аккаунт. Проверьте пароль и требования на вашем сервере."
+            "value" : "Это безвозвратно удалит ваш аккаунт и все инвентари, которыми больше никто не пользуется. Отменить это нельзя."
           }
         }
       }

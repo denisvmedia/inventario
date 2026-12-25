@@ -47,9 +47,13 @@ final class AccountTests: AppTestCase {
         replaceText(of: field("code"), with: StubInventario.code)
         press(button("main-action"))
         wait("The codes are missing") { self.element("backup-codes").label.contains(StubAccount.backupCodes[5]) }
+        // Nothing but the button closes the only page that has them.
+        app.navigationBars.matching(identifier: "Backup codes").firstMatch.swipeDown(velocity: .fast)
+        XCTAssertTrue(element("backup-codes").isHittable)
         press(button("main-action"))
         wait("It is not on") { self.element("two-step-state").label.contains("6") }
         goBack()
+        wait("The page before does not know it") { self.button("two-step").label.contains("6") }
 
         // The sign-in with this password leads to the second step.
         press(button("change-password"))
@@ -93,10 +97,16 @@ final class AccountTests: AppTestCase {
     func testTheAccountIsDeletedWithItsPassword() {
         scroll(to: button("delete-account"))
         press(button("delete-account"))
+        press(button("copy-first"))
+        see(button("request-copy"))
+        goBack()
+
+        scroll(to: button("delete-account"))
+        press(button("delete-account"))
         seeFocus(password)
         type("wrong", into: password)
         press(button("main-action"))
-        seeError("could not be deleted")
+        seeError("not your current password")
 
         replaceText(of: password, with: StubInventario.password)
         press(button("main-action"))

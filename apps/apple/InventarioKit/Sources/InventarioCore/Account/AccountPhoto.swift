@@ -15,7 +15,7 @@ enum AccountPhoto {
     @concurrent
     static func write(_ picture: URL, to file: URL) async throws(Failure) {
         guard let small = PictureFile.decode(picture, longerSide: longestSide), let flat = flattened(small) else {
-            throw .invalidFields
+            throw .photoRefused
         }
         let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
         guard let target else { throw .storage }
@@ -47,7 +47,7 @@ enum AccountPhoto {
 extension Connection {
     /// The photo of the account. `Failure.missing` means that it has none.
     public func photo() async throws -> CGImage {
-        let file = Self.temporaryFile()
+        let file = TemporaryFile.photo.url()
         defer { try? FileManager.default.removeItem(at: file) }
         let call = Call(method: .get, url: try endpoint.api(ProfilePhoto.read), patience: .transfer)
         let target = Target(file: file, limit: AccountPhoto.mostBytes)
@@ -55,19 +55,22 @@ extension Connection {
         return try await AccountPhoto.read(file)
     }
 
-    /// Makes a picture the photo of the account, and returns it as the server has it now.
+    /// Makes a picture the photo of the account, and returns it as the server has it now. `Failure.photoRefused` means
+    /// that this device or the server cannot use the picture.
     public func setPhoto(_ picture: URL) async throws -> CGImage {
-        let file = Self.temporaryFile()
+        let file = TemporaryFile.photo.url()
         defer { try? FileManager.default.removeItem(at: file) }
         try await AccountPhoto.write(picture, to: file)
         let upload = UploadFile(file, name: "avatar.jpg", mimeType: "image/jpeg", field: "avatar")
-        _ = try await self.upload([upload], with: ProfilePhoto.write)
+        do {
+            _ = try await self.upload([upload], with: ProfilePhoto.write)
+        } catch Failure.invalidFields {
+            throw Failure.photoRefused
+        }
         return try await AccountPhoto.read(file)
     }
 
     public func removePhoto() async throws {
         _ = try await api(ProfilePhoto.delete)
     }
-
-    private static func temporaryFile() -> URL { .temporaryDirectory.appending(path: "photo-\(UUID().uuidString)") }
 }

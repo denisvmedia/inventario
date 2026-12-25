@@ -1,60 +1,39 @@
 import InventarioCore
 import SwiftUI
 
-/// The second step of the sign-in.
+/// The second step of the sign-in: whether it is on, and the ways to change that.
+///
+/// Every secret is in a sheet. A page goes away with a tap on its tab, and the server does not show the backup codes
+/// again.
 struct TwoStepScreen: View {
     private enum Sheet: Identifiable {
-        case newCodes, off
+        case setup(TwoStepSetup), newCodes, off
 
-        var id: Self { self }
+        var id: String {
+            switch self {
+            case .setup: "setup"
+            case .newCodes: "codes"
+            case .off: "off"
+            }
+        }
     }
 
-    @State private var model: TwoStepModel
+    @State private var loader: PageLoader<TwoStepStatus>
+    /// The request for a setup. The sheets have their own.
+    @State private var submission = Submission()
     @State private var sheet: Sheet?
     private let workspace: Workspace
+    private let service: any TwoStepService
 
     init(_ workspace: Workspace) {
         self.workspace = workspace
-        _model = State(initialValue: TwoStepModel(workspace.connection))
+        let service: any TwoStepService = workspace.connection
+        self.service = service
+        _loader = State(initialValue: PageLoader { try await service.twoStepStatus() })
     }
 
     var body: some View {
-        content
-            .navigationTitle(Text(.Account.twoStep))
-            .navigationBarTitleDisplayMode(.inline)
-            // A swipe back would lose the codes, and the server does not show them again.
-            .navigationBarBackButtonHidden(model.hasCodes)
-            .task(id: workspace.version) {
-                await model.load()
-                if case .failed(let failure) = model.stage { workspace.missed(failure) }
-            }
-            .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .newCodes: NewCodesSheet(model: model)
-                case .off: TurnOffSheet(model: model)
-                }
-            }
-    }
-
-    @ViewBuilder private var content: some View {
-        switch model.stage {
-        case .setup(let setup): SetupForm(model: model, setup: setup)
-        case .codes(let codes): BackupCodesPage(codes: codes) { Task { await model.finish() } }
-        case .loading, .failed, .status: overview
-        }
-    }
-
-    private var overview: some View {
-        List {
-            state.listRowBackground(Color.brandSurface)
-        }
-        .pageList(.Account.twoStep)
-        .refreshable { await model.load() }
-    }
-
-    @ViewBuilder private var state: some View {
-        switch model.stage {
-        case .status(let status):
+        AccountPage(title: .Account.twoStep, workspace: workspace, loader: loader) { status in
             Section {
                 Label {
                     Text(status.title)
@@ -69,25 +48,32 @@ struct TwoStepScreen: View {
             }
             Section {
                 actions(status)
-                if let failure = model.submission.failure { ErrorText(failure.text) }
+                if let failure = submission.failure { ErrorText(failure.text) }
             }
-        case .failed(let failure):
-            FailureRow(failure) { Task { await model.load() } }
-        default:
-            ProgressLine()
+        }
+        .sheet(item: $sheet) {
+            Task { await loader.load() }
+        } content: { sheet in
+            switch sheet {
+            case .setup(let setup): SetupSheet(service, setup: setup)
+            case .newCodes: NewCodesSheet(service: service)
+            case .off: TurnOffSheet(service: service)
+            }
         }
     }
 
     @ViewBuilder private func actions(_ status: TwoStepStatus) -> some View {
         switch status {
         case .off:
-            Button(action: model.setUp) {
+            Button {
+                submission.run(service.setUpTwoStep) { sheet = .setup($0) }
+            } label: {
                 HStack {
                     Text(.Account.setUp).frame(maxWidth: .infinity, alignment: .leading)
-                    if model.submission.isBusy { ProgressView() }
+                    if submission.isBusy { ProgressView() }
                 }
             }
-            .disabled(model.submission.isBusy)
+            .disabled(submission.isBusy)
             .accessibilityIdentifier("set-up")
         case .active:
             Button(.Account.newBackupCodes) { sheet = .newCodes }
@@ -98,31 +84,46 @@ struct TwoStepScreen: View {
     }
 }
 
-/// The ways to get the account into an authenticator app, and the field for its first code.
-private struct SetupForm: View {
+/// The ways to get the account into an authenticator app, the field for its first code, and then the backup codes.
+private struct SetupSheet: View {
     private enum Field {
         case code
     }
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @FocusState private var focus: Field?
     @State private var hasNoApp = false
-    @Bindable var model: TwoStepModel
-    let setup: TwoStepSetup
+    @State private var model: TwoStepSetupModel
+
+    init(_ service: any TwoStepService, setup: TwoStepSetup) {
+        _model = State(initialValue: TwoStepSetupModel(service, setup: setup))
+    }
 
     var body: some View {
-        ActionForm(error: model.submission.failure?.text, focus: focus) {
+        if let codes = model.codes {
+            BackupCodesPage(codes: codes)
+        } else {
+            form.onChange(of: model.isOnWithoutCodes) { dismiss() }
+        }
+    }
+
+    private var form: some View {
+        SheetPage(
+            title: .Account.twoStep, isBusy: model.submission.isBusy, isEdited: !model.code.isEmpty,
+            error: model.submission.failure?.text, focus: focus
+        ) {
             Section {
                 Text(.Account.twoStepScan).listRowBackground(Color.brandSurface)
-                Button(.Account.openAuthenticator) { openURL(setup.address) { hasNoApp = !$0 } }
+                Button(.Account.openAuthenticator) { openURL(model.setup.address) { hasNoApp = !$0 } }
                     .listRowBackground(Color.brandSurface)
                     .accessibilityIdentifier("open-authenticator")
                 if hasNoApp { ErrorText(.Account.noAuthenticator).listRowBackground(Color.brandSurface) }
-                QRCode(text: setup.address.absoluteString)
+                QRCode(text: model.setup.address.absoluteString)
                     .frame(maxWidth: .infinity)
                     .hiddenInAppSwitcher()
                     .listRowBackground(Color.brandSurface)
-                SecretRow(name: .Account.setupKey, secret: setup.key)
+                SecretRow(name: .Account.setupKey, secret: model.setup.key)
             }
             Section {
                 CodeRow(name: .Account.verificationCode, code: $model.code, focus: $focus, id: .code)
@@ -132,17 +133,15 @@ private struct SetupForm: View {
             MainButton(.Account.turnOn, isBusy: model.submission.isBusy, action: model.turnOn)
                 .disabled(!model.canTurnOn && !model.submission.isBusy)
         }
-        .formPage()
     }
 }
 
 /// The codes, which nobody can see again.
 private struct BackupCodesPage: View {
     let codes: BackupCodes
-    let done: () -> Void
 
     var body: some View {
-        ActionForm(error: nil, focus: Int?.none) {
+        OncePage(title: .Account.backupCodes, button: .Account.codesSaved) {
             Section {
                 Text(verbatim: codes.text)
                     .font(.title3.monospaced())
@@ -155,32 +154,31 @@ private struct BackupCodesPage: View {
                     .accessibilityIdentifier("backup-codes")
                 ShareLink(.Account.share, item: codes.text)
                     .accessibilityIdentifier("share-codes")
-            } header: {
-                SectionName(.Account.backupCodes)
             } footer: {
                 Text(.Account.backupCodesHint).foregroundStyle(.brandMuted)
             }
             .listRowBackground(Color.brandSurface)
-        } action: {
-            MainButton(.Account.codesSaved, isBusy: false, action: done)
         }
-        .formPage()
     }
 }
 
-/// Asks for a code before the old backup codes stop working.
+/// Asks for a code before the old backup codes stop working, and then shows the new ones.
 private struct NewCodesSheet: View {
     private enum Field {
         case code
     }
 
-    @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     @State private var code = ""
+    @State private var codes: BackupCodes?
     @State private var submission = Submission()
-    let model: TwoStepModel
+    let service: any TwoStepService
 
     var body: some View {
+        if let codes { BackupCodesPage(codes: codes) } else { form }
+    }
+
+    private var form: some View {
         SheetPage(
             title: .Account.newBackupCodes, isBusy: submission.isBusy, isEdited: false,
             error: submission.failure?.text, focus: focus
@@ -199,10 +197,10 @@ private struct NewCodesSheet: View {
     }
 
     private func create() {
-        submission.run { [model, code] in
-            try await model.newBackupCodes(code: Secret(code))
+        submission.run { [service, code] in
+            try await service.newBackupCodes(code: Secret(code))
         } onSuccess: {
-            dismiss()
+            codes = $0
         }
     }
 }
@@ -218,13 +216,14 @@ private struct TurnOffSheet: View {
     @State private var password = ""
     @State private var code = ""
     @State private var submission = Submission()
-    let model: TwoStepModel
+    let service: any TwoStepService
 
     var body: some View {
         SheetPage(
             title: .Account.turnOff, isBusy: submission.isBusy, isEdited: !password.isEmpty,
             error: submission.failure?.text, focus: focus
         ) {
+            Section { NoticeRow(.Account.turnOffHint) }
             Section {
                 PasswordRow($password, focus: $focus, .password, next: .code).textContentType(.password)
                 CodeRow(name: .Account.verificationCode, code: $code.digits, focus: $focus, id: .code)
@@ -239,8 +238,8 @@ private struct TurnOffSheet: View {
     }
 
     private func turnOff() {
-        submission.run { [model, password, code] in
-            try await model.turnOff(password: Secret(password), code: Secret(code))
+        submission.run { [service, password, code] in
+            try await service.turnOffTwoStep(password: Secret(password), code: Secret(code))
         } onSuccess: {
             dismiss()
         }
@@ -251,14 +250,5 @@ extension Binding<String> {
     /// Takes over only the digits of a code.
     var digits: Self {
         Binding { wrappedValue } set: { wrappedValue = SignInModel.digits(of: $0) }
-    }
-}
-
-extension View {
-    /// The place of a form on a page: in the middle of a wide window, with rows as wide as those of the lists.
-    fileprivate func formPage() -> some View {
-        frame(maxWidth: 680)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .pageBackground()
     }
 }

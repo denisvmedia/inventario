@@ -31,6 +31,8 @@ final class CopyDownloads {
     init(_ service: any CopyService, folder: @escaping () throws -> URL) {
         self.service = service
         self.folder = folder
+        // The app can have ended before the person has chosen a place.
+        _ = try? emptyFolder()
     }
 
     func start(_ copy: PersonalCopy) {

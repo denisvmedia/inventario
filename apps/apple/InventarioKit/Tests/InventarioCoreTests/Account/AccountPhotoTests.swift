@@ -52,10 +52,19 @@ struct AccountPhotoTests {
         let folder = try Folder()
         try Data("text".utf8).write(to: folder.file("photo"))
 
-        await #expect(throws: Failure.invalidFields) {
+        await #expect(throws: Failure.photoRefused) {
             try await Connection.sample(server).setPhoto(folder.file("photo"))
         }
         #expect(server.requests.isEmpty)
+    }
+
+    @Test(arguments: [(400, Failure.photoRefused), (500, .server)])
+    func aRefusedPhotoIsNoMistakeInAForm(status: Int, failure: Failure) async throws {
+        let server = try await StubServer { _ in .status(status, "The file is not a supported image") }
+        let folder = try Folder()
+        try Picture.jpeg(width: 40, height: 30).write(to: folder.file("photo"))
+
+        await #expect(throws: failure) { try await Connection.sample(server).setPhoto(folder.file("photo")) }
     }
 
     @Test

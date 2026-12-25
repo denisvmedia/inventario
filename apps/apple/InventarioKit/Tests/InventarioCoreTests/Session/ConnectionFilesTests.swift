@@ -50,15 +50,18 @@ struct ConnectionFilesTests {
     }
 
     @Test
-    func formsOfAnAppThatHasEndedAreRemoved() throws {
+    func theFilesOfAnAppThatHasEndedAreRemoved() throws {
         let folder = try Folder()
-        for name in ["upload-\(UUID().uuidString)", "upload-notes", "photo"] {
-            try Data().write(to: folder.file(name))
+        for file in TemporaryFile.allCases.map({ $0.url(in: folder.url) }) + [
+            folder.file("upload-notes"), folder.file("photo"), folder.file("other-\(UUID().uuidString)")
+        ] {
+            try Data().write(to: file)
         }
 
-        MultipartForm.removeLeftovers(in: folder.url)
+        TemporaryFile.removeLeftovers(in: folder.url)
 
-        #expect(try folder.names == ["photo", "upload-notes"])
+        #expect(try folder.names.map { $0.prefix(6) } == ["other-", "photo", "upload"])
+        #expect(TemporaryFile.form.url().deletingLastPathComponent().path() == URL.temporaryDirectory.path())
     }
 
     @Test
