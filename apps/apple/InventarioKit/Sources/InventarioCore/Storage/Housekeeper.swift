@@ -13,6 +13,7 @@ public struct Housekeeper: Sendable {
     public func run(
         dropUploads: @Sendable (Set<Kept>) async -> Int, lost: @Sendable (Int) async -> Void
     ) async {
+        folders.deleteRemoved()
         var retention = Retention()
         for await state in await connections.updates() {
             guard let kept = retention.kept(after: state) else { continue }

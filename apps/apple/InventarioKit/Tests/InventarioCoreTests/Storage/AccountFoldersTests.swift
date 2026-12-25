@@ -76,6 +76,53 @@ struct AccountFoldersTests {
         #expect(!exists(files.2))
     }
 
+    /// A locked folder cannot change its place. Nobody knows which folder is the first, so each has its turn.
+    @Test(arguments: [0, 1])
+    func aFolderThatStaysDoesNotSaveTheNextOne(locked: Int) throws {
+        let others = try ["two", "three"].map { try file(of: DataOwner(scope: "home", account: $0)) }
+        try lock(others[locked].deletingLastPathComponent().deletingLastPathComponent(), true)
+        defer { unlockAll() }
+
+        #expect(throws: Failure.storage) { try folders.keepOnly([.account(home)]) }
+
+        #expect(others.map(exists) == [locked == 0, locked == 1])
+        unlockAll()
+        try folders.keepOnly([.account(home)])
+        #expect(!others.contains(where: exists))
+    }
+
+    /// A folder with a locked file in it can change its place, and nobody can delete it.
+    @Test(arguments: ["one", "two"])
+    func aFolderThatCannotBeDeletedDoesNotSaveTheNextOne(locked: String) throws {
+        let removed = folder.file("cache/accounts/removed")
+        for name in ["one", "two"] {
+            let folder = removed.appending(path: name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data().write(to: folder.appending(path: "note"))
+        }
+        try lock(removed.appending(path: "\(locked)/note"), true)
+        defer { unlockAll() }
+
+        #expect(!folders.deleteRemoved())
+
+        #expect(try Folder.names(in: removed) == [locked])
+        unlockAll()
+        #expect(folders.deleteRemoved())
+        #expect(try Folder.names(in: removed).isEmpty)
+    }
+
+    private func lock(_ url: URL, _ isLocked: Bool) throws {
+        var (url, values) = (url, URLResourceValues())
+        values.isUserImmutable = isLocked
+        try url.setResourceValues(values)
+    }
+
+    private func unlockAll() {
+        FileManager.default.enumerator(at: folder.url, includingPropertiesForKeys: nil)?.forEach { file in
+            if let file = file as? URL { try? lock(file, false) }
+        }
+    }
+
     /// The mark of the installation is next to the folders, and without it the next start forgets the session.
     @Test
     func nothingOutsideOfTheFoldersIsDeleted() throws {
@@ -99,6 +146,15 @@ struct AccountFoldersTests {
         #expect(throws: Failure.storage) {
             try folders.folder("notes", of: DataOwner(scope: "away", account: "one"), in: .lasting)
         }
+    }
+
+    /// After a sign-out nobody knows yet who comes next.
+    @Test
+    func anybodyInAKeptScopeGetsAFolder() throws {
+        try folders.keepOnly([.scope("new")])
+
+        _ = try file(of: DataOwner(scope: "new", account: "two"))
+        #expect(throws: Failure.storage) { _ = try file(of: home) }
     }
 
     @Test(arguments: AccountFolders.Place.allCases)

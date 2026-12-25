@@ -13,8 +13,10 @@ final class Folder: Sendable {
 
     deinit { try? FileManager.default.removeItem(at: url) }
 
-    var names: [String] {
-        get throws { try FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false)).sorted() }
+    var names: [String] { get throws { try Self.names(in: url) } }
+
+    static func names(in url: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false)).sorted()
     }
 
     /// The folders of the accounts in here, as a new start of the app opens them.
