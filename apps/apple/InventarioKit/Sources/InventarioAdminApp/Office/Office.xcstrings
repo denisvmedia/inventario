@@ -180,7 +180,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не обязательна"
+            "value" : "Не обязателен"
           }
         }
       }
@@ -203,7 +203,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Обязательна"
+            "value" : "Обязателен"
           }
         }
       }

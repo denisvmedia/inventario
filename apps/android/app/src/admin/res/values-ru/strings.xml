@@ -20,8 +20,8 @@
     <string name="operator_email">Почта оператора</string>
     <string name="platform_admin">Администратор платформы</string>
     <string name="support_agent">Сотрудник поддержки</string>
-    <string name="two_step_required">Обязательна</string>
-    <string name="two_step_optional">Не обязательна</string>
+    <string name="two_step_required">Обязателен</string>
+    <string name="two_step_optional">Не обязателен</string>
     <string name="last_sign_in">Последний вход</string>
     <string name="tenants">Тенанты</string>
     <string name="tenant">Тенант</string>
