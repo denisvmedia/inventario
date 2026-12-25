@@ -112,6 +112,22 @@ struct ActionFormTests {
         #expect((page.top...button.minY - 40).contains(error.minY))
     }
 
+    /// iOS 26 ends the app when a list scrolls to a row that it does not have. The pauses go from the same frame up to
+    /// the scrolls that follow later.
+    @Test
+    func anErrorCanComeAndGoAtAnyMoment() async throws {
+        defer { window.isHidden = true }
+        page.focus = nil
+        try await rest()
+        for step in 0..<300 {
+            page.lastError = step.isMultiple(of: 2) ? (step.isMultiple(of: 4) ? "Too short" : "Too long") : nil
+            try await Task.sleep(for: .milliseconds([0, 1, 8, 17, 40, 90, 398, 400, 402, 410][step % 10]))
+        }
+        page.lastError = "Too short"
+        try await rest()
+        #expect(page.isInSight("last error"))
+    }
+
     @Test
     func theNextFieldIsInSightAlsoWhenAnErrorIsLeft() async throws {
         defer { window.isHidden = true }

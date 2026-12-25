@@ -24,6 +24,8 @@ public struct SignInScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
     @State private var model: SignInModel
     /// Whether the code is the first page, because the session has ended and the server knows the password already.
     @State private var beginsWithCode: Bool
@@ -51,7 +53,7 @@ public struct SignInScreen: View {
         NavigationStack {
             if beginsWithCode {
                 // When it is pushed in the moment in which the stack appears, SwiftUI can build it hundreds of times.
-                SecondStepScreen(model)
+                secondStep
             } else {
                 form
             }
@@ -75,7 +77,11 @@ public struct SignInScreen: View {
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
         .onChange(of: isCovered, initial: true) {
-            if !isCovered, !beginsWithCode { type() }
+            if !isCovered { type() }
+        }
+        .insists(on: $wish)
+        .onChange(of: canType) {
+            if !canType { wish = nil }
         }
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode { type() }
@@ -114,8 +120,10 @@ public struct SignInScreen: View {
         }
         // It would be empty, and the keyboard leaves little room.
         .toolbarVisibility(.hidden, for: .navigationBar)
-        .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
+        .navigationDestination(isPresented: needsCode) { secondStep }
     }
+
+    private var secondStep: some View { SecondStepScreen(model).environment(\.isCovered, isBehind) }
 
     private var server: some View {
         let layout = typeSize.isAccessibilitySize
@@ -205,9 +213,16 @@ public struct SignInScreen: View {
         if !model.isBusy { refusals += 1 }
     }
 
+    /// Whether something is in front of both steps. A field would take the keyboard away from there.
+    private var isBehind: Bool { isCovered || request != nil || notice != nil }
+
+    private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
+
     /// Puts the cursor where the next text goes.
     private func type() {
-        focus = model.email.isBlank ? .email : .password
+        guard canType else { return }
+        let field = model.email.isBlank ? Field.email : .password
+        (focus, wish) = (field, field)
     }
 }
 
