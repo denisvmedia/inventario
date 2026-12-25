@@ -5,9 +5,12 @@ final class OperatorTests: AppTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        server = try finish { try await StubOffice.start() }
-        launch()
-        connect(to: server.address)
+        // XCTest calls this on the main thread, but its declaration does not say so.
+        try MainActor.assumeIsolated {
+            server = try finish { try await StubOffice.start() }
+            launch()
+            connect(to: server.address)
+        }
     }
 
     private func signIn(_ course: StubOffice.Course) {
