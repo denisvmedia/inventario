@@ -359,9 +359,10 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   several a list of them. Another inventory opens at the same tab.
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
-  buttons, so it is always in sight. A list on a later page has the bar of the system
-  with the field under it. `ListPage` does all of this. It can also hold a row of chips
-  below the field.
+  buttons, so it is always in sight. On an iPad on its side, the field is in the row of
+  the tabs from the start, and only the title goes away. A list on a later page has the
+  bar of the system with the field under it. `ListPage` does all of this. It can also
+  hold a row of chips below the field.
 - **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
   place, VoiceOver takes the one that comes last in the order, which would be the item.
   `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the

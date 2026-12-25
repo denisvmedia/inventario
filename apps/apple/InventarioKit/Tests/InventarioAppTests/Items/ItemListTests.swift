@@ -18,7 +18,7 @@ struct ItemListTests {
 
     // MARK: - Loading
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func onlyTypingWaits() async {
         // Its waits never end, so nothing loads after typing.
         let list = list(clock: PatientClock())
