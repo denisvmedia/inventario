@@ -89,7 +89,7 @@ struct FilterSheet: View {
                 NavigationLink {
                     AreaChoice(list: list, workspace: workspace)
                 } label: {
-                    LabeledContent { Text(verbatim: place) } label: { Text(.Items.area) }
+                    LabeledContent { chosen(place) } label: { Text(.Items.area) }
                 }
                 .accessibilityIdentifier("choose-area")
             }
@@ -116,7 +116,7 @@ struct FilterSheet: View {
                 NavigationLink {
                     TagChoice(list: list, tags: workspace.tags)
                 } label: {
-                    LabeledContent { Text(verbatim: tags) } label: { Text(.Items.webTags) }
+                    LabeledContent { chosen(tags) } label: { Text(.Items.webTags) }
                 }
                 .accessibilityIdentifier("choose-tags")
             }
@@ -126,7 +126,7 @@ struct FilterSheet: View {
                 } label: {
                     let seller = workspace.sellers.first { $0.id == query.seller }?.name
                     LabeledContent {
-                        Text(verbatim: seller ?? String(localized: .Items.anySeller))
+                        chosen(seller ?? String(localized: .Items.anySeller))
                     } label: {
                         Text(.Items.seller)
                     }
@@ -134,7 +134,11 @@ struct FilterSheet: View {
                 .accessibilityIdentifier("choose-seller")
             }
         }
+        // The chosen values. The system shows those of the menus in black on a small sheet.
+        .tint(.brandMuted)
     }
+
+    private func chosen(_ text: String) -> some View { Text(verbatim: text).foregroundStyle(.brandMuted) }
 
     /// Nothing is chosen.
     private var anyChoice: some View { Text(.Items.all).tag("") }

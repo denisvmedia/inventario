@@ -90,7 +90,9 @@ final class ListPlace {
         func index(of item: ListedItem.ID?, in rows: [ListedItem]) -> Int? {
             if let item, sight.items.contains(item), let index = rows.firstIndex(where: { $0.id == item }) {
                 let distance = sight.pressed.flatMap { $0.item == item ? $0.distance : nil } ?? 0
-                return max(0, index - form.columns * Int(max(distance, 0) / form.step))
+                let first = index - form.columns * Int(max(distance, 0) / form.step)
+                // Close to the start of the list, its first line and what is above it stay in sight.
+                return first <= form.columns ? 0 : first
             }
             return rows.firstIndex { sight.items.contains($0.id) }
         }

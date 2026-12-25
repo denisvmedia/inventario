@@ -29,6 +29,7 @@ private struct ChoicePage<Rows: View>: View {
 
     var body: some View {
         let list = List { rows(text.trimmingCharacters(in: .whitespaces)) }
+            .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
             .navigationTitle(Text(title))

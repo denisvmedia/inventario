@@ -45,6 +45,14 @@ struct ListPlaceTests {
     }
 
     @Test
+    func anItemNearTheStartLeavesTheListAtItsTop() {
+        show(cards, 0..<10, pressed: (1, 48))
+        #expect(place.beginning(of: narrow, in: rows, opened: "1") == .top)
+        show(cards, 0..<10, pressed: (5, 332))
+        #expect(place.beginning(of: narrow, in: rows, opened: "5") == .top)
+    }
+
+    @Test
     func theWideListComesBackToItsPlace() {
         show(cards, 20..<30, offset: 1420, pressed: (25, 300))
         #expect(place.beginning(of: narrow, in: rows, opened: "25") == .item("21"))
