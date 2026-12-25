@@ -17,7 +17,6 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
 
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var fieldsHeight = CGFloat.infinity
     @State private var actionHeight = CGFloat.zero
     @State private var room = CGFloat.zero
@@ -100,18 +99,9 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
         .accessibilityHidden(true)
     }
 
-    /// Large text or an iPhone on its side can make an error higher than the room above the keyboard.
-    private var isCramped: Bool { textSize.isAccessibilitySize || height == .compact }
-
-    /// The error is below the field. Without room for both, the field goes to the top and the error follows it.
     private func show(in scroll: ScrollViewProxy) {
-        if let focus, error == nil {
-            scroll.scrollTo(focus)
-        } else if let focus, isCramped {
-            scroll.scrollTo(focus, anchor: .top)
-        } else if error != nil {
-            scroll.scrollTo(ErrorText.rowID)
-        }
+        if let focus { scroll.scrollTo(focus) }
+        if error != nil { scroll.scrollTo(ErrorRow.id) }
     }
 }
 

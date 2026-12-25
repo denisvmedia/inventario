@@ -20,9 +20,6 @@ extension LocalizedStringResource {
 
 /// Why something did not work.
 public struct ErrorText: View {
-    /// The id of the row that has it in an `ActionForm`.
-    static let rowID = "error"
-
     private let text: LocalizedStringResource
 
     public init(_ text: LocalizedStringResource) {
@@ -61,8 +58,13 @@ public struct ErrorRow<Remedy: View>: View {
         .listRowSeparator(.hidden, edges: .top)
         .listRowInsets(.top, 0)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-        .id(ErrorText.rowID)
+        .id(ErrorRow<EmptyView>.id)
     }
+}
+
+extension ErrorRow where Remedy == EmptyView {
+    /// The id of the row in an `ActionForm`, with a remedy or without.
+    static var id: String { "error" }
 }
 
 /// Stands in for something that could not be loaded, and loads it again.
