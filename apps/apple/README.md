@@ -323,7 +323,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
-and `PasswordRow` have the name above the text. `FailureRow` offers to try again,
+and `PasswordRow` have the name above the text. Both give each key to the owner of the
+text at once, through `Entry`. A row that copies its text in `onChange` loses keys that
+come quickly. `FailureRow` offers to try again,
 `EmptyState` stands in for an empty list, and `Failure.text` is the text of a
 failure. `Brand.swift` has the colors.
 
@@ -335,9 +337,11 @@ A UI test starts a Debug build with the argument `-inventario-reset` to get the 
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. Elements are
 found by accessibility identifiers, which are the same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
-field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
-would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
+sign-in, iOS sometimes offers to save the password. That question covers the app, and
+`AppTestCase.press` says no to it. On a real device, `press` also waits for the keyboard,
+which iOS hides while a test types. Text goes into a field through `AppTestCase.type`,
+which does not tap a field that has the focus. The tap would open the menu of iOS, which
+covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
