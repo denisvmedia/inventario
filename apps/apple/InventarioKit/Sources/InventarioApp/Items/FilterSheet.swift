@@ -5,6 +5,7 @@ import SwiftUI
 /// button follow it.
 struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(ListShape.key) private var shape = ListShape.list
     let list: ItemList
     let workspace: Workspace
@@ -35,7 +36,7 @@ struct FilterSheet: View {
             }
             .safeAreaBar(edge: .bottom) { footer }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private var query: CatalogQuery { list.query }
@@ -89,7 +90,7 @@ struct FilterSheet: View {
                 NavigationLink {
                     AreaChoice(list: list, workspace: workspace)
                 } label: {
-                    LabeledContent { chosen(place) } label: { Text(.Items.area) }
+                    LabeledContent { Text(verbatim: place) } label: { Text(.Items.area) }
                 }
                 .accessibilityIdentifier("choose-area")
             }
@@ -116,7 +117,7 @@ struct FilterSheet: View {
                 NavigationLink {
                     TagChoice(list: list, tags: workspace.tags)
                 } label: {
-                    LabeledContent { chosen(tags) } label: { Text(.Items.webTags) }
+                    LabeledContent { Text(verbatim: tags) } label: { Text(.Items.webTags) }
                 }
                 .accessibilityIdentifier("choose-tags")
             }
@@ -126,7 +127,7 @@ struct FilterSheet: View {
                 } label: {
                     let seller = workspace.sellers.first { $0.id == query.seller }?.name
                     LabeledContent {
-                        chosen(seller ?? String(localized: .Items.anySeller))
+                        Text(verbatim: seller ?? String(localized: .Items.anySeller))
                     } label: {
                         Text(.Items.seller)
                     }
@@ -134,11 +135,7 @@ struct FilterSheet: View {
                 .accessibilityIdentifier("choose-seller")
             }
         }
-        // The chosen values. The system shows those of the menus in black on a small sheet.
-        .tint(.brandMuted)
     }
-
-    private func chosen(_ text: String) -> some View { Text(verbatim: text).foregroundStyle(.brandMuted) }
 
     /// Nothing is chosen.
     private var anyChoice: some View { Text(.Items.all).tag("") }
@@ -191,13 +188,14 @@ struct FilterSheet: View {
     // MARK: - The end
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        let isTall = typeSize.isAccessibilitySize
+        return (isTall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
             Button {
                 var next = start
                 next.search = query.search
                 list.search(next)
             } label: {
-                Text(.Items.resetFilters).padding(.vertical, 4)
+                Text(.Items.resetFilters).frame(maxWidth: isTall ? .infinity : nil).padding(.vertical, 4)
             }
             .buttonStyle(.glass)
             .disabled(list.filterCount == 0)

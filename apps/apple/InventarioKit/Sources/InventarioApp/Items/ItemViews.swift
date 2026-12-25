@@ -9,8 +9,7 @@ struct MarkLabel: View {
     var isOnCover = false
 
     var body: some View {
-        // Large text needs two lines on a picture.
-        let lines = isOnCover && typeSize.isAccessibilitySize ? 2 : 1
+        let lines = typeSize.isAccessibilitySize ? 2 : 1
         Text(mark.text)
             .font(.caption.weight(.semibold))
             .lineLimit(lines)
@@ -49,7 +48,9 @@ struct ItemRow: View {
                         Text(verbatim: detail)
                             .font(.subheadline)
                             .foregroundStyle(.brandMuted)
-                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1),
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                            // The asset ID at the end stays.
+                            .truncationMode(.middle),
                         mark: look.marks.count > 1 ? look.marks[1] : look.marks.first
                     )
                 }
@@ -148,7 +149,7 @@ nonisolated struct CardSize: Equatable {
 
     init(_ layout: FrameLayout, scale: CGFloat) {
         isLow = layout.isLow
-        photo = layout.isLow ? 104 : layout.isLargeText ? 156 : 132
+        photo = layout.isLow ? 116 : layout.isLargeText ? 156 : 132
         height = layout.isLow ? max(22 + 78 * scale, 104) : max(22 + 104 * scale, 132)
         width = layout.isLow ? 300 : layout.isLargeText ? 440 : 320
     }
