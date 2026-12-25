@@ -14,8 +14,8 @@ public struct AdminRootView: View {
     public var body: some View {
         ServerGate(connections, texts: .operator) { active in
             OperatorSignIn(active)
-        } root: { _, account in
-            NotBuiltYet(account.name)
+        } root: { active, account in
+            OfficeView(active, account) { try await connections.signOut(of: active) }
         }
     }
 }
