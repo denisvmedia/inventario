@@ -42,12 +42,12 @@ class AppTestCase: XCTestCase {
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
     var password: XCUIElement { app.secureTextFields["password"].firstMatch }
+    /// The one in the form for a new account. The first one is on the page below the sheet.
+    var newPassword: XCUIElement { app.secureTextFields.matching(identifier: "password").element(boundBy: 1) }
     var error: XCUIElement { app.descendants(matching: .any)["error"].firstMatch }
 
     func see(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(
-            element.waitForExistence(timeout: Self.patience), "\(element) is missing", file: file, line: line
-        )
+        wait("\(element) is missing", file: file, line: line) { element.exists }
     }
 
     func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -69,12 +69,13 @@ class AppTestCase: XCTestCase {
         }
     }
 
-    func wait(
-        _ message: String, file: StaticString = #filePath, line: UInt = #line, until isMet: @escaping () -> Bool
-    ) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in isMet() }, object: nil)
-        let result = XCTWaiter().wait(for: [expectation], timeout: Self.patience)
-        XCTAssertEqual(result, .completed, message, file: file, line: line)
+    /// An expectation with a predicate would take a second also when `isMet` is true at once.
+    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until isMet: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: Self.patience)
+        while !isMet() {
+            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
     }
 
     func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

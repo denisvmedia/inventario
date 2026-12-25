@@ -133,14 +133,13 @@ final class SignInTests: AppTestCase {
         field("new-name").typeText("active\n")
         seeFocus(field("new-email"))
         field("new-email").typeText("new@example.org\n")
+        seeFocus(newPassword)
         app.typeText("short\n")
         seeFocus(field("invitation"))
         seeError("Use at least 8 characters.")
         let create = app.buttons.matching(identifier: "main-action").element(boundBy: 1)
         XCTAssertFalse(create.isEnabled)
 
-        // The first one is on the page below the sheet.
-        let newPassword = app.secureTextFields.matching(identifier: "password").element(boundBy: 1)
         replaceText(of: newPassword, with: StubInventario.commonPassword)
         press(create)
 
@@ -154,6 +153,7 @@ final class SignInTests: AppTestCase {
         field("new-name").typeText(StubInventario.patientPerson + "\n")
         seeFocus(field("new-email"))
         field("new-email").typeText("new@example.org\n")
+        seeFocus(newPassword)
         app.typeText("Password3")
 
         press(app.buttons.matching(identifier: "main-action").element(boundBy: 1))
@@ -170,6 +170,7 @@ final class SignInTests: AppTestCase {
         field("new-name").typeText("active\n")
         seeFocus(field("new-email"))
         field("new-email").typeText("new@example.org\n")
+        seeFocus(newPassword)
         app.typeText("Password3\n")
         seeFocus(field("invitation"))
         field("invitation").typeText("https://other.example/invite/\(StubInventario.invitation)")

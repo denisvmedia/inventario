@@ -21,9 +21,13 @@ struct NewAccountForm: Equatable, Confidential {
     /// The link of an invitation of this server, or its token.
     var invitation = ""
 
+    /// The email from the page before.
+    private let givenEmail: String
+
     init(endpoint: Endpoint, email: String = "") {
         self.endpoint = endpoint
         self.email = email
+        givenEmail = email
     }
 
     var passwordProblem: Failure? { NewPassword.problem(password) }
@@ -50,8 +54,8 @@ struct NewAccountForm: Equatable, Confidential {
         field == .password && passwordProblem == .passwordShort ? problems.subtracting([.password]) : problems
     }
 
-    /// Whether there is something in it that would be lost. The email can come from the page before.
-    var isEdited: Bool { !name.isBlank || !password.isEmpty || !invitation.isBlank }
+    /// Whether there is something in it that would be lost.
+    var isEdited: Bool { !name.isBlank || email != givenEmail || !password.isEmpty || !invitation.isBlank }
 
     /// Nil while the form cannot be sent.
     var account: NewAccount? {
