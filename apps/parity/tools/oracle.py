@@ -359,7 +359,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         server = Server(args.server)
         if args.command == "check":
-            return check(server, args.scenarios or done_on(args.done, args.app))
+            scenarios = args.scenarios or done_on(args.done, args.app)
+            if not scenarios:
+                raise Unusable(f"No scenario of the {args.app} app is done on {args.done}, so there is nothing to check.")
+            return check(server, scenarios)
         step("act", args.scenario)(server)
         print(f"{args.scenario}: the step on the web is done")
         return 0

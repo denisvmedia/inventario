@@ -89,6 +89,8 @@ has their list.
 Inventario server with the seeded data in memory, runs the tests, and lets
 `apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
 scenario that is done on Apple has no test that passed, or when there is no picture.
+With `--app admin` it wants no picture, and it checks nothing on the server until a
+scenario of that app is done.
 The server is the first release in [`tools/fixture.txt`](tools/fixture.txt). It is
 downloaded once, into `build/servers/`, and compared with the checksums of the
 release. `--server` takes another release or a program that you built:

@@ -102,12 +102,15 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(admin, ["A01"])
         self.assertEqual(sorted(inventory + admin), sorted(oracle.done_on("android")))
         self.assertEqual(self.run_main("list", "--done", "android", "--app", "admin"), (0, "A01\n"))
+        with patch.object(oracle, "check_A01", lambda _: None):
+            self.assertEqual(self.run_main("check", "--done", "android", "--app", "admin"), (0, "A01: ok\n"))
 
-    def test_an_app_without_a_scenario_is_no_mistake(self) -> None:
+    def test_an_app_without_a_scenario_has_an_empty_list_and_nothing_to_check(self) -> None:
         rows = '[[scenario]]\nid = "S01"\napp = "inventory"\napple.status = "done"\n'
         with patch.object(oracle, "SCENARIOS") as file:
             file.read_text.return_value = rows
             self.assertEqual(self.run_main("list", "--done", "apple", "--app", "admin"), (0, ""))
+            self.assertEqual(self.run_main("check", "--done", "apple", "--app", "admin")[0], 2)
             file.read_text.return_value = rows.replace("done", "pending")
             self.assertEqual(self.run_main("list", "--done", "apple", "--app", "admin")[0], 2)
 
