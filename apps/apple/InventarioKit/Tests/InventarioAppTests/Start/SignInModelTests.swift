@@ -94,6 +94,24 @@ struct SignInModelTests {
         #expect(model.failure == nil)
     }
 
+    @Test(arguments: [Result<SignInResult, Failure>.failure(.operatorTwoStep), .success(.needsCode(Secret("token")))])
+    func theAnswerIsAboutTheAccountOnTheScreen(answer: Result<SignInResult, Failure>) async {
+        let server = Server(answer)
+        let model = SignInModel(server)
+        (model.email, model.password) = ("person@example.org", "Password1")
+        model.signIn()
+
+        (model.email, model.password) = ("other@example.org", "Password2")
+        #expect(model.email == "person@example.org")
+        #expect(model.password == "Password1")
+        await model.work?.value
+
+        #expect(server.calls == [.login("person@example.org", Secret("Password1"))])
+        #expect(model.email == "person@example.org")
+        #expect(model.failure != nil || model.needsCode)
+        #expect(model.password.isEmpty)
+    }
+
     @Test
     func theLastDigitSendsTheCode() async {
         let (model, server) = await inSecondStep(.success(signedIn))
