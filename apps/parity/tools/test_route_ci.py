@@ -146,7 +146,7 @@ class ChangedFiles(unittest.TestCase):
             "go/services/imageprocessor/orientation.go",
         ], (True, True))
 
-    def test_a_change_of_the_sign_in_uses_the_changed_server_on_apple(self) -> None:
+    def test_a_change_of_what_apple_calls_uses_the_changed_server(self) -> None:
         self.expect([
             "go/apiserver/auth.go",
             "go/apiserver/auth_email.go",
@@ -157,6 +157,16 @@ class ChangedFiles(unittest.TestCase):
             "go/registry/memory/refresh_tokens.go",
             "go/registry/postgres/tenants.go",
             "go/services/token_blacklist.go",
+        ], (True, True), "apple")
+        self.expect([
+            "go/apiserver/files.go",
+            "go/apiserver/signed_url_middleware.go",
+            "go/jsonapi/groups.go",
+            "go/models/item_type_custom_field.go",
+            "go/registry/memory/group_invites.go",
+            "go/registry/postgres/location_groups.go",
+            "go/services/file_signing_service.go",
+            "go/services/inbox_checks.go",
         ], (True, True), "apple")
         self.expect(["go/apiserver/commodities.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
 
