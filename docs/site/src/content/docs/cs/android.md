@@ -1,11 +1,13 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: a29007e54411ed546fe033e85e49fa40c6bcce41
+sourceHash: 66f8981067934699d461d65c4a9c5d6c4b86a76a
 ---
 
-[Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
+Otevřete nejnovější
+[vydání pro Android](https://github.com/denisvmedia/inventario/releases?q=android)
+a stáhněte si soubor, jehož název začíná `inventario-v` a končí `-testing.apk`.
 
 1. Zadejte adresu, na které otevíráte Inventario, například
    `inventory.example.org`, a stiskněte **Připojit**. Adresa může obsahovat port
@@ -22,7 +24,9 @@ kompatibility používají Inventario v0.8.0.
 Inventario pro Android používá [licenci PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
 Text licence a oznámení třetích stran si můžete přečíst i bez připojení v části
 **O aplikaci a licencích** na obrazovce připojení nebo v **Nastavení**.
-Výše odkazované vydání Android v0.1.0 bylo zveřejněno pod licencí MIT.
+První vydání,
+[Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0),
+bylo zveřejněno pod licencí MIT.
 
 ## Přihlášení přes poskytovatele {#sign-in-with-a-provider}
 
@@ -204,6 +208,12 @@ nezmění. Znovu se přihlaste heslem.
 Identifikátor aplikace pro Android je `uk.vojt.denis.inventario`. Android tuto
 verzi nainstaluje vedle APK z vydání `android/v0.1.0`. V nové instalaci se
 připojte ke svému serveru a znovu se přihlaste.
+
+Testovací APK každého vydání jsou podepsané dočasným klíčem, takže Android
+nenainstaluje jedno přes druhé. Před instalací novějšího vydání aplikaci
+odeberte a potom se znovu přihlaste. Inventář zůstává na serveru. Fotky a
+soubory, které čekají na nahrání, jsou jen v telefonu, proto je nejdřív nechte
+nahrát.
 
 Klepněte na **Nastavení → Server**, nebo na přihlašovací obrazovce na
 **Změnit server**.

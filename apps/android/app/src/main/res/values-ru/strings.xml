@@ -67,6 +67,13 @@
     <string name="error_unexpected">Сервер вернул неожиданный ответ. Проверьте, что это сервер Inventario.</string>
     <string name="error_wrong_code">Код неверный или устарел. Введите текущий код либо отмените вход и начните заново.</string>
     <string name="error_credentials">Сервер не принял данные для входа.</string>
+    <string name="error_password_short">Введите не меньше 8 символов.</string>
+    <string name="error_password_long">Пароль слишком длинный: допускается не больше 256 символов.</string>
+    <string name="error_password_common">Это один из самых распространённых паролей или такой пароль с добавленными цифрами или знаками. Выберите другой.</string>
+    <string name="error_password_personal">Не используйте слово «inventario», свою почту, своё имя или их часть.</string>
+    <string name="error_password_pattern">Не повторяйте одни и те же символы и не используйте последовательность вроде abcdefgh или ряд клавиш вроде qwertyui.</string>
+    <string name="error_wrong_password">Это не ваш текущий пароль.</string>
+    <string name="error_registration_closed">Этот сервер не принимает новые аккаунты. Если вас пригласили, вставьте ссылку из приглашения.</string>
     <string name="error_expired">Сеанс завершился. Войдите снова.</string>
     <string name="error_forbidden">У вас нет разрешения на это действие.</string>
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>
@@ -665,7 +672,7 @@
     <string name="other_files">Другие файлы</string>
     <string name="part_numbers">Номера деталей</string>
     <string name="password_changed">Пароль изменён</string>
-    <string name="password_rules">Не меньше 8 символов: заглавная и строчная буквы и цифра</string>
+    <string name="password_rules">Не меньше 8 символов</string>
     <string name="paused">На паузе</string>
     <string name="pending_invites">Приглашения</string>
     <string name="personal_export">Копия моих данных</string>

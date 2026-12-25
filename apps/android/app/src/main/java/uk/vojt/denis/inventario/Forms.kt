@@ -40,13 +40,30 @@ internal enum class Input { Text, Notes, Code, Email, Url, Number, Decimal, Mone
 
 /**
  * One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong
- * value, and [details] what that text names. [sample] is a value that fits, for a line whose [check] wants a form of its own.
+ * value, and [details] what that text names. [sample] is a value that fits, for a line whose [check] wants a form of its own. [refused] has
+ * the answers of the server that are about this line. Their text stands under it. [limit] does not cut a password: nobody would notice.
  */
 internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
     val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
-    val details: List<Any> = emptyList(), val sample: String? = null, val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
+    val details: List<Any> = emptyList(), val sample: String? = null, val refused: Set<Failure> = emptySet(),
+    val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
 )
+
+private const val SHORTEST_PASSWORD = 8
+private const val LONGEST_PASSWORD = 256
+
+/** What is wrong with a new password before it is sent. Which passwords are too easy only the server knows. */
+internal fun newPasswordProblem(password: String): Failure? = when (password.codePointCount(0, password.length)) {
+    0 -> null
+    in 1..<SHORTEST_PASSWORD -> Failure.PasswordShort
+    in SHORTEST_PASSWORD..LONGEST_PASSWORD -> null
+    else -> Failure.PasswordLong
+}
+
+internal fun newPasswordLine(key: String, label: Int) = FormLine(key, label, Input.Password, required = true, hint = R.string.password_rules,
+    refused = setOf(Failure.PasswordShort, Failure.PasswordLong, Failure.PasswordCommon, Failure.PasswordPersonal, Failure.PasswordPattern),
+    check = { newPasswordProblem(it)?.message() })
 
 private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
 
@@ -133,16 +150,18 @@ internal fun <T : Any> shownProblem(
     return problem.takeIf { show }
 }
 
-/** The lines of a form. The form can ask for one of them with [asked]. */
+/** The lines of a form. The form can ask for one of them with [asked]. A [failure] that is about a line stands under it. */
 @Composable
 internal fun FormLines(
-    lines: List<FormLine>, values: Map<String, String>, enabled: Boolean, asked: Asked?, change: (Map<String, String>) -> Unit,
+    lines: List<FormLine>, values: Map<String, String>, enabled: Boolean, asked: Asked?, failure: Failure? = null,
+    change: (Map<String, String>) -> Unit,
 ) = CompositionLocalProvider(LocalAsked provides asked) {
     var picking by rememberSaveable { mutableStateOf("") }
     lines.filter { it.shown(values) }.forEach { line ->
         val value = values[line.key].orEmpty()
         fun set(next: String) = change(values + (line.key to next))
         val name = line.title ?: stringResource(line.label)
+        val refusal = failure?.takeIf { it in line.refused }?.message()
         when (line.input) {
             Input.Date -> DateField(value, line.label, enabled, required = line.required, name = line.title) { set(it) }
             Input.Choice -> PickField(line.choices.firstOrNull { it.key == value }?.label.orEmpty(), name,
@@ -162,13 +181,14 @@ internal fun FormLines(
                 Switch(value == "true", null, enabled = enabled)
             }
             Input.Password -> {
-                val problem = line.problem(value)
-                PasswordField(value, { set(it.takeRunes(line.limit)) }, name, enabled = enabled, new = line.key != "current_password",
-                    isError = problem != null, support = (problem ?: line.hint)?.let { stringResource(it) })
+                val field = remember { MutableInteractionSource() }
+                val problem = shownProblem(line.problem(value), field) { line.canBecomeValid(value) } ?: refusal
+                PasswordField(value, ::set, name, Modifier.focusWhenAsked(line.key), enabled = enabled, new = line.key != "current_password",
+                    isError = problem != null, support = (problem ?: line.hint)?.let { stringResource(it) }, field = field)
             }
             else -> {
                 val field = remember { MutableInteractionSource() }
-                val problem = shownProblem(line.problem(value), field) { line.canBecomeValid(value) }
+                val problem = shownProblem(line.problem(value), field) { line.canBecomeValid(value) } ?: refusal
                 val support = problem ?: line.hint
                 OutlinedTextField(
                     value, { typed ->
@@ -260,8 +280,10 @@ internal fun FormSheet(
 ) {
     var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
     var asked by remember { mutableStateOf<Asked?>(null) }
+    val refused = lines.firstOrNull { it.shown(values) && it.refused.any { failure -> failure == mutation.failure } }
+    LaunchedEffect(mutation.failure) { if (refused != null) asked = Asked(refused.key) }
     AppSheet(close, title, mutation.busy) {
-        SheetForm(mutation.failure, actions = {
+        SheetForm(mutation.failure.takeIf { refused == null }, actions = {
             if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(removeLabel))
@@ -279,7 +301,7 @@ internal fun FormSheet(
             }
         }) {
             if (intro != null) Text(intro, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FormLines(lines, values, !mutation.busy, asked) { values = it; mutation.reset() }
+            FormLines(lines, values, !mutation.busy, asked, mutation.failure) { values = it; mutation.reset() }
         }
     }
 }
@@ -293,7 +315,7 @@ internal fun LinkRow(glyph: Glyph, title: String, description: String? = null, o
 @Composable
 internal fun PasswordField(
     value: String, change: (String) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, new: Boolean = false,
-    isError: Boolean = false, support: String? = null, done: (() -> Unit)? = null,
+    isError: Boolean = false, support: String? = null, field: MutableInteractionSource? = null, done: (() -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -306,6 +328,6 @@ internal fun PasswordField(
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (done == null) ImeAction.Default else ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { done?.invoke() }),
+        keyboardActions = KeyboardActions(onGo = { done?.invoke() }), interactionSource = field,
     )
 }

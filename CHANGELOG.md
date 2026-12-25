@@ -14,6 +14,161 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Changed
+
+- In the Android app, the search bar of Items and Files stays at the top while the
+  list scrolls under it
+  ([#3511](https://github.com/denisvmedia/inventario/pull/3511)).
+
+### Fixed
+
+- Changing the role of a person who is no longer in the group, or removing them,
+  says so and shows the current members. The API answers with 404 and the code
+  `group.member_not_found`. Before, it was an internal server error
+  ([#3520](https://github.com/denisvmedia/inventario/pull/3520)).
+- A group with several members keeps an owner when one owner leaves while the
+  account of the other one is being deleted. The deletion stops and asks to make
+  someone else an owner first
+  ([#3520](https://github.com/denisvmedia/inventario/pull/3520)).
+- The lists of sessions and sign-ins, on the web and in the Android app, name
+  Chrome, Firefox and Edge on an iPhone or iPad, and Edge on Android. Before,
+  they called them Safari, or Chrome for Edge on Android
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- In the Android app, the **Members** screen says why a change of a role failed
+  ([#3520](https://github.com/denisvmedia/inventario/pull/3520)).
+- In the Android app, a search in Files that starts in the middle of the list shows
+  its results from the top
+  ([#3511](https://github.com/denisvmedia/inventario/pull/3511)).
+- In the Android app, backups and the copy of your data download from a server
+  whose address has a path, such as `https://home.example/inventory`
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- In the Android app, a download whose link the server no longer accepts gets a
+  new link instead of failing
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- The Android app repeats a request, and goes on with an upload, only for the
+  account that started it
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- After you change your password in the Android app, you stay signed in on the
+  phone even if the app was renewing the session at that moment
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- The Android app no longer signs you out when the server asks it to slow down
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- When you sign in to the Android app with another account while files of the
+  account before are not on the server yet, the app says how many it would
+  delete, and you can cancel
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- Files that wait in the Android app upload by themselves after you sign in
+  again, also when the session ended because the server was restarting
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- When the server answers an upload with an error, for example during a restart,
+  the Android app tries the photo or file again by itself a few times, and it
+  does not send a file twice
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- When the session has ended, the sign-in page of the Android app says so and
+  shows how many files wait on the phone. They upload right after you sign in to
+  the same account
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- After you add photos or documents at the bottom of an item's page in the
+  Android app, a line there shows that they are uploading or not uploaded yet.
+  Tap it to see the details
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- When you add files from the middle of the list of files in the Android app, on
+  the page of a place or in **Files**, the list goes to the top, where the app
+  shows the upload
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- When the server asks the Android app to slow down, waiting files stay on the
+  phone and upload by themselves a little later
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- The Android app says how many files are not on the server yet before you
+  delete your account, or sign out where you choose an inventory
+  ([#3519](https://github.com/denisvmedia/inventario/pull/3519)).
+- In the Android app, a number in a custom field can be typed or pasted
+  with spaces between the thousands (`1 200`). Before, the form accepted it and
+  the server refused the item. Prices and other amounts also take the narrow
+  spaces that some keyboards and web pages use
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app refuses an invitation link with another port than the address
+  of its server, because it belongs to another server on that host. The form for
+  a new account also says when a link is no invitation from the server. Before,
+  it created the account without the invitation
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- A file with a very long name keeps its extension when the Android app uploads
+  it ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- An empty custom money field in a draft from the web no longer stops the Android
+  app from saving the item
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app reads the custom fields of a draft that was saved on the web.
+  Before, it showed their stored form instead of the values, and the draft could
+  not be turned into an item
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- When an item is marked as sold in the Android app, a sale price that is not a
+  number has a message under it
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app drops a space from a price or another number only when it
+  separates thousands. Before, it saved a price of `10 20` as 1020
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app shows an error under a custom number or amount with more digits
+  than the server stores, and under a currency that does not have three letters.
+  Before, the server refused such a number, and **Save** did nothing without a
+  currency
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- An item with a custom amount below zero can be saved in the Android app
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The form of the Android app shows a custom amount of ten million or more with
+  all its digits. Before, it showed `1.23456785E7`
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app no longer reads `1,234` as 1.234 in the price of a draft from
+  the web, where it can also mean 1234. The text stays, with an error under it,
+  until somebody corrects it
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- In the Android app, the default value of a custom number or amount can be below
+  zero. Before, the form refused it
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app shows an error under a custom text or web address that is
+  longer than the server allows. Before, the server refused the item
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- While you type in a form of the Android app, a text that can still become valid
+  is not marked as wrong. The error shows when you leave the field or tap
+  **Save**. Before, a web address or a currency had an error from its first
+  letter
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app shows an error under a web address that the server refuses,
+  such as `https:/shop.example` with one slash. Before, the form accepted it and
+  the server refused the item
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- When an invitation link changes while the Android app still checks the one
+  before it, the app checks the new link, too. Before, **Join** could stay
+  disabled ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- A form at the bottom of the screen stays open in the Android apps while it
+  saves. Before, a swipe, a tap beside it or **Back** hid it, the page took no
+  taps until the server answered, and nobody saw the error when saving failed
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android app says so when it cannot move the items of a deleted type to
+  another type
+  ([#3518](https://github.com/denisvmedia/inventario/pull/3518)).
+- The Android apps say "The server has a problem. Try again later." when the
+  server answers with an error of its own, such as 500 or 503. Before, they
+  asked to check whether the address belongs to an Inventario server
+  ([#3522](https://github.com/denisvmedia/inventario/pull/3522)).
+- In the Android app, opening a file larger than 300 MB no longer makes the app
+  delete all pictures that it keeps on the phone the next time an inventory opens
+  ([#3525](https://github.com/denisvmedia/inventario/pull/3525)).
+- When the Android app needs room for new pictures, it keeps the ones you see every
+  day and deletes those you have not opened for the longest time
+  ([#3525](https://github.com/denisvmedia/inventario/pull/3525)).
+
+### Security
+
+- Only an owner of a group can make someone an owner, change an owner's role, or
+  remove an owner, as the guide says. Before, the server did not check this: an
+  administrator of the group could take it over with a request to the API and
+  then delete it. All releases before this one are affected. Administrators
+  manage everyone else, as before. The API answers such a request with 403 and
+  the code `group.owner_required`, and an invitation never gives the owner role
+  ([#3520](https://github.com/denisvmedia/inventario/pull/3520)).
+
 ## [0.11.0] - 2026-12-24
 
 ### Added
@@ -3532,7 +3687,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/denisvmedia/inventario/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/denisvmedia/inventario/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/denisvmedia/inventario/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/denisvmedia/inventario/compare/v0.8.0...v0.9.0

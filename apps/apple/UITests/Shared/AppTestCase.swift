@@ -122,6 +122,20 @@ class AppTestCase: XCTestCase {
         see(app.staticTexts["legal-text"])
     }
 
+    /// Types the password in the form for a new account, which has to have the focus. iOS may offer a strong password
+    /// at that moment. Its panel takes the place of the keyboard, and the letters get lost until somebody closes it.
+    func typeNewPassword(_ text: String) {
+        seeFocus(newPassword)
+        app.typeText(text)
+        wait("The password is not complete") {
+            if (self.newPassword.value as? String)?.count == text.count { return true }
+            let close = self.app.buttons["xmark"].firstMatch
+            if close.exists { close.tap() }
+            self.replaceText(of: self.newPassword, with: text)
+            return false
+        }
+    }
+
     /// Goes from the first screen to the sign-in.
     func connect(to address: String) {
         type(address, into: field("address"))
