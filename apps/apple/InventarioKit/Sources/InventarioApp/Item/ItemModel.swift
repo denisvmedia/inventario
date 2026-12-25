@@ -1,0 +1,121 @@
+import InventarioCore
+import Observation
+
+/// What the page of an item asks the server for.
+protocol ItemPageService: Sendable {
+    func item(_ id: Item.ID, in inventory: Inventory) async throws -> Item
+    func files(ofItem id: Item.ID, in inventory: Inventory, page: Int) async throws -> Page<Attachment>
+    func documents(ofItem id: Item.ID, in inventory: Inventory) async throws -> [LinkedDocument]
+}
+
+extension Connection: ItemPageService {}
+
+/// The page of an item: what the list knew of it, and the parts that come from the server. Each part loads and fails
+/// on its own, and keeps what it had when a reload fails.
+@Observable
+final class ItemModel {
+    let id: Item.ID
+    /// What a list shows of the item. It is there first.
+    private(set) var summary: ListedItem?
+    private(set) var item: Item?
+    private(set) var failure: Failure?
+    /// Whether the server has said that there is no such item any more.
+    private(set) var isGone = false
+    /// Nil before the first answer.
+    private(set) var files: [Attachment]?
+    private(set) var filesFailure: Failure?
+    /// Nil before the first answer, and on a server that knows no such links.
+    private(set) var documents: [LinkedDocument]?
+    private(set) var documentsFailure: Failure?
+
+    /// The version of the workspace that the last load was for, once it has ended.
+    @ObservationIgnored private var settled = -1
+    @ObservationIgnored private let inventory: Inventory
+    @ObservationIgnored private let service: any ItemPageService
+
+    /// How many pages of files are loaded at most.
+    static let mostPages = 10
+
+    /// `opened` is the row that a list has opened last, of this item or of another one.
+    init(_ id: Item.ID, opened: ListedItem?, in inventory: Inventory, service: any ItemPageService) {
+        self.id = id
+        self.inventory = inventory
+        self.service = service
+        if let opened, opened.id == id { summary = opened }
+    }
+
+    /// Why parts of the page are missing. The page says it once when nothing could be loaded.
+    var partFailures: (files: Failure?, documents: Failure?) {
+        failure == nil ? (filesFailure, documentsFailure) : (nil, nil)
+    }
+
+    /// Loads the page for a version of the workspace, unless it is here already: a page that another one has covered
+    /// comes back as it was.
+    func load(_ version: Int) async {
+        guard version != settled || failure != nil || filesFailure != nil || documentsFailure != nil else { return }
+        settled = -1
+        async let item: Void = loadItem()
+        async let files: Void = loadFiles()
+        async let documents: Void = loadDocuments()
+        _ = await (item, files, documents)
+        if !Task.isCancelled { settled = version }
+    }
+
+    /// Waits until the page is that of this version, so that the sign of a pull goes away with the old one.
+    func finish(_ version: Int) async {
+        while settled < version {
+            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+        }
+    }
+
+    private func loadItem() async {
+        failure = nil
+        do {
+            let item = try await service.item(id, in: inventory)
+            guard !Task.isCancelled else { return }
+            show(item)
+        } catch {
+            guard !Task.isCancelled, let failure = error as? Failure else { return }
+            isGone = failure == .missing
+            self.failure = failure
+        }
+    }
+
+    private func show(_ item: Item) {
+        self.item = item
+        summary = item.summary
+        isGone = false
+    }
+
+    private func loadFiles() async {
+        filesFailure = nil
+        let isFirst = files == nil
+        do {
+            var found: [Attachment] = []
+            var number = 0
+            var page: Page<Attachment>
+            repeat {
+                number += 1
+                page = try await service.files(ofItem: id, in: inventory, page: number)
+                guard !Task.isCancelled else { return }
+                // A file can move to another page between two requests, and then it comes twice.
+                found += page.entries.filter { file in !found.contains { $0.id == file.id } }
+                if isFirst || !page.hasMore || number == Self.mostPages { files = found }
+            } while page.hasMore && number < Self.mostPages
+        } catch {
+            if !Task.isCancelled { filesFailure = error as? Failure }
+        }
+    }
+
+    private func loadDocuments() async {
+        documentsFailure = nil
+        do {
+            let documents = try await service.documents(ofItem: id, in: inventory)
+            if !Task.isCancelled { self.documents = documents }
+        } catch Failure.missing {
+            documents = nil
+        } catch {
+            if !Task.isCancelled { documentsFailure = error as? Failure }
+        }
+    }
+}

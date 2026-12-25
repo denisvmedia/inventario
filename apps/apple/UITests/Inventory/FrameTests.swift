@@ -76,20 +76,18 @@ final class FrameTests: AppTestCase {
         XCTAssertTrue(server.targets.contains("POST /api/v1/auth/logout"))
     }
 
-    func testThePageAndTheSheetStayWhenTheDeviceTurns() {
+    func testThePageStaysWhenTheDeviceTurns() {
         signIn()
         press(item("Bicycle"))
-        press(button("edit"))
-        see(button("close"))
+        see(app.staticTexts["item-name"].firstMatch)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
 
-        press(button("close"))
-        see(button("history"))
+        see(app.staticTexts["item-name"].firstMatch)
         press(tab("Places"))
         press(tab("Items"))
-        see(button("history"))
+        see(app.staticTexts["item-name"].firstMatch)
     }
 
     private let club = NSPredicate(format: "label CONTAINS 'Club'")

@@ -76,8 +76,9 @@ enum StubInventario {
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case ("GET", let path) where path.hasPrefix("/api/v1/files/download/"):
-            let item = path.split(separator: "/").dropLast().last.flatMap { Int($0) } ?? 0
-            return .whole(200, StubCovers.jpeg(item), headers: ["Content-Type: image/jpeg"])
+            // The number of a photo is in its path, whether this is the photo or a small picture of it.
+            let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
+            return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
         case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return list(of: path, request.target)
         default: return .status(404)
         }
@@ -88,7 +89,8 @@ enum StubInventario {
         let parts = path.split(separator: "/").dropFirst(3)
         let query = URLComponents(string: target)?.queryItems ?? []
         let hasItems = ["home", "library"].contains(parts.first)
-        let answer = hasItems ? StubItems.answer(parts.dropFirst().joined(separator: "/"), query) : nil
+        let path = parts.dropFirst().joined(separator: "/")
+        let answer = hasItems ? StubItemPage.answer(path, query) ?? StubItems.answer(path, query) : nil
         return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
 

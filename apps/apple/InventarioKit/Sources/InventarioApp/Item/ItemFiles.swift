@@ -1,0 +1,125 @@
+import InventarioCore
+import SwiftUI
+
+/// The photos of an item as tiles and its documents as rows.
+struct ItemFilesSection: View {
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 84
+    /// Nil until they are there.
+    let files: [Attachment]?
+    /// The photos in the order of the strip.
+    let photos: [ItemPhoto]
+    let failure: Failure?
+    /// Shows a file over the whole window. Without it a file is no button.
+    let open: ((Attachment.ID) -> Void)?
+    let retry: () -> Void
+
+    var body: some View {
+        PageSection(.Item.photosAndDocuments) {
+            if !photos.isEmpty { tiles }
+            ForEach(documents) { file in document(file) }
+            if let failure {
+                FailureRow(failure, retry: retry)
+            } else if files == nil {
+                PageRowsSkeleton(count: 1)
+            } else if photos.isEmpty, documents.isEmpty {
+                Text(.Item.noFiles).foregroundStyle(.brandMuted).pageRow()
+            }
+        }
+    }
+
+    private var documents: [Attachment] { (files ?? []).filter { !$0.isPhoto } }
+
+    private var tiles: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(side, 132)), spacing: 8)], spacing: 8) {
+            ForEach(photos) { photo in
+                FileButton(open: open.map { open in { open(photo.id) } }) {
+                    CoverImage(photo.cover, size: .tile, symbol: "photo")
+                        .aspectRatio(1, contentMode: .fit)
+                        .clipShape(.rect(cornerRadius: 14))
+                }
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("photo-tile")
+            }
+        }
+        .padding(12)
+    }
+
+    private func document(_ file: Attachment) -> some View {
+        FileButton(open: open.map { open in { open(file.id) } }) {
+            HStack(spacing: 14) {
+                Image(systemName: "doc.text")
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+                    .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: file.title).lineLimit(2)
+                    Text(verbatim: details(of: file)).font(.subheadline).foregroundStyle(.brandMuted)
+                }
+            }
+            .pageRow()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("document")
+    }
+
+    private func details(of file: Attachment) -> String {
+        let size = file.size.map { Int64($0).formatted(.byteCount(style: .file)) }
+        return [file.kindText, size].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// A file that a tap opens, when there is something that can show it.
+private struct FileButton<Label: View>: View {
+    let open: (() -> Void)?
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        if let open { Button(action: open) { label }.buttonStyle(PageRowStyle()) } else { label }
+    }
+}
+
+/// The documents in other systems that the item points to.
+struct LinkedDocumentsSection: View {
+    @Environment(\.openWeb) private var openWeb
+    /// Nil on a server that knows no such links.
+    let documents: [LinkedDocument]?
+    let failure: Failure?
+    let retry: () -> Void
+
+    var body: some View {
+        if documents?.isEmpty == false || failure != nil {
+            PageSection(.Item.linkedDocuments) {
+                ForEach(documents ?? []) { document in row(document) }
+                if let failure { FailureRow(failure, retry: retry) }
+            }
+        }
+    }
+
+    private func row(_ document: LinkedDocument) -> some View {
+        Button {
+            openWeb(WebAddress(document.address))
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "link")
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+                    .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: document.title).lineLimit(2)
+                    if !document.source.isBlank {
+                        Text(verbatim: document.source).font(.subheadline).foregroundStyle(.brandMuted)
+                    }
+                }
+            }
+            .pageRow()
+        }
+        .buttonStyle(PageRowStyle())
+        .copies(document.address)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("linked-document")
+    }
+}
