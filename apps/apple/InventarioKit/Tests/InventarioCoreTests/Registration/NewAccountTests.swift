@@ -46,11 +46,15 @@ struct NewAccountTests {
         #expect(try await Connection.sample(server, session: nil).register(account) == status)
     }
 
-    @Test
-    func aRefusalIsAFailure() async throws {
-        let server = try await StubServer { _ in .status(403, "Registrations are currently closed") }
+    @Test(arguments: [
+        (403, "Registrations are currently closed", Failure.registrationClosed),
+        (400, #"{"errors": [{"code": "validation_password_common"}]}"#, .passwordCommon),
+        (400, "Name is too long", .invalidFields)
+    ])
+    func aRefusalSaysWhy(status: Int, answer: String, failure: Failure) async throws {
+        let server = try await StubServer { _ in .status(status, answer) }
 
-        await #expect(throws: Failure.forbidden) {
+        await #expect(throws: failure) {
             try await Connection.sample(server, session: nil).register(account)
         }
     }

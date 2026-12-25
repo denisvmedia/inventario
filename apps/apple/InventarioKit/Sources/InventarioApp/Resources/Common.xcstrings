@@ -691,6 +691,121 @@
         }
       }
     },
+    "error_password_common" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toto heslo patří k nejběžnějším, nebo je to běžné heslo s přidanými číslicemi či symboly. Zvolte jiné."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is one of the most common passwords, or one of them with digits or symbols added. Choose another."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это один из самых распространённых паролей или такой пароль с добавленными цифрами или знаками. Выберите другой."
+          }
+        }
+      }
+    },
+    "error_password_long" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heslo je příliš dlouhé: smí mít nejvýše 256 znaků."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is too long: the limit is 256 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пароль слишком длинный: допускается не больше 256 символов."
+          }
+        }
+      }
+    },
+    "error_password_pattern" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neopakujte stále stejné znaky a nepoužívejte posloupnost jako abcdefgh ani řadu kláves jako qwertyui."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not repeat the same characters, and do not use a sequence such as abcdefgh or a row of keys such as qwertyui."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не повторяйте одни и те же символы и не используйте последовательность вроде abcdefgh или ряд клавиш вроде qwertyui."
+          }
+        }
+      }
+    },
+    "error_password_personal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepoužívejte „inventario“, svůj e-mail, své jméno ani jejich část."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not use “inventario”, your email, your name or a part of them."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не используйте слово «inventario», свою почту, своё имя или их часть."
+          }
+        }
+      }
+    },
+    "error_password_short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použijte alespoň 8 znaků."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use at least 8 characters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите не меньше 8 символов."
+          }
+        }
+      }
+    },
     "error_rate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -710,6 +825,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Слишком много попыток. Подождите и повторите."
+          }
+        }
+      }
+    },
+    "error_registration_closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento server nepřijímá nové účty. Pokud vás někdo pozval, vložte odkaz z pozvánky."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server does not accept new accounts. If someone invited you, paste the invitation link."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот сервер не принимает новые аккаунты. Если вас пригласили, вставьте ссылку из приглашения."
           }
         }
       }
@@ -921,6 +1059,29 @@
         }
       }
     },
+    "error_wrong_password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toto není vaše současné heslo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not your current password."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это не ваш текущий пароль."
+          }
+        }
+      }
+    },
     "error_wrong_slug" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1088,19 +1249,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alespoň 8 znaků s velkým a malým písmenem a číslicí"
+            "value" : "Alespoň 8 znaků"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "At least 8 characters with an uppercase letter, a lowercase letter and a digit"
+            "value" : "At least 8 characters"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не меньше 8 символов: заглавная и строчная буквы и цифра"
+            "value" : "Не меньше 8 символов"
           }
         }
       }

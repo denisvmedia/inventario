@@ -135,8 +135,8 @@ internal fun AccountScreen(
             }
         }
         "password" -> FormSheet(stringResource(R.string.change_password), listOf(
-            FormLine("current_password", R.string.current_password, Input.Password, required = true),
-            FormLine("new_password", R.string.new_password, Input.Password, required = true, hint = R.string.password_rules),
+            FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)),
+            newPasswordLine("new_password", R.string.new_password),
         ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
             mutation.run({ finish(R.string.password_changed) }) {
                 changePassword(api, me?.text("email").orEmpty(), values)
@@ -151,7 +151,12 @@ internal fun AccountScreen(
  */
 internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
     api.connection.inOneSignIn {
-        api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+        try {
+            api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+        } catch (error: AppError) {
+            // The server refuses a new password with 400, and only the current one with 422.
+            throw if (error.status == 422) AppError(Failure.WrongPassword, error.status) else error
+        }
         // The server has ended every session. A second factor is asked for on the sign-in screen.
         attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
     }
