@@ -37,6 +37,8 @@ root="$(mktemp -d)"
 log="${log:-$root/server.log}"
 pid=""
 cleanup() {
+  # The signal of Ctrl-C can come twice: from the terminal, and from test.sh.
+  trap '' INT TERM HUP
   if [[ -n "$pid" ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
@@ -45,6 +47,7 @@ cleanup() {
   if [[ -n "$ready" ]]; then rm -f "$ready"; fi
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
