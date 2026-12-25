@@ -13,7 +13,7 @@ public struct AdminRootView: View {
 
     public var body: some View {
         ServerGate(connections, texts: .operator) { active in
-            NotBuiltYet(active.connection.endpoint.label)
+            OperatorSignIn(active)
         } root: { _, account in
             NotBuiltYet(account.name)
         }

@@ -12,7 +12,7 @@ public struct RootView: View {
 
     public var body: some View {
         ServerGate(connections, texts: .inventory, hasArtwork: true) { active in
-            SignInScreen(active, offersAccounts: true)
+            SignInScreen(active)
         } root: { _, account in
             NotBuiltYet(account.name)
         }

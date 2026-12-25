@@ -1,8 +1,22 @@
 import InventarioCore
 import SwiftUI
 
+/// The texts of the sign-in that differ between the two kinds of accounts.
+public struct SignInTexts {
+    let intro: LocalizedStringResource?
+    let email: LocalizedStringResource
+
+    /// `intro` says which account is meant, and `email` is the name of the field.
+    public init(intro: LocalizedStringResource?, email: LocalizedStringResource) {
+        self.intro = intro
+        self.email = email
+    }
+
+    static let inventory = SignInTexts(intro: nil, email: .Common.email)
+}
+
 /// Asks for the email and the password of an account, and for the second step if it has one.
-public struct SignInScreen: View {
+public struct SignInScreen<Remedy: View>: View {
     private enum Field {
         case email, password
     }
@@ -19,7 +33,6 @@ public struct SignInScreen: View {
         case newAccount(NewAccount.Status)
     }
 
-    @Environment(\.changeServer) private var changeServer
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
@@ -33,12 +46,20 @@ public struct SignInScreen: View {
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
     private let offersAccounts: Bool
+    private let texts: SignInTexts
+    private let remedy: (Failure, String) -> Remedy
 
-    /// `offersAccounts` adds the ways to a new account and to a new password.
-    public init(_ active: Connections.Active, offersAccounts: Bool) {
+    /// `offersAccounts` adds the ways to a new account and to a new password. `remedy` shows what helps against a
+    /// refusal, below its text. It gets the refusal and the email.
+    public init(
+        _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts,
+        @ViewBuilder remedy: @escaping (Failure, String) -> Remedy
+    ) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
+        self.texts = texts
+        self.remedy = remedy
         _model = State(initialValue: SignInModel(active.connection))
     }
 
@@ -46,9 +67,9 @@ public struct SignInScreen: View {
         NavigationStack {
             StartPage {
                 ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
-                    PageHeader(.Start.signIn)
+                    PageHeader(.Start.signIn, text: texts.intro)
                     if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
-                    Section { server }
+                    Section { ServerRow(connection.endpoint) }
                     Section { credentials }
                     if offersAccounts && !hasRoom {
                         Section {
@@ -91,7 +112,9 @@ public struct SignInScreen: View {
             if !isCovered { type() }
         }
         .onChange(of: model.isBusy) {
-            if !model.isBusy, !model.needsCode { type() }
+            guard !model.isBusy, !model.needsCode else { return }
+            // Typing does not help against this refusal, and the keyboard would cover what does.
+            if model.failure == .operatorTwoStep { focus = nil } else { type() }
         }
         .onChange(of: model.needsCode) {
             if !model.needsCode { type() }
@@ -100,29 +123,8 @@ public struct SignInScreen: View {
 
     // MARK: Parts
 
-    private var server: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(.Start.serverAddress)
-                    .font(.fieldName)
-                    .foregroundStyle(.brandMuted)
-                Text(verbatim: connection.endpoint.label)
-                    .accessibilityIdentifier("server")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button { changeServer() } label: { Text(.Start.changeServer).multilineTextAlignment(.leading) }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("change-server")
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.brandSurface)
-    }
-
     @ViewBuilder private var credentials: some View {
-        FieldRow(.Common.email, text: $model.email, focus: $focus, .email, next: .password)
+        FieldRow(texts.email, text: $model.email, focus: $focus, .email, next: .password)
             .keyboardType(.emailAddress)
             .textContentType(.username)
             .textInputAutocapitalization(.never)
@@ -132,7 +134,9 @@ public struct SignInScreen: View {
             .textContentType(.password)
             .submitLabel(.go)
             .onSubmit(model.signIn)
-        if let failure = model.failure, !model.needsCode { ErrorRow(failure.text) }
+        if let failure = model.failure, !model.needsCode {
+            ErrorRow(failure.text) { remedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
     }
 
     private var links: some View {
@@ -185,6 +189,13 @@ public struct SignInScreen: View {
     /// Puts the cursor where the next text goes.
     private func type() {
         focus = model.email.isBlank ? .email : .password
+    }
+}
+
+extension SignInScreen where Remedy == EmptyView {
+    /// The sign-in of a user of the inventories.
+    init(_ active: Connections.Active) {
+        self.init(active, offersAccounts: true, texts: .inventory) { _, _ in EmptyView() }
     }
 }
 

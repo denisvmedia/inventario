@@ -80,6 +80,21 @@ struct SignInModelTests {
     }
 
     @Test
+    func aRefusalIsAboutTheEmailThatWasSent() async {
+        let model = SignInModel(Server(.failure(.operatorTwoStep)))
+        (model.email, model.password) = ("person@example.org", "Password1")
+        model.signIn()
+        await model.work?.value
+
+        model.password = "P"
+        model.email = "person@example.org"
+        #expect(model.failure == .operatorTwoStep)
+
+        model.email = "other@example.org"
+        #expect(model.failure == nil)
+    }
+
+    @Test
     func theLastDigitSendsTheCode() async {
         let (model, server) = await inSecondStep(.success(signedIn))
         #expect(model.needsCode)

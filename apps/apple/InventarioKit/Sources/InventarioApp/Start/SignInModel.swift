@@ -17,7 +17,12 @@ public final class SignInModel {
     /// The code of an authenticator app is complete with this number of digits.
     static let codeLength = 6
 
-    public var email = ""
+    public var email = "" {
+        didSet {
+            // The refusal is about the email that was sent.
+            if email != oldValue { failure = nil }
+        }
+    }
     public var password = ""
     /// The code of the second step. One from an authenticator app is sent with its last digit.
     public var code: String {
