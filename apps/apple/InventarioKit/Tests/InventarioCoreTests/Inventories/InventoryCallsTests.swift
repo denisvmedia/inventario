@@ -93,8 +93,14 @@ struct InventoryCallsTests {
         #expect(new("Home", "EUR") != nil)
         #expect(new(" ", "EUR") == nil)
         for currency in ["", "EU", "EURO", "E1R", "ČZK"] { #expect(new("Home", currency) == nil, "\(currency)") }
-        #expect(NewInventory.icons.count == 45)
-        #expect(Set(NewInventory.icons).count == 45)
+    }
+
+    /// The server refuses an icon that is not in its list.
+    @Test
+    func theIconsAreThoseOfTheServer() throws {
+        let file = URL(filePath: #filePath).appending(path: "../../../../../../../go/models/group_icons.go").standardized
+        let source = try String(contentsOf: file, encoding: .utf8)
+        #expect(NewInventory.icons == source.matches(of: #/Emoji: "(.+?)"/#).map { String($0.1) })
     }
 
     @Test
