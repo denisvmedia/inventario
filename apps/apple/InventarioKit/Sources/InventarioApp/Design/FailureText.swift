@@ -40,6 +40,7 @@ public struct ErrorText: View {
 
 /// The error of an `ActionForm`, as the row below the field that it is about.
 public struct ErrorRow<Remedy: View>: View {
+    @Environment(\.errorPlace) private var place
     private let text: LocalizedStringResource
     private let remedy: Remedy
 
@@ -54,6 +55,9 @@ public struct ErrorRow<Remedy: View>: View {
             ErrorText(text)
             remedy
         }
+        // With the remedy, so the form keeps that above its button, too.
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frame = $0 })
+        .onDisappear { place?.frame = nil }
         .listRowBackground(Color.brandSurface)
         .listRowSeparator(.hidden, edges: .top)
         .listRowInsets(.top, 0)
