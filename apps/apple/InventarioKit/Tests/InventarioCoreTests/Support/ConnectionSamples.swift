@@ -69,6 +69,7 @@ final class TestKeeper: SessionKeeper {
     enum Event: Equatable {
         case starts
         case changed(Session?)
+        case ended(code: Secret)
     }
 
     private let log = Watched<[Event]>([])
@@ -98,6 +99,10 @@ final class TestKeeper: SessionKeeper {
     func sessionChanged(of connection: Connection, to session: Session?) async {
         log.change { $0.append(.changed(session)) }
         await onChange()
+    }
+
+    func sessionEnded(of connection: Connection, needing code: Secret) async {
+        log.change { $0.append(.ended(code: code)) }
     }
 }
 

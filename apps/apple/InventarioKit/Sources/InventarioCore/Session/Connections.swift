@@ -18,10 +18,14 @@ public actor Connections {
         /// Whether an operator of the server acts as the account. Such a session leaves no trace of the operator in
         /// the settings of the person, and it can neither sign out nor choose another server.
         public internal(set) var isBorrowed = false
+        /// Stands for the password in the second step, when the app has signed in by itself and the server asks for the
+        /// code. A restart of the app forgets it.
+        public internal(set) var secondStep: Secret?
 
         public static func == (left: Active, right: Active) -> Bool {
             left.connection === right.connection && left.account == right.account && left.scope == right.scope
                 && left.hasEnded == right.hasEnded && left.isBorrowed == right.isBorrowed
+                && left.secondStep == right.secondStep
         }
     }
 
@@ -233,6 +237,15 @@ extension Connections: SessionKeeper {
         if session == nil { state = next }
         try save(session, of: connection)
         state = next
+    }
+
+    func sessionEnded(of connection: Connection, needing code: Secret) throws {
+        let scope = try scope(of: connection)
+        guard connection !== leaving else { return }
+        var next = Active(connection: connection, account: nil, scope: scope, hasEnded: true)
+        next.secondStep = code
+        state = .active(next)
+        try save(nil, of: connection)
     }
 
     private func save(_ session: Session?, of connection: Connection) throws {

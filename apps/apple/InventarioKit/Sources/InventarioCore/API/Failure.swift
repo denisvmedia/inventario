@@ -101,6 +101,8 @@ extension Failure {
         "validation_password_common": .passwordCommon,
         "validation_password_personal": .passwordPersonal,
         "validation_password_pattern": .passwordPattern,
+        "api_token.invalid_password": .wrongPassword,
+        "api_token.invalid_mfa_code": .wrongCode,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,
         "tenant.slug_taken": .slugTaken,

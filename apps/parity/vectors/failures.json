@@ -125,6 +125,22 @@
       "expect": "PasswordPattern"
     },
     {
+      "name": "a new access token with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.invalid_password"}]}},
+      "expect": "WrongPassword",
+      "platforms": ["apple"],
+      "reason": "The Android app shows the text about the values of a form."
+    },
+    {
+      "name": "a new access token with a wrong code",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.invalid_mfa_code"}]}},
+      "expect": "WrongCode",
+      "platforms": ["apple"],
+      "reason": "The Android app shows the text about the values of a form."
+    },
+    {
       "name": "a request the server does not understand",
       "rule": "refusal",
       "input": {"status": 400, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
