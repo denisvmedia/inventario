@@ -102,12 +102,11 @@ public struct SignInScreen: View {
             ActionForm(error: failure?.text, focus: focus) {
                 PageHeader(.Start.signIn)
                 if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                // At a very large text size, the server alone fills the screen of a small iPhone.
+                if typeSize.isAccessibilitySize { providers }
                 Section { server }
-                if let step = model.providerStep {
-                    Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
-                } else {
-                    form
-                }
+                if !typeSize.isAccessibilitySize { providers }
+                if model.providerStep == nil { form }
             } action: {
                 if model.providerStep == nil {
                     VStack(spacing: 4) {
@@ -122,15 +121,17 @@ public struct SignInScreen: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
 
-    @ViewBuilder private var form: some View {
-        if let providers = offer.providers, !providers.isEmpty {
-            Section {
-                ProviderButtons(
-                    providers: providers, isBusy: model.isBusy, failure: model.way == .provider ? failure : nil,
-                    signIn: signIn
-                )
-            }
+    @ViewBuilder private var providers: some View {
+        if let step = model.providerStep {
+            Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
+        } else if let providers = offer.providers, !providers.isEmpty {
+            Section { ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn) }
+            // The buttons have no card that it could be a part of. Below a field, the row needs no space at the top.
+            if let failure, model.way == .provider { Section { ErrorRow(failure.text).padding(.top, 12) } }
         }
+    }
+
+    @ViewBuilder private var form: some View {
         Section { credentials }
         if offersAccounts && !hasRoom {
             Section {
