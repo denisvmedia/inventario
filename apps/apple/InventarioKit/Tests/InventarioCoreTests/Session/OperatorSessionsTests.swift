@@ -60,13 +60,17 @@ struct OperatorSessionsTests {
         let server = try await StubServer { request in
             request.target.hasSuffix("login") ? .operator("old", lifetime: 0) : .status(403, "Invalid origin")
         }
-        let connections = try await office(Device(SavedConnection(server, session: nil)))
+        let device = Device(try SavedConnection(server, session: nil))
+        let connections = try await office(device)
         try await signIn(to: connections)
 
         await #expect(throws: Failure.forbidden) { try await connections.connection.operatorProfile() }
 
-        let active = try #require(await connections.active)
-        #expect(active.account == nil && active.hasEnded)
+        // The next start says so, too.
+        for office in [connections, try await office(device)] {
+            let active = try #require(await office.active)
+            #expect(active.account == nil && active.hasEnded)
+        }
         try await signIn(to: connections)
     }
 
@@ -120,6 +124,21 @@ struct OperatorSessionsTests {
         try await connections.restore()
         #expect(await connections.active?.account == nil)
         #expect(device.read()?.session == nil)
+    }
+
+    @Test
+    func aStoreThatCannotBeReadIsEmptyAfterAReset() async throws {
+        let server = try await StubServer()
+        let device = TestStore()
+        try device.write(SavedConnection(server, session: .sample()))
+        device.refuse(.everything)
+        let connections = Connections(plane: .operator, client: .sample, store: OperatorStore(device))
+        await #expect(throws: Failure.storage) { try await connections.restore() }
+
+        try await connections.reset()
+
+        #expect(await connections.state == .noServer)
+        #expect(device.read() == nil)
     }
 
     @Test

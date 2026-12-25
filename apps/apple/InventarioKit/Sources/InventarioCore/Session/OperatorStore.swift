@@ -7,10 +7,11 @@ struct OperatorStore: SessionStore {
         self.store = store
     }
 
-    /// A stored session is erased before anybody goes on. If that fails, the store counts as one that cannot be read.
+    /// A stored session is erased before anybody goes on. If that fails, the store counts as one that cannot be read. A
+    /// session that this version cannot parse has ended for `store`, but its tokens are still there.
     func read() throws -> SavedConnection? {
         guard let saved = try store.read() else { return nil }
-        if saved.session != nil { try write(saved) }
+        if saved.session != nil || saved.hasEnded { try write(saved) }
         return saved.withoutSession
     }
 
