@@ -19,6 +19,7 @@ struct GrantMarkTests {
         ("https://inventario.example.test", home), ("https://inventario.example.test:8443/box", home),
         ("https://Inventario.Example.TEST", home), ("https://Bücher.example", books),
         ("https://xn--bcher-kva.example", books),
+        ("https://my_box.Bücher.example", "h1-Ha1mD1EVPZ1d1SOWDkE-EGFM8yTOeUfCZgOuxlXsDKc"),
         ("https://straße.example", "h1-laa_UMtlJTYd_hs1ViGBeGFUxZzVw24VAwC5w4hTYW8"),
         ("https://192.168.1.20:3333", "h1-VSNUWSght-a3b4fRDAy0_1Ev_tBJ3eDkB2mgvPn1DI0"),
         ("https://[2001:DB8:0:0:0:0:0:1]:8443", documentation), ("https://[2001:db8::1]", documentation)
@@ -55,8 +56,9 @@ struct GrantMarkTests {
         ("straße.example", "xn--strae-oqa.example"), ("BÜCHER.example", "xn--bcher-kva.example"),
         ("βόλος.example", "xn--nxasmm1c.example"), ("[2001:db8:0:1:1:1:1:1]", "2001:db8:0:1:1:1:1:1"),
         ("[2001:0:0:1:0:0:0:1]", "2001:0:0:1::1"), ("[2001:DB8:0:0:1:0:0:1]", "2001:db8::1:0:0:1"),
-        ("[::1]", "::1"), ("[::1.2.3.4]", "::102:304"), ("[::1:2]", "::1:2"), ("[::ffff:102:304]", "::ffff:1.2.3.4"),
-        ("[64:ff9b::1.2.3.4]", "64:ff9b::102:304")
+        ("[::1]", "::1"), ("[::1.2.3.4]", "::102:304"), ("[::1:2]", "::1:2"), ("[::ffff:102:304]", "1.2.3.4"),
+        ("[::ffff:192.168.1.20]", "192.168.1.20"), ("[64:ff9b::1.2.3.4]", "64:ff9b::102:304"),
+        ("my_box.Bücher.example", "my_box.xn--bcher-kva.example")
     ])
     func aHostHasOneForm(address: String, host: String) throws {
         #expect(GrantMark.host(of: try Endpoint("https://\(address)")) == host)
