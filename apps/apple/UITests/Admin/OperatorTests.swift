@@ -84,8 +84,8 @@ final class OperatorTests: AppTestCase {
         let command = app.staticTexts["command"].firstMatch
         XCTAssertEqual(command.label, "inventario backoffice mfa setup --email \(StubOffice.email)")
         wait("The keyboard covers the command") { !self.app.keyboards.firstMatch.exists && command.isHittable }
-        // One line has no room for it on an iPhone.
-        if app.frame.width < 500 { XCTAssertGreaterThan(command.frame.height, 30, "The command is cut") }
+        // It takes two lines on both devices. With its padding, one line is 50 points high and two are 72.
+        XCTAssertGreaterThan(command.frame.height, 60, "The command is cut")
         press(button("copy"))
         XCTAssertEqual(button("copy").label, "Copied")
 
