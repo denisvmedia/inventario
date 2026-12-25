@@ -62,27 +62,12 @@ final class ItemListScenes: AppTestCase {
 
     func testAPersonWhoMayOnlyLook() {
         signIn(with: StubInventario.passwordOfViewer)
-        let armchair = item("Armchair")
-        see(armchair)
-        XCTAssertFalse(button("scan").exists)
-
-        reach(armchair)
-        armchair.press(forDuration: 1)
-        see(app.buttons["Open"].firstMatch)
-        for name in ["Change status", "Move to an area", "Select several", "Move to Trash"] {
-            XCTAssertFalse(app.buttons[name].exists, name)
-        }
-
-        // The menu goes away at a tap next to it.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
-        reach(armchair)
-        armchair.swipeLeft()
-        XCTAssertFalse(app.buttons["Move to Trash"].waitForExistence(timeout: 1))
+        checkActions(canWrite: false)
     }
 
     func testTheArchiveAndTheViewsOfAList() {
         signIn()
-        see(item("Armchair"))
+        checkActions(canWrite: true)
 
         press(button("views"))
         XCTAssertFalse(app.buttons["Of the old seller"].firstMatch.isEnabled)
@@ -108,6 +93,32 @@ final class ItemListScenes: AppTestCase {
     }
 
     // MARK: - The hands
+
+    /// The same steps for a person who can write and for one who may only look, so a name that is wrong here fails for
+    /// the first one.
+    private func checkActions(canWrite: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let armchair = item("Armchair")
+        reach(armchair, file: file, line: line)
+        XCTAssertEqual(button("scan").exists, canWrite, file: file, line: line)
+
+        armchair.press(forDuration: 1)
+        let open = app.buttons["Open"].firstMatch
+        see(open, file: file, line: line)
+        for name in ["Change status", "Move to an area", "Select several", "Move to Trash"] {
+            XCTAssertEqual(app.buttons[name].exists, canWrite, name, file: file, line: line)
+        }
+        // The menu goes away at a tap next to it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        wait("The menu stays", file: file, line: line) { !open.exists }
+
+        // The cards of an iPad have no swipe.
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        reach(armchair, file: file, line: line)
+        armchair.swipeLeft()
+        let trash = app.buttons["Move to Trash"].firstMatch
+        XCTAssertEqual(trash.waitForExistence(timeout: canWrite ? 10 : 1), canWrite, file: file, line: line)
+        if canWrite { armchair.swipeRight() }
+    }
 
     /// VoiceOver finds the field and the buttons over the items, and each item that is in sight below them.
     private func checkReach() {
