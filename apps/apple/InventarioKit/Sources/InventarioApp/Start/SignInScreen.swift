@@ -94,7 +94,7 @@ public struct SignInScreen: View {
         .task(id: scenePhase == .background) {
             if scenePhase != .background { await offer.follow() }
         }
-        .insists(on: $wish, focus: $focus)
+        .insists(on: $wish)
         .onChange(of: canType) {
             if !canType { wish = nil }
         }

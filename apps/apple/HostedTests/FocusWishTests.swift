@@ -17,8 +17,6 @@ struct FocusWishTests {
         var fields = [1, 2]
         /// How many times the focus goes away again, as it does while a page comes in.
         var losses = 0
-        /// What the person taps.
-        var tapped: Int?
         /// A field of the page that goes.
         let old = OldField()
     }
@@ -48,11 +46,10 @@ struct FocusWishTests {
                     FieldRow("Field", text: .constant("\(id)"), focus: $focus, id)
                 }
             }
-            .insists(on: $page.wish, focus: $focus)
+            .insists(on: $page.wish)
             .onChange(of: page.wish, initial: true) {
                 if let wish = page.wish { focus = wish }
             }
-            .onChange(of: page.tapped) { focus = page.tapped }
             .onChange(of: focus) {
                 if focus != nil, page.losses > 0 { (focus, page.losses) = (nil, page.losses - 1) }
             }
@@ -92,8 +89,8 @@ struct FocusWishTests {
     func theFieldThatThePersonChoosesKeepsTheKeyboard() async throws {
         let focused = try await show { window in
             try await wait { window.focused?.text == "1" }
-            page.tapped = 2
-            try await wait { window.focused?.text == "2" }
+            // A tap does the same.
+            #expect(window.fields.first { $0.text == "2" }?.becomeFirstResponder() == true)
         }
         #expect(focused == "2")
     }
@@ -107,7 +104,7 @@ struct FocusWishTests {
             // Some looks at the window.
             try await Task.sleep(for: .milliseconds(700))
             #expect(window.focused === page.old)
-            #expect(!UIApplication.shared.hasKeyboard(1))
+            #expect(!UIApplication.shared.keyboardMarks.contains { $0.id == AnyHashable(1) })
             #expect(page.wish == 1)
             page.old.isGone = true
         }
