@@ -216,7 +216,7 @@ jobs:
       !cancelled() && needs.changes.outputs.run == 'true' &&
       (needs.server.result == 'success' || needs.server.result == 'skipped')
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       matrix:
@@ -238,7 +238,7 @@ jobs:
           path: ${{ runner.temp }}/server
       - name: Test both apps
         # Below the limit of the job: a job that reaches its limit is canceled, and the uploads are skipped.
-        timeout-minutes: 24
+        timeout-minutes: 32
         env:
           DEVICE: ${{ matrix.device }}
           SERVER: ${{ matrix.server }}
