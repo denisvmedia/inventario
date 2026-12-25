@@ -135,8 +135,9 @@ changes ─┬─ build (amd64, arm64) ── merge ─┬─ E2E Tests (chromiu
 - The lanes `need` the manifest job, so they start as soon as the image is
   published. They never wait for the scan, the ArgoCD pin or cleanup, and
   waiting costs no API requests however long the queue is.
-- `merge` outputs the image reference, `sha-<7>` of the commit under test. The
-  tag is immutable per commit, so a lane cannot test an earlier commit's image
+- `merge` outputs the image reference: `sha-<7>` of the commit under test, or
+  `vX.Y.Z` on a tag push, where only the scan uses it. The `sha-<7>` tag is
+  immutable per commit, so a lane cannot test an earlier commit's image
   through a moved `pr-N` or `edge` pointer. Digest pinning was not adopted:
   the kind lane loads a single platform out of the index, and a digest of the
   index does not resolve inside the cluster.
@@ -168,8 +169,9 @@ changes ─┬─ build (amd64, arm64) ── merge ─┬─ E2E Tests (chromiu
   well as its build. During a burst of merges, master images are therefore
   published less often: a commit whose run is still pending when a newer push
   arrives is never built, and the newer run tests it.
-- Tag pushes build and publish the release image but run no test lane; the
-  tagged commit was tested on master.
+- Tag pushes build, publish and scan the release image but run no test lane. The
+  tagged commit was tested on master, or with a newer push that took the place
+  of its pending run.
 
 ### Alternatives that were not taken
 

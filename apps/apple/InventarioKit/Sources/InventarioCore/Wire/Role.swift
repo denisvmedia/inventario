@@ -1,5 +1,5 @@
 /// What a person may do in an inventory.
-public enum Role: String, CaseIterable, Sendable {
+public enum Role: String, CaseIterable, Codable, Sendable {
     case viewer, user, admin, owner
 
     /// The roles of an invitation, which makes nobody an owner.

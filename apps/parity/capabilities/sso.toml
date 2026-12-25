@@ -36,6 +36,7 @@ android.evidence = [
 android.routes = ["connected"]
 apple.status = "pending"
 apple.issue = 3498
+apple.routes = ["connectedAccounts"]
 
 [[capability]]
 id = "sso.disconnect"

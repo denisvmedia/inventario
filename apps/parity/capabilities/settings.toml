@@ -7,6 +7,7 @@ android.evidence = ["SettingsScreen.kt#SettingsScreen", "SettingsScreen.kt#AppSe
 android.routes = ["settings"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["settings"]
 
 [[capability]]
 id = "settings.theme"

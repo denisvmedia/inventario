@@ -15,10 +15,21 @@ public actor Connections {
         /// Whether nobody is signed in because the session is over. It is false after a sign-out, and it is still true
         /// after a restart of the app.
         public let hasEnded: Bool
+        /// Whether an operator of the server acts as the account. Such a session leaves no trace of the operator in
+        /// the settings of the person, and it can neither sign out nor choose another server.
+        public internal(set) var isBorrowed = false
+
+        /// The same connection after its session has changed.
+        func after(_ session: Session?, hasEnded: Bool) -> Active {
+            Active(
+                connection: connection, account: session?.account, scope: scope, hasEnded: hasEnded,
+                isBorrowed: isBorrowed
+            )
+        }
 
         public static func == (left: Active, right: Active) -> Bool {
             left.connection === right.connection && left.account == right.account && left.scope == right.scope
-                && left.hasEnded == right.hasEnded
+                && left.hasEnded == right.hasEnded && left.isBorrowed == right.isBorrowed
         }
     }
 
@@ -158,8 +169,8 @@ extension Connections {
 
     /// Returns when no sign-out, no change of the server and no call that can need a renewal of the session is under
     /// way. The answer to a renewal is lost when the system suspends the app in the middle of it, and then the person
-    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. The download
-    /// of a signed link never renews the session, so it does not count.
+    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. A download
+    /// counts, too: when the server refuses its link, the question for a new one can need a renewal.
     public func settled() async {
         var ended: Task<Void, any Error>?
         repeat {
@@ -220,12 +231,9 @@ extension Connections: SessionKeeper {
     }
 
     func sessionChanged(of connection: Connection, to session: Session?) throws {
-        let scope = try scope(of: connection)
+        let active = try active(of: connection)
         // A connection that is being replaced ends with a sign-out.
-        let hasEnded = session == nil && connection !== leaving
-        let next = State.active(
-            Active(connection: connection, account: session?.account, scope: scope, hasEnded: hasEnded)
-        )
+        let next = State.active(active.after(session, hasEnded: session == nil && connection !== leaving))
         // A session that has ended is over even when the store cannot say so.
         if session == nil { state = next }
         try save(session, of: connection)
@@ -240,9 +248,11 @@ extension Connections: SessionKeeper {
         )
     }
 
-    private func scope(of connection: Connection) throws -> String {
+    private func scope(of connection: Connection) throws -> String { try active(of: connection).scope }
+
+    private func active(of connection: Connection) throws -> Active {
         guard let active, active.connection === connection else { throw CancellationError() }
-        return active.scope
+        return active
     }
 }
 

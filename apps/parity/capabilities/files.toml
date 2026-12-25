@@ -5,8 +5,9 @@ apps = ["inventory"]
 operations = ["GET /files/download/thumbnails/{fileID}/{size}"]
 android.status = "done"
 android.evidence = ["Photos.kt#Photos"]
-apple.status = "pending"
-apple.issue = 3484
+apple.status = "done"
+apple.evidence = ["Files/FileCache.swift#FileCache", "Design/CoverImage.swift#CoverImage"]
+apple.tests = ["SharedDownloadTests.swift#atMostFourDownloadsRunAtOnce", "FileCacheTests.swift#thePlaceholderIsAskedForAgainAndNeverStored"]
 
 [[capability]]
 id = "files.signed-urls"
@@ -16,8 +17,9 @@ operations = ["GET /g/{groupSlug}/files/{fileID}"]
 vectors = ["download-urls.json"]
 android.status = "done"
 android.evidence = ["Connection.kt#Connection", "Endpoint.kt#Endpoint"]
-apple.status = "pending"
-apple.issue = 3484
+apple.status = "done"
+apple.evidence = ["Session/Connection+Files.swift#fetch", "Endpoint.swift#Endpoint"]
+apple.tests = ["SignedLinkTests.swift#anExpiredCoverRenewsTheLinkAndNotTheSession", "SignedLinkTests.swift#aCoverComesFromNoOtherAddress"]
 
 [[capability]]
 id = "files.originals"
@@ -26,5 +28,6 @@ apps = ["inventory"]
 operations = ["GET /files/download/files/{fileID}"]
 android.status = "done"
 android.evidence = ["Photos.kt#Photos"]
-apple.status = "pending"
-apple.issue = 3484
+apple.status = "done"
+apple.evidence = ["Files/FileCache.swift#FileCache", "Files/FileStore.swift#FileStore"]
+apple.tests = ["FileStoreTests.swift#theFilesThatWereUsedLongestAgoGoFirst", "SharedDownloadTests.swift#manyViewsWaitForOneOriginal"]
