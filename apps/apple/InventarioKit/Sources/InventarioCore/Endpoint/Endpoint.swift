@@ -196,6 +196,18 @@ extension Endpoint {
             && parts.user == nil && parts.password == nil
     }
 
+    /// Whether an address can be a link that the people of this server share. The port tells the servers of one host
+    /// apart. The scheme does not: behind a proxy that adds HTTPS, a server can take its own address for a plain one.
+    private func shares(_ url: URL) -> Bool {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
+            let scheme = parts.scheme?.lowercased(), ["https", "http"].contains(scheme),
+            parts.encodedHost?.lowercased() == host, parts.user == nil, parts.password == nil
+        else { return false }
+        let usual = Self.usualPort(of: scheme)
+        let other = parts.port ?? usual
+        return other == port ?? Self.usualPort(of: self.scheme) || other == usual && port == nil
+    }
+
     /// Whether a cookie with this domain is for the host of this server, and not for the domain above it.
     func isHost(_ domain: String) -> Bool {
         let name = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
@@ -219,9 +231,11 @@ extension Endpoint {
     }
 
     /// Reads a whole address of this server, or a path on it. Nil for everything else.
-    func link(_ text: String) -> Link? {
+    func link(_ text: String) -> Link? { link(text, if: owns) }
+
+    private func link(_ text: String, if isOurs: (URL) -> Bool) -> Link? {
         let isPath = text.hasPrefix("/") && !text.hasPrefix("//")
-        guard let url = URL(string: isPath ? origin + text : text, encodingInvalidCharacters: false), owns(url),
+        guard let url = URL(string: isPath ? origin + text : text, encodingInvalidCharacters: false), isOurs(url),
             let parts = URLComponents(url: url, resolvingAgainstBaseURL: true), parts.fragment == nil
         else { return nil }
         var segments = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
@@ -280,16 +294,27 @@ extension Endpoint {
         }
     }
 
-    /// The token of an invitation, from a link of this server or from the token itself.
+    /// The token of an invitation, from the token itself or from a link that ends in `/invite/<token>`.
     public func invitation(_ text: String) -> String? {
-        var token = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if token.contains("/") {
-            guard let page = page(token, count: 2), page[0] == "invite" else { return nil }
-            token = page[1]
-        }
-        let isToken = token.unicodeScalars.count >= 20
-            && token.unicodeScalars.allSatisfy { $0.isLetter || $0.isDigit || "_-".contains($0) }
-        return isToken ? token : nil
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.contains("/") else { return Self.isInvitation(text) ? text : nil }
+        guard !text.hasPrefix("/"), let end = link(Self.withEncodedHost(text), if: shares)?.segments.suffix(2),
+            end.first == "invite", let token = end.last?.removingPercentEncoding, Self.isInvitation(token)
+        else { return nil }
+        return token
+    }
+
+    /// A link as a person has it, with an international name of its host in Punycode. Any other text stays as it is.
+    private static func withEncodedHost(_ text: String) -> String {
+        guard let start = text.range(of: "://")?.upperBound else { return text }
+        let end = text[start...].firstIndex { "/:?#".contains($0) } ?? text.endIndex
+        guard let host = try? hostName(String(text[start..<end])) else { return text }
+        return text.replacingCharacters(in: start..<end, with: host)
+    }
+
+    private static func isInvitation(_ text: String) -> Bool {
+        text.unicodeScalars.count >= 20
+            && text.unicodeScalars.allSatisfy { $0.isLetter || $0.isDigit || "_-".contains($0) }
     }
 }
 

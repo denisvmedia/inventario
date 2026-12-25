@@ -52,6 +52,13 @@ tools/test.sh --unit --only ipad
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
 your own when tests run in two worktrees at once.
 
+A UI test that fails runs one more time, because a busy simulator sometimes does not
+start an app. A test that passes the second time does not fail the run, but the script
+prints its name and the first failure after the word `Unstable`, and CI shows that as a
+warning. A test that fails twice fails the run, and so does a crash of the app in either try. The other tests run once. An `async` UI
+test gets no second try, because XCTest ends its process when it fails. So the tests on
+`AppTestCase` are synchronous, and `finish` waits for asynchronous work.
+
 Build output and result bundles go to `build/`. Set `INVENTARIO_APPLE_BUILD` to
 put them in another folder.
 
@@ -62,8 +69,8 @@ cd InventarioKit
 swift test --test-product InventarioCoreTests
 ```
 
-`swift test` without the option also compiles the interface modules for macOS. It
-works only while none of them uses UIKit or another API that macOS lacks.
+`swift test` needs the option. Without it, it also compiles the interface modules
+for macOS, which has no UIKit.
 
 The core tests also run the test vectors that both mobile apps share.
 [`apps/parity`](../parity/README.md#shared-vectors) explains how to add a runner.
@@ -96,6 +103,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 | `InventarioKit/Tests/` | Unit tests of the three modules |
 | `HostedTests/` | Unit tests that run inside the app `Inventario`, such as those of the Keychain |
 | `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
+| `UITests/Shared/` | The base class of the UI tests and the server that answers the app in them |
 | `tools/` | Scripts for generating, testing and CI |
 
 The app `Inventario` links `InventarioApp` only, so it contains no administration
@@ -168,6 +176,55 @@ reads, with `go/docs/swagger.json`.
 The tests in `Tests/InventarioCoreTests/` talk to `StubServer`, a real server on this
 Mac: `URLProtocol` gives no metrics, and the rules for lost answers depend on them.
 Time is a `TestClock` that a test moves forward.
+
+## Start and sign-in
+
+`ServerGate` is the first view of both apps. It shows the server screen, then the
+sign-in, then the root view of the app, as `Connections.updates()` says. Each app
+passes its own texts about the server, sign-in and root view. The app creates the
+connections with `Connections.ofThisApp(plane:)` and hands them down.
+
+- **Start.** Nothing is on the screen until the Keychain has answered. If it cannot be
+  read, `UnreadableScreen` offers to try again and, after a question, to start over.
+- **Identity.** The sign-in gets a new identity with each `scope`, and the root view
+  with each `scope` and account. So no state of one person is left for another.
+- **Another server.** A view calls `@Environment(\.changeServer)`. The server screen
+  covers everything until the person cancels or the new server is in use. A sheet
+  has to be closed first.
+- **Local network.** The first request to an address in the local network can fail
+  while iOS still asks for permission. If the app gets inactive within a second,
+  `ServerModel` takes that for the question and checks again after it. iOS does not
+  always say so, and it never tells the answer. So while the screen shows the
+  refusal, `ServerModel` repeats the check every two seconds and goes on as soon as
+  it is allowed. A simulator never asks.
+- **Background.** When the app leaves the screen, it asks iOS for time until
+  `Connections.settled()` returns, so that a renewal of the session can end.
+- **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
+  the links for a forgotten password and a new account, which operators do not have.
+- **Ended session.** `Active.hasEnded` is true when the session is over although nobody
+  has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
+  a `NoticeRow`, which has room for a second sentence.
+
+`Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
+above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
+on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
+and `PasswordRow` have the name above the text. `FailureRow` offers to try again,
+`EmptyState` stands in for an empty list, and `Failure.text` is the text of a
+failure. `Brand.swift` has the colors.
+
+`Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
+makes a symbol of each key: `connect_title` in `Start.xcstrings` is
+`.Start.connectTitle`.
+
+A UI test starts a Debug build with the argument `-inventario-reset` to get the app
+as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
+with one made-up account. Elements are found by accessibility identifiers, which are
+the same in every language. After a sign-in, iOS sometimes offers to save the password.
+That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
+field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
+would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
+a finished animation for a running one. Each later step of that test then waits a minute.
+The log says "App animations complete notification not received", and the test goes on.
 
 ## Conventions
 

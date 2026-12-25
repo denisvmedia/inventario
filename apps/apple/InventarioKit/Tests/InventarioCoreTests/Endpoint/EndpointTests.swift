@@ -115,13 +115,33 @@ struct EndpointTests {
         (" https://example.org:8443/proxy/invite/AbCdEfGhIjKlMnOpQrSt/ ", "AbCdEfGhIjKlMnOpQrSt"),
         ("https://example.org:8443/invite/AbCdEfGhIjKlMnOpQrSt", "AbCdEfGhIjKlMnOpQrSt"),
         ("https://example.org/proxy/invite/AbCdEfGhIjKlMnOpQrSt", nil),
-        ("http://example.org:8443/proxy/invite/AbCdEfGhIjKlMnOpQrSt", nil),
+        ("http://example.org:8443/proxy/invite/AbCdEfGhIjKlMnOpQrSt", "AbCdEfGhIjKlMnOpQrSt"),
+        ("https://example.org:8443/other/invite/AbCdEfGhIjKlMnOpQrSt", "AbCdEfGhIjKlMnOpQrSt"),
         ("https://other.org:8443/proxy/invite/AbCdEfGhIjKlMnOpQrSt", nil),
-        ("https://example.org:8443/other/invite/AbCdEfGhIjKlMnOpQrSt", nil),
+        ("https://user@example.org:8443/invite/AbCdEfGhIjKlMnOpQrSt", nil),
+        ("https://example.org:8443@other.org/invite/AbCdEfGhIjKlMnOpQrSt", nil),
+        ("https://example.org:8443/invite", nil), ("https://example.org:8443/invite/%41bCdEfGhIjKlMnOpQrSt%2F", nil),
         ("https://example.org:8443/proxy/invite/short", nil), ("/invite/AbCdEfGhIjKlMnOpQrSt", nil),
         ("AbCdEfGhIjKlMnOpQrS", nil), ("AbCdEfGhIjKlMnOpQrS!", nil), ("", nil)
     ])
     func anInvitationIsATokenOrALinkOfThisServer(text: String, token: String?) throws {
         #expect(try Endpoint("https://example.org:8443/proxy").invitation(text) == token)
+    }
+
+    /// One side can lack the encryption, as a server behind a proxy does. The port still has to be the usual one of
+    /// its scheme on both sides, or the same.
+    @Test(arguments: [
+        ("https://example.org", "http://example.org/invite/AbCdEfGhIjKlMnOpQrSt", true),
+        ("https://example.org", "http://example.org:443/invite/AbCdEfGhIjKlMnOpQrSt", true),
+        ("https://example.org", "http://example.org:80/invite/AbCdEfGhIjKlMnOpQrSt", true),
+        ("https://example.org", "http://example.org:8080/invite/AbCdEfGhIjKlMnOpQrSt", false),
+        ("https://example.org", "https://example.org:80/invite/AbCdEfGhIjKlMnOpQrSt", false),
+        ("https://example.org:80", "http://example.org/invite/AbCdEfGhIjKlMnOpQrSt", true),
+        ("https://example.org:8443", "http://example.org/invite/AbCdEfGhIjKlMnOpQrSt", false),
+        ("http://localhost", "https://localhost/invite/AbCdEfGhIjKlMnOpQrSt", true),
+        ("http://localhost:3333", "https://localhost/invite/AbCdEfGhIjKlMnOpQrSt", false)
+    ])
+    func anInvitationNamesThePortOfThisServer(server: String, link: String, isOurs: Bool) throws {
+        #expect(try Endpoint(server, allowsLocalHTTP: true).invitation(link) == (isOurs ? "AbCdEfGhIjKlMnOpQrSt" : nil))
     }
 }

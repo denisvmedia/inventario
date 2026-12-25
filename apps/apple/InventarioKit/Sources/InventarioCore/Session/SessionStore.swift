@@ -7,6 +7,9 @@ public struct SavedConnection: Sendable, Equatable {
     /// It stays when a session expires, so that the same person finds their drafts after the next sign-in.
     public let scope: String
     public let session: Session?
+    /// Whether the last session is over although nobody has signed out. It is also true while a session is renewed,
+    /// because nothing is left of it when the app ends before the answer.
+    public var hasEnded = false
 }
 
 /// Keeps the connection of one plane.

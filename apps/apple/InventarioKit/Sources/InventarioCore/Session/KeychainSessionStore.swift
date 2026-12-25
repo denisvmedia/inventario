@@ -48,7 +48,7 @@ struct KeychainSessionStore: SessionStore {
 
 extension SavedConnection {
     private enum Stored: String {
-        case endpoint, scope, session
+        case endpoint, scope, session, hasEnded
     }
 
     fileprivate var stored: Data {
@@ -56,6 +56,7 @@ extension SavedConnection {
         value[Stored.endpoint.rawValue] = .text(endpoint.address)
         value[Stored.scope.rawValue] = .text(scope)
         value[Stored.session.rawValue] = session?.stored
+        value[Stored.hasEnded.rawValue] = .flag(hasEnded)
         return JSONValue.object(value).json
     }
 
@@ -64,7 +65,10 @@ extension SavedConnection {
         guard let value = try? JSONValue(json: data), let endpoint = try? Endpoint(value[Stored.endpoint].text),
             let scope = try? value.needed(Stored.scope)
         else { throw .storage }
-        self.init(endpoint: endpoint, scope: scope, session: Session(stored: value[Stored.session]))
+        let session = Session(stored: value[Stored.session])
+        // A session that nobody can read any more is over, too.
+        let hasEnded = session == nil && (!value[Stored.session].isNull || value[Stored.hasEnded].flag == true)
+        self.init(endpoint: endpoint, scope: scope, session: session, hasEnded: hasEnded)
     }
 }
 

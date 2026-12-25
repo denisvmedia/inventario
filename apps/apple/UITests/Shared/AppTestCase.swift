@@ -1,0 +1,127 @@
+import XCTest
+
+/// A test that uses the app the way a person does. Elements are found by their identifiers, which are the same in every
+/// language.
+///
+/// The tests and `setUpWithError` must not be `async`. XCTest ends the process of an asynchronous test at its first
+/// failure, and such a test gets no second try. `finish` waits for asynchronous work.
+@MainActor
+class AppTestCase: XCTestCase {
+    /// How long something may take to appear. A busy Mac is slow.
+    static let patience: TimeInterval = 30
+
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Starts the app as it is after its installation.
+    func launch(_ arguments: String...) {
+        app.launchArguments = ["-inventario-reset"] + arguments
+        app.launch()
+    }
+
+    /// Waits for asynchronous work, such as the start of a server.
+    func finish<Value: Sendable>(_ work: @escaping @Sendable () async throws -> Value) throws -> Value {
+        let done = expectation(description: "The work is done")
+        var result: Result<Value, any Error>?
+        Task {
+            do { result = .success(try await work()) } catch { result = .failure(error) }
+            done.fulfill()
+        }
+        wait(for: [done], timeout: Self.patience)
+        return try XCTUnwrap(result).get()
+    }
+
+    func startServer(delay: Duration = .zero) throws -> StubServer {
+        try finish { try await StubInventario.start(delay: delay) }
+    }
+
+    func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
+    func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
+    var password: XCUIElement { app.secureTextFields["password"].firstMatch }
+    /// The one in the form for a new account. The first one is on the page below the sheet.
+    var newPassword: XCUIElement { app.secureTextFields.matching(identifier: "password").element(boundBy: 1) }
+    var error: XCUIElement { app.descendants(matching: .any)["error"].firstMatch }
+
+    func see(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        wait("\(element) is missing", file: file, line: line) { element.exists }
+    }
+
+    func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        see(app.staticTexts[text].firstMatch, file: file, line: line)
+    }
+
+    /// Waits until the element has the focus of the keyboard.
+    func seeFocus(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        wait("\(element) has no focus", file: file, line: line) { element.exists && self.hasFocus(element) }
+    }
+
+    private func hasFocus(_ element: XCUIElement) -> Bool {
+        element.value(forKey: "hasKeyboardFocus") as? Bool == true
+    }
+
+    func seeError(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        wait("The error is not “\(text)”", file: file, line: line) {
+            self.error.exists && self.error.label.contains(text)
+        }
+    }
+
+    /// An expectation with a predicate would take a second also when `isMet` is true at once.
+    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until isMet: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: Self.patience)
+        while !isMet() {
+            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+    }
+
+    func press(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        reach(element, file: file, line: line)
+        element.tap()
+    }
+
+    /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
+    /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
+    private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        see(element, file: file, line: line)
+        wait("\(element) cannot be pressed", file: file, line: line) {
+            if element.isEnabled && element.isHittable { return true }
+            let notNow = self.app.buttons["Not Now"].firstMatch
+            if notNow.exists { notNow.tap() }
+            return false
+        }
+    }
+
+    /// A field that has the focus gets no tap. The tap would open the menu of iOS, which covers other fields.
+    func type(_ text: String, into element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        reach(element, file: file, line: line)
+        if !hasFocus(element) { element.tap() }
+        element.typeText(text)
+    }
+
+    /// Puts `text` in the place of what is in the field.
+    func replaceText(of element: XCUIElement, with text: String) {
+        reach(element)
+        // The deletion starts at the end of the text. The cursor is there already if the field has the focus.
+        if !hasFocus(element) { element.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap() }
+        let old = element.value as? String ?? ""
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+    }
+
+    /// Goes from the first screen to the sign-in.
+    func connect(to address: String) {
+        type(address, into: field("address"))
+        press(button("main-action"))
+        seeFocus(field("email"))
+    }
+
+    func signIn(with secret: String = StubInventario.password) {
+        type(StubInventario.email + "\n", into: field("email"))
+        seeFocus(password)
+        type(secret, into: password)
+        press(button("main-action"))
+    }
+}

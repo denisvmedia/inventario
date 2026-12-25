@@ -18,8 +18,8 @@ extension Account {
 }
 
 extension SavedConnection {
-    init(_ server: StubServer, scope: String = "scope", session: Session?) throws {
-        self.init(endpoint: try Endpoint(server.address), scope: scope, session: session)
+    init(_ server: StubServer, scope: String = "scope", session: Session?, hasEnded: Bool = false) throws {
+        self.init(endpoint: try Endpoint(server.address), scope: scope, session: session, hasEnded: hasEnded)
     }
 }
 

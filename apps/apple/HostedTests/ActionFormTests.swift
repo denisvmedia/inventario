@@ -1,0 +1,135 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import InventarioApp
+
+/// Runs inside the app, because a form scrolls only in a window.
+@MainActor
+struct ActionFormTests {
+    /// What the form shows, and where its rows and its button are in the window.
+    @Observable
+    final class Page {
+        var error: LocalizedStringResource?
+        /// Another error, at the last field.
+        var lastError: LocalizedStringResource?
+        var focus: Int? = 1
+        var frames: [String: CGRect] = [:]
+        /// The part of the window at the top that belongs to the system.
+        var top = CGFloat.zero
+
+        func isInSight(_ row: String) -> Bool {
+            guard let frame = frames[row], let button = frames["button"] else { return false }
+            return frame.minY >= top && frame.maxY <= button.minY
+        }
+    }
+
+    private struct Sample: View {
+        let page: Page
+
+        var body: some View {
+            ActionForm(error: page.lastError ?? page.error, focus: page.focus) {
+                Section {
+                    row(1)
+                    if let error = page.error { errorRow(error, "error") }
+                    row(2)
+                    row(3)
+                    if let error = page.lastError { errorRow(error, "last error") }
+                }
+            } action: {
+                MainButton("Go", isBusy: false) {}.onFrame { page.frames["button"] = $0 }
+            }
+            // The sizes above are for this text size, and a simulator can have another one.
+            .dynamicTypeSize(.large)
+        }
+
+        /// The id goes around the frame. The form does not find a row by an id further in.
+        private func errorRow(_ error: LocalizedStringResource, _ name: String) -> some View {
+            ErrorRow(error).onFrame { page.frames[name] = $0 }.id(ErrorRow.id(String(localized: error)))
+        }
+
+        private func row(_ id: Int) -> some View {
+            Color.clear.frame(height: 110).onFrame { page.frames["\(id)"] = $0 }.id(id)
+        }
+    }
+
+    private let page = Page()
+    private let window: UIWindow
+
+    init() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Sample(page: page))
+        window.isHidden = false
+        window.layoutIfNeeded()
+        page.top = window.safeAreaInsets.top
+        // Away from the edges of the screen. A field fits above the button, but not together with an error. The system
+        // takes more of the window on an iPhone than on an iPad.
+        window.frame = CGRect(x: 0, y: 150, width: 360, height: page.top + 200)
+    }
+
+    /// Waits until the form has come to rest.
+    private func rest() async throws { try await Task.sleep(for: .seconds(1.5)) }
+
+    @Test
+    func anErrorStaysInSight() async throws {
+        defer { window.isHidden = true }
+        try await rest()
+        #expect(page.isInSight("1"))
+
+        page.error = "Something is wrong with the first field"
+        try await rest()
+        #expect(page.isInSight("error"))
+
+        for _ in 0..<3 {
+            window.frame.size.height -= 1
+            try await rest()
+            #expect(page.isInSight("error"))
+        }
+    }
+
+    @Test
+    func theErrorOfTheFormIsInSightAlsoWhenThereIsOneAbove() async throws {
+        defer { window.isHidden = true }
+        page.error = "Something is wrong with the first field"
+        page.focus = 3
+        try await rest()
+
+        page.lastError = "Something is wrong with the last field"
+        try await rest()
+        #expect(page.isInSight("last error"))
+    }
+
+    @Test
+    func aLongErrorShowsItsFirstLine() async throws {
+        defer { window.isHidden = true }
+        page.error = "\(String(repeating: "Something is wrong with the first field. ", count: 20))"
+        try await rest()
+
+        let error = try #require(page.frames["error"])
+        let button = try #require(page.frames["button"])
+        #expect(error.maxY > button.minY)
+        #expect((page.top...button.minY - 40).contains(error.minY))
+    }
+
+    @Test
+    func theNextFieldIsInSightAlsoWhenAnErrorIsLeft() async throws {
+        defer { window.isHidden = true }
+        page.error = "Something is wrong with the first field"
+        try await rest()
+
+        page.focus = 3
+        try await rest()
+        #expect(page.isInSight("3"))
+
+        window.frame.size.height -= 1
+        try await rest()
+        #expect(page.isInSight("3"))
+    }
+}
+
+extension View {
+    fileprivate func onFrame(_ action: @escaping (CGRect) -> Void) -> some View {
+        onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: action)
+    }
+}

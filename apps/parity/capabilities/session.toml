@@ -33,7 +33,7 @@ apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Uploads.kt#SessionEnded", "Sessions.kt#Connections"]
 apple.status = "pending"
-apple.issue = 3481
+apple.issue = 3488
 
 [[capability]]
 id = "session.timeouts"

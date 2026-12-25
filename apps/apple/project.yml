@@ -86,6 +86,12 @@ targetTemplates:
   UITests:
     type: bundle.ui-testing
     platform: iOS
+    sources:
+      - UITests/Shared
+      # The server that the core tests use.
+      - InventarioKit/Tests/InventarioCoreTests/Support/StubServer.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/TestIdentity.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

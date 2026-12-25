@@ -5,8 +5,8 @@ apps = ["inventory"]
 operations = ["POST /auth/login"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#SignIn"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["SignInScreen.swift#SignInScreen", "SignInModel.swift#signIn"]
 
 [[capability]]
 id = "auth.mfa"
@@ -15,8 +15,8 @@ apps = ["inventory"]
 operations = ["POST /auth/login/mfa"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#CodeFields"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["SecondStepScreen.swift#SecondStepScreen", "SignInModel.swift#verify"]
 
 [[capability]]
 id = "auth.register"
@@ -25,8 +25,8 @@ apps = ["inventory"]
 operations = ["POST /register"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#AskSheet", "InventorySettings.kt#invitation"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["AccountSheets.swift#NewAccountSheet", "NewAccountForm.swift#NewAccountForm", "NewAccount.swift#register"]
 
 [[capability]]
 id = "auth.forgot-password"
@@ -35,8 +35,8 @@ apps = ["inventory"]
 operations = ["POST /forgot-password"]
 android.status = "done"
 android.evidence = ["AuthUi.kt#AskSheet"]
-apple.status = "pending"
-apple.issue = 3481
+apple.status = "done"
+apple.evidence = ["AccountSheets.swift#ForgotPasswordSheet", "NewAccount.swift#requestPasswordReset"]
 
 [[capability]]
 id = "auth.sign-out"

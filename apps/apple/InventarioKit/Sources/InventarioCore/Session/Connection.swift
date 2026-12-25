@@ -47,6 +47,7 @@ public actor Connection {
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
+    private var calls = CallsUnderWay()
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?
     /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
@@ -79,18 +80,6 @@ public actor Connection {
 // MARK: - Without a session
 
 extension Connection {
-    /// Finds out whether there is an Inventario server at the address.
-    func probe() async throws {
-        let answer: JSONValue
-        do {
-            answer = try await ask(ServerInfo.featureFlags)
-        } catch let failure as Failure {
-            // The address can be right although the server, or the proxy in front of it, has a problem.
-            throw [.network, .localNetworkDenied, .certificate, .server].contains(failure) ? failure : .unexpected
-        }
-        guard answer["public_scan"].flag != nil, answer["plans"].flag != nil else { throw Failure.unexpected }
-    }
-
     /// Sends a request that a person makes before signing in, such as the one for a new account.
     public func ask(
         _ operation: APIOperation, _ parameters: String..., body: JSONValue? = nil
@@ -214,6 +203,8 @@ extension Connection {
         as start: SignedIn? = nil, _ work: (Session) async throws -> Result
     ) async throws -> Result {
         let start = try start ?? current()
+        calls.begin()
+        defer { calls.end() }
         if !isStored { await storeAgain() }
         var present = try latest(of: start)
         if present.session.expiresAt.timeIntervalSince(now()) < Self.shortestRest {
@@ -230,6 +221,17 @@ extension Connection {
 // MARK: - Renewal
 
 extension Connection {
+    /// Waits for the renewal that is under way.
+    func renewalEnds() async { _ = await renewal?.task.result }
+
+    /// Waits until no call with the session and no renewal is under way. The answer to a call can lead to a renewal.
+    func settled() async {
+        while !calls.isEmpty || renewal != nil {
+            await renewalEnds()
+            await withCheckedContinuation { calls.onEnd($0) }
+        }
+    }
+
     /// The session that follows `old`, from the renewal that is under way, or that another call has got already.
     private func renewed(_ old: SignedIn) async throws -> SignedIn {
         let present = try latest(of: old)
@@ -338,7 +340,7 @@ extension Connection {
 
     /// Ends the session on the server. A renewal has to finish first, because only its token is good after it.
     func revokeSession() async throws {
-        _ = await renewal?.task.result
+        await renewalEnds()
         guard let session = signedIn?.session else { return }
         var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
         call.headers = headers(for: call.method, as: session)
