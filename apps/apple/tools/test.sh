@@ -221,13 +221,15 @@ check_scenarios() {
   for app in Inventario InventarioAdmin; do
     passed+="$(passed_tests "$results/$app-$device-ui.xcresult" ScenarioTests)"$'\n' || return 1
   done
-  echo "== Scenarios on $device against $server"
+  echo "== Tests of the scenarios on $device"
   for scenario in $finished; do
     if ! grep -qE "^test$scenario([^0-9]|$)" <<< "$passed"; then
       echo "$scenario: FAILED, no test with a name like test$scenario... has passed on the $device" >&2
       missing=1
     fi
   done
+  if [[ -z "$missing" ]]; then echo "Each scenario has a test that passed: ${finished//$'\n'/ }"; fi
+  echo "== What they left on $server"
   python3 -B ../parity/tools/oracle.py check --done apple --server "http://127.0.0.1:$port" || return 1
   [[ -z "$missing" ]]
 }
