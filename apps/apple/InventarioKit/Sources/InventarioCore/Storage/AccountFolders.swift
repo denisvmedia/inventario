@@ -15,6 +15,8 @@ public final class AccountFolders: Sendable {
     /// The name of the folder that holds those of all accounts, in each of the two places. Nothing else is in it, and
     /// nothing outside of it is deleted.
     private static let name = "accounts"
+    /// Next to the folders of the scopes, for what is about to be deleted. No checksum has this name.
+    private static let removed = "removed"
 
     public static let ofThisApp = AccountFolders(lasting: .applicationSupportDirectory, cache: .cachesDirectory)
 
@@ -60,26 +62,57 @@ public final class AccountFolders: Sendable {
 
     /// Deletes the folders of all others. A folder that cannot be deleted does not save the next one, and the error
     /// comes at the end.
+    ///
+    /// The deletion of many files takes a while, and the first screen of the next account waits for the lock. So the
+    /// folders only change their place under the lock.
     public func keepOnly(_ kept: Set<Kept>) throws(Failure) {
-        try self.kept.withLock { current throws(Failure) in
+        let isMoved = self.kept.withLock { current in
             current = kept
-            let scopes = Set(kept.compactMap { if case .scope(let scope) = $0 { Self.folderName(scope) } else { nil } })
-            let owners = kept.compactMap { if case .account(let owner) = $0 { owner } else { nil } }
-            let accounts = Dictionary(grouping: owners) { Self.folderName($0.scope) }
-                .mapValues { Set($0.map { Self.folderName($0.account) }) }
             var isComplete = true
             for root in Place.allCases.map(root) {
-                for scope in Self.content(of: root) where !scopes.contains(scope.lastPathComponent) {
-                    if let stay = accounts[scope.lastPathComponent] {
-                        for account in Self.content(of: scope) where !stay.contains(account.lastPathComponent) {
-                            isComplete = Self.remove(account) && isComplete
-                        }
-                    } else {
-                        isComplete = Self.remove(scope) && isComplete
-                    }
+                for folder in Self.others(in: root, than: kept) {
+                    isComplete = Self.setAside(folder, in: root) && isComplete
                 }
             }
-            if !isComplete { throw .storage }
+            return isComplete
+        }
+        let isDeleted = deleteRemoved()
+        if !(isMoved && isDeleted) { throw .storage }
+    }
+
+    /// Deletes what a call of `keepOnly` has left, for example because the app has ended. Returns whether nothing is
+    /// left now.
+    @discardableResult
+    func deleteRemoved() -> Bool {
+        var isComplete = true
+        for folder in Place.allCases.flatMap({ Self.content(of: root(of: $0).appending(path: Self.removed)) }) {
+            isComplete = (try? FileManager.default.removeItem(at: folder)) != nil && isComplete
+        }
+        return isComplete
+    }
+
+    /// The folders of the scopes and accounts that do not stay.
+    private static func others(in root: URL, than kept: Set<Kept>) -> [URL] {
+        let scopes = Set(kept.compactMap { if case .scope(let scope) = $0 { folderName(scope) } else { nil } })
+        let owners = kept.compactMap { if case .account(let owner) = $0 { owner } else { nil } }
+        let accounts = Dictionary(grouping: owners) { folderName($0.scope) }
+            .mapValues { Set($0.map { folderName($0.account) }) }
+        return content(of: root)
+            .filter { $0.lastPathComponent != removed && !scopes.contains($0.lastPathComponent) }
+            .flatMap { scope in
+                guard let stay = accounts[scope.lastPathComponent] else { return [scope] }
+                return content(of: scope).filter { !stay.contains($0.lastPathComponent) }
+            }
+    }
+
+    private static func setAside(_ folder: URL, in root: URL) -> Bool {
+        let removed = root.appending(path: removed, directoryHint: .isDirectory)
+        do {
+            try FileManager.default.createDirectory(at: removed, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: folder, to: removed.appending(path: UUID().uuidString))
+            return true
+        } catch {
+            return false
         }
     }
 
@@ -95,10 +128,6 @@ public final class AccountFolders: Sendable {
 
     private static func content(of folder: URL) -> [URL] {
         (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-    }
-
-    private static func remove(_ url: URL) -> Bool {
-        (try? FileManager.default.removeItem(at: url)) != nil
     }
 
     /// The name of the folder for an id. An id comes from a server, which could send "../..", and two ids that differ

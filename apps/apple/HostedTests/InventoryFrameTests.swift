@@ -25,9 +25,35 @@ struct InventoryFrameTests {
         func inboxCount(of inventory: Inventory) async throws -> Int { throw Failure.network }
     }
 
-    private let navigator = Navigator(nil, in: "home")
-    private let root = Navigator.Position(tab: .items, depth: 0)
+    /// Shows one inventory after the other, as `HomeView` does.
+    @MainActor
+    @Observable
+    final class Desk {
+        var workspace: Workspace
+        var navigator: Navigator
+        let sidebar = SidebarKeeper.Choice()
+
+        init(_ workspace: Workspace) {
+            self.workspace = workspace
+            navigator = Navigator(nil, in: workspace.inventory.id)
+        }
+    }
+
+    private struct DeskView: View {
+        let desk: Desk
+
+        var body: some View {
+            InventoryFrame(
+                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar
+            )
+            .id(desk.workspace.inventory.id)
+        }
+    }
+
+    private let active: Connections.Active
+    private let desk: Desk
     private let window: UIWindow
+    private var navigator: Navigator { desk.navigator }
 
     init() async throws {
         let account = Account(id: "one", name: "Made-up Person", email: "person@example.org")
@@ -39,14 +65,8 @@ struct InventoryFrameTests {
         )
         let connections = Connections(plane: .inventory, client: AppClient(device: .iPhone), store: store)
         try await connections.restore()
-        let active = try #require(await connections.active)
-        let inventory = Inventory(
-            id: "home", slug: "home", name: "Home", icon: "", description: "", currency: "EUR", role: .owner,
-            hiddenSections: [], isMigrating: false
-        )
-        let workspace = Workspace(
-            inventory, among: [inventory], active: active, owner: try #require(active.owner), service: NoServer()
-        )
+        active = try #require(await connections.active)
+        desk = Desk(try Self.workspace("home", of: active))
         let folder = URL.temporaryDirectory.appending(path: "hosted-tests")
         let home = Home(
             active, account: account, service: NoServer(),
@@ -54,10 +74,18 @@ struct InventoryFrameTests {
         )
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(
-            rootView: InventoryFrame(workspace: workspace, navigator: navigator, uploads: Uploads()).environment(home)
-        )
+        window.rootViewController = UIHostingController(rootView: DeskView(desk: desk).environment(home))
         window.isHidden = false
+    }
+
+    private static func workspace(_ name: String, of active: Connections.Active) throws -> Workspace {
+        let inventory = Inventory(
+            id: name, slug: name, name: name, icon: "", description: "", currency: "EUR", role: .owner,
+            hiddenSections: [], isMigrating: false
+        )
+        return Workspace(
+            inventory, among: [inventory], active: active, owner: try #require(active.owner), service: NoServer()
+        )
     }
 
     /// Waits until the window shows what the navigator says, and a little longer, in case something changes it again.
@@ -68,23 +96,31 @@ struct InventoryFrameTests {
 
     private var presented: UIViewController? { window.rootViewController?.presentedViewController }
 
+    /// The controllers of a kind in the window that are on the screen, without those of a sheet.
+    private func controllers<Kind: UIViewController>(_ kind: Kind.Type) -> [Kind] {
+        func all(in controller: UIViewController) -> [UIViewController] {
+            [controller] + controller.children.flatMap(all)
+        }
+        return window.rootViewController.map(all)?.compactMap { $0 as? Kind }
+            .filter { $0.viewIfLoaded?.window != nil } ?? []
+    }
+
     /// The window goes from wide to narrow and back. In a wide one the item is in a navigation stack of its own.
     @Test
     func anotherWidthKeepsThePathAndTheSheet() async throws {
         defer { window.isHidden = true }
         window.frame = CGRect(x: 0, y: 0, width: 1000, height: 800)
         let path: [Route] = [.items(query: "tag=a"), .item(id: "1"), .history(item: "1")]
-        for (depth, route) in path.enumerated() {
-            navigator.open(route, after: Navigator.Position(tab: .items, depth: depth))
-        }
+        path.forEach(open)
         let form = Route.editItem(id: "1")
-        navigator.open(form, after: Navigator.Position(tab: .items, depth: path.count))
+        open(form)
         try await wait { presented != nil }
         let sheet = try #require(presented)
 
-        for width in [400, 1000, 400] as [CGFloat] {
+        for (width, stacks) in [(400, 1), (1000, 2), (400, 1)] as [(CGFloat, Int)] {
             window.frame.size.width = width
-            try await wait { true }
+            try await wait { controllers(UINavigationController.self).count == stacks }
+            #expect(controllers(UINavigationController.self).count == stacks)
             #expect(navigator.path(of: .items) == path)
             #expect(navigator.modal?.route == form)
             // Another sheet with the same form would lack what the person has typed.
@@ -95,16 +131,47 @@ struct InventoryFrameTests {
     @Test
     func theFormOpensWhenTheCameraIsGone() async throws {
         defer { window.isHidden = true }
-        navigator.open(.scan, after: root)
+        open(.scan)
         try await wait { presented != nil }
         let camera = try #require(presented)
 
         let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
-        navigator.open(form, after: nil)
+        navigator.open(form, after: .modal(try #require(navigator.modal).id))
         try await wait { presented != nil && presented != camera }
 
         #expect(navigator.modal?.route == form)
         #expect(try #require(presented) != camera)
         #expect(presented?.isBeingDismissed == false)
+    }
+
+    /// The tabs of each inventory are new, and the system would show its own choice.
+    @Test
+    func theSidebarStaysInAnotherInventory() async throws {
+        defer { window.isHidden = true }
+        // Only an iPad has a sidebar.
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        try await wait { sidebar != nil }
+        #expect(sidebar?.isHidden == true)
+
+        for isHidden in [false, true] {
+            sidebar?.isHidden = isHidden
+            let old = sidebar
+            try await wait { true }
+            let next = desk.workspace.inventory.id + "+"
+            desk.workspace = try Self.workspace(next, of: active)
+            desk.navigator = Navigator(nil, in: next)
+            try await wait { sidebar != nil && sidebar !== old }
+
+            #expect(sidebar !== old)
+            #expect(sidebar?.isHidden == isHidden)
+        }
+    }
+
+    private var sidebar: UITabBarController.Sidebar? { controllers(UITabBarController.self).first?.sidebar }
+
+    /// Opens a route from the last page of the items.
+    private func open(_ route: Route) {
+        let last = navigator.steps(of: .items).last
+        navigator.open(route, after: last.map { .step(.items, $0) } ?? .root(.items))
     }
 }

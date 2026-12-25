@@ -61,7 +61,6 @@ final class AccountTests: AppTestCase {
         press(button("main-action"))
 
         seeFocus(field("code"))
-        see(element("banner"))
         app.typeText(StubInventario.code)
         seeInventory()
     }

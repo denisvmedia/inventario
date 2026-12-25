@@ -10,6 +10,7 @@ public struct HomeView: View {
     @State private var first = Once<Home>()
     @State private var firstPerson = Once<Person>()
     @State private var exit: Exit
+    @State private var sidebar = SidebarKeeper.Choice()
     private let account: Account
     private let makeHome: () -> Home
     private let makePerson: () -> Person
@@ -60,7 +61,7 @@ public struct HomeView: View {
     /// The person has left the page that has asked for the archive.
     private func offerCopy(in home: Home) {
         banners?.show(.Account.copyDownloaded, action: Banners.Action(title: .Common.save) {
-            home.navigator?.open(.personalExport, after: nil)
+            withAnimation { home.openCopies() }
         })
     }
 
@@ -68,12 +69,10 @@ public struct HomeView: View {
         switch home.stage {
         case .loading:
             ProgressLine()
-        case .failed(let failure):
-            ChooserScreen(home: home, failure: failure)
         case .choosing:
-            ChooserScreen(home: home, failure: nil)
+            ChooserScreen(home: home)
         case .open(let workspace, let navigator):
-            InventoryFrame(workspace: workspace, navigator: navigator, uploads: uploads)
+            InventoryFrame(workspace: workspace, navigator: navigator, uploads: uploads, sidebar: sidebar)
                 .files(workspace.files)
                 .id(workspace.inventory.id)
         }

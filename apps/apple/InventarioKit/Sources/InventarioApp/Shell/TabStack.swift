@@ -24,7 +24,7 @@ struct TabStack<Root: View>: View {
         HStack(spacing: 0) {
             NavigationStack(path: path(to: split)) {
                 root
-                    .position(Navigator.Position(tab: tab, depth: 0), in: navigator)
+                    .actions(of: .root(tab), in: navigator)
                     .navigationDestination(for: Navigator.Step.self, destination: page)
             }
             .frame(width: split == nil ? nil : layout.listWidth)
@@ -42,9 +42,12 @@ struct TabStack<Root: View>: View {
                 TopButtons(filter: topRow.filter) { EmptyView() }
                     .padding(.top, windowTop)
                     .ignoresSafeArea(edges: .top)
+                    // VoiceOver sorts what is in one page by its place. These buttons are in none, and they would come
+                    // after the last row of the list.
+                    .accessibilitySortPriority(1)
             }
         }
-        .position(Navigator.Position(tab: tab, depth: 0), in: navigator)
+        .actions(of: .root(tab), in: navigator)
         .environment(\.topRow, topRow)
         .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
         .onGeometryChange(for: EdgeInsets.self, of: \.safeAreaInsets) { insets = $0 }
@@ -73,7 +76,7 @@ struct TabStack<Root: View>: View {
 
     private func page(_ step: Navigator.Step) -> some View {
         RouteView(step.route, in: workspace)
-            .position(Navigator.Position(tab: tab, depth: step.depth), in: navigator)
+            .actions(of: .step(tab, step), in: navigator)
             .environment(\.depth, step.depth)
     }
 
@@ -85,7 +88,7 @@ struct TabStack<Root: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
-                            withAnimation { navigator.close(Navigator.Position(tab: tab, depth: step.depth)) }
+                            withAnimation { navigator.close(.step(tab, step)) }
                         } label: {
                             Label { Text(.Common.close) } icon: { Image(systemName: "xmark") }
                         }
