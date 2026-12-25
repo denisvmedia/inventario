@@ -67,6 +67,13 @@
     <string name="error_unexpected">Server vrátil neočekávanou odpověď. Ověřte, zda jde o server Inventaria.</string>
     <string name="error_wrong_code">Kód je chybný nebo jeho platnost vypršela. Zadejte aktuální kód, nebo přihlášení zrušte a začněte znovu.</string>
     <string name="error_credentials">Server nepřijal vaše přihlašovací údaje.</string>
+    <string name="error_password_short">Použijte alespoň 8 znaků.</string>
+    <string name="error_password_long">Heslo je příliš dlouhé: smí mít nejvýše 256 znaků.</string>
+    <string name="error_password_common">Toto heslo patří k nejběžnějším, nebo je to běžné heslo s přidanými číslicemi či symboly. Zvolte jiné.</string>
+    <string name="error_password_personal">Nepoužívejte „inventario“, svůj e-mail, své jméno ani jejich část.</string>
+    <string name="error_password_pattern">Neopakujte stále stejné znaky a nepoužívejte posloupnost jako abcdefgh ani řadu kláves jako qwertyui.</string>
+    <string name="error_wrong_password">Toto není vaše současné heslo.</string>
+    <string name="error_registration_closed">Tento server nepřijímá nové účty. Pokud vás někdo pozval, vložte odkaz z pozvánky.</string>
     <string name="error_expired">Platnost přihlášení skončila. Přihlaste se znovu.</string>
     <string name="error_forbidden">K této akci nemáte oprávnění.</string>
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
@@ -665,7 +672,7 @@
     <string name="other_files">Ostatní soubory</string>
     <string name="part_numbers">Čísla dílů</string>
     <string name="password_changed">Heslo změněno</string>
-    <string name="password_rules">Alespoň 8 znaků s velkým a malým písmenem a číslicí</string>
+    <string name="password_rules">Alespoň 8 znaků</string>
     <string name="paused">Pozastaveno</string>
     <string name="pending_invites">Pozvánky</string>
     <string name="personal_export">Kopie mých dat</string>
