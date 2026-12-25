@@ -107,13 +107,12 @@ final class SignInTests: AppTestCase {
     }
 
     func testTheAnswerOfASignInLeavesTheKeyboardToASheet() {
-        signIn(with: StubInventario.slowWrongPassword)
+        signIn(with: StubInventario.heldWrongPassword)
         press(button("forgot-password"))
         seeFocus(field("reset-email"))
-        XCTAssertFalse(error.exists, "The refusal came before the sheet")
 
-        // It comes meanwhile.
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 9))
+        StubInventario.refuse()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
 
         seeFocus(field("reset-email"))
         press(button("cancel"))

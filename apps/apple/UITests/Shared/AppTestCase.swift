@@ -101,6 +101,7 @@ class AppTestCase: XCTestCase {
     /// to it. It is an alert on some devices and a sheet on others.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
+        waitForTheKeyboard()
         var place = CGRect.null
         wait("\(element) cannot be pressed", file: file, line: line) {
             let old = place
@@ -110,6 +111,22 @@ class AppTestCase: XCTestCase {
             if notNow.exists { notNow.tap() }
             return false
         }
+    }
+
+    /// A real device hides its keyboard while a test types, because the test works like a keyboard on a cable. About
+    /// two seconds later the keyboard comes back and moves the form, and a tap at that moment gets lost. A simulator
+    /// keeps it on the screen. The panel for a strong password takes its place for good, so this has an end.
+    private func waitForTheKeyboard() {
+        #if !targetEnvironment(simulator)
+        let focused = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        let keyboard = app.keyboards.firstMatch
+        let end = Date(timeIntervalSinceNow: 4)
+        // Only the bar above the keys stays.
+        while Date() < end, focused.exists, (try? keyboard.snapshot())?.frame.height ?? 0 < 150 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        #endif
     }
 
     /// A field that has the focus gets no tap. The tap would open the menu of iOS, which covers other fields.
@@ -166,7 +183,6 @@ class AppTestCase: XCTestCase {
         type(address, into: field("address"))
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
-        // On a real iPad the keyboard leaves while the test types, and moves the button when it comes back.
         field("address").typeText("\n")
         seeFocus(field("email"))
     }

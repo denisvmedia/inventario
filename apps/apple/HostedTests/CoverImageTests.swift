@@ -130,6 +130,8 @@ struct CoverImageTests {
         let window = try show(CoverImage(cover("photo"), size: .row, symbol: "shippingbox"))
         defer { window.isHidden = true }
         try await wait("There is no picture") { Self.color(of: window) == .red }
+        // The first frame has the picture of the cache, and the view takes it over right after that.
+        try await Task.sleep(for: .milliseconds(200))
 
         NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         try await wait("The cache still has the picture") { cache.cached("photo", .row) == nil }

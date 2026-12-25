@@ -12,8 +12,8 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
-    /// Is refused after eight seconds.
-    static let slowWrongPassword = "Password5"
+    /// Is refused only after `refuse()`.
+    static let heldWrongPassword = "Password5"
     /// Too easy for a new account.
     static let commonPassword = "Password123"
     static let code = "123456"
@@ -23,8 +23,14 @@ enum StubInventario {
     /// A person whose registration takes as long as the test runs.
     static let patientPerson = "patient"
 
+    private static let isRefusing = Mutex(false)
+
+    /// Lets the answer to `heldWrongPassword` go.
+    static func refuse() { isRefusing.withLock { $0 = true } }
+
     /// `delay` is the time that each answer takes.
     static func start(delay: Duration = .zero) async throws -> StubServer {
+        isRefusing.withLock { $0 = false }
         let world = World()
         return try await StubServer { request in
             try? await Task.sleep(for: delay)
@@ -48,7 +54,9 @@ enum StubInventario {
     }
 
     private static func signIn(_ secret: String?, to world: World) async -> Reply {
-        if secret == slowWrongPassword { try? await Task.sleep(for: .seconds(8)) }
+        while secret == heldWrongPassword, !isRefusing.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         return switch secret {
         case password: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
