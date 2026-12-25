@@ -109,7 +109,7 @@ final class StartTests: AppTestCase {
         launch()
         connect(to: first.address)
         signIn()
-        see("Made-up Person")
+        press(button("account"))
 
         press(button("change-server"))
         replaceText(of: field("address"), with: second.address)
@@ -117,7 +117,7 @@ final class StartTests: AppTestCase {
         press(app.alerts.buttons["Cancel"])
         press(button("cancel"))
 
-        see("Made-up Person")
+        see(button("change-server"))
         XCTAssertFalse(first.targets.contains("POST /api/v1/auth/logout"))
 
         press(button("change-server"))

@@ -54,6 +54,11 @@ class AppTestCase: XCTestCase {
         see(app.staticTexts[text].firstMatch, file: file, line: line)
     }
 
+    /// Waits until an inventory is open. Each page with tabs has the button.
+    func seeInventory(file: StaticString = #filePath, line: UInt = #line) {
+        see(button("account"), file: file, line: line)
+    }
+
     /// Waits until the element has the focus of the keyboard.
     func seeFocus(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         wait("\(element) has no focus", file: file, line: line) { element.exists && self.hasFocus(element) }
