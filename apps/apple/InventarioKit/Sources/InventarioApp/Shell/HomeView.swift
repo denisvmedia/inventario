@@ -48,6 +48,7 @@ public struct HomeView: View {
             ChooserScreen(home: home, failure: nil)
         case .open(let workspace, let navigator):
             InventoryFrame(workspace: workspace, navigator: navigator, uploads: uploads)
+                .files(workspace.files)
                 .id(workspace.inventory.id)
         }
     }

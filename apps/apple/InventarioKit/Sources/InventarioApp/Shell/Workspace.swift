@@ -31,6 +31,8 @@ final class Workspace {
     let active: Connections.Active
     /// Whose files the features keep in `AccountFolders.ofThisApp`.
     let owner: DataOwner
+    /// The pictures and files of the inventory. All inventories of the account share one folder.
+    let files: FileCache
 
     /// Goes up when what the server has may have changed: after a save, a finished upload, a pull and the return of the
     /// network. A screen loads with `.task(id: workspace.version)`.
@@ -70,6 +72,10 @@ final class Workspace {
         self.inventory = inventory
         self.active = active
         self.owner = owner
+        files = FileCache(
+            in: AccountFolders.ofThisApp.location("files", of: owner, in: .cache), for: inventory.slug,
+            from: active.connection
+        )
         self.service = service
         canMoveItems = Self.canMoveItems(from: inventory, among: inventories)
     }

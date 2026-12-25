@@ -251,9 +251,9 @@ Time is a `TestClock` that a test moves forward.
 ## Pictures and files
 
 `FileCache` has the pictures and files of one inventory, in memory and on the device.
-Make one for each inventory that opens, and hand it down with `.files(cache)`. That also
-trims it, and empties its memory when the device is short of it. Views without a cache
-above them show symbols only.
+`Workspace` has the one of the open inventory, and `HomeView` hands it down with
+`.files(cache)`. That also trims it, and empties its memory when the device is short of
+it. Views without a cache above them show symbols only.
 
 | To get | Use |
 | --- | --- |

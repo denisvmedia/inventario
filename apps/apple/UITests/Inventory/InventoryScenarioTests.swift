@@ -19,7 +19,7 @@ final class InventoryScenarioTests: ScenarioTestCase {
         keepPicture("S02-sign-in")
         signIn(as: Seed.owner, with: Seed.password)
 
-        see(Seed.ownerName)
+        seeInventory()
         keepPicture("S02-signed-in")
     }
 }
