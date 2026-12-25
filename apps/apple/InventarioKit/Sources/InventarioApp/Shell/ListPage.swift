@@ -62,6 +62,7 @@ struct ListPage<Content: View>: View {
         if depth > 0 {
             content
                 .modifier(BelowBar())
+                .contentMargins(.top, 0, for: .scrollContent)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         field
@@ -86,14 +87,17 @@ struct ListPage<Content: View>: View {
         if layout.isWide {
             WideListRoot(title: title, field: field, filter: filter, pinned: pinned, content: scrolled)
         } else if layout.isLow {
-            scrolled.safeAreaBar(edge: .top, spacing: 0) {
-                VStack(spacing: 0) {
-                    // An iPhone on its side has no safe area above the row.
-                    TopButtons(filter: filter) { field }
-                        .padding(.top, BarSize.row - BarSize.button)
-                    pinned
+            scrolled
+                .modifier(BelowBar())
+                .contentMargins(.top, 0, for: .scrollContent)
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        // An iPhone on its side has no safe area above the row.
+                        TopButtons(filter: filter) { field }
+                            .padding(.top, BarSize.row - BarSize.button)
+                        pinned
+                    }
                 }
-            }
         } else {
             NarrowListRoot(
                 title: title, search: search, isSearching: $isSearching, filter: filter, pinned: pinned,
@@ -102,19 +106,37 @@ struct ListPage<Content: View>: View {
         }
     }
 
-    private var scrolled: some View {
-        Group {
-            if layout.hasScanButton { content.modifier(ScanButtonBelow()) } else { content }
-        }
-        .modifier(BelowBar())
+    @ViewBuilder private var scrolled: some View {
+        if layout.hasScanButton { content.modifier(ScanButtonBelow()) } else { content }
     }
 }
 
-/// Without a container of its own, VoiceOver finds the rows that lie under the bar in the place of its buttons. The
-/// container has to be around everything that the list has. It comes after the field and the buttons.
-private struct BelowBar: ViewModifier {
+/// What VoiceOver finds of a list that scrolls under a bar. A finger on the bar has to find the field and the buttons,
+/// not the rows under them, and the order of the page has to begin with the bar. Of two elements at one place,
+/// VoiceOver takes the last one in the order, so the list has to end where the bar begins. This has to be around
+/// everything that belongs to the list.
+struct BelowBar: ViewModifier {
+    /// How far the rows are in sight above the safe area.
+    var room: CGFloat = 0
+
     func body(content: Content) -> some View {
-        content.accessibilityElement(children: .contain).accessibilitySortPriority(-1)
+        content
+            .accessibilityElement(children: .contain)
+            .contentShape(.accessibility, Area(room: room))
+            .accessibilitySortPriority(-1)
+    }
+
+    /// At the other edges the list goes on to the edge of the screen, and so does the scan button.
+    private nonisolated struct Area: Shape {
+        let room: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            Path(
+                CGRect(
+                    x: rect.minX - 100, y: rect.minY - room, width: rect.width + 200, height: rect.height + room + 200
+                )
+            )
+        }
     }
 }
 

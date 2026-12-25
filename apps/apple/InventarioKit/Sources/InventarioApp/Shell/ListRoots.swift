@@ -1,9 +1,26 @@
 import SwiftUI
 
-/// How far a list has scrolled. Only the header reads it, so a list does not change in each frame.
+/// How far a list has scrolled. Only the views around the list read it, so the list does not change in each frame.
 @Observable
 private final class ScrollOffset {
-    var value: CGFloat = 0
+    private(set) var value: CGFloat = 0
+    /// How far the rows are in sight above the place that the field has at the top of the list. It changes in steps.
+    private(set) var room: CGFloat = 0
+
+    func move(to new: CGFloat, height: CGFloat) {
+        value = new
+        let step = height / 3
+        let new = (min(max(new, 0), height) / step).rounded(.down) * step
+        if new != room { room = new }
+    }
+}
+
+/// Lets VoiceOver find the rows up to the field, which moves with them.
+private struct BelowHeader: ViewModifier {
+    let offset: ScrollOffset
+    let isSearching: Bool
+
+    func body(content: Content) -> some View { content.modifier(BelowBar(room: isSearching ? 0 : offset.room)) }
 }
 
 /// The root of a tab on an iPhone and in a narrow window.
@@ -20,20 +37,25 @@ struct NarrowListRoot<Content: View>: View {
 
     var body: some View {
         content
+            .modifier(BelowHeader(offset: offset, isSearching: isSearching.wrappedValue))
             .contentMargins(.top, 0, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: isSearching.wrappedValue ? 0 : room).accessibilityHidden(true)
             }
             .onScrollGeometryChange(for: CGFloat.self) { [way] in
                 min($0.contentOffset.y + $0.contentInsets.top, way)
-            } action: { _, new in
-                offset.value = new
+            } action: { [room] _, new in
+                offset.move(to: new, height: room)
             }
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
-                    TopButtons(filter: filter) { Spacer() }
-                        .opacity(isSearching.wrappedValue ? 0 : 1)
-                        .accessibilityHidden(isSearching.wrappedValue)
+                    // They leave during a search. After a time as hidden ones, each would have the frame of both for
+                    // VoiceOver, and a tap would go between them.
+                    if isSearching.wrappedValue {
+                        Color.clear.frame(height: BarSize.row).accessibilityHidden(true)
+                    } else {
+                        TopButtons(filter: filter) { Spacer() }.transition(.opacity)
+                    }
                     // The row itself is in the header, which moves.
                     if pinned != nil { Color.clear.frame(height: BarSize.chips).accessibilityHidden(true) }
                 }
@@ -126,6 +148,7 @@ struct WideListRoot<Content: View>: View {
 
     var body: some View {
         content
+            .modifier(BelowBar())
             .contentMargins(.top, 0, for: .scrollContent)
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {

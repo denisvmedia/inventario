@@ -362,6 +362,10 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   buttons, so it is always in sight. A list on a later page has the bar of the system
   with the field under it. `ListPage` does all of this. It can also hold a row of chips
   below the field.
+- **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
+  place, VoiceOver takes the one that comes last in the order, which would be the item.
+  `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
+  field, and the order still starts with it.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its

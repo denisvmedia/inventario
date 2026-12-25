@@ -26,6 +26,7 @@ final class ItemListScenes: AppTestCase {
             XCTAssertEqual(search.frame.midY, button("filters").frame.midY, accuracy: 6)
             XCTAssertEqual(search.frame.midY, button("account").frame.midY, accuracy: 6)
         }
+        checkReach()
 
         // A search that starts here shows its first result under the field.
         type("box", into: search)
@@ -35,12 +36,14 @@ final class ItemListScenes: AppTestCase {
         search.typeText("\n")
         press(app.buttons["Clear"].firstMatch)
         see(item("Armchair"))
+        // A tap of VoiceOver goes to the middle of a frame.
+        XCTAssertFalse(button("filters").frame.intersects(button("account").frame))
 
         // With a filter its chip and Reset stay, too.
         press(button("filters"))
         // A row has a switch in a switch, and only the inner one takes a tap.
         let noPhoto = app.switches["no_photo"].switches.firstMatch
-        for _ in 0..<6 where !noPhoto.exists || !noPhoto.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !noPhoto.exists || !noPhoto.isHittable { scrollFilters() }
         press(noPhoto)
         press(button("apply"))
         let chip = button("filter-no_photo")
@@ -93,6 +96,10 @@ final class ItemListScenes: AppTestCase {
         see(item("Old phone"))
         XCTAssertFalse(item("Laptop").exists || item("Umbrella").exists)
         XCTAssertFalse(button("scan").exists)
+        // Only the row of filters is between the field and the first item.
+        wait("A gap is above the items") {
+            0..<80 ~= self.item("Old phone").frame.minY - self.search.frame.maxY
+        }
 
         // The list is as it was below the archive.
         app.navigationBars.buttons.firstMatch.tap()
@@ -102,11 +109,27 @@ final class ItemListScenes: AppTestCase {
 
     // MARK: - The hands
 
+    /// VoiceOver finds the field and the buttons over the items, and each item that is in sight below them.
+    private func checkReach() {
+        for element in [search, button("filters"), button("account"), button("scan")] { reach(element) }
+        let head = search.frame.maxY
+        let items = app.buttons.matching(identifier: "item").allElementsBoundByIndex.prefix(12)
+        let first = items.first { $0.frame.midY > head + 12 }
+        XCTAssertEqual(first?.isHittable, true, first?.label ?? "No item is in sight")
+    }
+
     /// Whether the middle of the element is in the window.
     private func isInSight(_ element: XCUIElement) -> Bool {
         guard element.exists else { return false }
         let frame = element.frame
         return frame.minY > 0 && app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    /// The sheet is only a part of the window, and a small one grows before its rows move.
+    private func scrollFilters() {
+        let start = button("apply").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: -40))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)))
     }
 
     private func scrollDown(until name: String, file: StaticString = #filePath, line: UInt = #line) {
