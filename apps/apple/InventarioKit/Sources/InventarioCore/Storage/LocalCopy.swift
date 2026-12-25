@@ -17,6 +17,7 @@ public struct LocalCopy<Value: Codable & Sendable>: Sendable {
 
     /// Nil also for a file of a version that kept something else under the name.
     public func read() -> Value? {
+        // parity-ops: none, it reads a file that the app has written
         guard let file = try? file(), let data = try? Data(contentsOf: file) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)
     }

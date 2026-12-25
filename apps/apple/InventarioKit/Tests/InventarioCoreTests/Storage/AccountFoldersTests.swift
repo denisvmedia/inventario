@@ -38,6 +38,18 @@ struct AccountFoldersTests {
         for other in others { #expect(!exists(other)) }
     }
 
+    /// A cache makes its folder itself, and it goes away with the others.
+    @Test
+    func aLocationIsWhereTheFolderIs() throws {
+        let location = folders.location("files", of: home, in: .cache)
+        #expect(!exists(location))
+        #expect(try folders.folder("files", of: home, in: .cache).path() == location.path())
+
+        try folders.keepOnly([])
+
+        #expect(!exists(location))
+    }
+
     @Test
     func aKeptScopeKeepsEveryAccountInIt() throws {
         let second = DataOwner(scope: "home", account: "two")

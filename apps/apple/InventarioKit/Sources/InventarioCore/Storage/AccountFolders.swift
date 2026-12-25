@@ -18,25 +18,38 @@ public final class AccountFolders: Sendable {
 
     public static let ofThisApp = AccountFolders(lasting: .applicationSupportDirectory, cache: .cachesDirectory)
 
-    private let roots: [Place: URL]
+    private let lasting: URL
+    private let cache: URL
     /// What was kept last. Work of an account that is gone can still be under way, and must not bring its folder back.
     private let kept = Mutex<Set<Kept>?>(nil)
 
     public init(lasting: URL, cache: URL) {
-        roots = [
-            .lasting: lasting.appending(path: Self.name, directoryHint: .isDirectory),
-            .cache: cache.appending(path: Self.name, directoryHint: .isDirectory)
-        ]
+        self.lasting = lasting.appending(path: Self.name, directoryHint: .isDirectory)
+        self.cache = cache.appending(path: Self.name, directoryHint: .isDirectory)
+    }
+
+    private func root(of place: Place) -> URL {
+        switch place {
+        case .lasting: lasting
+        case .cache: cache
+        }
+    }
+
+    /// Where a feature has its folder for an account, for a part such as a cache that makes the folder itself. That
+    /// part has to stop when the connection of the account closes. `name` is a part of the source code, never of the
+    /// data.
+    public func location(_ name: String, of owner: DataOwner, in place: Place) -> URL {
+        root(of: place).appending(components: Self.folderName(owner.scope), Self.folderName(owner.account), name)
     }
 
     /// The folder that a feature has for an account. It exists afterwards. Throws when the account is no longer signed
-    /// in. `name` is a part of the source code, never of the data.
+    /// in.
     public func folder(_ name: String, of owner: DataOwner, in place: Place) throws(Failure) -> URL {
         try kept.withLock { kept throws(Failure) in
-            guard kept?.allows(owner) ?? true, let root = roots[place] else { throw .storage }
-            let folder = root.appending(components: Self.folderName(owner.scope), Self.folderName(owner.account), name)
+            guard kept?.allows(owner) ?? true else { throw .storage }
+            let folder = location(name, of: owner, in: place)
             do {
-                try Self.exclude(root)
+                try Self.exclude(root(of: place))
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             } catch {
                 throw .storage
@@ -55,7 +68,7 @@ public final class AccountFolders: Sendable {
             let accounts = Dictionary(grouping: owners) { Self.folderName($0.scope) }
                 .mapValues { Set($0.map { Self.folderName($0.account) }) }
             var isComplete = true
-            for root in roots.values {
+            for root in Place.allCases.map(root) {
                 for scope in Self.content(of: root) where !scopes.contains(scope.lastPathComponent) {
                     if let stay = accounts[scope.lastPathComponent] {
                         for account in Self.content(of: scope) where !stay.contains(account.lastPathComponent) {
