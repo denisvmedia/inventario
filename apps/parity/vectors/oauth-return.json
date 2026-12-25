@@ -1,5 +1,5 @@
 {
-  "description": "What the address says with which the browser returns from the sign-in of a provider. {app} is the id of the app. state is the one of the attempt that waits, or null when the app was closed meanwhile. The answer has a grant or a failure, and null means that the address is not from this sign-in.",
+  "description": "What the address says with which the browser returns from the sign-in of a provider. {app} is the id of the app. state is the one of the attempt that waits, or null when the app was closed meanwhile. server is the address of the connection, and a case without it holds for every server. The answer has a grant or a failure, and null means that the address is not from this sign-in. A grant that starts with h1- names the server that made it: the 43 characters after it are the SHA-256 of the host in base64url without padding, and the rest is for the server. The host is in lower case and in punycode, without the port and a dot at the end. An IPv6 address is in its short form and without brackets. The app takes a grant that names the host of the connection, or none, and hands it over whole.",
   "cases": [
     {
       "name": "the grant for the attempt that waits",
@@ -60,6 +60,150 @@
       "name": "more than was asked for",
       "input": {"address": "{app}:/oauth2redirect?state=current&grant=valid-grant&next=home", "state": "current"},
       "expect": null
+    },
+    {
+      "name": "a grant of the server of the connection",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+    },
+    {
+      "name": "a grant of another server",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://other.example.test"
+      },
+      "expect": {"failure": "SsoExpired"}
+    },
+    {
+      "name": "a grant of a host under the one of the connection",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-PmbM6tPTVXGUPUaFvXjtgaB5NwqsdY9PRm-AMqPCsfcAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"failure": "SsoExpired"}
+    },
+    {
+      "name": "a grant that names no server, as older servers write it",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=AQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"grant": "AQvK3pXw8Zc"}
+    },
+    {
+      "name": "a grant whose server is cut off",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8nd",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"failure": "SsoExpired"}
+    },
+    {
+      "name": "a grant that lacks its server",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-AQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"failure": "SsoExpired"}
+    },
+    {
+      "name": "a grant with a wrong sign in its server",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBBAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test"
+      },
+      "expect": {"failure": "SsoExpired"}
+    },
+    {
+      "name": "the port and the path of the server do not count",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test:8443/box"
+      },
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+    },
+    {
+      "name": "capital letters in the server do not count",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://Inventario.Example.TEST"
+      },
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+    },
+    {
+      "name": "a dot at the end of the server does not count",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://inventario.example.test."
+      },
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+    },
+    {
+      "name": "a server with letters outside ASCII",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-lwymtz6vJjCmuNaqWfEGQzu-gLFeP51CevQ2PlvORDYAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://Bücher.example"
+      },
+      "expect": {"grant": "h1-lwymtz6vJjCmuNaqWfEGQzu-gLFeP51CevQ2PlvORDYAQvK3pXw8Zc"}
+    },
+    {
+      "name": "the same server in punycode",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-lwymtz6vJjCmuNaqWfEGQzu-gLFeP51CevQ2PlvORDYAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://xn--bcher-kva.example"
+      },
+      "expect": {"grant": "h1-lwymtz6vJjCmuNaqWfEGQzu-gLFeP51CevQ2PlvORDYAQvK3pXw8Zc"}
+    },
+    {
+      "name": "a server with a letter that older rules replace by two",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-laa_UMtlJTYd_hs1ViGBeGFUxZzVw24VAwC5w4hTYW8AQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://straße.example"
+      },
+      "expect": {"grant": "h1-laa_UMtlJTYd_hs1ViGBeGFUxZzVw24VAwC5w4hTYW8AQvK3pXw8Zc"}
+    },
+    {
+      "name": "a server with an IPv4 address",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-VSNUWSght-a3b4fRDAy0_1Ev_tBJ3eDkB2mgvPn1DI0AQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://192.168.1.20:3333"
+      },
+      "expect": {"grant": "h1-VSNUWSght-a3b4fRDAy0_1Ev_tBJ3eDkB2mgvPn1DI0AQvK3pXw8Zc"}
+    },
+    {
+      "name": "a server with an IPv6 address",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-Wv0Z6FbRwY0X1gDf0rX1NJkjM5heEmwqlRBHECwe1TYAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://[2001:DB8:0:0:0:0:0:1]:8443"
+      },
+      "expect": {"grant": "h1-Wv0Z6FbRwY0X1gDf0rX1NJkjM5heEmwqlRBHECwe1TYAQvK3pXw8Zc"}
+    },
+    {
+      "name": "the same IPv6 address in its short form",
+      "input": {
+        "address": "{app}:/oauth2redirect?state=current&grant=h1-Wv0Z6FbRwY0X1gDf0rX1NJkjM5heEmwqlRBHECwe1TYAQvK3pXw8Zc",
+        "state": "current",
+        "server": "https://[2001:db8::1]"
+      },
+      "expect": {"grant": "h1-Wv0Z6FbRwY0X1gDf0rX1NJkjM5heEmwqlRBHECwe1TYAQvK3pXw8Zc"}
     },
     {
       "name": "a grant after a restart of the app",

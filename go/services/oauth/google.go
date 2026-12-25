@@ -116,6 +116,9 @@ func NewGoogleProvider(cfg GoogleProviderConfig) (*GoogleProvider, error) {
 // Name implements Provider.
 func (*GoogleProvider) Name() models.OAuthProvider { return models.OAuthProviderGoogle }
 
+// RedirectURL implements Provider.
+func (p *GoogleProvider) RedirectURL() string { return p.cfg.RedirectURL }
+
 // AuthCodeURL implements Provider. PKCE S256 is mandatory.
 func (p *GoogleProvider) AuthCodeURL(state, codeChallenge string) string {
 	return p.cfg.AuthCodeURL(

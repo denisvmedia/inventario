@@ -43,14 +43,27 @@ internal sealed interface MobileReturn {
 }
 
 private const val returnPath = "/oauth2redirect"
+private const val serverMarker = "h1-"
 private const val browserTimeoutMillis = 5 * 60 * 1000L
 private val proofCharacters = Regex("[A-Za-z0-9_-]+")
 private val random = SecureRandom()
 
 private fun encodeProof(value: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(value)
 private fun randomProof(): String = encodeProof(ByteArray(32).also(random::nextBytes))
+private fun digest(text: String): String = encodeProof(MessageDigest.getInstance("SHA-256").digest(text.toByteArray(StandardCharsets.US_ASCII)))
 
-internal fun parseMobileReturn(address: String, expectedState: String?): MobileReturn? {
+/**
+ * What a grant of [server] starts with: the marker and the SHA-256 of the host. The host is in lower case and in punycode, without a port
+ * and a dot at the end, and an IPv6 address is in its short form and without brackets. [HttpUrl] does all of it but the dot. The server has
+ * the same rule in go/services/oauth/mobile_host.go.
+ */
+private fun serverMark(server: Endpoint): String = serverMarker + digest(server.base.host.removeSuffix("."))
+
+/**
+ * What the [address] says with which the browser comes back, or null when it does not belong to the attempt. A sign-in finishes only at the
+ * server it was started on, so a grant that names another one than [server] is a failure. An older server makes grants that name none.
+ */
+internal fun parseMobileReturn(address: String, expectedState: String?, server: Endpoint): MobileReturn? {
     if (address.length > 8192) return null
     val uri = runCatching { URI(address) }.getOrNull() ?: return null
     if (uri.scheme != BuildConfig.APPLICATION_ID || uri.rawSchemeSpecificPart.startsWith("//") ||
@@ -62,9 +75,10 @@ internal fun parseMobileReturn(address: String, expectedState: String?): MobileR
     val state = query["state"] ?: return null
     if (expectedState != null && state != expectedState) return null
     if (expectedState == null && (state.length != 43 || !proofCharacters.matches(state))) return null
-    query["grant"]?.let {
-        return it.takeIf { grant -> grant.length in 1..7000 && proofCharacters.matches(grant) }
-            ?.let(MobileReturn::Grant)
+    query["grant"]?.let { grant ->
+        if (grant.length !in 1..7000 || !proofCharacters.matches(grant)) return null
+        val ours = !grant.startsWith(serverMarker) || grant.startsWith(serverMark(server))
+        return if (ours) MobileReturn.Grant(grant) else MobileReturn.Error(Failure.SsoExpired)
     }
     return when (query["error"]) {
         "canceled" -> MobileReturn.Error(Failure.SsoCanceled)
@@ -101,8 +115,7 @@ internal class MobileSignIn(
         if (progress.value == MobileSignInStatus.Exchanging || pending?.belongsTo(active) == true) return
         finish()
         val attempt = Pending(connection, active.account?.id, provider, randomProof(), randomProof())
-        val challenge = encodeProof(MessageDigest.getInstance("SHA-256")
-            .digest(attempt.verifier.toByteArray(StandardCharsets.US_ASCII)))
+        val challenge = digest(attempt.verifier)
         val address = connection.endpoint.api("auth", "oauth", "mobile", provider.name, "start")
             .newBuilder().addQueryParameter("code_challenge", challenge)
             .addQueryParameter("state", attempt.state)
@@ -126,7 +139,7 @@ internal class MobileSignIn(
         val active = active() ?: return
         val attempt = pending
         if (attempt == null) {
-            if (!linking && progress.value == MobileSignInStatus.Idle && parseMobileReturn(address, null) != null) {
+            if (!linking && progress.value == MobileSignInStatus.Idle && parseMobileReturn(address, null, active.connection.endpoint) != null) {
                 finish(MobileSignInStatus.Failed(Failure.SsoExpired))
             }
             return
@@ -135,7 +148,7 @@ internal class MobileSignIn(
             finish()
             return
         }
-        val result = parseMobileReturn(address, attempt.state) ?: return
+        val result = parseMobileReturn(address, attempt.state, attempt.connection.endpoint) ?: return
         when (result) {
             is MobileReturn.Error -> finish(MobileSignInStatus.Failed(result.failure))
             is MobileReturn.Grant -> {

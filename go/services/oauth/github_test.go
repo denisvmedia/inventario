@@ -30,6 +30,8 @@ type githubProviderTestDouble struct {
 
 func (*githubProviderTestDouble) Name() models.OAuthProvider { return models.OAuthProviderGitHub }
 
+func (p *githubProviderTestDouble) RedirectURL() string { return p.cfg.RedirectURL }
+
 func (p *githubProviderTestDouble) AuthCodeURL(state, codeChallenge string) string {
 	return p.cfg.AuthCodeURL(
 		state,

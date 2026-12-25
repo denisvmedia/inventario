@@ -149,7 +149,7 @@ func (api *OAuthAPI) handleMobileCallback(w http.ResponseWriter, r *http.Request
 		writeMobileReturn(w, r, st, "", "provider_unavailable")
 		return
 	}
-	grant, err := api.state.SealMobileGrant(st, code)
+	grant, err := api.state.SealMobileGrant(st, code, api.registry)
 	if err != nil {
 		http.Error(w, "Failed to complete sign-in", http.StatusInternalServerError)
 		return
@@ -257,7 +257,7 @@ func (api *OAuthAPI) redeemMobileGrant(
 	if api.state == nil {
 		return "", oauthsvc.Profile{}, false
 	}
-	st, code, err := api.state.OpenMobileGrant(req.Grant, req.Verifier)
+	st, code, err := api.state.OpenMobileGrant(req.Grant, req.Verifier, api.registry)
 	if err != nil || st.Purpose != purpose || st.Tenant == "" || st.Tenant != TenantIDFromContext(r.Context()) {
 		return "", oauthsvc.Profile{}, false
 	}

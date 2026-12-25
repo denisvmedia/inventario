@@ -184,6 +184,9 @@ apps/apple/tools/test.sh --core
 An app that fails has to change its code, in the same pull request. If only one
 platform can have the case, add `platforms` and `reason`.
 
+The server writes what `oauth-return.json` describes, so a test of the server
+reads that file too: `(cd go && go test ./services/oauth)`.
+
 A runner can name a list of the app that needs a case for each value: `every` in
 `check` on Android and in the runner on Apple. `failures.json` uses it, so a new
 failure in one app needs a case with its text.
