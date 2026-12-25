@@ -149,13 +149,21 @@ struct NewAccountSheet: View {
         .task(id: form) { await typed() }
     }
 
+    /// The error to show. The one of the field that has the focus comes first, because the person is correcting it.
     private var error: LocalizedStringResource? {
-        if problems.contains(.email) { return .Common.emailError }
-        return passwordError ?? invitationError ?? submission.failure?.text
+        let ofFocus = switch focus {
+        case .email: emailError
+        case .password: passwordError
+        case .invitation: invitationError
+        default: LocalizedStringResource?.none
+        }
+        return ofFocus ?? emailError ?? passwordError ?? invitationError ?? submission.failure?.text
     }
 
     /// The field that the server has refused.
     private var refused: Field? { NewAccountForm.field(of: submission.failure) }
+
+    private var emailError: LocalizedStringResource? { problems.contains(.email) ? .Common.emailError : nil }
 
     private var passwordError: LocalizedStringResource? {
         if problems.contains(.password), let problem = form.passwordProblem { return problem.text }
@@ -179,7 +187,7 @@ struct NewAccountSheet: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .accessibilityIdentifier("new-email")
-        if problems.contains(.email) { ErrorRow(.Common.emailError) }
+        if let emailError { ErrorRow(emailError) }
         PasswordRow(
             $form.password, hint: passwordError == nil ? .Common.passwordRules : nil, focus: $focus, .password,
             next: .invitation
