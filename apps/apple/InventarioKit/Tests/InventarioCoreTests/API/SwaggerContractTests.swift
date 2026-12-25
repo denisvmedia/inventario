@@ -55,7 +55,8 @@ struct SwaggerContractTests {
     /// Every type that names a definition. A new one is missing here until it is added, and the next test says so.
     private let models: [any WireModel.Type] = [
         Account.self, Session.self, Inventory.self, ItemType.self, Attachment.self, Attachment.Link.self,
-        ItemPrices.self, ItemFields.self, NewAccount.Status.self
+        ItemPrices.self, ItemFields.self, NewAccount.Status.self, Location.self, Area.self, ItemTag.self, Seller.self,
+        CustomField.self, SavedView.self, Invitation.self
     ]
 
     @Test

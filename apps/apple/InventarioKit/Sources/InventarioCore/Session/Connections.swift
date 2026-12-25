@@ -15,10 +15,13 @@ public actor Connections {
         /// Whether nobody is signed in because the session is over. It is false after a sign-out, and it is still true
         /// after a restart of the app.
         public let hasEnded: Bool
+        /// Whether an operator of the server acts as the account. Such a session leaves no trace of the operator in
+        /// the settings of the person, and it can neither sign out nor choose another server.
+        public internal(set) var isBorrowed = false
 
         public static func == (left: Active, right: Active) -> Bool {
             left.connection === right.connection && left.account == right.account && left.scope == right.scope
-                && left.hasEnded == right.hasEnded
+                && left.hasEnded == right.hasEnded && left.isBorrowed == right.isBorrowed
         }
     }
 

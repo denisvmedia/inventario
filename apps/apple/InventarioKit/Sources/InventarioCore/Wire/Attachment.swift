@@ -1,7 +1,7 @@
 /// A file that the server keeps.
-public struct Attachment: Sendable, Hashable, Identifiable {
+public struct Attachment: Sendable, Hashable, Codable, Identifiable {
     /// What a file is attached to.
-    public struct Link: Sendable, Hashable, Identifiable {
+    public struct Link: Sendable, Hashable, Codable, Identifiable {
         public let id: String
         /// "commodity", "area", "location" or "export".
         public let entityType: String
@@ -20,7 +20,7 @@ public struct Attachment: Sendable, Hashable, Identifiable {
     public var isBackup: Bool { links.contains { $0.entityType == "export" } }
 }
 
-public enum FileKind: String, CaseIterable, Sendable {
+public enum FileKind: String, CaseIterable, Codable, Sendable {
     case images, documents, other
 }
 
