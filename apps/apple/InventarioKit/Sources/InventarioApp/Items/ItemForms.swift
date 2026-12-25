@@ -15,6 +15,7 @@ enum ListShape: String {
 struct ItemRows<Top: View, Bottom: View>: View {
     @Environment(\.openItem) private var opened
     @State private var made = Once<ListSight>()
+    @State private var scroll = RowScroll()
     let list: ItemList
     let form: ListForm
     @ViewBuilder let top: Top
@@ -43,18 +44,19 @@ struct ItemRows<Top: View, Bottom: View>: View {
                 .modifier(PlainSection())
             }
             .environment(\.defaultMinListRowHeight, 1)
+            .modifier(RowScrollPlace(scroll: scroll))
             .onAppear {
                 if case .item(let id) = list.place.beginning(
                     of: form, in: list.catalog.rows ?? [], opened: opened
                 ) {
-                    reader.scrollTo(id, anchor: .top)
+                    scroll.show(id, of: list.catalog, in: reader)
                 }
                 list.place.settle(sight)
             }
             .onChange(of: list.beginnings) { reader.scrollTo(Self.start, anchor: .top) }
             .onChange(of: list.returns) { withAnimation { reader.scrollTo(Self.start, anchor: .top) } }
             .onChange(of: list.catalog.query) {
-                if let item = list.takeAwaited() { reader.scrollTo(item, anchor: .top) }
+                if let item = list.takeAwaited() { scroll.show(item, of: list.catalog, in: reader) }
             }
         }
     }

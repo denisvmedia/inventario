@@ -366,7 +366,8 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
 - **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
   place, VoiceOver takes the one that comes last in the order, which would be the item.
   `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
-  field, and the order still starts with it.
+  field, and the order still starts with it. On iOS 26 the order starts with the items,
+  whatever their priority is.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its
@@ -462,7 +463,9 @@ saved view or a report opens as `Route.items(query:)`.
   value".
 - **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
   when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
-  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there.
+  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
+  of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
+  first.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.
