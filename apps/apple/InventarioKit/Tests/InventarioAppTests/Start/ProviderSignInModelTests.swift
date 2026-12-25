@@ -8,6 +8,8 @@ import Testing
 @MainActor
 final class TestWeb: WebSession {
     private(set) var pages: [URL] = []
+    /// Whether a visit was canceled.
+    private(set) var isCanceled = false
     private var visit: AsyncStream<Result<String, Failure>>.Continuation?
 
     func open(_ address: URL, until scheme: String) async throws -> URL {
@@ -15,6 +17,7 @@ final class TestWeb: WebSession {
         self.visit = visit
         pages.append(address)
         for await end in ends { return try #require(URL(string: try end.get())) }
+        isCanceled = true
         throw CancellationError()
     }
 
@@ -140,6 +143,20 @@ struct ProviderSignInModelTests {
         #expect(model.failure == nil)
         #expect(!model.isBusy)
         #expect(model.providerStep == nil)
+        #expect(server.calls.isEmpty)
+    }
+
+    @Test
+    func theVisitEndsWithTheModel() async throws {
+        let server = TestSignInServer([])
+        var model: SignInModel? = SignInModel(server)
+        model?.signIn(with: try provider("google"), in: web)
+        await web.opens()
+
+        model = nil
+        for _ in 0..<1000 where !web.isCanceled { await Task.yield() }
+
+        #expect(web.isCanceled)
         #expect(server.calls.isEmpty)
     }
 }

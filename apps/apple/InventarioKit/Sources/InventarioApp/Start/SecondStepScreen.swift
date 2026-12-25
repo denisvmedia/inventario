@@ -6,6 +6,7 @@ struct SecondStepScreen: View {
         case code, backupCode
     }
 
+    @Environment(\.isCovered) private var isCovered
     @FocusState private var focus: Field?
     /// The field that is about to get the keyboard.
     @State private var wish: Field?
@@ -40,8 +41,9 @@ struct SecondStepScreen: View {
             }
         }
         .insists(on: $wish, focus: $focus)
-        .onChange(of: field, initial: true) { (focus, wish) = (field, field) }
-        .onChange(of: model.isBusy) { (focus, wish) = (field, field) }
+        .onChange(of: field, initial: true) { type() }
+        .onChange(of: model.isBusy) { type() }
+        .onChange(of: isCovered) { type() }
     }
 
     private var code: some View {
@@ -61,6 +63,12 @@ struct SecondStepScreen: View {
     }
 
     private var field: Field { model.isBackup ? .backupCode : .code }
+
+    /// Puts the cursor into the field, unless something is in front of it that needs the keyboard itself.
+    private func type() {
+        guard !isCovered else { return wish = nil }
+        (focus, wish) = (field, field)
+    }
 
     /// On an iPad the number pad floats above the page, and the first tap outside only closes it.
     private var digits: UIKeyboardType {

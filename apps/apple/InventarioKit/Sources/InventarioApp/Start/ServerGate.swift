@@ -14,7 +14,8 @@ public nonisolated struct ChangeServerAction: Sendable {
 extension EnvironmentValues {
     /// Lets the person choose another server. The present one and its session stay until the person has confirmed.
     @Entry public internal(set) var changeServer = ChangeServerAction {}
-    /// Whether the server screen is in front of the view. A field that gets the focus behind it does not keep it.
+    /// Whether the server screen or a sheet is in front of the view. A field that gets the focus behind it does not
+    /// keep it, or takes the keyboard away from there.
     @Entry var isCovered = false
 }
 

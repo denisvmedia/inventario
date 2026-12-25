@@ -73,6 +73,7 @@ public struct FieldRow<ID: Hashable>: View {
         } field: {
             TextField(name, text: $entry, prompt: Text(verbatim: prompt))
                 .focused(focus, equals: id)
+                .focusMark(id)
         }
         .id(id)
         .modifier(NextField(focus: focus, next: next))
@@ -139,6 +140,7 @@ public struct PasswordRow<ID: Hashable>: View {
                 field
                     .focused(focus, equals: id)
                     .accessibilityIdentifier("password")
+                    .focusMark(id)
                 Button(
                     isShown ? .Common.hidePassword : .Common.showPassword, systemImage: isShown ? "eye.slash" : "eye",
                     action: toggle

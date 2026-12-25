@@ -208,13 +208,24 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
   that address itself, so no build registers the scheme, and a Debug build uses the same
   one. `ProviderReturn` accepts only what the server writes. A visit whose server or
-  account has changed meanwhile ends with a `CancellationError`.
-- **Keyboard.** `SignInScreen` opens it by itself only when it is known that the server
-  has no provider, or when an email is there already. On a small iPhone it can hide the
-  buttons of the providers, for example in landscape.
+  account has changed meanwhile ends with a `CancellationError`, and the sheet closes when
+  the sign-in is gone.
+- **Mark of a grant.** A sign-in ends only at the server it was started on. A grant
+  starts with a hash of the host that made it. `GrantMark` compares it with the host of
+  the connection, and another one ends the attempt as an expired one, without a request.
+  The host is the one in the callback address of the server, so the app has to be
+  connected to that name. A grant of an older server has no mark.
+- **Offer.** `ProviderOffer` asks for the providers until the server has answered. A
+  request that has failed is repeated after 2, 4, 8, 16 and 32 seconds, and then only when
+  the network returns or changes, or when the app comes back to the screen.
+- **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
+  email is there already. No provider is known as soon as the first request has failed. On
+  a small iPhone the keyboard can hide the buttons of the providers, for example in
+  landscape. An answer that comes later does not move or close a keyboard that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
   focus. A page that comes in this way also uses `insists(on:focus:)`, which sets the
-  focus again until the field has the keyboard.
+  focus again until the field has the keyboard. It finds the field by its `focusMark`,
+  which `FieldRow` and `PasswordRow` have.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.

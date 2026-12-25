@@ -14,6 +14,8 @@ struct ActionFormTests {
         /// Another error, at the last field.
         var lastError: LocalizedStringResource?
         var focus: Int? = 1
+        /// Whether there is one more row above the others.
+        var hasRowAbove = false
         var frames: [String: CGRect] = [:]
         /// The part of the window at the top that belongs to the system.
         var top = CGFloat.zero
@@ -29,6 +31,7 @@ struct ActionFormTests {
 
         var body: some View {
             ActionForm(error: page.lastError ?? page.error, focus: page.focus) {
+                if page.hasRowAbove { Section { row(0) } }
                 Section {
                     row(1)
                     if let error = page.error { errorRow(error, "error") }
@@ -110,6 +113,16 @@ struct ActionFormTests {
         let button = try #require(page.frames["button"])
         #expect(error.maxY > button.minY)
         #expect((page.top...button.minY - 40).contains(error.minY))
+    }
+
+    @Test
+    func theFieldStaysInSightWhenARowComesAboveIt() async throws {
+        defer { window.isHidden = true }
+        try await rest()
+
+        page.hasRowAbove = true
+        try await rest()
+        #expect(page.isInSight("1"))
     }
 
     @Test

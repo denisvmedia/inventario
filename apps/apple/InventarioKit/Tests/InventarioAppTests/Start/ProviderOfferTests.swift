@@ -22,9 +22,9 @@ struct ProviderOfferTests {
             return try self.answers.removeFirst().get()
         })
 
-        /// Waits until there were `count` requests and the last one has failed.
+        /// Waits until there were `count` requests and the last one has failed, or until the time of the test is over.
         func fails(_ count: Int) async {
-            while self.count < count || offer.providers == nil { await Task.yield() }
+            while !Task.isCancelled, self.count < count || offer.providers == nil { await Task.yield() }
         }
     }
 

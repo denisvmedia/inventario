@@ -44,13 +44,19 @@ public struct SignInScreen: View {
 
     /// `offersAccounts` adds the ways to a new account and to a new password, and the providers.
     public init(_ active: Connections.Active, offersAccounts: Bool) {
+        let connection = active.connection
+        self.init(active, offersAccounts: offersAccounts, model: SignInModel(connection), offer: ProviderOffer {
+            offersAccounts ? try await connection.signInProviders() : []
+        })
+    }
+
+    /// For tests, which bring a server of their own.
+    init(_ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
-        _model = State(initialValue: SignInModel(active.connection))
-        _offer = State(initialValue: ProviderOffer { [connection] in
-            offersAccounts ? try await connection.signInProviders() : []
-        })
+        _model = State(initialValue: model)
+        _offer = State(initialValue: offer)
     }
 
     public var body: some View {
@@ -58,7 +64,9 @@ public struct SignInScreen: View {
         // button beside "Cancel", although the page hides it.
         NavigationStack {
             if model.needsCode {
-                SecondStepScreen(model).transition(.move(edge: .trailing))
+                SecondStepScreen(model)
+                    .environment(\.isCovered, isBehind)
+                    .transition(.move(edge: .trailing))
             } else {
                 firstStep.transition(.move(edge: .leading))
             }
@@ -90,7 +98,10 @@ public struct SignInScreen: View {
         .onChange(of: canType) {
             if !canType { wish = nil }
         }
-        .onChange(of: offer.providers) { withAnimation { begin() } }
+        .onChange(of: offer.providers) {
+            // The answer can take a while. It does not take the keyboard away from a person who types already.
+            if focus == nil, wish == nil { withAnimation { begin() } }
+        }
         .onChange(of: isCovered) { begin() }
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode, model.way == .password { type() }
@@ -240,20 +251,21 @@ public struct SignInScreen: View {
         if !model.isBusy { refusals += 1 }
     }
 
-    /// Opens the keyboard for a person who has only the password to sign in with, or has begun to enter it. For anybody
-    /// else it could hide the buttons of the providers.
+    /// Opens the keyboard when no provider is known, or an email is there already. Otherwise it could hide the buttons
+    /// of the providers. A request for the providers that has failed counts as none.
     private func begin() {
-        guard let providers = offer.providers, canType else { return }
-        if providers.isEmpty || !model.email.isBlank { type() } else { (focus, wish) = (nil, nil) }
+        guard let providers = offer.providers else { return }
+        if providers.isEmpty || !model.email.isBlank { type() }
     }
 
-    /// Behind a sheet, a question or the second step, a field would take the keyboard away from there.
-    private var canType: Bool {
-        !isCovered && request == nil && notice == nil && !model.needsCode && !model.isBusy
-    }
+    /// Whether something is in front of both steps. A field would take the keyboard away from there.
+    private var isBehind: Bool { isCovered || request != nil || notice != nil }
+
+    private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
 
     /// Puts the cursor where the next text goes.
     private func type() {
+        guard canType else { return }
         let field = model.email.isBlank ? Field.email : .password
         (focus, wish) = (field, field)
     }

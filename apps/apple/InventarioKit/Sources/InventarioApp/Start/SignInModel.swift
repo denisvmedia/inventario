@@ -70,6 +70,11 @@ public final class SignInModel {
         self.service = service
     }
 
+    /// The screen that owns the model is gone for good, and nobody can use what a provider answers.
+    isolated deinit {
+        cancelProvider()
+    }
+
     public var needsCode: Bool { token != nil }
     public var canSignIn: Bool { !isBusy && !email.isBlank && !password.isEmpty }
     public var canVerify: Bool { !isBusy && !code.isBlank }
@@ -87,10 +92,10 @@ public final class SignInModel {
         guard !isBusy else { return }
         password = ""
         (way, providerStep) = (.provider, .inBrowser)
-        run { service in
+        run { [weak self] service in
             let grant = try await service.authorize(with: provider, for: .signIn, in: web)
             try Task.checkCancellation()
-            self.providerStep = .finishing
+            self?.providerStep = .finishing
             return try await service.signIn(with: grant)
         }
     }
@@ -120,17 +125,23 @@ public final class SignInModel {
     private func run(_ step: @escaping (any SignInService) async throws -> SignInResult) {
         failure = nil
         isBusy = true
-        work = Task {
-            var next = token
-            do {
-                if case .needsCode(let token) = try await step(service) { next = token }
-            } catch is CancellationError {
-                // The person has ended it, or it was about another server.
-            } catch {
-                failure = error as? Failure ?? .unexpected
-            }
-            (isBusy, providerStep) = (false, nil)
-            (password, entry, token) = ("", "", next)
+        // The model lives as long as its screen, and not as long as the request.
+        work = Task { [weak self, service] in
+            let result: Result<SignInResult, any Error>
+            do { result = .success(try await step(service)) } catch { result = .failure(error) }
+            self?.finish(result)
         }
+    }
+
+    private func finish(_ result: Result<SignInResult, any Error>) {
+        switch result {
+        case .success(.needsCode(let token)): self.token = token
+        case .success: break
+        // The person has ended it, or it was about another server.
+        case .failure(is CancellationError): break
+        case .failure(let error): failure = error as? Failure ?? .unexpected
+        }
+        (isBusy, providerStep) = (false, nil)
+        (password, entry) = ("", "")
     }
 }
