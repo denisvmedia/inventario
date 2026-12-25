@@ -12,7 +12,11 @@ struct ProviderOfferTests {
         let (returns, network) = AsyncStream.makeStream(of: Void.self)
         let clock: any Clock<Duration>
 
-        init(_ answers: [Result<[SignInProvider], Failure>], clock: any Clock<Duration> = PatientClock()) {
+        /// The clock of a test that does not name one has no pause between two requests.
+        init(
+            _ answers: [Result<[SignInProvider], Failure>],
+            clock: any Clock<Duration> = NappingClock(wakesAfter: ProviderOffer.settling) { _ in }
+        ) {
             self.answers = answers
             self.clock = clock
         }
@@ -26,6 +30,11 @@ struct ProviderOfferTests {
         func fails(_ count: Int) async {
             while !Task.isCancelled, self.count < count || offer.providers == nil { await Task.yield() }
         }
+    }
+
+    /// Waits until something is so, or until the time of the test is over.
+    private func wait(until isMet: () -> Bool) async {
+        while !Task.isCancelled, !isMet() { await Task.yield() }
     }
 
     private func sample() throws -> [SignInProvider] { [try #require(.sample("google"))] }
@@ -58,7 +67,8 @@ struct ProviderOfferTests {
         #expect(server.count == 3)
     }
 
-    @Test(arguments: [Failure.network, .localNetworkDenied, .server])
+    /// `Failure.missing` can come from a proxy while the server behind it is down.
+    @Test(arguments: [Failure.network, .localNetworkDenied, .server, .missing])
     func aRequestIsRepeatedAfterAPause(failure: Failure) async throws {
         let clock = NotingClock()
         let server = Server([.failure(failure), .failure(failure), .success(try sample())], clock: clock)
@@ -66,7 +76,50 @@ struct ProviderOfferTests {
         await server.offer.follow()
 
         #expect(server.offer.providers == (try sample()))
-        #expect(clock.noted == [.seconds(2), .seconds(4)])
+        #expect(clock.noted == [.seconds(2), .seconds(4), ProviderOffer.settling])
+    }
+
+    @Test
+    func theNetworkEndsThePauseThatIsUnderWay() async {
+        let clock = PatientClock()
+        let server = Server([.failure(.network), .failure(.network)], clock: clock)
+        let following = Task { await server.offer.follow() }
+        await wait { clock.begun == 1 }
+
+        server.network.yield()
+        await wait { clock.begun == 2 && clock.underWay == 1 }
+
+        // Two pauses would lead to two requests.
+        #expect(clock.underWay == 1)
+        #expect(server.count == 2)
+        following.cancel()
+        await following.value
+        #expect(clock.underWay == 0)
+    }
+
+    @Test
+    func aTapCountsSomeTimeAfterTheAnswer() async throws {
+        let server = Server([.success(try sample())])
+        #expect(!server.offer.takesTaps)
+        await server.offer.follow()
+        #expect(server.offer.takesTaps)
+    }
+
+    @Test
+    func theTimeBeforeTheFirstTapBeginsAnewWithTheReturnOfTheApp() async throws {
+        let clock = PatientClock()
+        let server = Server([.success(try sample())], clock: clock)
+        for visit in 1...2 {
+            let following = Task { await server.offer.follow() }
+            await wait { clock.begun == visit }
+            #expect(server.offer.providers == (try sample()))
+            #expect(!server.offer.takesTaps)
+            following.cancel()
+            await following.value
+            #expect(!server.offer.takesTaps)
+        }
+        #expect(clock.begun == 2)
+        #expect(server.count == 1)
     }
 
     @Test

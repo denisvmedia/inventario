@@ -9,11 +9,18 @@ struct HastyClock: Clock {
 }
 
 /// A clock on which a wait ends only when it is canceled.
-struct PatientClock: Clock {
+nonisolated final class PatientClock: Clock {
+    let minimumResolution = Duration.zero
+    private let state = Mutex((begun: 0, underWay: 0))
+
     var now: ContinuousClock.Instant { .now }
-    var minimumResolution: Duration { .zero }
+    /// The number of all waits so far.
+    var begun: Int { state.withLock { $0.begun } }
+    var underWay: Int { state.withLock { $0.underWay } }
 
     func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
+        state.withLock { $0 = ($0.begun + 1, $0.underWay + 1) }
+        defer { state.withLock { $0.underWay -= 1 } }
         try await Task.sleep(for: .seconds(3600))
     }
 }

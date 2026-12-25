@@ -25,9 +25,17 @@ private final class Later<Value: Sendable>: Sendable {
 private final class SlowServer: SignInService {
     enum Visit { case none, open, closed }
 
+    /// How many requests for the providers have begun, and how many are under way.
+    private(set) var questions = (begun: 0, underWay: 0)
     let providers = Later<[SignInProvider]>()
     let login = Later<Result<SignInResult, Failure>>()
     private(set) var visit = Visit.none
+
+    func offer() async throws -> [SignInProvider] {
+        questions = (questions.begun + 1, questions.underWay + 1)
+        defer { questions.underWay -= 1 }
+        return try await providers.value()
+    }
 
     func login(email: String, password: Secret) async throws -> SignInResult { try await login.value().get() }
 
@@ -46,6 +54,8 @@ private final class SlowServer: SignInService {
     func signIn(with grant: ProviderGrant) async throws -> SignInResult { throw Failure.unexpected }
 }
 
+enum SignInField { case email, password }
+
 @MainActor
 @Observable
 private final class SignInPage {
@@ -53,6 +63,8 @@ private final class SignInPage {
     /// What the sign-in is told about the server screen.
     var isCovered = false
     var hasCover = false
+    /// A window of its own has the phase of an app in the background.
+    var phase = ScenePhase.active
     /// The one that the screen uses.
     @ObservationIgnored weak var model: SignInModel?
 }
@@ -65,8 +77,7 @@ private struct SignInSample: View {
         if page.isThere {
             screen()
                 .environment(\.isCovered, page.isCovered)
-                // A window of its own has the phase of an app in the background.
-                .environment(\.scenePhase, .active)
+                .environment(\.scenePhase, page.phase)
                 .fullScreenCover(isPresented: $page.hasCover) { Text(verbatim: "Cover") }
         }
     }
@@ -82,7 +93,7 @@ extension FocusWishTests {
 
         init() {
             offer = ProviderOffer(networkReturns: { AsyncStream { _ in } }, request: { [server] in
-                try await server.providers.value()
+                try await server.offer()
             })
         }
 
@@ -90,7 +101,8 @@ extension FocusWishTests {
             try #require(SignInProvider(name: "google", label: "Sample ID"))
         }
 
-        private func show() async throws -> HostedWindow {
+        /// An answer opens the keyboard in the time of `patience`, which is long, because the Mac can be slow.
+        private func show(patience: Duration = .seconds(600)) async throws -> HostedWindow {
             let client = AppClient(device: .iPhone)
             let connections = Connections(plane: .inventory, client: client, store: MemorySessionStore())
             try await connections.select(try Endpoint("home.example"))
@@ -99,29 +111,89 @@ extension FocusWishTests {
             return try HostedWindow(SignInSample(page: page) { [page, server, offer] in
                 let model = SignInModel(server)
                 page.model = page.model ?? model
-                return SignInScreen(active, offersAccounts: true, model: model, offer: offer)
+                return SignInScreen(active, offersAccounts: true, model: model, offer: offer, patience: patience)
             })
+        }
+
+        private func text(in field: SignInField) -> String? {
+            field == .email ? page.model?.email : page.model?.password
         }
 
         /// A moment in which something wrong would happen.
         private func pause() async throws { try await Task.sleep(for: .milliseconds(700)) }
 
-        @Test(arguments: ["", "person"], [false, true])
-        func aLateAnswerLeavesTheKeyboardAtTheEmail(typed: String, hasProvider: Bool) async throws {
+        /// If nothing is `typed`, the tap comes right after the answer, before the screen has heard of either.
+        @Test(arguments: [(SignInField.email, ""), (.email, "person"), (.password, "")], [false, true])
+        func aLateAnswerLeavesTheKeyboardWhereItIs(
+            tapped: (field: SignInField, typed: String), hasProvider: Bool
+        ) async throws {
+            let providers = hasProvider ? [try provider()] : []
             let window = try await show()
             defer { window.close() }
-            try await wait { window.fields.first?.becomeFirstResponder() == true }
-            let email = try #require(window.focused)
-            email.insertText(typed)
-            try await wait { page.model?.email == typed }
-
-            server.providers.come(hasProvider ? [try provider()] : [])
-            try await wait { offer.providers != nil }
+            try await wait { window.fields.count == 2 && server.questions.underWay == 1 }
+            let field = try #require(tapped.field == .email ? window.fields.first : window.fields.last)
+            if tapped.typed.isEmpty {
+                server.providers.come(providers)
+                while !Task.isCancelled, offer.providers == nil { await Task.yield() }
+                #expect(field.becomeFirstResponder())
+            } else {
+                #expect(field.becomeFirstResponder())
+                field.insertText(tapped.typed)
+                try await wait { text(in: tapped.field) == tapped.typed }
+                server.providers.come(providers)
+                try await wait { offer.providers != nil }
+            }
             try await pause()
 
-            #expect(window.focused === email)
+            #expect(window.focused === field)
             window.focused?.insertText("@example.org")
-            try await wait { page.model?.email == typed + "@example.org" }
+            try await wait { text(in: tapped.field) == tapped.typed + "@example.org" }
+        }
+
+        @Test(arguments: [true, false])
+        func onlyAnEarlyAnswerOpensTheKeyboard(isEarly: Bool) async throws {
+            let window = try await show(patience: isEarly ? .seconds(600) : .zero)
+            defer { window.close() }
+            try await wait { server.questions.underWay == 1 }
+
+            server.providers.come([])
+            try await wait { offer.providers != nil }
+            if isEarly { try await wait { window.focused != nil } }
+            try await pause()
+
+            #expect((window.focused != nil) == isEarly)
+        }
+
+        /// Until the server screen is gone, its field can have the keyboard.
+        @Test
+        func aFieldOfAnotherPageDoesNotKeepTheKeyboardClosed() async throws {
+            let old = try HostedWindow(TextField(text: .constant("")) { Text(verbatim: "Old") }.focusMark("old"))
+            defer { old.close() }
+            try await wait { old.fields.first?.becomeFirstResponder() == true }
+            let window = try await show()
+            defer { window.close() }
+            try await wait { server.questions.underWay == 1 }
+            try #require(UIApplication.shared.keyboardMarks.contains { $0.id == AnyHashable("old") })
+
+            server.providers.come([])
+            try await wait { window.focused != nil }
+        }
+
+        /// The system ends a request some time after the app has left the screen, and that is no answer.
+        @Test
+        func theQuestionForTheProvidersStopsInTheBackground() async throws {
+            let window = try await show()
+            defer { window.close() }
+            try await wait { server.questions == (1, 1) }
+
+            page.phase = .background
+            try await wait { server.questions == (1, 0) }
+            try await pause()
+            #expect(server.questions == (1, 0))
+            #expect(offer.providers == nil)
+
+            page.phase = .active
+            try await wait { server.questions.begun > 1 }
         }
 
         @Test(arguments: [SignInResult.needsCode(Secret("token")), nil])

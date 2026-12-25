@@ -28,6 +28,7 @@ public struct SignInScreen: View {
     @FocusState private var focus: Field?
     /// The field that is about to get the keyboard.
     @State private var wish: Field?
+    @Namespace private var page
     @State private var model: SignInModel
     @State private var offer: ProviderOffer
     @State private var web = ProviderSheet()
@@ -37,10 +38,14 @@ public struct SignInScreen: View {
     @State private var notice: Notice?
     /// Counts the times that Return has sent nothing.
     @State private var refusals = 0
+    /// When the page has come.
+    @State private var start: ContinuousClock.Instant?
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
     private let offersAccounts: Bool
+    /// How long after the start an answer of the server still opens the keyboard.
+    private let patience: Duration
 
     /// `offersAccounts` adds the ways to a new account and to a new password, and the providers.
     public init(_ active: Connections.Active, offersAccounts: Bool) {
@@ -51,10 +56,14 @@ public struct SignInScreen: View {
     }
 
     /// For tests, which bring a server of their own.
-    init(_ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer) {
+    init(
+        _ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer,
+        patience: Duration = .seconds(2)
+    ) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
+        self.patience = patience
         _model = State(initialValue: model)
         _offer = State(initialValue: offer)
     }
@@ -88,19 +97,22 @@ public struct SignInScreen: View {
             $0.message
         }
         .onAppear {
+            start = start ?? .now
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
         // The system ends a request some time after the app has left the screen.
         .task(id: scenePhase == .background) {
             if scenePhase != .background { await offer.follow() }
         }
-        .insists(on: $wish)
+        .insists(on: $wish, in: page)
         .onChange(of: canType) {
             if !canType { wish = nil }
         }
         .onChange(of: offer.providers) {
-            // The answer can take a while. It does not take the keyboard away from a person who types already.
-            if focus == nil, wish == nil { withAnimation { begin() } }
+            // The answer can take a while. It does not take the keyboard away from a field that the person has tapped,
+            // and after some time nobody expects that the keyboard opens by itself.
+            guard let start, .now - start < patience, wish == nil, !hasKeyboard else { return }
+            withAnimation { begin() }
         }
         .onChange(of: isCovered) { begin() }
         .onChange(of: model.isBusy) {
@@ -142,7 +154,10 @@ public struct SignInScreen: View {
         if let step = model.providerStep {
             Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
         } else if let providers = offer.providers, !providers.isEmpty {
-            Section { ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn) }
+            Section {
+                ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn)
+                    .allowsHitTesting(offer.takesTaps)
+            }
             // The buttons have no card that it could be a part of. Below a field, the row needs no space at the top.
             if let failure, model.way == .provider { Section { ErrorRow(failure.text).padding(.top, 12) } }
         }
@@ -262,6 +277,10 @@ public struct SignInScreen: View {
     private var isBehind: Bool { isCovered || request != nil || notice != nil }
 
     private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
+
+    /// Whether a field of this page has the keyboard. The focus follows a tap only later, so the window has to say it.
+    /// The field of the page that goes can still have the keyboard, and it does not count.
+    private var hasKeyboard: Bool { UIApplication.shared.keyboardMarks.contains { $0.page == page } }
 
     /// Puts the cursor where the next text goes.
     private func type() {

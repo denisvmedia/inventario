@@ -13,9 +13,12 @@ nonisolated final class TestSignInServer: SignInService {
     }
 
     private let state: Mutex<(answers: [Result<SignInResult, Failure>], calls: [Call])>
+    private let exchange: @Sendable () async throws -> Void
 
-    init(_ answers: [Result<SignInResult, Failure>]) {
+    /// `exchange` is what the server does with a grant before it answers.
+    init(_ answers: [Result<SignInResult, Failure>], exchange: @escaping @Sendable () async throws -> Void = {}) {
         state = Mutex((answers, []))
+        self.exchange = exchange
     }
 
     convenience init(_ answers: Result<SignInResult, Failure>...) {
@@ -41,7 +44,8 @@ nonisolated final class TestSignInServer: SignInService {
     }
 
     func signIn(with grant: ProviderGrant) async throws -> SignInResult {
-        try answer(to: .exchange(grant))
+        try await exchange()
+        return try answer(to: .exchange(grant))
     }
 
     private func answer(to call: Call) throws -> SignInResult {

@@ -238,7 +238,8 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   refusal, `ServerModel` repeats the check every two seconds and goes on as soon as
   it is allowed. A simulator never asks.
 - **Background.** When the app leaves the screen, it asks iOS for time until
-  `Connections.settled()` returns, so that a renewal of the session can end.
+  `Connections.settled()` returns, so that a sign-in or a renewal of the session can
+  end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account and the buttons of the
   providers, which operators do not have.
@@ -257,16 +258,19 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   connected to that name. A grant of an older server has no mark.
 - **Offer.** `ProviderOffer` asks for the providers until the server has answered. A
   request that has failed is repeated after 2, 4, 8, 16 and 32 seconds, and then only when
-  the network returns or changes, or when the app comes back to the screen.
+  the network returns or changes, or when the app comes back to the screen. A 404 is a
+  failure, too, because a proxy gives it while the server behind it is down. The buttons
+  push the fields down when they come, so they take taps only half a second later.
 - **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
   email is there already. No provider is known as soon as the first request has failed. On
   a small iPhone the keyboard can hide the buttons of the providers, for example in
-  landscape. An answer that comes later does not move or close a keyboard that is open.
+  landscape. An answer that comes more than two seconds after the page opens no keyboard,
+  and a late answer does not move or close one that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
-  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  focus. A page that comes in this way also uses `insists(on:in:)`, which gives the field
   the keyboard itself, as a tap does, until it keeps it. A field of the page that the
-  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
-  `focusMark`, which `FieldRow` and `PasswordRow` have.
+  person has tapped meanwhile keeps the keyboard. `insists(on:in:)` finds a field by
+  its `focusMark`, which `FieldRow` and `PasswordRow` have.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.

@@ -159,6 +159,29 @@ struct ProviderSignInModelTests {
         #expect(web.isCanceled)
         #expect(server.calls.isEmpty)
     }
+
+    /// The server takes a grant only once, so its answer must not get lost.
+    @Test(arguments: [false, true])
+    func nothingEndsTheExchange(endsWithTheModel: Bool) async throws {
+        let (answers, answer) = AsyncStream.makeStream(of: Void.self)
+        let server = TestSignInServer([.success(.sample)]) {
+            for await _ in answers { break }
+            try Task.checkCancellation()
+        }
+        var model: SignInModel? = SignInModel(server)
+        model?.signIn(with: try provider("google"), in: web)
+        await web.opens()
+        web.end(.success("grant"))
+        while !Task.isCancelled, model?.providerStep != .finishing { await Task.yield() }
+        let work = model?.work
+
+        if endsWithTheModel { model = nil } else { model?.cancelProvider() }
+        answer.yield()
+        await work?.value
+
+        #expect(server.calls == [.exchange(grant)])
+        #expect(model?.failure == nil)
+    }
 }
 
 extension SignInProvider {
