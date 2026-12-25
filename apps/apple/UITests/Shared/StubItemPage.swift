@@ -1,7 +1,7 @@
 import Foundation
 
 /// The answers about one of the items of `StubItems`: what is recorded about it, its files, its linked documents and
-/// its history. "Bicycle" has something of everything, and "Old phone" is sold.
+/// its history. "Bicycle" has something of everything, "Fridge" needs a review, and "Old phone" is sold.
 enum StubItemPage {
     /// The photos of the bicycle, its cover first. The numbers choose the pictures in `StubCovers`.
     private static let photos = [
@@ -57,7 +57,7 @@ enum StubItemPage {
                     "status_date": "2026-11-20", "status_note": "Sold to a colleague."
                 ] as [String: Any]
             ) { $1 }
-        case "Umbrella": attributes["draft"] = true
+        case "Fridge": attributes["draft"] = true
         default: break
         }
         let data = json(["id": String(item.id), "type": "commodities", "attributes": attributes])

@@ -47,6 +47,19 @@ class AppTestCase: XCTestCase {
     func item(_ name: String) -> XCUIElement {
         app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
+    /// Opens the menu of the page of an item and chooses an entry by its title.
+    func choose(_ entry: String) {
+        press(button("item-actions"))
+        press(app.buttons[entry].firstMatch)
+    }
+
+    /// Pulls the page of an item down for a refresh.
+    func pullItemPage() {
+        let page = app.scrollViews.containing(.any, identifier: "item-name").firstMatch
+        let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        start.press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
     /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
     /// in a row of plain buttons.
     func tab(_ title: String) -> XCUIElement {

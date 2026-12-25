@@ -80,6 +80,8 @@ enum StubInventario {
             let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
             return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
         case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return list(of: path, request.target)
+        // A write about an item is taken and changes nothing.
+        case (_, let path) where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
         default: return .status(404)
         }
     }

@@ -87,39 +87,67 @@ struct LinkedDocumentsSection: View {
     /// Nil on a server that knows no such links.
     let documents: [LinkedDocument]?
     let failure: Failure?
+    /// What changes the links. Nil for a person who may only look.
+    let acts: ItemActs?
     let retry: () -> Void
 
     var body: some View {
-        if documents?.isEmpty == false || failure != nil {
+        if documents?.isEmpty == false || documents != nil && acts != nil || failure != nil {
             PageSection(.Item.linkedDocuments) {
                 ForEach(documents ?? []) { document in row(document) }
-                if let failure { FailureRow(failure, retry: retry) }
+                if let failure {
+                    FailureRow(failure, retry: retry)
+                } else if let acts {
+                    Button {
+                        acts.form = .link
+                    } label: {
+                        Label(.Item.linkDocument, systemImage: "plus").foregroundStyle(.tint).pageRow()
+                    }
+                    .buttonStyle(PageRowStyle())
+                    .accessibilityIdentifier("link-document")
+                }
             }
         }
     }
 
     private func row(_ document: LinkedDocument) -> some View {
-        Button {
-            openWeb(WebAddress(document.address))
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "link")
-                    .foregroundStyle(.tint)
-                    .frame(width: 44, height: 44)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: document.title).lineLimit(2)
-                    if !document.source.isBlank {
-                        Text(verbatim: document.source).font(.subheadline).foregroundStyle(.brandMuted)
+        HStack(spacing: 0) {
+            Button {
+                openWeb(WebAddress(document.address))
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "link")
+                        .foregroundStyle(.tint)
+                        .frame(width: 44, height: 44)
+                        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: document.title).lineLimit(2)
+                        if !document.source.isBlank {
+                            Text(verbatim: document.source).font(.subheadline).foregroundStyle(.brandMuted)
+                        }
                     }
                 }
+                .pageRow()
             }
-            .pageRow()
+            .buttonStyle(PageRowStyle())
+            .copies(document.address)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("linked-document")
+            if let acts {
+                Button {
+                    acts.unwanted = document
+                } label: {
+                    Label(.Item.unlinkDocument, systemImage: "minus.circle")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.brandMuted)
+                        .frame(width: 52, height: 52)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(acts.removal.isBusy)
+                .accessibilityIdentifier("unlink-document")
+            }
         }
-        .buttonStyle(PageRowStyle())
-        .copies(document.address)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("linked-document")
     }
 }

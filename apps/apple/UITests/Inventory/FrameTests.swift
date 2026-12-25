@@ -76,19 +76,52 @@ final class FrameTests: AppTestCase {
         XCTAssertTrue(server.targets.contains("POST /api/v1/auth/logout"))
     }
 
-    func testThePageStaysWhenTheDeviceTurns() {
+    func testThePageAndTheSheetStayWhenTheDeviceTurns() {
         signIn()
         press(item("Bicycle"))
-        see(app.staticTexts["item-name"].firstMatch)
+        photos.swipeLeft()
+        wait("The second photo is not in sight") { self.photos.value as? String == "2 / 5" }
+        choose("Change status")
+        press(app.descendants(matching: .any)["status-sold"].firstMatch)
+        type("12", into: field("sale-price"))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
 
+        wait("The form has lost the price") { self.field("sale-price").value as? String == "12" }
+        press(button("main-action"))
+        wait("The form stays") { !self.field("sale-price").exists }
+        XCTAssertTrue(server.targets.contains { $0.hasPrefix("PUT /api/v1/g/home/commodities/") })
         see(app.staticTexts["item-name"].firstMatch)
+        XCTAssertEqual(photos.value as? String, "2 / 5")
         press(tab("Places"))
         press(tab("Items"))
         see(app.staticTexts["item-name"].firstMatch)
     }
+
+    /// The page opens out of its cover in the list, and a pull down from the top could also close it.
+    func testAPullLoadsTheItemAgainAndKeepsItsPage() {
+        signIn()
+        press(item("Bicycle"))
+        see(photos)
+        let load = "GET /api/v1/g/home/commodities/2"
+        wait("The item does not load") { self.server.targets.contains(load) }
+        let before = server.targets.filter { $0 == load }.count
+
+        // The system ignores a touch while the page still opens. A page that has closed fails the next pull.
+        wait("The pull loads nothing") {
+            self.pullItemPage()
+            return self.server.targets.filter { $0 == load }.count > before
+        }
+        see(app.staticTexts["item-name"].firstMatch)
+        // It also scrolls up and back down to its beginning.
+        app.swipeUp()
+        app.swipeDown()
+        press(app.navigationBars.buttons.firstMatch)
+        see(item("Armchair"))
+    }
+
+    private var photos: XCUIElement { app.descendants(matching: .any)["photos"].firstMatch }
 
     private let club = NSPredicate(format: "label CONTAINS 'Club'")
 }

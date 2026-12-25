@@ -8,6 +8,7 @@ struct ItemContent: View {
     let model: ItemModel
     let summary: ListedItem
     let workspace: Workspace
+    let acts: ItemActs
     /// The size of the page with everything that the bars cover.
     let size: CGSize
     let insets: EdgeInsets
@@ -36,6 +37,7 @@ struct ItemContent: View {
                 }
             }
         }
+        .gesture(PullToRefresh())
         .scrollEdgeEffectHidden(!photos.isEmpty && !isWide && !isNameHidden, for: .top)
         .ignoresSafeArea(edges: .top)
         .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
@@ -79,7 +81,7 @@ struct ItemContent: View {
     // MARK: - The sections
 
     /// What the item is. The uploads that are under way (#3488) belong right after the failure, and what the item is
-    /// lent out or in service for (#3492) before the warranty.
+    /// lent out or in service for (#3492) right before the warranty.
     @ViewBuilder private var facts: some View {
         ItemHead(summary: summary, item: model.item, workspace: workspace)
             .onGeometryChange(for: Bool.self) { [top = insets.top] in
@@ -90,6 +92,7 @@ struct ItemContent: View {
         if let failure = model.failure {
             PageSection { FailureRow(failure) { workspace.reload() } }
         }
+        if summary.isDraft, workspace.canWrite { ReviewSection(acts: acts) }
         WarrantySection(summary: summary, notes: model.item?.warrantyNotes ?? "")
         if let item = model.item {
             let facts = ItemFact.all(of: item, in: workspace)
@@ -112,7 +115,10 @@ struct ItemContent: View {
         ItemFilesSection(
             files: model.files, photos: photos, failure: failures.files, open: showFile, retry: workspace.reload
         )
-        LinkedDocumentsSection(documents: model.documents, failure: failures.documents, retry: workspace.reload)
+        LinkedDocumentsSection(
+            documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,
+            retry: workspace.reload
+        )
         PageSection {
             Button {
                 open(.history(item: model.id))

@@ -6,6 +6,7 @@ struct ItemScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(Banners.self) private var banners: Banners?
     @State private var model = Once<ItemModel>()
+    @State private var acts = Once<ItemActs>()
     /// Whether the name has moved up behind the navigation bar, which shows it then.
     @State private var isNameHidden = false
     private let workspace: Workspace
@@ -22,7 +23,8 @@ struct ItemScreen: View {
                 id, opened: workspace.items.opened, in: workspace.inventory, service: workspace.connection
             )
         }
-        content(model)
+        let acts = acts.value { ItemActs(id, in: workspace) }
+        content(model, acts)
             .navigationTitle(Text(verbatim: model.summary?.name ?? ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -34,28 +36,29 @@ struct ItemScreen: View {
                         .animation(.default, value: isNameHidden)
                         .accessibilityHidden(!isNameHidden)
                 }
-                if let address, !model.isGone {
+                if model.summary != nil, !model.isGone {
                     ToolbarItem(placement: .topBarTrailing) {
-                        ShareLink(item: address) { Label(.Item.shareLink, systemImage: "square.and.arrow.up") }
-                            .accessibilityIdentifier("share-link")
+                        ItemPageMenu(acts: acts, item: model.item, address: address, canWrite: workspace.canWrite)
                     }
                 }
             }
+            .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? "", workspace: workspace))
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
+                guard !acts.isTrashed else { return }
                 await model.load(workspace.version)
                 if let failure = model.failure { workspace.missed(failure) }
             }
     }
 
-    @ViewBuilder private func content(_ model: ItemModel) -> some View {
+    @ViewBuilder private func content(_ model: ItemModel, _ acts: ItemActs) -> some View {
         if model.isGone {
             GonePage()
         } else if let summary = model.summary {
             GeometryReader { place in
                 let insets = place.safeAreaInsets
                 ItemContent(
-                    model: model, summary: summary, workspace: workspace,
+                    model: model, summary: summary, workspace: workspace, acts: acts,
                     size: CGSize(
                         width: place.size.width + insets.leading + insets.trailing,
                         height: place.size.height + insets.top + insets.bottom

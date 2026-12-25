@@ -47,7 +47,7 @@ struct ItemListPage: View {
         ) {
             ItemListContent(list: list, workspace: workspace) { pending = PendingAction(action: $0, item: $1) } header: {}
         }
-        .modifier(ItemActionLayer(pending: $pending))
+        .modifier(ItemActionLayer(pending: $pending, workspace: workspace))
         .sheet(isPresented: $isFiltering) {
             FilterSheet(list: list, workspace: workspace) { open(.items(query: $0.text)) }
         }

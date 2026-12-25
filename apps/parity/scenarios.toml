@@ -73,8 +73,8 @@ steps = [
 leaves = "The item is in the first area of the inventory, and the title of its photo is the name of the item and \"attachment\"."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S06"
@@ -88,8 +88,8 @@ steps = [
 leaves = "The teammate is a viewer, has signed in, and can read the item and its photo."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S07"
@@ -172,8 +172,8 @@ steps = [
 leaves = "Nothing new. The seeded items are all there."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S13"
