@@ -126,6 +126,7 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
 | `Connection` | The session on one server: `login`, `verify`, `ask`, `api`, `upload` and `fetch` |
 | `Failure` | What went wrong, with the key of its text |
 | `SessionStore` | Where the server and the session are kept: in the Keychain, or in a `MemorySessionStore` for tests |
+| `OperatorProfile` | The role of an operator and the facts about the sign-in, from `Connection.operatorProfile()` |
 
 The rules, in short:
 
@@ -158,6 +159,9 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
+- **Operators.** The session of an operator is only in memory, because nothing in the app
+  asks who holds the device. `OperatorStore` keeps the server and the scope in the
+  Keychain. It erases a session that it finds there and does not use it.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, and creates
@@ -201,9 +205,16 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
+  Each app passes its own texts, and `remedy` shows what helps against a refusal: the
+  admin app has a command there that sets up the second step on the server.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
+
+`OfficeView` is the root view of the admin app. `OperatorModel` asks the server for the
+role of the operator. The role is nil until the server has named one that the app knows,
+and a control that needs a role is left out until then. `OperatorPage` has no title and no
+navigation of its own, so another page can open it.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
@@ -214,11 +225,13 @@ failure. `Brand.swift` has the colors.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
-`.Start.connectTitle`.
+`.Start.connectTitle`. The symbols stay inside their module. `SharedTexts.swift` has
+those that the admin module uses, too.
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account. Elements are found by accessibility identifiers, which are
+with one made-up account, and `UITests/Admin/StubOffice.swift` is one with a made-up
+operator. Elements are found by accessibility identifiers, which are
 the same in every language. After a sign-in, iOS sometimes offers to save the password.
 That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
