@@ -101,33 +101,38 @@ struct StatusSheet: View {
 }
 
 /// Text of several lines in a form, with its name above it.
-private struct NoteRow: View {
-    private let name: LocalizedStringResource
+struct NoteRow: View {
+    let name: LocalizedStringResource
     /// It can take less than the person has typed.
-    @Binding private var text: String
-    /// What the field shows.
-    @State private var entry: String
-
-    init(name: LocalizedStringResource, text: Binding<String>) {
-        self.name = name
-        _text = text
-        _entry = State(initialValue: text.wrappedValue)
-    }
+    @Binding var text: String
+    /// What the person has typed, while the owner of the text has made something else of it.
+    @State private var wrong: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.fieldName).foregroundStyle(.brandMuted).accessibilityHidden(true)
-            TextField(name, text: $entry, prompt: Text(verbatim: ""), axis: .vertical)
+            TextField(name, text: shown, prompt: Text(verbatim: ""), axis: .vertical)
                 .lineLimit(2...8)
                 .accessibilityIdentifier("status-note")
         }
         .padding(.vertical, 4)
         .listRowBackground(Color.brandSurface)
-        .onChange(of: entry) { _, typed in
+    }
+
+    /// Hands each key to the owner of the text at once. SwiftUI leaves out calls of `onChange` when several keys come
+    /// almost at the same moment.
+    private var shown: Binding<String> {
+        Binding {
+            wrong ?? text
+        } set: { typed in
             text = typed
-            guard text != typed else { return }
+            wrong = text == typed ? nil : typed
+            guard wrong != nil else { return }
             // On iOS 26 the field misses a value that changes and goes back in one update, so it first shows it all.
-            Task { if entry == typed { entry = text } }
+            Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                if wrong == typed { wrong = nil }
+            }
         }
     }
 }

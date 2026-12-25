@@ -8,6 +8,21 @@ import UIKit
 /// Runs inside the app, because only a window has text fields that take a text.
 @MainActor
 struct ItemFormTests {
+    @Observable
+    final class Page {
+        var note = "" {
+            didSet { if note.count > 8 { note = String(note.prefix(8)) } }
+        }
+    }
+
+    private struct Sample: View {
+        @Bindable var page: Page
+
+        var body: some View {
+            Form { NoteRow(name: "Note", text: $page.note) }
+        }
+    }
+
     private let window: UIWindow
 
     init() throws {
@@ -46,6 +61,34 @@ struct ItemFormTests {
 
         try await wait { !note.text.contains("b") }
         #expect(note.text == String(repeating: "a", count: StatusChange.longestNote))
+    }
+
+    /// The pauses between two keys are in milliseconds. A busy app gets several keys almost at once.
+    @Test(arguments: [0, 1, 4])
+    func aNoteLosesNoKey(pause: Int) async throws {
+        defer { window.isHidden = true }
+        let page = Page()
+        show(Sample(page: page))
+        try await wait { !views(UITextView.self, in: window).isEmpty }
+        let note = try #require(views(UITextView.self, in: window).first)
+        #expect(note.becomeFirstResponder())
+        var wrong: [String] = []
+
+        for keys in ["abcdef", "abcdefghij"] + Array(repeating: "abcdefgh", count: 20) {
+            for key in keys {
+                note.insertText(String(key))
+                if pause > 0 { try await Task.sleep(for: .milliseconds(pause)) }
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            let right = String(keys.prefix(8))
+            if note.text != right || page.note != right {
+                wrong.append("\(note.text ?? "") on the screen, \(page.note) in the form")
+            }
+
+            page.note = ""
+            try await wait { note.text == "" }
+        }
+        #expect(wrong.isEmpty)
     }
 
     @Test
