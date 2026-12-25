@@ -96,7 +96,7 @@ public struct SignInScreen: View {
         .onChange(of: isCovered, initial: true) {
             if !isCovered { type() }
         }
-        .insists(on: $wish, focus: $focus)
+        .insists(on: $wish)
         .onChange(of: canType) {
             if !canType { wish = nil }
         }

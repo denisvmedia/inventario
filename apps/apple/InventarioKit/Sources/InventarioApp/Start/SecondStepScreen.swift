@@ -41,7 +41,7 @@ struct SecondStepScreen: View {
                     .accessibilityIdentifier("cancel")
             }
         }
-        .insists(on: $wish, focus: $focus)
+        .insists(on: $wish)
         .onChange(of: field, initial: true) { type() }
         .onChange(of: model.isBusy) { type() }
         .onChange(of: isCovered) { type() }

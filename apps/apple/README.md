@@ -312,8 +312,10 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
-  focus. A page that comes in this way also uses `insists(on:focus:)`, which sets the
-  focus again until the field has the keyboard. It knows a field by its `focusMark`.
+  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  the keyboard itself, as a tap does, until it keeps it. A field of the page that the
+  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
+  `focusMark`, which `FieldRow` and `PasswordRow` have.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
