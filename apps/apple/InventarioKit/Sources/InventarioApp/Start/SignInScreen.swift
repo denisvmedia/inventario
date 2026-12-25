@@ -241,7 +241,7 @@ public struct SignInScreen: View {
     }
 
     /// Opens the keyboard for a person who has only the password to sign in with, or has begun to enter it. For anybody
-    /// else it would hide the buttons of the providers.
+    /// else it could hide the buttons of the providers.
     private func begin() {
         guard let providers = offer.providers, canType else { return }
         if providers.isEmpty || !model.email.isBlank { type() } else { (focus, wish) = (nil, nil) }

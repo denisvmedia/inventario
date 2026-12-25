@@ -210,8 +210,8 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   one. `ProviderReturn` accepts only what the server writes. A visit whose server or
   account has changed meanwhile ends with a `CancellationError`.
 - **Keyboard.** `SignInScreen` opens it by itself only when it is known that the server
-  has no provider, or when an email is there already. On a small iPhone it would hide
-  the buttons of the providers.
+  has no provider, or when an email is there already. On a small iPhone it can hide the
+  buttons of the providers, for example in landscape.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
   focus. A page that comes in this way also uses `insists(on:focus:)`, which sets the
   focus again until the field has the keyboard.
