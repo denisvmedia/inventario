@@ -29,6 +29,8 @@ public struct SignInScreen: View {
     /// The answer to a request. It is shown when the sheet of the request is gone.
     @State private var answer: Notice?
     @State private var notice: Notice?
+    /// Counts the times that Return has sent nothing.
+    @State private var refusals = 0
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
@@ -93,6 +95,7 @@ public struct SignInScreen: View {
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode { type() }
         }
+        .onChange(of: refusals) { type() }
         .onChange(of: model.needsCode) {
             if !model.needsCode { type() }
         }
@@ -131,7 +134,7 @@ public struct SignInScreen: View {
         PasswordRow($model.password, focus: $focus, .password)
             .textContentType(.password)
             .submitLabel(.go)
-            .onSubmit(model.signIn)
+            .onSubmit(submit)
         if let failure = model.failure, !model.needsCode { ErrorRow(failure.text) }
     }
 
@@ -180,6 +183,12 @@ public struct SignInScreen: View {
     private func showAnswer() {
         (notice, answer) = (answer, nil)
         if notice == nil { type() }
+    }
+
+    /// Return takes the focus away, also when nothing was sent because a field is empty.
+    private func submit() {
+        model.signIn()
+        if !model.isBusy { refusals += 1 }
     }
 
     /// Puts the cursor where the next text goes.

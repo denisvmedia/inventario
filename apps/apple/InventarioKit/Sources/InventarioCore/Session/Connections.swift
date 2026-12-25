@@ -156,12 +156,16 @@ extension Connections {
         }
     }
 
-    /// Returns when no renewal, sign-out or change of the server is under way. The answer to a renewal is lost when the
-    /// system suspends the app in the middle of it, and then the person has to sign in again. So an app that leaves the
-    /// screen asks the system for time until this returns.
+    /// Returns when no call with the session, sign-out or change of the server is under way. A call can need a renewal
+    /// of the session. Its answer is lost when the system suspends the app in the middle of it, and then the person has
+    /// to sign in again. So an app that leaves the screen asks the system for time until this returns.
     public func settled() async {
-        _ = await change?.result
-        await active?.connection.renewalEnds()
+        var ended: Task<Void, any Error>?
+        repeat {
+            ended = change
+            _ = await ended?.result
+            await active?.connection.settled()
+        } while change != ended
     }
 
     /// Runs one change after the other. A change that has begun goes on when its caller is canceled.

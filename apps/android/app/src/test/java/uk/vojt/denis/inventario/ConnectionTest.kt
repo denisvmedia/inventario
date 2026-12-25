@@ -96,6 +96,16 @@ class ConnectionTest {
         }
     }
 
+    @Test fun checkingAServerTellsAProblemOfTheServerFromAWrongAddress() = runBlocking {
+        servers { a, _ ->
+            for ((status, expected) in listOf(502 to Failure.Server, 500 to Failure.Server, 404 to Failure.Unexpected, 403 to Failure.Unexpected)) {
+                a.enqueue(MockResponse().setResponseCode(status).setBody("<html>"))
+                val failure = runCatching { Connections(MemoryStore()).check(endpoint(a)) }.exceptionOrNull() as AppError
+                assertEquals("$status", expected, failure.failure)
+            }
+        }
+    }
+
     @Test fun checkingAServerIsAnonymousAndDoesNotFollowRedirects() = runBlocking {
         servers { a, b ->
             a.enqueue(MockResponse().setResponseCode(307).addHeader("Location", b.url("/wrong")))
@@ -809,7 +819,7 @@ class ConnectionTest {
             a.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0"))
             a.enqueue(MockResponse().setResponseCode(500))
             val error = runCatching { connection.api("auth", "me") }.exceptionOrNull() as AppError
-            assertEquals(Failure.Unexpected, error.failure)
+            assertEquals(Failure.Server, error.failure)
             assertEquals("/api/v1/auth/refresh", a.takeRequest(2, TimeUnit.SECONDS)!!.path)
             assertEquals(1, a.requestCount)
             assertNull(store.read()?.session)

@@ -116,6 +116,30 @@ struct SignOutTests {
     }
 
     @Test
+    func theAppCanWaitUntilTheServerKnowsOfASignOut() async throws {
+        let (held, answered) = (Latch(), Watched(false))
+        let server = try await StubServer { _ in
+            await held.wait()
+            answered.change { $0 = true }
+            return .status(204)
+        }
+        let connections = try await Connections.sample(server)
+        let active = try #require(await connections.active)
+        let end = Task { try await connections.signOut(of: active) }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return answered.value
+        }
+        // The actor has taken up the wait when it answers this.
+        #expect(await connections.active == active)
+        held.open()
+
+        #expect(await waiting.value)
+        try await end.limitedValue
+    }
+
+    @Test
     func cancelingTheCallerDoesNotStopASignOut() async throws {
         let held = Latch()
         let server = try await StubServer { _ in

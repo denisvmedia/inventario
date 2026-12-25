@@ -20,6 +20,40 @@ final class StartTests: AppTestCase {
         wait("The error stays after an edit") { !self.error.exists }
     }
 
+    func testReturnOnAWrongAddressKeepsTheKeyboard() {
+        launch()
+        type("127.0.0.1/?query\n", into: field("address"))
+        seeError("Enter an HTTPS server address")
+        seeFocus(field("address"))
+
+        app.typeText("\n")
+        // The focus goes away before it comes back.
+        app.typeText("x")
+
+        wait("The text is not in the field") { (self.field("address").value as? String)?.hasSuffix("queryx") == true }
+    }
+
+    /// Large text in landscape leaves the least room above the button.
+    func testAnErrorIsAboveTheButtonInLandscape() {
+        launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL", "-AppleLanguages", "(cs)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
+
+        type("127.0.0.1:1/?x\n", into: field("address"))
+
+        see(error)
+        wait("The button covers the error") {
+            self.error.frame.maxY <= self.button("main-action").frame.minY && self.error.isHittable
+        }
+        XCUIDevice.shared.orientation = .portrait
+        wait("The app does not turn") { self.app.frame.width < self.app.frame.height }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
+        wait("The button covers the error after a turn") {
+            self.error.frame.maxY <= self.button("main-action").frame.minY && self.error.isHittable
+        }
+    }
+
     func testEachReasonOfAFailedCheckHasItsText() throws {
         let silent = try finish { try await StubServer() }
         let port = silent.port

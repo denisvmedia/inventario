@@ -714,6 +714,29 @@
         }
       }
     },
+    "error_server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na serveru nastala chyba. Zkuste to později."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server has a problem. Try again later."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На сервере произошла ошибка. Попробуйте позже."
+          }
+        }
+      }
+    },
     "error_settings_changed" : {
       "extractionState" : "manual",
       "localizations" : {

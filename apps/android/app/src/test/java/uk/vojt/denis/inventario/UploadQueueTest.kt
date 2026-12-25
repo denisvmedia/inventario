@@ -478,7 +478,7 @@ class UploadQueueTest {
                 until { !upload.queued }
             }
             assertEquals(4, sent.get())
-            assertEquals("now it is up to the user", Failure.Unexpected.message(), upload.note())
+            assertEquals("now it is up to the user", Failure.Server.message(), upload.note())
             clock += 86_400_000
             queue.resume()
             assertFalse(upload.queued)
@@ -566,7 +566,7 @@ class UploadQueueTest {
         clock += 86_400_000
         queue.resume()
         assertFalse(upload.queued)
-        assertEquals(Failure.Unexpected.message(), upload.note())
+        assertEquals(Failure.Server.message(), upload.note())
     }
 
     @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->

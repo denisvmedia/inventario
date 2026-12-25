@@ -8,10 +8,18 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
         let container: CGFloat
     }
 
+    /// What has to stay in sight, and in how much room.
+    private struct Sight: Equatable {
+        let focus: ID?
+        let error: String?
+        let room: CGFloat
+    }
+
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     @State private var fieldsHeight = CGFloat.infinity
     @State private var actionHeight = CGFloat.zero
+    @State private var room = CGFloat.zero
     private let error: LocalizedStringResource?
     private let focus: ID?
     private let fields: Fields
@@ -48,12 +56,18 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
                 // The keyboard comes after the focus.
                 .onScrollGeometryChange(for: CGFloat.self) {
                     $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom
-                } action: { _, _ in
+                } action: { _, new in
+                    room = new
                     show(in: scroll)
                 }
                 .onChange(of: focus) { withAnimation { show(in: scroll) } }
                 .onChange(of: error.map { String(localized: $0) }) {
                     error?.announce()
+                    withAnimation { show(in: scroll) }
+                }
+                // A new row, the keyboard and a turn of the device get their final size only after an animation.
+                .task(id: Sight(focus: focus, error: error.map { String(localized: $0) }, room: room)) {
+                    guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
                     withAnimation { show(in: scroll) }
                 }
         }
