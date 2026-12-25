@@ -26,13 +26,46 @@ struct FileStoreTests {
         try add("b", usedBefore: 300)
         try add("c", usedBefore: 200)
         try add("d", usedBefore: 100)
-        store.touch("a")
+        #expect(store.use("a"))
+        #expect(!store.use("e"))
 
         #expect(!store.trim(to: 400))
         #expect(try folder.names == ["a", "b", "c", "d"])
         #expect(store.trim(to: 250))
 
         #expect(try folder.names == ["a", "d"])
+    }
+
+    @Test
+    func aLargeFileDoesNotTakeTheOthersWithIt() throws {
+        try add("large", bytes: 1000, usedBefore: 100)
+        for number in 1...4 { try add("\(number)", usedBefore: 100 + TimeInterval(number)) }
+
+        #expect(store.trim(to: 300))
+
+        #expect(try folder.names == ["1", "2", "3"])
+    }
+
+    /// Whoever has asked for it can be about to open it.
+    @Test
+    func aFileThatWasUsedAMomentAgoStays() throws {
+        try add("large", bytes: 1000, usedBefore: 10)
+        try add("old", usedBefore: 100)
+
+        #expect(!store.trim(to: 300))
+
+        #expect(try folder.names == ["large", "old"])
+    }
+
+    @Test
+    func aFileThatIsUsedDuringTheCleanUpStays() throws {
+        for name in ["a", "b", "c"] { try add(name, usedBefore: 100) }
+        let files = store.contents()
+        #expect(store.use("b"))
+
+        #expect(store.trim(files, to: 0))
+
+        #expect(try folder.names == ["b"])
     }
 
     /// A picture that is read from the disk is in use, as much as an original.
@@ -71,7 +104,10 @@ struct FileStoreTests {
 
     @Test
     func aFullDiskCostsTheOlderHalf() async throws {
-        for number in 1...4 { try add("\(number)", usedBefore: TimeInterval(number)) }
+        for number in 1...4 { try add("\(number)", usedBefore: 100 * TimeInterval(number)) }
+        // A download that is under way, and one that the end of the app has cut off.
+        try add(".new.part", bytes: 1000, usedBefore: 10)
+        try add(".old.part", bytes: 1000, usedBefore: 7200)
         let tries = Watched(0)
 
         let isStored = try await store.store("photo") { draft in
@@ -81,7 +117,32 @@ struct FileStoreTests {
         }
 
         #expect(isStored)
-        #expect(try folder.names == ["1", "2", "photo"])
+        #expect(try folder.names == [".new.part", "1", "2", "photo"])
+    }
+
+    @Test
+    func manyDownloadsOnAFullDiskCostOneHalf() async throws {
+        for number in 1...64 { try add("\(number)", usedBefore: 100 + TimeInterval(number)) }
+        let (tries, full) = (Watched(0), Latch())
+        let downloads = (1...4).map { number in
+            Task { [store] in
+                try await store.store("photo-\(number)") { draft in
+                    if tries.change({ $0 += 1; return $0 }) <= 4 {
+                        await full.wait()
+                        throw Failure.storage
+                    }
+                    try Data("content".utf8).write(to: draft)
+                    return true
+                }
+            }
+        }
+        try await tries.first { $0 == 4 }
+
+        full.open()
+
+        for download in downloads { #expect(try await download.limitedValue) }
+        #expect(tries.value == 8)
+        #expect(try folder.names.count == 32 + 4)
     }
 
     @Test

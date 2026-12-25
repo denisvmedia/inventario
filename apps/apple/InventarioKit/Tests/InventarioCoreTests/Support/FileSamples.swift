@@ -54,12 +54,12 @@ extension ItemCover {
 }
 
 extension InventarioCore.Attachment {
-    /// A file as a list has it.
+    /// A file as a list has it. The server says that it has 0 bytes when it does not know the size.
     static func sample(
-        _ fileID: String = "photo", type: String = "image/jpeg", signature: String = "fresh"
+        _ fileID: String = "photo", type: String = "image/jpeg", size: Int = 0, signature: String = "fresh"
     ) throws -> InventarioCore.Attachment {
         let answer = """
-            {"data": [{"id": "\(fileID)", "title": "Title", "mime_type": "\(type)"}],
+            {"data": [{"id": "\(fileID)", "title": "Title", "mime_type": "\(type)", "size_bytes": \(size)}],
              "meta": {"signed_urls": {"\(fileID)": {"url": "\(Links.original(fileID, signature: signature))"}}}}
             """
         return try #require(try InventarioCore.Attachment.list(in: JSONValue(json: Data(answer.utf8))).first)
@@ -69,6 +69,18 @@ extension InventarioCore.Attachment {
 extension Reply {
     static func picture(_ data: Data = Picture.jpeg()) -> Reply {
         whole(200, data, headers: ["Content-Type: image/jpeg"])
+    }
+
+    /// Sends the content in two parts and does not say its length. When it is cut off, the connection ends after the
+    /// first part.
+    static func parts(_ data: Data = Picture.jpeg(), isCutOff: Bool = false) -> Reply {
+        func part(_ data: Data) -> Data {
+            Data("\(String(data.count, radix: 16))\r\n".utf8) + data + Data("\r\n".utf8)
+        }
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nTransfer-Encoding: chunked\r\n\r\n"
+        let start = Data(head.utf8) + part(data.prefix(data.count / 2))
+        guard !isCutOff else { return Reply(parts: [.bytes(start), .end]) }
+        return Reply(parts: [.bytes(start + part(data.suffix(from: data.count / 2)) + part(Data()))])
     }
 
     /// What the server sends while it makes a thumbnail: a picture that the system can read.

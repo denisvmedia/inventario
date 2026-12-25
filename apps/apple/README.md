@@ -181,8 +181,9 @@ Time is a `TestClock` that a test moves forward.
 ## Pictures and files
 
 `FileCache` has the pictures and files of one inventory, in memory and on the device.
-The frame of the app makes one when an inventory opens and hands it down with
-`.files(cache)`. That also trims it, and empties its memory when the device is short of it.
+Make one for each inventory that opens, and hand it down with `.files(cache)`. That also
+trims it, and empties its memory when the device is short of it. Views without a cache
+above them show symbols only.
 
 | To get | Use |
 | --- | --- |
@@ -190,7 +191,7 @@ The frame of the app makes one when an inventory opens and hands it down with
 | The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
 | A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
 | A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
-| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted later, so take a copy to share it |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds, so take a copy to share it |
 | Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
 
 - **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
@@ -199,15 +200,20 @@ The frame of the app makes one when an inventory opens and hands it down with
   four places.
 - **Links.** The server signs a link for some minutes and binds it to the refresh cookie
   of the session that asked for it. A refused link says nothing about the session:
-  `FileCache` asks for a new link once, and only a refusal of that question renews the
+  `FileCache` asks for a new link once, and only that question can need a renewal of the
   session. The answers with files have their links next to the rows, so read them with
   `Attachment.list(in:)`.
 - **Placeholders.** The server sends a GIF while it makes a thumbnail. It is never
   stored. The app asks again after 0.6, 1.6 and 3.5 seconds.
-- **Disk.** All inventories of an account share one folder, whose place the frame
-  decides. A file gets its name when it is complete. When an inventory opens and the
-  folder has more than 300 MB, the files that were used longest ago are deleted. On a
-  full disk, the older half makes room.
+- **Sign-in.** A request belongs to the sign-in it has begun with, also while it waits
+  for a place or for a thumbnail. After another sign-in it ends with `Failure.expired`,
+  and after a sign-out it does not bring the folder back.
+- **Disk.** All inventories of an account can share one folder. Whoever makes the cache
+  says where it is. A download is a hidden file until it is checked: an original must
+  have the size that the server knows, and a thumbnail the end of a JPEG. When an
+  inventory opens, the files that were used last stay, up to 300 MB. On a full disk they
+  stay up to half of the bytes that are there. A file that was used in the last 30
+  seconds stays in both cases.
 - **Memory.** Decoded thumbnails take at most a sixty-fourth of the memory of the
   device. An original is not kept: it takes memory as long as its view holds it.
 

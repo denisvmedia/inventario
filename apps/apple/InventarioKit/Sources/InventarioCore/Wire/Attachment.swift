@@ -14,13 +14,15 @@ public struct Attachment: Sendable, Hashable, Codable, Identifiable {
     public let mimeType: String
     /// Nil for a kind that this version does not know.
     public let kind: FileKind?
+    /// How many bytes it has. Nil when the server does not know it.
+    public let size: Int?
     public let links: [Link]
     /// Where to read it. Nil when the answer did not say it, and then the server is asked before a download.
     private(set) var addresses: FileLinks?
 
     /// The addresses are not stored. Whoever has one may read the file, and it is good for some minutes only.
     private enum CodingKeys: CodingKey {
-        case id, title, mimeType, kind, links
+        case id, title, mimeType, kind, size, links
     }
 
     public var isPhoto: Bool { mimeType.hasPrefix("image/") }
@@ -44,6 +46,7 @@ extension Attachment: WireModel {
         case title, path, links
         case mimeType = "mime_type"
         case kind = "category"
+        case size = "size_bytes"
     }
 
     static let schemas = [WireSchema("models.FileEntity", Field.allCases)] + Link.schemas
@@ -62,6 +65,7 @@ extension Attachment: WireModel {
         title = data[Field.title].text.isBlank ? data[Field.path].text : data[Field.title].text
         mimeType = data[Field.mimeType].text
         kind = FileKind(rawValue: data[Field.kind].text)
+        size = data[Field.size].int.flatMap { $0 > 0 ? $0 : nil }
         links = data[Field.links].list.map(Link.init)
         addresses = FileLinks.of(id, in: answer)
     }

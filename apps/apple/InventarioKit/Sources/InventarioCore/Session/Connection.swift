@@ -47,7 +47,7 @@ public actor Connection {
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
-    private var calls = CallsUnderWay()
+    var calls = CallsUnderWay()
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?
     /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
@@ -350,6 +350,8 @@ extension Connection {
         var call = call
         call.headers = headers(for: call.method, as: session, bearer: bearer)
         call.headers["Accept"] = nil
+        // The system does not notice when the end of a compressed file is missing.
+        call.headers["Accept-Encoding"] = "identity"
         let answer = try await send(call, to: target)
         guard answer.isSuccess else { throw answer.failure }
         return answer.mimeType

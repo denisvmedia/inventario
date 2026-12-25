@@ -25,6 +25,8 @@ extension Connection {
     public func fetch(
         _ operation: APIOperation, at address: String, to file: URL, limit: Int? = nil
     ) async throws -> String? {
+        calls.begin()
+        defer { calls.end() }
         let link = try link(address, of: operation)
         let call = Call(method: .get, url: link.url, patience: .transfer)
         let target = Target(file: file, limit: limit)
@@ -32,16 +34,22 @@ extension Connection {
         return try await authorized { try await self.save(call, to: target, as: $0) }
     }
 
+    /// The sign-in of this moment, for a request that has to wait before it can be sent. Somebody else can sign in
+    /// until then. The failure is the one of a request without a session.
+    func signInNow() -> Result<SignedIn, any Error> { Result { try current() } }
+
     /// Does the same for a signed link that can be too old. `known` came with a list. When there is none, or the
     /// server refuses it, `source` gives another one, once. `Failure.missing` means that the server has none.
     ///
     /// A refused link says nothing about the session, so the session is renewed only when the server does not take it
-    /// for the question to `source`.
-    @discardableResult
+    /// for the question to `source`. From the first request to the last, all of this is one call for `settled`.
     func fetch(
-        _ operation: APIOperation, at known: String?, or source: LinkSource, to file: URL, limit: Int? = nil
+        _ operation: APIOperation, at known: String?, or source: LinkSource, to file: URL, limit: Int? = nil,
+        since start: SignedIn
     ) async throws -> Download {
-        let start = try current()
+        let start = try latest(of: start)
+        calls.begin()
+        defer { calls.end() }
         func open(_ address: String, as session: Session) async throws -> Download {
             let call = Call(method: .get, url: try link(address, of: operation).url, patience: .transfer)
             let target = Target(file: file, limit: limit)

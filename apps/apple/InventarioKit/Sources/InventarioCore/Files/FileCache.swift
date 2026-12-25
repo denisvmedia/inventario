@@ -9,6 +9,8 @@ import Synchronization
 /// `CancellationError` when the task of the caller was canceled or the connection was closed. All who want the same
 /// picture or file at the same time wait for one download. It is canceled when none of them waits any more.
 public final class FileCache: Sendable {
+    private typealias Start = Result<Connection.SignedIn, any Error>
+
     /// The pauses before each request for a picture. The server sends a placeholder while it makes a size.
     private static let pauses: [Duration] = [.zero, .milliseconds(600), .milliseconds(1600), .milliseconds(3500)]
     private static let largestThumbnail = 6 << 20
@@ -26,7 +28,7 @@ public final class FileCache: Sendable {
     /// Large files leave a place for the pictures of a list.
     let largeDownloads = Gate(limit: 3)
     /// A large picture needs much memory until it has its final size.
-    private let decoding = Gate(limit: 1)
+    let decoding = Gate(limit: 1)
 
     /// `folder` belongs to one account on one server, and all its inventories can share it. It is made when it is
     /// needed. `inventory` is the slug.
@@ -52,8 +54,8 @@ public final class FileCache: Sendable {
 
     // MARK: Room
 
-    /// Deletes the files that were used longest ago when there are more than 300 MB. It is for the moment when an
-    /// inventory opens, because nobody reads a file then.
+    /// Keeps up to 300 MB of the files that were used last, and deletes the others. A file that was used a moment ago
+    /// stays in any case. It is for the moment when an inventory opens.
     @concurrent
     public func trim() async { store.trim(to: Self.largestFolder) }
 
@@ -73,24 +75,25 @@ public final class FileCache: Sendable {
     public func picture(of cover: ItemCover, _ size: CoverSize) async throws -> CGImage? {
         let key = PictureMemory.Key(fileID: cover.fileID, size: size)
         if let picture = memory.picture(key) { return picture }
-        return try await thumbnails.value(for: key) { try await self.load(cover, key) }
+        let start = await connection.signInNow()
+        return try await thumbnails.value(for: key) { try await self.load(cover, key, start) }
     }
 
-    private func load(_ cover: ItemCover, _ key: PictureMemory.Key) async throws -> CGImage? {
+    /// `start` is the sign-in that the request has begun with. What is on the device needs none.
+    private func load(_ cover: ItemCover, _ key: PictureMemory.Key, _ start: Start) async throws -> CGImage? {
         let name = try Self.name(of: key.fileID, as: key.size.rawValue)
         // The link from the list can have expired. The next request then takes the new one.
         let link = Mutex(cover.thumbnails?.link(for: key.size))
         for pause in Self.pauses {
             if pause > .zero { try await clock.sleep(for: pause) }
-            if !store.has(name) {
+            if !store.use(name) {
                 do {
-                    guard try await download(key, from: link, as: name) else { continue }
+                    guard try await download(key, from: link, as: name, start.get()) else { continue }
                 } catch Failure.missing {
                     return nil
                 }
             }
             if let picture = PictureFile.decode(store.url(name), longerSide: key.size.pixels) {
-                store.touch(name)
                 memory.keep(picture, as: key)
                 return picture
             }
@@ -101,19 +104,22 @@ public final class FileCache: Sendable {
 
     /// False when the server has sent a placeholder, which is no JPEG.
     private func download(
-        _ key: PictureMemory.Key, from link: borrowing Mutex<String?>, as name: String
+        _ key: PictureMemory.Key, from link: borrowing Mutex<String?>, as name: String, _ start: Connection.SignedIn
     ) async throws -> Bool {
         let source = LinkSource(operation: Files.one, parameters: [inventory, key.fileID]) { answer in
             FileLinks.of(key.fileID, in: answer)?.thumbnails.link(for: key.size)
         }
         guard await downloads.enter() else { throw CancellationError() }
         defer { await downloads.leave() }
-        return try await store.store(name) { [connection] draft in
+        return try await store.store(name, after: isCurrent(start)) { [connection] draft in
             let download = try await connection.fetch(
-                Files.thumbnail, at: link.withLock { $0 }, or: source, to: draft, limit: Self.largestThumbnail
+                Files.thumbnail, at: link.withLock { $0 }, or: source, to: draft, limit: Self.largestThumbnail,
+                since: start
             )
             link.withLock { $0 = download.link }
-            return download.mimeType == "image/jpeg"
+            guard download.mimeType == "image/jpeg" else { return false }
+            guard PictureFile.hasEnd(draft) else { throw Failure.network }
+            return true
         }
     }
 
@@ -124,9 +130,9 @@ public final class FileCache: Sendable {
     @concurrent
     public func original(of attachment: Attachment) async throws -> URL {
         let name = try Self.originalName(of: attachment)
+        let start = await connection.signInNow()
         return try await originals.value(for: name) {
-            if !self.store.has(name) { try await self.download(attachment, as: name) }
-            self.store.touch(name)
+            if !self.store.use(name) { try await self.download(attachment, as: name, start.get()) }
             return self.store.url(name)
         }
     }
@@ -153,7 +159,7 @@ public final class FileCache: Sendable {
         return await hasNoDataLimit()
     }
 
-    private func download(_ attachment: Attachment, as name: String) async throws {
+    private func download(_ attachment: Attachment, as name: String, _ start: Connection.SignedIn) async throws {
         let source = LinkSource(operation: Files.one, parameters: [inventory, attachment.id]) { answer in
             FileLinks.of(attachment.id, in: answer)?.original
         }
@@ -161,11 +167,22 @@ public final class FileCache: Sendable {
         defer { await largeDownloads.leave() }
         guard await downloads.enter() else { throw CancellationError() }
         defer { await downloads.leave() }
-        let isStored = try await store.store(name) { [connection] draft in
-            try await connection.fetch(Files.original, at: attachment.addresses?.original, or: source, to: draft)
+        let isStored = try await store.store(name, after: isCurrent(start)) { [connection] draft in
+            _ = try await connection.fetch(
+                Files.original, at: attachment.addresses?.original, or: source, to: draft, since: start
+            )
+            // The system takes an answer without a length for complete when the connection ends between two parts.
+            if let size = attachment.size, let bytes = FileStore.bytes(of: draft), bytes != size {
+                throw Failure.network
+            }
             return true
         }
         guard isStored else { throw Failure.missing }
+    }
+
+    /// Ends with an error when the sign-in is over. The data of the account can be gone then.
+    private func isCurrent(_ start: Connection.SignedIn) -> @Sendable () async throws -> Void {
+        { [connection] in try await connection.latest(of: start) }
     }
 
     // MARK: Names

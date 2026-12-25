@@ -54,9 +54,9 @@ struct FileCacheTests {
         for (count, pause) in [(1, 600), (2, 1600), (3, 3500)] {
             try await clock.hasSleeper(for: .milliseconds(pause))
             #expect(server.requests.count == count)
-            // Others can load while this one waits.
-            #expect(await cache.downloads.enterNow())
-            await cache.downloads.leave()
+            // Others can load while this one waits: all four places are free.
+            for _ in 1...4 { #expect(await cache.downloads.enterNow()) }
+            for _ in 1...4 { await cache.downloads.leave() }
             clock.advance(by: .milliseconds(pause))
         }
 
@@ -169,6 +169,37 @@ struct FileCacheTests {
         #expect(try folder.names.isEmpty)
     }
 
+    /// Without a length, the system takes what has arrived for everything.
+    @Test
+    func anAnswerWithoutALengthThatIsCutOffIsNotStored() async throws {
+        let isCutOff = Watched(true)
+        let server = try await StubServer { _ in .parts(isCutOff: isCutOff.value) }
+        let cache = try FileCache.sample(server, in: folder.url)
+        let file = try InventarioCore.Attachment.sample(size: Picture.jpeg().count)
+
+        await #expect(throws: Failure.network) { try await cache.picture(of: .sample(), .row) }
+        await #expect(throws: Failure.network) { try await cache.original(of: file) }
+        #expect(try folder.names.isEmpty)
+
+        isCutOff.change { $0 = false }
+        #expect(try await cache.picture(of: .sample(), .row) != nil)
+        #expect(try Data(contentsOf: await cache.original(of: file)) == Picture.jpeg())
+        // The system would not notice the missing end of a compressed file either.
+        #expect(server.requests.allSatisfy { $0["Accept-Encoding"] == "identity" })
+    }
+
+    /// The server says 0 for a file whose size it does not know.
+    @Test
+    func anOriginalOfUnknownSizeIsStored() async throws {
+        let server = try await StubServer { _ in .parts() }
+        let file = try InventarioCore.Attachment.sample(size: 0)
+
+        #expect(file.size == nil)
+        _ = try await FileCache.sample(server, in: folder.url).original(of: file)
+
+        #expect(try folder.names == ["photo-original"])
+    }
+
     /// The assertion in `PictureFile.decode` stops the test when a call from the main actor decodes there.
     @Test @MainActor
     func theMainThreadDecodesNothing() async throws {
@@ -181,6 +212,43 @@ struct FileCacheTests {
         #expect(small.width == 360 && small.height == 270)
         #expect(large.width == 400 && large.height == 300)
         await cache.trim()
+    }
+
+    /// The files have a size and no content, so they take no room on the disk.
+    @Test
+    func theFolderKeepsThreeHundredMegabytes() async throws {
+        let cache = try await FileCache.sample(StubServer(), in: folder.url)
+        for (number, bytes) in [200 << 20, 200 << 20, 100 << 20, 1].enumerated() {
+            let file = folder.file("\(number)")
+            try Data().write(to: file)
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(bytes))
+            try handle.close()
+            let lastUse = Date(timeIntervalSinceNow: -100 * TimeInterval(number + 1))
+            try FileManager.default.setAttributes([.modificationDate: lastUse], ofItemAtPath: file.path)
+        }
+
+        await cache.trim()
+
+        #expect(try folder.names == ["0", "2"])
+    }
+
+    @Test
+    func onePhotoIsDecodedAtATime() async throws {
+        let server = try await StubServer { _ in .picture() }
+        let cache = try FileCache.sample(server, in: folder.url)
+        #expect(await cache.decoding.enterNow())
+        let photos = (1...2).map { _ in
+            Task { try await cache.picture(ofOriginal: .sample(), longerSide: 400) }
+        }
+        try await cache.decoding.hasLine(longerThan: 1)
+
+        photos[0].cancel()
+        await #expect(throws: CancellationError.self) { try await photos[0].limitedValue }
+        await cache.decoding.leave()
+
+        #expect(try await photos[1].limitedValue.width == 40)
+        #expect(await cache.decoding.enterNow())
     }
 
     @Test

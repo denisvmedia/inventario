@@ -89,7 +89,7 @@ struct PictureTests {
 struct FileLinkTests {
     @Test
     func aStoredFileHasNoLinks() throws {
-        let file = try InventarioCore.Attachment.sample()
+        let file = try InventarioCore.Attachment.sample(size: 7)
         #expect(file.addresses?.original == Links.original("photo"))
 
         let stored = try JSONEncoder().encode(file)
@@ -97,7 +97,7 @@ struct FileLinkTests {
         #expect(try !#require(String(data: stored, encoding: .utf8)).contains("sig="))
         let restored = try JSONDecoder().decode(InventarioCore.Attachment.self, from: stored)
         #expect(restored.id == "photo" && restored.title == "Title" && restored.mimeType == "image/jpeg")
-        #expect(restored.addresses == nil && restored.preview != nil)
+        #expect(restored.size == 7 && restored.addresses == nil && restored.preview != nil)
     }
 
     private func value(_ text: String) throws -> JSONValue { try JSONValue(json: Data(text.utf8)) }
