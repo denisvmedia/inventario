@@ -20,7 +20,7 @@ final class Home {
     var isChoosing = false
 
     let active: Connections.Active
-    let account: Account
+    private(set) var account: Account
     let service: any InventoryService
     @ObservationIgnored private let owner: DataOwner
     @ObservationIgnored private let remembered: LocalCopy<RememberedInventories>
@@ -116,6 +116,11 @@ final class Home {
             opening = Opening(inventories, last: last, preferred: .some(try await service.defaultInventory()))
         }
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
+    }
+
+    /// The same person has another name now.
+    func rename(_ account: Account) {
+        self.account = account
     }
 
     // MARK: - Opening

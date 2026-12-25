@@ -46,8 +46,11 @@ public final class SignInModel {
 
     private let service: any SignInService
 
-    public init(_ service: any SignInService) {
+    /// `token` begins with the second step. The server gives it when the app has signed in by itself after a new
+    /// password.
+    public init(_ service: any SignInService, token: Secret? = nil) {
         self.service = service
+        self.token = token
     }
 
     public var needsCode: Bool { token != nil }
@@ -73,7 +76,8 @@ public final class SignInModel {
         isBackup = false
     }
 
-    private static func digits(of text: String) -> String {
+    /// The digits of a code, also of one that was pasted with a space in it.
+    static func digits(of text: String) -> String {
         String(text.filter { $0.isASCII && $0.isNumber }.prefix(codeLength))
     }
 

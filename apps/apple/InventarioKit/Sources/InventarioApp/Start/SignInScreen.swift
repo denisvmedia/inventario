@@ -41,7 +41,7 @@ public struct SignInScreen: View {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
-        _model = State(initialValue: SignInModel(active.connection))
+        _model = State(initialValue: SignInModel(active.connection, token: active.secondStep))
     }
 
     public var body: some View {

@@ -49,10 +49,20 @@ extension AccessToken: WireModel {
     init(_ row: JSONValue) throws(Failure) {
         let inventory = row[Field.inventory].text
         self.init(
-            id: try row.needed(Field.id), name: row[Field.name].text, scope: TokenScope(rawValue: row[Field.scope].text),
-            inventory: inventory.isBlank ? nil : inventory, expires: row[Field.expires].moment,
-            hasExpired: row[Field.expired].flag ?? false, lastUse: row[Field.lastUse].moment
+            id: try row.needed(Field.id), name: row[Field.name].text,
+            scope: TokenScope(rawValue: row[Field.scope].text), inventory: inventory.isBlank ? nil : inventory,
+            expires: row[Field.expires].moment, hasExpired: row[Field.expired].flag ?? false,
+            lastUse: row[Field.lastUse].moment
         )
+    }
+}
+
+/// What another program needs to use a token. The person copies it from the screen.
+public struct TokenSecret: Sendable, Equatable, Confidential {
+    public let text: String
+
+    public init(text: String) {
+        self.text = text
     }
 }
 
@@ -101,9 +111,9 @@ extension Connection {
     }
 
     /// Creates a token and returns its secret, which nobody can read again.
-    public func create(_ token: NewAccessToken, calendar: Calendar = .current) async throws -> Secret {
+    public func create(_ token: NewAccessToken, calendar: Calendar = .current) async throws -> TokenSecret {
         let answer = try await api(AccessTokens.create, body: token.body(calendar: calendar))
-        return Secret(try answer.needed(AccessToken.secret))
+        return TokenSecret(text: try answer.needed(AccessToken.secret))
     }
 
     /// Programs with this token lose their access at once.

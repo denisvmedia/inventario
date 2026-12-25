@@ -48,6 +48,19 @@ struct SignInModelTests {
         return (model, server)
     }
 
+    /// The app has signed in by itself with a new password, and the server wants the code.
+    @Test
+    func aTokenFromElsewhereBeginsWithTheCode() async {
+        let server = Server(.success(signedIn))
+        let model = SignInModel(server, token: Secret("token"))
+        #expect(model.needsCode)
+
+        model.code = "123456"
+        await model.work?.value
+
+        #expect(server.calls == [.verify(Secret("token"), Secret("123456"), false)])
+    }
+
     @Test
     func theEmailLosesItsSpacesAndThePasswordDoesNot() async {
         let server = Server(.success(signedIn))

@@ -16,6 +16,7 @@ final class FrameTests: AppTestCase {
 
         // The only inventory is open, so the button leads to the settings.
         press(button("account"))
+        press(button("open-inventories"))
         press(button("new-inventory"))
         type("Cabin", into: field("inventory-name"))
         replaceText(of: field("inventory-currency"), with: "CZK")
@@ -64,7 +65,8 @@ final class FrameTests: AppTestCase {
 
     func testASignOutAsksFirst() {
         signIn()
-        press(button("account"))
+        openSettings()
+        scroll(to: button("sign-out"))
 
         press(button("sign-out"))
         press(app.alerts.buttons["Cancel"].firstMatch)

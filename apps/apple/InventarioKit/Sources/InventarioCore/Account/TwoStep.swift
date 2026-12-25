@@ -3,7 +3,7 @@ import Foundation
 /// Whether the account has a second step.
 public enum TwoStepStatus: Sendable, Equatable {
     case off
-    case on(backupCodes: Int)
+    case active(backupCodes: Int)
 }
 
 extension TwoStepStatus: WireModel {
@@ -16,7 +16,7 @@ extension TwoStepStatus: WireModel {
 
     /// A setup that was begun and not finished counts as off.
     init(_ data: JSONValue) {
-        self = data[Field.state].text == "active" ? .on(backupCodes: data[Field.backupCodes].int ?? 0) : .off
+        self = data[Field.state].text == "active" ? .active(backupCodes: data[Field.backupCodes].int ?? 0) : .off
     }
 }
 

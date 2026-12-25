@@ -48,6 +48,30 @@ reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
 expires = 2027-12-01
 
+[[apple_only]]
+key = "account_connected"
+reason = "The Android app calls this entry of the sign-in history a failed sign-in."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "copy_downloaded"
+reason = "The Android app asks where to save the archive before it downloads it, so nothing is left to do after the person has left the page."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "sign_in_code_asked"
+reason = "The Android app calls this entry of the sign-in history a failed sign-in."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "two_step_reset"
+reason = "The Android app calls this entry of the sign-in history a failed sign-in."
+issue = 3497
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
@@ -61,3 +85,45 @@ reason = "The Apple text is that of the Android inventory app. The Android admin
 issue = 3483
 expires = 2027-12-01
 android_sha = "516d1d0d"
+
+[[wording]]
+key = "change_password_hint"
+reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+issue = 3497
+expires = 2027-12-01
+android_sha = "0ceb0362"
+
+[[wording]]
+key = "end_other_sessions_confirmation"
+reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+issue = 3497
+expires = 2027-12-01
+android_sha = "09da3908"
+
+[[wording]]
+key = "lock_summary_off"
+reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
+issue = 3497
+expires = 2027-12-01
+android_sha = "c1cfd5b4"
+
+[[wording]]
+key = "no_authenticator"
+reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+issue = 3497
+expires = 2027-12-01
+android_sha = "468ab782"
+
+[[wording]]
+key = "theme_system"
+reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+issue = 3497
+expires = 2027-12-01
+android_sha = "8e818955"
+
+[[wording]]
+key = "this_device"
+reason = "The Apple app also runs on an iPad, so its text says device and not phone."
+issue = 3497
+expires = 2027-12-01
+android_sha = "b4856e3a"

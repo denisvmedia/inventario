@@ -169,7 +169,8 @@ extension Connection {
 
     /// The server has ended the session, so there is none when this does not bring another.
     private func signInNow(as account: Account, with password: Secret) async throws {
-        let result = try? await signInNow(plane.login, ["email": .text(account.email), "password": .text(password.value)])
+        let body: JSONValue = ["email": .text(account.email), "password": .text(password.value)]
+        let result = try? await signInNow(plane.login, body)
         if case .signedIn = result { return }
         guard phase == .open else { return }
         signedIn = nil

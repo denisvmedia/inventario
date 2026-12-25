@@ -6,8 +6,8 @@ operations = ["GET /auth/me", "PUT /auth/me"]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen"]
 android.routes = ["account"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["ProfileSheet.swift#ProfileSheet", "AccountScreen.swift#AccountScreen"]
 apple.routes = ["account"]
 
 [[capability]]
@@ -21,8 +21,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen", "Account.kt#sendAvatar"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AccountScreen.swift#PhotoHeader", "AccountPhoto.swift#AccountPhoto"]
 
 [[capability]]
 id = "account.password"
@@ -31,8 +31,8 @@ apps = ["inventory"]
 operations = ["POST /auth/change-password", "POST /auth/login"]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["PasswordSheet.swift#PasswordSheet", "Connection.swift#signInAgain"]
 
 [[capability]]
 id = "account.two-step"
@@ -48,8 +48,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#TwoStepScreen"]
 android.routes = ["two-step"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["TwoStepScreen.swift#TwoStepScreen", "TwoStepModel.swift#TwoStepModel"]
 apple.routes = ["twoStep"]
 
 [[capability]]
@@ -65,8 +65,8 @@ vectors = ["device-names.json"]
 android.status = "done"
 android.evidence = ["Account.kt#SessionsScreen", "Account.kt#deviceName"]
 android.routes = ["sessions"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["DevicesScreen.swift#DevicesScreen", "Device.swift#DeviceName"]
 apple.routes = ["devices"]
 
 [[capability]]
@@ -77,8 +77,8 @@ operations = ["GET /users/me/login-history"]
 android.status = "done"
 android.evidence = ["Account.kt#LoginHistoryScreen"]
 android.routes = ["login-history"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["SignInHistoryScreen.swift#SignInHistoryScreen"]
 apple.routes = ["signInHistory"]
 
 [[capability]]
@@ -93,8 +93,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#ApiTokensScreen", "Delivery.kt#TokenSheet"]
 android.routes = ["api-tokens"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AccessTokensScreen.swift#AccessTokensScreen", "TokenSheet.swift#TokenSheet"]
 apple.routes = ["accessTokens"]
 
 [[capability]]
@@ -110,8 +110,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#PersonalExportScreen"]
 android.routes = ["personal-export"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["PersonalExportScreen.swift#PersonalExportScreen", "CopyDownloads.swift#CopyDownloads"]
 apple.routes = ["personalExport"]
 
 [[capability]]
@@ -121,8 +121,8 @@ apps = ["inventory"]
 operations = ["GET /auth/me", "DELETE /auth/me"]
 android.status = "done"
 android.evidence = ["SettingsScreen.kt#SettingsScreen", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["DeleteAccountSheet.swift#DeleteAccountSheet"]
 
 [[capability]]
 id = "account.delete-without-password"
@@ -134,5 +134,5 @@ android.kind = "deferred"
 android.reason = "The Android app asks every account for a password before it deletes it."
 android.issue = 3510
 android.expires = 2027-06-30
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["DeleteAccountSheet.swift#DeleteAccountSheet", "AccountProfile.swift#deleteAccount"]

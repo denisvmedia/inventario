@@ -121,6 +121,24 @@ class AppTestCase: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
     }
 
+    /// Moves a list until the element is in sight. A list has no elements for the rows that are far below.
+    func scroll(to element: XCUIElement) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+    }
+
+    /// Opens the settings from the root of a tab, for a person with several inventories through their list.
+    func openSettings() {
+        press(button("account"))
+        wait("Nothing opens") { self.button("settings").exists || self.button("open-account").exists }
+        if button("settings").exists { press(button("settings")) }
+        see(button("open-account"))
+    }
+
+    /// Goes to the page before.
+    func goBack() {
+        press(app.navigationBars.buttons.firstMatch)
+    }
+
     /// Opens About and licenses from the first screen, and reads both documents.
     func readAbout() {
         press(button("about"))

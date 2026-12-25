@@ -82,7 +82,7 @@ struct AccountCallsTests {
     @Test(arguments: [
         (#"{"state": "none", "backup_codes_remaining": 0}"#, TwoStepStatus.off),
         (#"{"state": "pending", "backup_codes_remaining": 0}"#, .off),
-        (#"{"state": "active", "backup_codes_remaining": 7}"#, .on(backupCodes: 7))
+        (#"{"state": "active", "backup_codes_remaining": 7}"#, .active(backupCodes: 7))
     ])
     func aSetupThatWasNotFinishedIsOff(answer: String, status: TwoStepStatus) async throws {
         let server = try await StubServer { _ in .json(answer) }
@@ -139,7 +139,8 @@ struct AccountCallsTests {
         let server = try await StubServer { _ in
             .json("""
                 {"sessions": [
-                  {"id": "1", "user_agent": "okhttp/5", "created_at": "2026-12-20T10:00:00Z", "ip_address": "192.0.2.1"},
+                  {"id": "1", "user_agent": "okhttp/5", "created_at": "2026-12-20T10:00:00Z",
+                   "ip_address": "192.0.2.1"},
                   {"id": "2", "user_agent": "Inventario/1.0 (iPhone; iOS 27.2)", "is_current": true}
                 ]}
                 """)

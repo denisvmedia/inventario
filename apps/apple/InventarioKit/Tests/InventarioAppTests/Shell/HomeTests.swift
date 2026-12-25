@@ -63,6 +63,17 @@ struct HomeTests {
     }
 
     @Test
+    func anotherNameLeavesTheInventoryOpen() async throws {
+        let home = try await home(StubInventories(house))
+        await home.load()
+
+        home.rename(Account(id: home.account.id, name: "Another Name", email: home.account.email))
+
+        #expect(home.account.displayName == "Another Name")
+        #expect(home.workspace?.inventory == house)
+    }
+
+    @Test
     func aPersonWithoutInventoriesGetsTheChoice() async throws {
         let home = try await home(StubInventories())
 

@@ -23,14 +23,16 @@ enum StubInventario {
 
     /// `delay` is the time that each answer takes.
     static func start(delay: Duration = .zero) async throws -> StubServer {
-        let world = World()
+        let (world, account) = (World(), StubAccount())
         return try await StubServer { request in
             try? await Task.sleep(for: delay)
-            return await answer(request, in: world)
+            return await answer(request, in: world, account)
         }
     }
 
-    private static func answer(_ request: StubServer.Request, in world: World) async -> Reply {
+    private static func answer(
+        _ request: StubServer.Request, in world: World, _ account: StubAccount
+    ) async -> Reply {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
@@ -41,7 +43,7 @@ enum StubInventario {
         case "/api/v1/auth/logout": return .status(204)
         case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
-        default: return inventoryAnswer(request, body, in: world)
+        default: return account.answer(request, body) ?? inventoryAnswer(request, body, in: world)
         }
     }
 
@@ -60,7 +62,6 @@ enum StubInventario {
     ) -> Reply {
         let path = request.target.prefix { $0 != "?" }
         switch (request.method, String(path)) {
-        case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
         case ("GET", "/api/v1/groups"):
             let groups = world.inventories.withLock { $0.map(group) }
             return .json(#"{"data": [\#(groups.joined(separator: ","))], "meta": {"total_pages": 1}}"#)

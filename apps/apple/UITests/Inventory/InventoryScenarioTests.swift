@@ -22,4 +22,26 @@ final class InventoryScenarioTests: ScenarioTestCase {
         seeInventory()
         keepPicture("S02-signed-in")
     }
+
+    // parity:S10
+    func testS10SettingsLeadToAboutAndOut() {
+        launch()
+        connect(to: server)
+        signIn(as: Seed.owner, with: Seed.password)
+        seeInventory()
+        openSettings()
+        keepPicture("S10-settings")
+
+        scroll(to: button("about"))
+        readAbout()
+        goBack()
+        goBack()
+        scroll(to: button("sign-out"))
+        press(button("sign-out"))
+        keepPicture("S10-question")
+        press(button("confirm-sign-out"))
+
+        see(field("email"))
+        keepPicture("S10-signed-out")
+    }
 }

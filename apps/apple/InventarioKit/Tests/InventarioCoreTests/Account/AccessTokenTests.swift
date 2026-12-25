@@ -16,7 +16,7 @@ struct AccessTokenTests {
     private func body(of token: NewAccessToken) async throws -> String {
         let server = try await StubServer { _ in .status(201, #"{"token": {}, "secret": "made-up"}"#) }
         let secret = try await Connection.sample(server).create(token, calendar: Self.calendar)
-        #expect(secret == Secret("made-up"))
+        #expect(secret == TokenSecret(text: "made-up"))
         #expect(server.targets == ["POST /api/v1/users/me/api-tokens"])
         return try server.sent(0).text
     }

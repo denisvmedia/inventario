@@ -1,0 +1,109 @@
+import XCTest
+
+/// The settings and the pages of the account.
+final class AccountTests: AppTestCase {
+    private var server: StubServer!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        server = try startServer()
+        launch()
+        connect(to: server.address)
+        signIn()
+        openSettings()
+    }
+
+    func testTheNameChangesEverywhereAndTheDevicesBeginWithThisOne() {
+        press(button("open-account"))
+        press(button("edit-profile"))
+        replaceText(of: field("name"), with: "Another Name")
+        press(button("main-action"))
+        wait("The name is the old one") { self.app.staticTexts["account-name"].label == "Another Name" }
+
+        scroll(to: button("devices"))
+        press(button("devices"))
+        see(element("this-device"))
+        XCTAssertLessThan(element("this-device").frame.minY, element("device").frame.minY)
+        press(button("end-session"))
+        press(button("confirm"))
+        wait("The device stays") { self.app.buttons.matching(identifier: "end-session").count == 1 }
+        XCTAssertTrue(server.targets.contains("DELETE /api/v1/users/me/sessions/3"))
+
+        goBack()
+        goBack()
+        wait("The name is the old one") { self.button("open-account").label.contains("Another Name") }
+    }
+
+    func testTheSecondStepIsSetUpAndIsAskedForAfterANewPassword() {
+        press(button("open-account"))
+        scroll(to: button("two-step"))
+        press(button("two-step"))
+        press(button("set-up"))
+        see(element("secret"))
+        scroll(to: field("code"))
+        type("111111", into: field("code"))
+        press(button("main-action"))
+        seeError("code")
+        replaceText(of: field("code"), with: StubInventario.code)
+        press(button("main-action"))
+        wait("The codes are missing") { self.element("backup-codes").label.contains(StubAccount.backupCodes[5]) }
+        press(button("main-action"))
+        wait("It is not on") { self.element("two-step-state").label.contains("6") }
+        goBack()
+
+        // The sign-in with this password leads to the second step.
+        press(button("change-password"))
+        type("wrong", into: app.secureTextFields["current-password"])
+        type(StubInventario.passwordWithSecondStep, into: app.secureTextFields["new-password"])
+        press(button("main-action"))
+        seeError("password")
+        replaceText(of: app.secureTextFields["current-password"], with: StubInventario.password)
+        press(button("main-action"))
+
+        seeFocus(field("code"))
+        see(element("banner"))
+        app.typeText(StubInventario.code)
+        seeInventory()
+    }
+
+    func testATokenIsShownOnceAndACopyArrives() {
+        press(button("open-account"))
+        scroll(to: button("access-tokens"))
+        press(button("access-tokens"))
+        press(button("create-token"))
+        type("Scanner\n", into: field("token-name"))
+        scroll(to: password)
+        type(StubInventario.password, into: password)
+        press(button("main-action"))
+        wait("The secret is missing") { self.element("secret").label.hasPrefix("inv_") }
+        press(button("main-action"))
+        see(element("token"))
+        XCTAssertFalse(element("secret").exists)
+
+        goBack()
+        scroll(to: button("personal-export"))
+        press(button("personal-export"))
+        press(button("request-copy"))
+        // The page asks again by itself until the archive is ready.
+        press(button("download-copy"))
+        wait("Nothing asks where to save the archive") {
+            self.app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
+        }
+    }
+
+    func testTheAccountIsDeletedWithItsPassword() {
+        scroll(to: button("delete-account"))
+        press(button("delete-account"))
+        seeFocus(password)
+        type("wrong", into: password)
+        press(button("main-action"))
+        seeError("could not be deleted")
+
+        replaceText(of: password, with: StubInventario.password)
+        press(button("main-action"))
+
+        see(field("email"))
+    }
+
+    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+}

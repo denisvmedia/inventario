@@ -221,6 +221,11 @@ The rules, in short:
 - **Order.** One sign-in or renewal runs at a time. A call belongs to the sign-in it
   was made under: after another sign-in it ends with `Failure.expired`, also for the
   same account.
+- **A changed password.** The server ends every session of the account after a new
+  password, and after the second step was turned off. `changePassword` and
+  `turnOffTwoStep` sign in again before any other call goes out. If the server asks for
+  the code, the session is over and `Active.secondStep` lets the sign-in screen go on with
+  the code. If the sign-in fails, the session has ended like any other.
 - **Sign-out and another server.** The device forgets the session first, then the old
   server has 2.5 seconds to end it. If the device cannot store the change, nothing
   is sent and the session goes on. Everything that is kept for a server goes under
@@ -315,6 +320,8 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
 
+- **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
+
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
@@ -328,7 +335,8 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has. Elements are
+with one made-up account, and the password says which inventories it has.
+`StubAccount.swift` has the pages of the account. Elements are
 found by accessibility identifiers, which are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
@@ -423,6 +431,27 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
   decides where that is kept, and the app has one window.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
+
+## Settings and account
+
+`AppSettings` is the section with the theme, the language, the server, the privacy policy
+and the version. Both apps use it, so it knows no inventory: an app says which server can
+be changed, which page of the guide is its own, and what opens the pages. `chosenTheme()`
+belongs to the root view of an app and applies the theme, which is in `UserDefaults`.
+
+- **Person.** `HomeView` puts `Person` into the environment. It has the profile and the
+  photo, so a new photo is in the account button, the settings and the account page at
+  once. `Home.account` has the name, which comes from the session.
+- **Pages.** `AccountPage` shows a list that a `PageLoader` gets from the server: the first
+  load, a failure with Try again, and a pull. `Question` asks before something that cannot
+  be taken back, and shows why it did not work.
+- **Secrets on the screen.** The setup key, the backup codes and a new token are shown
+  once, are only in memory, and disappear while the app is not in front
+  (`hiddenInAppSwitcher()`). `SecretRow` copies one with `UIPasteboard.setSecret`: it stays
+  on this device and goes away after five minutes.
+- **Copy of the data.** `CopyDownloads` brings the archive into a folder of the account,
+  also while another page is open. Then the page asks where to save it, or a banner
+  leads there. The file is deleted after that.
 
 ## Layout of the app
 

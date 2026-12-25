@@ -1,0 +1,83 @@
+import SwiftUI
+
+/// A row that leads to a page or begins something: a symbol, a title, and what is good to know before.
+struct PageRow: View {
+    private let title: LocalizedStringResource
+    private let detail: Text?
+    private let symbol: String
+    private let hasPage: Bool
+    private let action: () -> Void
+
+    /// `symbol` is the name of a system symbol. Without `hasPage`, nothing says that another page comes.
+    init(
+        _ title: LocalizedStringResource, detail: Text? = nil, symbol: String, hasPage: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.hasPage = hasPage
+        self.action = action
+    }
+
+    init(
+        _ title: LocalizedStringResource, hint: LocalizedStringResource, symbol: String, hasPage: Bool = true,
+        action: @escaping () -> Void
+    ) {
+        self.init(title, detail: Text(hint), symbol: symbol, hasPage: hasPage, action: action)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).foregroundStyle(Color.primary)
+                        detail.font(.note).foregroundStyle(.brandMuted)
+                    }
+                } icon: {
+                    Image(systemName: symbol).foregroundStyle(.tint)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if hasPage { PageArrow() }
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(.rect)
+        }
+    }
+}
+
+/// Says that a row opens a page.
+struct PageArrow: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.brandMuted)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The name of a section. The system would take a gray that is hard to read on the page.
+struct SectionName: View {
+    private let name: LocalizedStringResource
+
+    init(_ name: LocalizedStringResource) {
+        self.name = name
+    }
+
+    var body: some View {
+        Text(name).foregroundStyle(.brandMuted).textCase(nil)
+    }
+}
+
+extension View {
+    /// The look of a list that is a page of its own: the colors of the brand and a small title.
+    func pageList(_ title: LocalizedStringResource) -> some View {
+        contentMargins(.top, 8, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .readableRows()
+            .navigationTitle(Text(title))
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
