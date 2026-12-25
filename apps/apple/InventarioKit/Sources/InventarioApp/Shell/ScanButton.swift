@@ -117,7 +117,7 @@ final class TabBarWatch {
         guard !bar.isHidden else { return nil }
         // The row of the tabs is above the home indicator, and it is lower on an iPhone on its side.
         let center = (bar.bounds.height - bar.safeAreaInsets.bottom + 13) / 2
-        func takesTouch(_ x: CGFloat) -> Bool { bar.hitTest(CGPoint(x: x, y: center), with: nil) != nil }
+        func takesTouch(_ place: CGFloat) -> Bool { bar.hitTest(CGPoint(x: place, y: center), with: nil) != nil }
         // The small bar is as far from its edge as the button, but it does not keep to the safe area.
         let edge = ScanButton.margin + ScanButton.size / 2
         let isSmall = takesTouch(bar.bounds.minX + edge) && !takesTouch(bar.bounds.midX)

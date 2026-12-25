@@ -98,7 +98,8 @@ struct InventoryCallsTests {
     /// The server refuses an icon that is not in its list.
     @Test
     func theIconsAreThoseOfTheServer() throws {
-        let file = URL(filePath: #filePath).appending(path: "../../../../../../../go/models/group_icons.go").standardized
+        let icons = "../../../../../../../go/models/group_icons.go"
+        let file = URL(filePath: #filePath).appending(path: icons).standardized
         let source = try String(contentsOf: file, encoding: .utf8)
         #expect(NewInventory.icons == source.matches(of: #/Emoji: "(.+?)"/#).map { String($0.1) })
     }

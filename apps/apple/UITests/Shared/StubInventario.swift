@@ -108,12 +108,12 @@ enum StubInventario {
         )
     }
 
+    private enum Request {
+        case list, invitation
+    }
+
     /// What the server knows.
     private final class World: Sendable {
-        enum Request {
-            case list, invitation
-        }
-
         /// The names of the inventories of the person.
         let inventories = Mutex<[String]>([])
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
