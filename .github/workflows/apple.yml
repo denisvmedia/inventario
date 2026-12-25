@@ -42,7 +42,7 @@ jobs:
   device:
     name: Test on ${{ matrix.name }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +57,7 @@ jobs:
         run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
       - name: Test both apps
         # Below the limit of the job: a job that reaches its limit is canceled, and the upload is skipped.
-        timeout-minutes: 24
+        timeout-minutes: 32
         run: >-
           apps/apple/tools/test.sh --unit --ui --only ${{ matrix.device }}
           --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'

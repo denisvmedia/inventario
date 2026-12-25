@@ -61,17 +61,20 @@ struct ForgotPasswordSheet: View {
     @State private var email: String
     @State private var submission = Submission()
     private let service: any AccountService
+    /// The email from the page before.
+    private let givenEmail: String
     private let onSent: () -> Void
 
     init(_ service: any AccountService, email: String, onSent: @escaping () -> Void) {
         self.service = service
         self.onSent = onSent
+        givenEmail = email
         _email = State(initialValue: email)
     }
 
     var body: some View {
         SheetPage(
-            title: .Start.forgotPassword, isBusy: submission.isBusy, isEdited: false,
+            title: .Start.forgotPassword, isBusy: submission.isBusy, isEdited: email != givenEmail,
             error: submission.failure?.text, focus: focus
         ) {
             Section {
