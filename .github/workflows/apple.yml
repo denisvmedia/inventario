@@ -16,8 +16,10 @@ on:
       - 'apps/parity/vectors/**'
       - 'go/docs/swagger.json'
       # apps/parity/tools/route_ci.py takes every other go/ entry as a source of the server: when one of them changes,
-      # the apps are tested with a server that is built from the change. The list has what the apps call.
+      # the apps are tested with a server that is built from the change. The list has what the apps call, and the
+      # data that the server is seeded with.
       - 'go/apiserver/auth.go'
+      - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
       - 'go/apiserver/backoffice_auth*.go'
       - 'go/apiserver/backoffice_middleware.go'
@@ -31,23 +33,27 @@ on:
       - 'go/apiserver/security_middleware.go'
       - 'go/apiserver/tenant_context.go'
       - 'go/appctx/auth_cookie.go'
+      - 'go/debug/seeddata/*.go'
       - 'go/jsonapi/auth.go'
       - 'go/jsonapi/errors.go'
       - 'go/models/backoffice_*.go'
       - 'go/models/login_event.go'
       - 'go/models/password_*.go'
       - 'go/models/refresh_token.go'
+      - 'go/models/tenant.go'
       - 'go/models/user.go'
       - 'go/models/user_mfa_secret.go'
       - 'go/registry/**/backoffice_*.go'
       - 'go/registry/**/login_events.go'
       - 'go/registry/**/password_resets.go'
       - 'go/registry/**/refresh_tokens.go'
+      - 'go/registry/**/tenants.go'
       - 'go/registry/**/user_mfa_secrets.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
       - 'go/services/csrf_service.go'
       - 'go/services/mfa_service.go'
+      - 'go/services/token_blacklist.go'
       # The exceptions come last, because a later entry wins.
       - '!go/registry/registrytest/**'
       - '!go/**/*_test.go'
@@ -63,6 +69,7 @@ on:
       - 'apps/parity/vectors/**'
       - 'go/docs/swagger.json'
       - 'go/apiserver/auth.go'
+      - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
       - 'go/apiserver/backoffice_auth*.go'
       - 'go/apiserver/backoffice_middleware.go'
@@ -76,23 +83,27 @@ on:
       - 'go/apiserver/security_middleware.go'
       - 'go/apiserver/tenant_context.go'
       - 'go/appctx/auth_cookie.go'
+      - 'go/debug/seeddata/*.go'
       - 'go/jsonapi/auth.go'
       - 'go/jsonapi/errors.go'
       - 'go/models/backoffice_*.go'
       - 'go/models/login_event.go'
       - 'go/models/password_*.go'
       - 'go/models/refresh_token.go'
+      - 'go/models/tenant.go'
       - 'go/models/user.go'
       - 'go/models/user_mfa_secret.go'
       - 'go/registry/**/backoffice_*.go'
       - 'go/registry/**/login_events.go'
       - 'go/registry/**/password_resets.go'
       - 'go/registry/**/refresh_tokens.go'
+      - 'go/registry/**/tenants.go'
       - 'go/registry/**/user_mfa_secrets.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
       - 'go/services/csrf_service.go'
       - 'go/services/mfa_service.go'
+      - 'go/services/token_blacklist.go'
       - '!go/registry/registrytest/**'
       - '!go/**/*_test.go'
   schedule:
@@ -103,7 +114,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: apple-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # Each push has a group of its own. In a shared one a newer push would cancel a waiting run, and it compares only
+  # with the commit before itself.
+  group: apple-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -144,8 +157,8 @@ jobs:
             servers="$(printf 'built\n'; tail -n +2 <<< "$released")" ios26=true
           fi
           if [[ "$EVENT" == pull_request ]]; then
-            # iOS 26 takes too long for every pull request, so it runs only for a change of its own job.
-            job() { git show "$1:.github/workflows/apple.yml" | sed -n '/^  ios26:/,$p'; }
+            # iOS 26 takes too long for every pull request, so it runs only for a change of its own job or of the Xcode.
+            job() { git show "$1:.github/workflows/apple.yml" | sed -n -e '/^  DEVELOPER_DIR:/p' -e '/^  ios26:/,$p'; }
             if [[ "$(job HEAD^1)" != "$(job HEAD)" ]] || ! git diff --quiet HEAD^1 HEAD -- 'apps/apple/tools/ios26-*'; then
               ios26=true
             fi
@@ -243,6 +256,8 @@ jobs:
           name: screenshots-${{ matrix.device }}-${{ matrix.server }}
           path: apps/apple/build/results/screenshots/${{ matrix.device }}/
           if-no-files-found: ignore
+          # When one device runs again, the job below merges its new pictures with the old ones of the others.
+          retention-days: 7
       - name: Upload the result bundles and the server log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -264,7 +279,6 @@ jobs:
           pattern: screenshots-*
           # A folder for each device and server.
           separate-directories: true
-          delete-merged: true
 
   # This job has to be the last one of the file: `changes` compares everything from here to the end.
   ios26:
@@ -281,10 +295,19 @@ jobs:
         run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
       - name: Make room for the runtime
         timeout-minutes: 15
+        env:
+          MACHINE: ${{ runner.environment }}
         run: |
+          set -euo pipefail
+          # This deletes software, so it runs only on a machine that GitHub throws away after the job.
+          if [[ "$MACHINE" != github-hosted ]]; then
+            echo "::error::This step deletes every other Xcode, and this runner is not one of GitHub: $MACHINE"
+            exit 1
+          fi
+          used="$(realpath "$DEVELOPER_DIR")" # Ends the step when this Xcode is missing.
           df -h /
           for xcode in /Applications/Xcode*.app; do
-            if [[ "$(realpath "$DEVELOPER_DIR")" != "$(realpath "$xcode")"/* ]]; then sudo rm -rf "$xcode"; fi
+            if [[ "$used" != "$(realpath "$xcode")"/* ]]; then sudo rm -rf "$xcode"; fi
           done
           # Xcode needs the runtime of its own iOS version to build for a simulator.
           sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"

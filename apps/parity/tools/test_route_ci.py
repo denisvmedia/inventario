@@ -149,12 +149,21 @@ class ChangedFiles(unittest.TestCase):
     def test_a_change_of_the_sign_in_uses_the_changed_server_on_apple(self) -> None:
         self.expect([
             "go/apiserver/auth.go",
+            "go/apiserver/auth_email.go",
             "go/apiserver/backoffice_auth_mfa.go",
             "go/apiserver/feature_flags.go",
             "go/jsonapi/errors.go",
+            "go/models/tenant.go",
             "go/registry/memory/refresh_tokens.go",
+            "go/registry/postgres/tenants.go",
+            "go/services/token_blacklist.go",
         ], (True, True), "apple")
         self.expect(["go/apiserver/commodities.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
+
+    def test_a_change_of_the_seeded_data_uses_the_changed_server(self) -> None:
+        for app in router.APPS:
+            self.expect(["go/debug/seeddata/seeddata_members.go"], (True, True), app)
+            self.expect(["go/debug/seeddata/seeddata_test.go"], (False, False), app)
 
     def test_other_changes_do_not_run_the_app(self) -> None:
         self.expect([

@@ -24,9 +24,10 @@ installed() {
 }
 
 echo "== Install the iOS runtime $build"
+# The variant for Apple silicon is smaller than the universal one.
+download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64)
 # A long download can break off, so it gets a second try.
-xcodebuild -downloadPlatform iOS -buildVersion "$build" ||
-  xcodebuild -downloadPlatform iOS -buildVersion "$build" ||
+"${download[@]}" || "${download[@]}" ||
   give_up "The iOS runtime $build could not be downloaded."
 # It takes a moment until a new runtime can be used.
 for ((second = 0; ; second += 5)); do

@@ -138,6 +138,7 @@ on:
       - 'go/apiserver/storage_usage.go'
       - 'go/apiserver/users_me.go'
       - 'go/backup/**/*.go'
+      - 'go/debug/seeddata/*.go'
       - 'go/**/bulk_patch.go'
       - 'go/**/commodity_event*.go'
       - 'go/**/commodity_group_move*.go'
