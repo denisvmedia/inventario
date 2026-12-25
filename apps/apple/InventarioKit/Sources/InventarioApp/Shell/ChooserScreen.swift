@@ -43,7 +43,8 @@ struct ChooserScreen: View {
             .scrollContentBackground(.hidden)
             .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
             .refreshable { await home.load() }
-            .navigationTitle(Text(home.inventories.isEmpty ? .Shell.newInventory : .Shell.chooseGroup))
+            // Without a list, the first row says what is wrong.
+            .navigationTitle(home.inventories.isEmpty ? Text(verbatim: "") : Text(.Shell.chooseGroup))
             .toolbarTitleDisplayMode(home.inventories.isEmpty ? .inline : .large)
         }
         .inventoryForms($form, home: home)
