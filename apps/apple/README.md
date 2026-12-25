@@ -205,16 +205,18 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
-  Each app passes its own texts, and `remedy` shows what helps against a refusal: the
-  admin app has a command there that sets up the second step on the server.
+  Each app passes its own texts, and `remedy` gives what helps against a refusal: the
+  admin app has a command there that sets up the second step on the server. The keyboard
+  stays away while a remedy is on the screen.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
 
-`OfficeView` is the root view of the admin app. `OperatorModel` asks the server for the
-role of the operator. The role is nil until the server has named one that the app knows,
-and a control that needs a role is left out until then. `OperatorPage` has no title and no
-navigation of its own, so another page can open it.
+`OfficeView` is the root view of the admin app. `OperatorModel` has the role of the
+operator: first the one from the sign-in, then the one in the profile, which it asks the
+server for. The role is nil when the app does not know it, and a control that needs a role
+is left out then. `OperatorPage` has no title and no navigation of its own, so another
+page can open it.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet

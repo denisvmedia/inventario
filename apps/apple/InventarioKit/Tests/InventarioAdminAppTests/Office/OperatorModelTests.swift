@@ -23,36 +23,41 @@ struct OperatorModelTests {
         OperatorProfile(role: role, needsSecondStep: true, lastSignIn: nil)
     }
 
-    @Test(arguments: OperatorRole.allCases)
-    func theRoleIsKnownWhenTheServerHasNamedIt(role: OperatorRole) async {
-        let server = Server(.success(profile(role)))
-        let model = OperatorModel(server.answer)
+    private func model(_ role: String, _ server: Server) -> OperatorModel {
+        OperatorModel(Account(id: "1", name: "Operator", email: "ops@example.org", role: role), server.answer)
+    }
+
+    @Test(arguments: ["auditor", "", "platform_admin", "support_agent"], OperatorRole.allCases)
+    func theProfileCorrectsTheRoleOfTheSignIn(first: String, last: OperatorRole) async {
+        let server = Server(.success(profile(last)))
+        let model = model(first, server)
         #expect(model.stage == .loading)
-        #expect(model.role == nil)
+        #expect(model.role == OperatorRole(rawValue: first))
 
         await model.load()
-        #expect(model.stage == .loaded(profile(role)))
-        #expect(model.role == role)
+        #expect(model.stage == .loaded(profile(last)))
+        #expect(model.role == last)
 
         await model.load()
         #expect(server.questions == 1)
     }
 
-    @Test
-    func aFailureLeavesTheRoleOpenAndCanBeTriedAgain() async {
-        let model = OperatorModel(Server(.failure(Failure.network), .success(profile(.supportAgent))).answer)
+    @Test(arguments: [("auditor", nil), ("support_agent", OperatorRole.supportAgent)])
+    func aFailureChangesNoRoleAndCanBeTriedAgain(name: String, role: OperatorRole?) async {
+        let model = model(name, Server(.failure(Failure.network), .success(profile(.supportAgent))))
 
         await model.load()
         #expect(model.stage == .failed(.network))
-        #expect(model.role == nil)
+        #expect(model.role == role)
 
         await model.load()
+        #expect(model.stage == .loaded(profile(.supportAgent)))
         #expect(model.role == .supportAgent)
     }
 
     @Test
     func anUnknownRoleIsNoRoleAndCanBeAskedForAgain() async {
-        let model = OperatorModel(Server(.success(profile(nil)), .success(profile(.platformAdmin))).answer)
+        let model = model("platform_admin", Server(.success(profile(nil)), .success(profile(.platformAdmin))))
 
         await model.load()
         #expect(model.stage == .loaded(profile(nil)))
@@ -65,7 +70,7 @@ struct OperatorModelTests {
     /// The request is canceled when its view goes or its session is over.
     @Test
     func aCanceledRequestIsNoFailure() async {
-        let model = OperatorModel(Server(.failure(CancellationError()), .success(profile(.platformAdmin))).answer)
+        let model = model("auditor", Server(.failure(CancellationError()), .success(profile(.platformAdmin))))
 
         await model.load()
         #expect(model.stage == .loading)

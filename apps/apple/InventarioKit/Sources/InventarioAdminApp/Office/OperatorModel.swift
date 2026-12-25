@@ -11,27 +11,25 @@ final class OperatorModel {
     }
 
     private(set) var stage = Stage.loading
+    /// The role that the server has named last, at the sign-in or in the profile. Nil when the app does not know it.
+    /// Whatever needs a role stays away then.
+    private(set) var role: OperatorRole?
     private let request: () async throws -> OperatorProfile
 
-    init(_ request: @escaping () async throws -> OperatorProfile) {
+    /// `account` is the one from the sign-in, and `request` asks the server for the profile.
+    init(_ account: Account, _ request: @escaping () async throws -> OperatorProfile) {
+        role = OperatorRole(rawValue: account.role)
         self.request = request
     }
 
-    convenience init(_ connection: Connection) {
-        self.init(connection.operatorProfile)
-    }
-
-    /// Nil until the server has named a role that the app knows. Whatever needs a role stays away until then.
-    var role: OperatorRole? {
-        if case .loaded(let profile) = stage { profile.role } else { nil }
-    }
-
-    /// Asks the server, unless the role is known.
+    /// Asks the server, unless it has given the profile and the app knows the role in it.
     func load() async {
-        guard role == nil else { return }
+        if case .loaded = stage, role != nil { return }
         stage = .loading
         do {
-            stage = .loaded(try await request())
+            let profile = try await request()
+            role = profile.role
+            stage = .loaded(profile)
         } catch let failure as Failure {
             stage = .failed(failure)
         } catch {

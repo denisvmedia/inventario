@@ -11,7 +11,7 @@ struct OfficeView: View {
     private let signOut: () async throws -> Void
 
     init(_ active: Connections.Active, _ account: Account, signOut: @escaping () async throws -> Void) {
-        _model = State(initialValue: OperatorModel(active.connection))
+        _model = State(initialValue: OperatorModel(account) { try await active.connection.operatorProfile() })
         self.active = active
         self.account = account
         self.signOut = signOut
