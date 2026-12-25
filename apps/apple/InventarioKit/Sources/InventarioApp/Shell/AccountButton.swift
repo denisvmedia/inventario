@@ -5,11 +5,10 @@ import SwiftUI
 /// the settings at once.
 struct AccountButton: View {
     @Environment(Home.self) private var home
-    @Environment(\.open) private var open
 
     var body: some View {
         Button {
-            if home.hasSeveral { home.isChoosing = true } else { open(.settings) }
+            if home.hasSeveral { home.isChoosing = true } else { withAnimation { home.openSettings() } }
         } label: {
             InitialsBadge(account: home.account)
                 .padding(5)

@@ -8,6 +8,7 @@ public struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var first = Once<Home>()
     @State private var exit: Exit
+    @State private var sidebar = SidebarKeeper.Choice()
     private let makeHome: () -> Home
     private let uploads: Uploads
     private let network = NetworkWatch()
@@ -42,12 +43,10 @@ public struct HomeView: View {
         switch home.stage {
         case .loading:
             ProgressLine()
-        case .failed(let failure):
-            ChooserScreen(home: home, failure: failure)
         case .choosing:
-            ChooserScreen(home: home, failure: nil)
+            ChooserScreen(home: home)
         case .open(let workspace, let navigator):
-            InventoryFrame(workspace: workspace, navigator: navigator, uploads: uploads)
+            InventoryFrame(workspace: workspace, navigator: navigator, uploads: uploads, sidebar: sidebar)
                 .id(workspace.inventory.id)
         }
     }

@@ -47,7 +47,10 @@ final class Workspace {
     private(set) var sellers: [Seller] = []
     private(set) var savedViews: [SavedView] = []
     private(set) var customFields: [CustomField] = []
-    /// Why `customFields` may be incomplete. The form of an item must know, or it would delete values without a word.
+    /// Whether `customFields` is what the server has said at least once. The form of an item must know, or it would
+    /// delete the values of fields that it does not know.
+    private(set) var hasLoadedCustomFields = false
+    /// Why `customFields` may be old or missing.
     private(set) var customFieldsFailure: Failure?
     private(set) var inboxCount = 0
 
@@ -136,16 +139,17 @@ final class Workspace {
             (self.locations, self.areas) = try await (locations, areas)
             placesFailure = nil
         } catch {
-            placesFailure = note(error)
+            placesFailure = note(error) ?? placesFailure
         }
     }
 
     private func loadCustomFields() async {
         do {
             customFields = try await service.customFields(of: inventory)
+            hasLoadedCustomFields = true
             customFieldsFailure = nil
         } catch {
-            customFieldsFailure = note(error)
+            customFieldsFailure = note(error) ?? customFieldsFailure
         }
     }
 
@@ -160,7 +164,8 @@ final class Workspace {
         }
     }
 
-    /// Nil when the person has left, which is no failure.
+    /// Nil for a request that was canceled, for example because the next one has begun. It says nothing about the
+    /// server, so an earlier failure stays.
     private func note(_ error: any Error) -> Failure? {
         guard let failure = error as? Failure else { return nil }
         missed(failure)

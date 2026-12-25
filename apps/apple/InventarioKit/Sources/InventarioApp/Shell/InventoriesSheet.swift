@@ -18,19 +18,26 @@ struct InventoriesSheet: View {
                         }
                     }
                 } header: {
-                    PersonHeader(account: home.account).padding(.bottom, 8)
+                    VStack(spacing: 8) {
+                        PersonHeader(account: home.account).frame(maxWidth: .infinity, alignment: .leading)
+                        HomeProgress(home: home)
+                    }
+                    .textCase(nil)
+                    .padding(.bottom, 8)
                 }
                 .listRowBackground(Color.brandSurface)
                 Section { InventoryFormButtons(form: $form) }
                     .listRowBackground(Color.brandSurface)
-                Section {
-                    Button(.Shell.settings, systemImage: "gearshape") {
-                        dismiss()
-                        home.navigator?.open(.settings, after: nil)
+                if home.workspace != nil {
+                    Section {
+                        Button(.Shell.settings, systemImage: "gearshape") {
+                            dismiss()
+                            home.openSettings()
+                        }
+                        .accessibilityIdentifier("settings")
                     }
-                    .accessibilityIdentifier("settings")
+                    .listRowBackground(Color.brandSurface)
                 }
-                .listRowBackground(Color.brandSurface)
             }
             .scrollContentBackground(.hidden)
             .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
@@ -41,7 +48,7 @@ struct InventoriesSheet: View {
                 }
             }
         }
-        .inventoryForms($form, home: home) { dismiss() }
+        .inventoryForms($form, home: home)
     }
 }
 
@@ -64,16 +71,13 @@ struct InventoryFormButtons: View {
 }
 
 extension View {
-    /// Shows the forms of `InventoryFormButtons`. A new inventory opens, and `opened` closes what was below.
-    func inventoryForms(
-        _ form: Binding<InventoryForm?>, home: Home, opened: @escaping () -> Void = {}
-    ) -> some View {
+    /// Shows the forms of `InventoryFormButtons`.
+    func inventoryForms(_ form: Binding<InventoryForm?>, home: Home) -> some View {
         sheet(item: form) { kind in
             switch kind {
             case .new:
                 NewInventorySheet(home.service, currency: home.usualCurrency) { inventory in
-                    opened()
-                    Task { await home.load(opening: inventory.id) }
+                    Task { await home.created(inventory) }
                 }
             case .join:
                 JoinSheet(home.service, endpoint: home.active.connection.endpoint) {

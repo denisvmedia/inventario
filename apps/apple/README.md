@@ -236,10 +236,14 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
 - **Which inventory opens.** The only one, or the last one of this account. `Home` keeps
   the list on the device, so the last one opens before the server has answered. The
   first start asks for `default_group_id`. Without an answer to the question, the
-  person gets `ChooserScreen`.
+  person gets `ChooserScreen`, with the failure above the list.
+- **What replaces an open inventory.** The choice of the person, and an inventory that
+  they have just created. When the list cannot be loaded after a creation or after
+  joining, `InventoriesSheet` says so, and the new inventory opens when the person tries
+  again. No request that ends later takes them away from where they are.
 - **Tabs.** Items, Places, Activity, Files and Inbox. Each tab has its own path. The
   bar with the tabs is at the bottom of a narrow window. In a wide one the tabs are in
-  the top row until the person asks for the sidebar.
+  the top row until the person asks for the sidebar, which then stays in every inventory.
 - **Account button.** Every root has it. With one inventory it opens the settings, with
   several a list of them. Another inventory opens at the same tab.
 - **Search.** Items and Files have the title with the search field under it. When the
@@ -273,6 +277,9 @@ Button("Open") { open(.item(id: id)) }
   something itself.
 - `close` leaves the page, sheet or cover. `dismiss` does nothing for an item next to
   its list.
+- Both belong to the page that calls them. A request can end after the person has left
+  its page, and then they do nothing. `open` also does nothing on a page that has a sheet
+  or a cover over it.
 - `\.openItem` is the ID of the item next to the list, for the mark in its row.
 - `\.returns[tab]` changes when the person taps a tab whose root is in sight.
 - A screen whose subject is gone (`Failure.missing`) shows `GonePage`.
@@ -291,6 +298,8 @@ types, tags, sellers, custom fields, saved views and the number of Inbox entries
   app comes back, the version changes.
 - A list that cannot be loaded stays as it was. `placesFailure` and
   `customFieldsFailure` say so where a missing list would do harm.
+- `customFields` is empty until `hasLoadedCustomFields` is true. A form that sends an item
+  before that would delete the values of its custom fields.
 - With one location, `hasSeveralLocations` is false, and no screen names the location.
 
 ### Data of an account
@@ -303,9 +312,13 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
   and account. The names are checksums, because an ID comes from a server. No backup
   has them.
 - `Housekeeper` deletes the folders of all others at a sign-in, a sign-out, a change of
-  the server and a start with a session. A start without a session deletes nothing,
-  because the same person may sign in again. What a sign-out could not delete goes at the
-  next sign-in.
+  the server and each start. A session that has ended (`Active.hasEnded`) deletes nothing,
+  also at a start, because the same person may sign in again. Neither does a start that
+  cannot read the Keychain.
+- If the app ends while a sign-out waits for the server, the next start deletes the files:
+  the store has the new scope before the server gets the request.
+- A folder first moves to `accounts/removed` and is deleted there, so a screen that opens a
+  file does not wait for the deletion. Each start deletes what is left in `removed`.
 - Whoever still writes for an account that is gone gets no folder.
 - The open tab, the paths and an open form are a `LocalCopy`, written when the app
   leaves the screen and taken once at the start. A path of another inventory is

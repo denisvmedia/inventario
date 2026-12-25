@@ -1,22 +1,24 @@
 import SwiftUI
 
-/// Keeps the tabs of a wide window in its top row until the person asks for the sidebar, and then keeps the sidebar.
+/// Keeps the tabs of a wide window in its top row until the person asks for the sidebar, and then keeps the sidebar,
+/// also when another inventory opens.
 ///
 /// iPadOS shows the sidebar each time an iPad comes to its long side. `defaultAdaptableTabBarPlacement` changes that
 /// for an upright one only. This has to be in the page of each tab, because only the page in sight hears that the
 /// window changes its size.
 struct SidebarKeeper: UIViewControllerRepresentable {
-    /// The state that the pages of all tabs share.
-    final class Start {
-        /// Whether the sidebar was hidden once. From then on it is the person who shows and hides it.
-        fileprivate var isDone = false
+    /// What the person wants. The pages of all tabs share it, also those of the next inventory, whose tabs are new.
+    final class Choice {
+        fileprivate var isHidden = true
+        /// The one that has got the choice. From then on it is the person who shows and hides it.
+        fileprivate weak var sidebar: UITabBarController.Sidebar?
     }
 
     final class Keeper: UIViewController {
-        private let start: Start
+        private let choice: Choice
 
-        init(_ start: Start) {
-            self.start = start
+        init(_ choice: Choice) {
+            self.choice = choice
             super.init(nibName: nil, bundle: nil)
         }
 
@@ -29,9 +31,14 @@ struct SidebarKeeper: UIViewControllerRepresentable {
 
         override func viewIsAppearing(_ animated: Bool) {
             super.viewIsAppearing(animated)
-            guard !start.isDone, let sidebar = tabBarController?.sidebar else { return }
-            start.isDone = true
-            sidebar.isHidden = true
+            guard let sidebar = tabBarController?.sidebar, sidebar !== choice.sidebar else { return }
+            choice.sidebar = sidebar
+            sidebar.isHidden = choice.isHidden
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            if let sidebar = tabBarController?.sidebar { choice.isHidden = sidebar.isHidden }
         }
 
         override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
@@ -45,8 +52,8 @@ struct SidebarKeeper: UIViewControllerRepresentable {
         }
     }
 
-    let start: Start
+    let choice: Choice
 
-    func makeUIViewController(context: Context) -> Keeper { Keeper(start) }
+    func makeUIViewController(context: Context) -> Keeper { Keeper(choice) }
     func updateUIViewController(_ controller: Keeper, context: Context) {}
 }

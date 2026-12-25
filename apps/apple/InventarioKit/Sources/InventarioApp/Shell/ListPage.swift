@@ -136,7 +136,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.brandMuted)
+            Image(systemName: "magnifyingglass").foregroundStyle(.brandMuted).accessibilityHidden(true)
             field
             if !text.isEmpty {
                 Button {

@@ -59,6 +59,8 @@ enum StubInventario {
         let path = request.target.prefix { $0 != "?" }
         switch (request.method, String(path)) {
         case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
+        case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
+        case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
         case ("GET", "/api/v1/groups"):
             let groups = world.inventories.withLock { $0.map(group) }
             return .json(#"{"data": [\#(groups.joined(separator: ","))], "meta": {"total_pages": 1}}"#)
@@ -66,6 +68,7 @@ enum StubInventario {
             let attributes = (body["data"] as? [String: Any])?["attributes"] as? [String: Any]
             let name = attributes?["name"] as? String ?? ""
             world.inventories.withLock { $0.append(name) }
+            world.failures.withLock { _ = $0.insert(.list) }
             return .status(201, #"{"data": \#(group(name))}"#)
         case ("GET", "/api/v1/invites/\(invitation)"):
             return .json(#"{"data": {"attributes": {"group_name": "Club", "used": false, "expired": false}}}"#)
@@ -107,7 +110,15 @@ enum StubInventario {
 
     /// What the server knows.
     private final class World: Sendable {
+        enum Request {
+            case list, invitation
+        }
+
         /// The names of the inventories of the person.
         let inventories = Mutex<[String]>([])
+        /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
+        let failures = Mutex<Set<Request>>([.invitation])
+
+        func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }
 }

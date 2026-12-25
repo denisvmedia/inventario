@@ -12,11 +12,12 @@ final class Navigator {
         let route: Route
     }
 
-    /// Where a page is.
-    struct Position {
-        let tab: AppTab
-        /// 0 for the root of the tab.
-        let depth: Int
+    /// The page that opens another one or goes away. Its work can end after the person has left it, and then it must
+    /// not touch the page that is in its place now.
+    enum Page: Equatable {
+        case root(AppTab)
+        case step(AppTab, Step)
+        case modal(Modal.ID)
     }
 
     /// A sheet or a cover. Each opening is a new one, also of the same route.
@@ -61,25 +62,40 @@ final class Navigator {
 
     // MARK: - Going somewhere
 
-    /// Opens a page after the one at `position` and in the place of everything that was after it. So a second tap on a
-    /// row does not open the page twice, and a row of a list replaces the item next to it. `position` is nil for a
-    /// sheet or a cover, which goes away when a page opens.
-    func open(_ route: Route, after position: Position?) {
+    /// Opens a page after `page` and in the place of everything that was after it. So a second tap on a row does not
+    /// open the page twice, and a row of a list replaces the item next to it. A sheet or a cover goes away when a page
+    /// opens from it. Nothing opens from a page that is gone or that has a sheet or a cover over it.
+    func open(_ route: Route, after page: Page) {
+        guard isInSight(page) else { return }
         guard route.presentation == .page else { return present(route) }
+        switch page {
+        case .root(let tab): paths[tab] = [route]
+        case .step(let tab, let step): paths[tab] = path(of: tab).prefix(step.depth) + [route]
+        case .modal: paths[tab] = path(of: tab) + [route]
+        }
         modal = nil
-        next = nil
-        let tab = position?.tab ?? tab
-        let path = path(of: tab)
-        paths[tab] = path.prefix(position?.depth ?? path.count) + [route]
     }
 
-    /// Leaves the page at `position`, or the sheet or the cover when it is nil.
-    func close(_ position: Position?) {
-        if let position {
-            paths[position.tab] = Array(path(of: position.tab).prefix(max(position.depth - 1, 0)))
-        } else {
-            modal = nil
+    /// Leaves `page` and what was opened from it, unless it is gone already. A root stays.
+    func close(_ page: Page) {
+        guard isThere(page) else { return }
+        switch page {
+        case .root: break
+        case .step(let tab, let step): paths[tab] = Array(path(of: tab).prefix(step.depth - 1))
+        case .modal: modal = nil
         }
+    }
+
+    private func isThere(_ page: Page) -> Bool {
+        switch page {
+        case .root: true
+        case .step(let tab, let step): steps(of: tab).contains(step)
+        case .modal(let id): modal?.id == id
+        }
+    }
+
+    private func isInSight(_ page: Page) -> Bool {
+        if case .modal = page { isThere(page) } else { isThere(page) && modal == nil && next == nil }
     }
 
     /// A tap on the tab that is open leads to its root, and the next one is for the root itself.
@@ -141,23 +157,20 @@ final class Navigator {
 
 /// Opens a page, a sheet or a cover from the page that calls it.
 struct OpenAction {
-    var navigator: Navigator?
-    /// Nil in a sheet and in a cover.
-    var position: Navigator.Position?
+    fileprivate var way: (navigator: Navigator, page: Navigator.Page)?
 
     func callAsFunction(_ route: Route) {
-        withAnimation { navigator?.open(route, after: position) }
+        withAnimation { if let way { way.navigator.open(route, after: way.page) } }
     }
 }
 
 /// Leaves the page, the sheet or the cover that calls it. It also works for an item next to its list, where `dismiss`
 /// does nothing.
 struct CloseAction {
-    var navigator: Navigator?
-    var position: Navigator.Position?
+    fileprivate var way: (navigator: Navigator, page: Navigator.Page)?
 
     func callAsFunction() {
-        withAnimation { navigator?.close(position) }
+        withAnimation { if let way { way.navigator.close(way.page) } }
     }
 }
 
@@ -169,9 +182,9 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Tells the actions of a page where it is.
-    func position(_ position: Navigator.Position?, in navigator: Navigator) -> some View {
-        environment(\.open, OpenAction(navigator: navigator, position: position))
-            .environment(\.close, CloseAction(navigator: navigator, position: position))
+    /// Gives a page the actions that open the next one and close it.
+    func actions(of page: Navigator.Page, in navigator: Navigator) -> some View {
+        environment(\.open, OpenAction(way: (navigator, page)))
+            .environment(\.close, CloseAction(way: (navigator, page)))
     }
 }
