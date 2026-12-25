@@ -141,7 +141,7 @@ steps = [
   "Open Settings, and there About and licenses.",
   "Sign out and confirm it. The sign-in screen appears.",
 ]
-leaves = "The server has ended a session at the request of the app."
+leaves = "A sign-out, and at least one session of the owner that an app has started and that is no longer open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
 apple.status = "pending"
@@ -201,7 +201,7 @@ steps = [
   "End it. The page of the teammate is back.",
   "Sign out.",
 ]
-leaves = "One sign-in as a user for each one that ended, a sign-out of the operator, and a teammate who is not blocked."
+leaves = "An end for each sign-in as a user, a request to sign the operator out, and a teammate who is not blocked."
 android.status = "done"
 android.tests = ["AdminSmokeTest.kt"]
 apple.status = "pending"

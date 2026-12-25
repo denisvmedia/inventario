@@ -4,6 +4,7 @@
     oracle.py act S05 --server http://127.0.0.1:33460
     oracle.py check S01 S02 --server http://127.0.0.1:33460
     oracle.py check --done apple --server http://127.0.0.1:33460
+    oracle.py list --done apple
 
 The scenarios are in ../scenarios.toml. Each one has a function check_<id> here, and act_<id> if a part of it happens
 on the web. Exit code 1 means that the server is in another state, and 2 that the state could not be looked at.
@@ -34,6 +35,9 @@ OWNER = "admin@test-org.com"
 TEAMMATE = "teammate@test-org.com"
 PASSWORD = "TestPassword123"
 SEEDED_ITEMS = ("Bicycle", "Bookshelf Set", "Camera Lens")
+
+# Why a sign-out can be missing although the person has signed out in the app.
+IMPATIENT = "The Android app waits only 2.5 seconds for the answer to it, so a slow server can be the reason"
 
 DRILL = "smoke drill"  # in the name of every item that a test adds
 AGENT = "inventario-oracle"  # tells the sign-ins of this script from those of an app
@@ -115,9 +119,12 @@ class Person:
             raise Wrong(f"{self.email} has no inventory as {' or '.join(roles)}, only as {[row['current_user_role'] for row in rows]}")
         return found
 
-    def signed_in_from_an_app(self) -> bool:
-        events = self.get("/users/me/login-history")["events"]
-        return any((e["outcome"], e["method"]) == ("ok", "password") and e["user_agent"] != AGENT for e in events)
+    def sign_ins_from_an_app(self) -> int:
+        events = self.get("/users/me/login-history", limit="500")["events"]
+        return sum((e["outcome"], e["method"]) == ("ok", "password") and e.get("user_agent") != AGENT for e in events)
+
+    def open_sessions_of_an_app(self) -> int:
+        return sum(session.get("user_agent") != AGENT for session in self.get("/users/me/sessions")["sessions"])
 
 
 class Inventory:
@@ -187,7 +194,7 @@ check_S01 = seeded_items_are_there
 
 
 def check_S02(server: Server) -> None:
-    require(server.person(OWNER).signed_in_from_an_app(), f"no app has signed in as {OWNER} with the password")
+    require(server.person(OWNER).sign_ins_from_an_app(), f"no app has signed in as {OWNER} with the password")
 
 
 def check_S03(server: Server) -> None:
@@ -216,7 +223,7 @@ def check_S05(server: Server) -> None:
 
 def check_S06(server: Server) -> None:
     teammate = server.person(TEAMMATE)
-    require(teammate.signed_in_from_an_app(), f"no app has signed in as {TEAMMATE} with the password")
+    require(teammate.sign_ins_from_an_app(), f"no app has signed in as {TEAMMATE} with the password")
     seen = [inventory for inventory in teammate.inventories("viewer") if inventory.id == server.inventory().id]
     require(seen, f"{TEAMMATE} is not a viewer of the inventory of {OWNER}")
     web_change_is_there(seen[0])
@@ -239,7 +246,11 @@ def check_S09(server: Server) -> None:
 
 
 def check_S10(server: Server) -> None:
-    require(server.requests("POST", "/api/v1/auth/logout")["2xx"], "no app has signed out")
+    require(server.requests("POST", "/api/v1/auth/logout")["2xx"], f"no app has signed out. {IMPATIENT}")
+    # The server also says yes to a sign-out that names no session.
+    owner = server.person(OWNER)
+    started, still_open = owner.sign_ins_from_an_app(), owner.open_sessions_of_an_app()
+    require(started > still_open, f"the sign-out has ended no session. Sign-ins of an app as {OWNER}: {started}, open sessions: {still_open}")
 
 
 def check_S11(server: Server) -> None:
@@ -255,15 +266,15 @@ def check_S13(server: Server) -> None:
     """The server is B. It refuses a credential, a cookie and a link of A, because each server has keys of its own."""
     require(not (refused := server.requests()["4xx"]), f"the server had to refuse {refused} requests")
     require(not server.requests("POST", "/api/v1/g/{groupSlug}/uploads/.*").total(), "the server got an upload")
-    require(server.person(OWNER).signed_in_from_an_app(), f"no app has signed in as {OWNER} with the password")
+    require(server.person(OWNER).sign_ins_from_an_app(), f"no app has signed in as {OWNER} with the password")
 
 
 def check_A01(server: Server) -> None:
     started = server.requests("POST", "/api/v1/admin/users/{userID}/impersonate")["2xx"]
     ended = server.requests("POST", "/api/v1/admin/impersonation/end")["2xx"]
     require(started, "the operator has not signed in as a user")
-    require(started == ended, f"the operator has signed in as a user {started} times and ended it {ended} times")
-    require(server.requests("POST", "/api/v1/backoffice/auth/logout")["2xx"], "the operator has not signed out")
+    require(started == ended, f"the operator has signed in as a user {started} times and ended it {ended} times. {IMPATIENT}")
+    require(server.requests("POST", "/api/v1/backoffice/auth/logout")["2xx"], f"the operator has not signed out. {IMPATIENT}")
     server.person(TEAMMATE)  # Somebody who is blocked cannot sign in.
 
 
@@ -330,12 +341,17 @@ def main(argv: list[str] | None = None) -> int:
     look = commands.add_parser("check", help="fail when the server is not in the state that the scenarios leave")
     look.add_argument("scenarios", metavar="ID", nargs="*")
     look.add_argument("--done", choices=("android", "apple"), help="check every scenario that is done on this platform")
+    names = commands.add_parser("list", help="print the ids of the scenarios that are done on a platform")
+    names.add_argument("--done", choices=("android", "apple"), required=True)
     for command in (act, look):
         command.add_argument("--server", required=True, metavar="URL", help="such as http://127.0.0.1:33460")
     args = parser.parse_args(argv)
     if args.command == "check" and bool(args.scenarios) == bool(args.done):
         parser.error("name the scenarios to check, or use --done")
     try:
+        if args.command == "list":
+            print("\n".join(done_on(args.done)))
+            return 0
         server = Server(args.server)
         if args.command == "check":
             return check(server, args.scenarios or done_on(args.done))

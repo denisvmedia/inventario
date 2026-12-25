@@ -40,12 +40,37 @@ class Requests(unittest.TestCase):
             self.assertEqual(oracle.Server(ADDRESS).requests(), {"2xx": 4, "4xx": 1})
 
 
+class SignOut(unittest.TestCase):
+    def check(self, sign_outs: int, open_sessions: int) -> None:
+        def event(agent: str) -> dict[str, str]:
+            return {"outcome": "ok", "method": "password", "user_agent": agent}
+        answers = {
+            "/users/me/login-history": {"events": [event("app"), event("app"), event(oracle.AGENT)]},
+            "/users/me/sessions": {"sessions": [{"user_agent": "app"}] * open_sessions + [{"user_agent": oracle.AGENT}]},
+        }
+        with patch.object(oracle.Person, "__init__", lambda *_: None), patch.object(oracle.Person, "get", lambda _, path, **__: answers[path]), \
+                patch.object(oracle.Server, "requests", return_value=oracle.Counter({"2xx": sign_outs})):
+            oracle.check_S10(oracle.Server(ADDRESS))
+
+    def test_a_sign_out_ends_a_session(self) -> None:
+        self.check(1, 1)
+        with self.assertRaisesRegex(oracle.Wrong, "no app has signed out"):
+            self.check(0, 1)
+        with self.assertRaisesRegex(oracle.Wrong, "ended no session.* open sessions: 2"):
+            self.check(1, 2)
+
+
 class CommandLine(unittest.TestCase):
     def run_main(self, *arguments: str) -> tuple[int, str]:
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
-            code = oracle.main([*arguments, "--server", ADDRESS])
+            code = oracle.main([*arguments] if arguments[0] == "list" else [*arguments, "--server", ADDRESS])
         return code, printed.getvalue()
+
+    def test_list_prints_what_is_done(self) -> None:
+        self.assertEqual(self.run_main("list", "--done", "apple"), (0, "\n".join(oracle.done_on("apple")) + "\n"))
+        with patch.object(oracle, "done_on", side_effect=oracle.Unusable("No scenario is done.")):
+            self.assertEqual(self.run_main("list", "--done", "apple")[0], 2)
 
     def test_a_wrong_state_fails_and_the_other_scenarios_are_still_checked(self) -> None:
         def wrong(_: oracle.Server) -> None:
