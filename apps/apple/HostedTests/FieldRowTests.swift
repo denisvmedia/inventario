@@ -37,17 +37,22 @@ struct FieldRowTests {
         try await type(keys, pause, into: 0, \.code, for: keys.filter(\.isNumber))
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: pauses)
-    func aNameHasEachLetterButNoTab(pause: Int) async throws {
-        try await type("abc\tdef", pause, into: 1, \.name, for: "abcdef")
+    /// In the second text, the key after the tab is deleted again.
+    nonisolated private static let withTab = ["abc\tdef", "abc\tx\(delete)def"]
+    nonisolated private static let delete: Character = "\u{8}"
+
+    @Test(.timeLimit(.minutes(1)), arguments: withTab, pauses)
+    func aNameHasEachLetterButNoTab(keys: String, pause: Int) async throws {
+        try await type(keys, pause, into: 1, \.name, for: "abcdef")
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: pauses)
-    func aPasswordHasEachLetterButNoTab(pause: Int) async throws {
-        try await type("abc\tdef", pause, into: 2, \.password, for: "abcdef")
+    @Test(.timeLimit(.minutes(1)), arguments: withTab, pauses)
+    func aPasswordHasEachLetterButNoTab(keys: String, pause: Int) async throws {
+        try await type(keys, pause, into: 2, \.password, for: "abcdef")
     }
 
-    /// Types the keys six times, and looks at the field and at the page each time.
+    /// Types the keys six times, and looks at the field and at the page each time. A key that is lost does not come
+    /// back, so it does no harm to wait for the right text.
     private func type(
         _ keys: String, _ pause: Int, into index: Int, _ text: ReferenceWritableKeyPath<Page, String>, for right: String
     ) async throws {
@@ -61,10 +66,14 @@ struct FieldRowTests {
 
         for _ in 1...6 {
             for key in keys {
-                field.insertText(String(key))
+                if key == Self.delete { field.deleteBackward() } else { field.insertText(String(key)) }
                 if pause > 0 { try await Task.sleep(for: .milliseconds(pause)) }
             }
-            try await Task.sleep(for: .milliseconds(200))
+            let end = ContinuousClock.now + .seconds(5)
+            while field.text != right || page[keyPath: text] != right, ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try await Task.sleep(for: .milliseconds(100))
             if field.text != right || page[keyPath: text] != right {
                 wrong.append("\(field.text ?? "") on the screen, \(page[keyPath: text]) on the page")
             }

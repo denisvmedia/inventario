@@ -4,37 +4,47 @@ extension String {
     /// Whether there is nothing to read in it.
     var isBlank: Bool { allSatisfy(\.isWhitespace) }
 
+    fileprivate var withoutTabs: String { filter { $0 != "\t" } }
+
     /// Whether this is `old` after a press of the Tab key on the screen of an iPad. That key writes a tab, which nobody
     /// sees, and it leaves the focus where it is. The one of a real keyboard moves the focus and writes nothing.
-    func hasNewTab(after old: String) -> Bool { self != old && filter { $0 != "\t" } == old }
+    func hasNewTab(after old: String) -> Bool { count > old.count && withoutTabs == old.withoutTabs }
 }
 
-/// What a field shows, and what becomes of the keys. A key gets to the owner of the text at once. `onChange` would
-/// come too late for that: SwiftUI leaves it out when several keys come almost at the same moment.
+/// What a field shows, and what becomes of the keys. A key gets to the owner of the text at once. `onChange` and
+/// `task(id:)` cannot do that: SwiftUI leaves out the last call when several keys come almost at the same moment.
 @MainActor
 struct Entry: DynamicProperty {
     @Binding var text: String
-    /// What the person has typed, while the owner has made something else of it.
-    @State private var wrong: String?
+    /// What is in the field while the owner has made another `text` of it.
+    @State private var wrong: (shown: String, text: String)?
+    /// Counts the changes that the person has made.
+    @State private var turn = 0
 
-    /// `tab` is called for the Tab key, which leaves nothing in the text.
+    private var shown: String {
+        if let wrong, wrong.text == text { wrong.shown } else { text }
+    }
+
+    /// `tab` is called for the Tab key. No text has a tab in it, because nobody would see it.
     func shown(tab: @escaping () -> Void) -> Binding<String> {
         Binding {
-            wrong ?? text
+            shown
         } set: { new in
-            var right = new
-            if let wrong, new.hasPrefix(wrong) { right = text + new.dropFirst(wrong.count) }
-            let isTab = right.hasNewTab(after: text)
-            if !isTab { text = right }
-            wrong = text == new ? nil : new
+            let isTab = new.hasNewTab(after: shown)
+            text = new.withoutTabs
+            wrong = text == new ? nil : (new, text)
+            turn += 1
             if isTab { tab() }
-            guard wrong != nil else { return }
-            // The field has to show the wrong text first. On iOS 26 it misses a value that changes and goes back in one
-            // update, and keeps the wrong text on the screen.
-            Task {
-                try? await Task.sleep(for: .milliseconds(50))
-                if wrong == new { wrong = nil }
-            }
+            if wrong != nil { settle(turn) }
+        }
+    }
+
+    /// Puts the text of the owner in the field, unless another key has come. The field has to show the wrong text
+    /// first: iOS 26 misses a value that changes and goes back in one update, and keeps the wrong one on the screen.
+    private func settle(_ last: Int) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            if turn == last { wrong = nil }
         }
     }
 }
