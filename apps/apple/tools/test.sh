@@ -118,15 +118,20 @@ has_crashed() {
 # Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
 # "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
 run_tests() {
-  local scheme="$1" device="$2" udid="$3" kind="$4" target count bundle options=()
+  local scheme="$1" device="$2" udid="$3" kind="$4" target count bundle log options=()
   shift 4
   for target in "$@"; do options+=("-only-testing:$target"); done
   if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
   bundle="$results/$scheme-$device-$kind.xcresult"
+  log="$results/$scheme-$device-$kind.log"
+  mkdir -p "$results"
   rm -rf "$bundle"
   echo "== $* on $device"
-  xcodebuild test-without-building -quiet -project Inventario.xcodeproj -scheme "$scheme" \
-    -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${options[@]}" || {
+  # Each UI test gets a line as soon as it ends, so that a run which is cut off shows how far it came.
+  xcodebuild test-without-building -project Inventario.xcodeproj -scheme "$scheme" \
+    -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${options[@]}" 2>&1 |
+    tee "$log" | sed -lnE "s/^Test Case '-\\[[^ ]+ (.*)\\]' (passed|failed|skipped) \\((.*) seconds\\)\\.\$/\\2 \\1 \\3 s/p" || {
+    [[ -e "$bundle" ]] || tail -n 30 "$log" >&2
     print_unstable "$bundle" >&2
     xcrun xcresulttool get test-results summary --path "$bundle" --compact |
       jq -r '.testFailures[]? | "\(.targetName) \(.testName): \(.failureText)"' >&2
