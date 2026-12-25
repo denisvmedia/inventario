@@ -70,6 +70,8 @@ final class SignInTests: AppTestCase {
     func testTheTabKeyGoesToThePassword() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The keyboard of an iPhone has no Tab key.")
         type(StubInventario.email, into: field("email"))
+        let isSmall = min(app.frame.width, app.frame.height) < 800
+        try XCTSkipIf(isSmall, "The keyboard of an iPad mini has no Tab key.")
         press(app.keyboards.buttons["tab"])
         seeFocus(password)
         password.typeText(StubInventario.password)

@@ -70,10 +70,13 @@ class AppTestCase: XCTestCase {
     }
 
     /// An expectation with a predicate would take a second also when `isMet` is true at once.
-    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until isMet: () -> Bool) {
+    func wait(
+        _ message: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line,
+        until isMet: () -> Bool
+    ) {
         let end = Date(timeIntervalSinceNow: Self.patience)
         while !isMet() {
-            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            guard Date() < end else { return XCTFail(message(), file: file, line: line) }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
     }
@@ -127,13 +130,21 @@ class AppTestCase: XCTestCase {
     func typeNewPassword(_ text: String) {
         seeFocus(newPassword)
         app.typeText(text)
-        wait("The password is not complete") {
+        wait("The password is not complete. \(buttonsInSight)") {
             if (self.newPassword.value as? String)?.count == text.count { return true }
-            let close = self.app.buttons["xmark"].firstMatch
-            if close.exists { close.tap() }
+            // The panel is not the same in each version of iOS.
+            let ways = ["xmark", "Choose My Own Password", "Close"].map { self.app.buttons[$0].firstMatch }
+            ways.first { $0.exists && $0.isHittable }?.tap()
             self.replaceText(of: self.newPassword, with: text)
             return false
         }
+    }
+
+    /// Tells in the log of a run what iOS has put in front of the app.
+    private var buttonsInSight: String {
+        let names = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+            .map { $0.identifier.isEmpty ? $0.label : $0.identifier }
+        return "Buttons: \(names.joined(separator: ", "))"
     }
 
     /// Goes from the first screen to the sign-in.
