@@ -298,10 +298,16 @@ class Manifest(unittest.TestCase):
 
 class Scenarios(unittest.TestCase):
     def test_a_scenario_runs_the_app_that_finished_it(self) -> None:
-        def scenario(android: str, apple: str, title: str = "") -> bytes:
-            return f'[[scenario]]\nid = "S01"\ntitle = "{title}"\nandroid.status = "{android}"\napple.status = "{apple}"\n'.encode()
+        def scenario(android: str, apple: str, title: str = "", app: str = "inventory") -> bytes:
+            return (f'[[scenario]]\nid = "S01"\ntitle = "{title}"\napp = "{app}"\n'
+                    f'android.status = "{android}"\napple.status = "{apple}"\n').encode()
         before = scenario("done", "pending")
-        for after, android, apple in ((scenario("done", "done"), False, True), (scenario("done", "pending", "New"), False, False), (b"", True, False)):
+        for after, android, apple in (
+            (scenario("done", "done"), False, True),
+            (scenario("done", "pending", "New"), False, False),
+            (scenario("done", "pending", app="admin"), True, False),
+            (b"", True, False),
+        ):
             for app, expected in (("android", android), ("apple", apple)):
                 answers = [f"{router.SCENARIOS}\0".encode(), before, after or b"scenario = []"]
                 with self.subTest(app=app, after=after), patch.object(router, "git", side_effect=answers):

@@ -121,10 +121,10 @@ def vector_states(app: str, ref: str) -> dict[str, dict[str, Any]]:
     return {file: {name: state for name, state in states.items() if name == app or name not in APPS} for file, states in manifest.items()}
 
 
-def checked_scenarios(app: str, ref: str) -> set[str]:
-    """The scenarios that the oracle checks after the UI tests of the app."""
+def checked_scenarios(app: str, ref: str) -> set[tuple[str, str | None]]:
+    """The scenarios that the oracle checks after the UI tests of the platform, each with the app that goes through it."""
     scenarios = tomllib.loads(git("show", f"{ref}:{SCENARIOS}").decode())["scenario"]
-    return {scenario["id"] for scenario in scenarios if scenario[app]["status"] == "done"}
+    return {(scenario["id"], scenario.get("app")) for scenario in scenarios if scenario[app]["status"] == "done"}
 
 
 def route(app: str, base: str, head: str) -> tuple[bool, bool]:

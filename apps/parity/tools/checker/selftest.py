@@ -14,6 +14,7 @@ from typing import NamedTuple, TypeVar
 from .config import Platform
 from .facts import Facts, gather
 from .rules import check
+from .scenario_rules import MARKER
 from .server import server
 from .text_rules import new_entry
 from .texts import SINGLE
@@ -222,8 +223,10 @@ def changed_enum(facts: Facts, _: Platform) -> Change:
 
 def scenario_without_marker(facts: Facts, platform: Platform) -> Change:
     scenario = _first((s for s in facts.catalog.scenarios if s.sides[platform.name].status == "done"), "no scenario that is done")
-    marker = f"// parity:{scenario.id}"
-    return Change({path: facts.tree.files[path].replace(marker, "//") for path in facts.tree.under(platform.tests, "")}, scenario.id)
+
+    def unmarked(text: str) -> str:
+        return MARKER.sub(lambda m: "//" if m.group(1) == scenario.id else m.group(0), text)
+    return Change({path: unmarked(facts.tree.files[path]) for path in facts.tree.under(platform.tests, "")}, scenario.id)
 
 
 CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] = (
