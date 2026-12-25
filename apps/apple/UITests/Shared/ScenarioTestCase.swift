@@ -10,7 +10,6 @@ class ScenarioTestCase: AppTestCase {
     /// The accounts of go/debug/seeddata.
     enum Seed {
         static let owner = "admin@test-org.com"
-        static let ownerName = "Test Administrator"
         static let password = "TestPassword123"
     }
 

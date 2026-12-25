@@ -45,6 +45,8 @@ final class FrameTests: AppTestCase {
         // The next start leads to the same place, also when the system has ended the app.
         XCUIDevice.shared.press(.home)
         wait("The app stays on the screen") { self.app.state != .runningForeground }
+        // XCTest sees the app in the background before the app knows it and saves where the person is.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
         app.launchArguments = []
         app.launch()
