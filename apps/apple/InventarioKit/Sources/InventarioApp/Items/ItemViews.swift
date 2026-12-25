@@ -52,7 +52,6 @@ struct ItemRow: View {
         .frame(minHeight: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted(look.id)
     }
 
     /// The marks are at the end of the lines, one in each. A single one is next to the place, because the name needs
@@ -136,7 +135,6 @@ struct ItemCard: View {
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted(look.id)
     }
 
     /// The value is at the lower edge.
@@ -208,7 +206,6 @@ struct ItemTile: View {
         .background(look.isOpen ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted(look.id)
     }
 }
 
@@ -258,7 +255,7 @@ enum DrawnItems {
 }
 
 extension View {
-    fileprivate func counted(_ item: ListedItem.ID) -> Self {
+    func counted(_ item: ListedItem.ID) -> Self {
         #if DEBUG
         DrawnItems.counts[item, default: 0] += 1
         #endif

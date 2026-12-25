@@ -154,6 +154,7 @@ struct ItemCell: View {
             }
         }
         .onDisappear { sight.items.remove(look.id) }
+        .counted(look.id)
     }
 }
 
