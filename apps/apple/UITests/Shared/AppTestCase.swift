@@ -117,8 +117,8 @@ class AppTestCase: XCTestCase {
         seeFocus(field("email"))
     }
 
-    func signIn(with secret: String = StubInventario.password) {
-        type(StubInventario.email + "\n", into: field("email"))
+    func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {
+        type(email + "\n", into: field("email"))
         seeFocus(password)
         type(secret, into: password)
         press(button("main-action"))
