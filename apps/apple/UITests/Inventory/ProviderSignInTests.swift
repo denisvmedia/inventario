@@ -20,7 +20,7 @@ final class ProviderSignInTests: AppTestCase {
         press(app.webViews.links["Open Inventario"].firstMatch)
         seeFocus(field("code"))
         field("code").typeText(StubInventario.code)
-        see("Made-up Person")
+        seeInventory()
     }
 
     /// iOS asks each time whether the app may use the page.
