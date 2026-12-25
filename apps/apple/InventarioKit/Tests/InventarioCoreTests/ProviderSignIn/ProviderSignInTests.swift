@@ -76,16 +76,11 @@ struct ProviderSignInTests {
         #expect(server.targets == ["GET /api/v1/auth/oauth/mobile/providers"])
     }
 
-    @Test
-    func aServerFromBeforeTheProvidersHasNone() async throws {
-        let server = try await StubServer { _ in .status(404) }
-        #expect(try await Connection.sample(server, session: nil).signInProviders().isEmpty)
-    }
-
-    @Test
-    func aServerWithAProblemHasNotSaidThatItHasNone() async throws {
-        let server = try await StubServer { _ in .status(503) }
-        await #expect(throws: Failure.server) {
+    /// A proxy answers with 404 while the server behind it is down. A server from before the providers does the same.
+    @Test(arguments: [(404, Failure.missing), (503, .server)])
+    func aServerWithAProblemHasNotSaidThatItHasNone(status: Int, failure: Failure) async throws {
+        let server = try await StubServer { _ in .status(status) }
+        await #expect(throws: failure) {
             try await Connection.sample(server, session: nil).signInProviders()
         }
     }

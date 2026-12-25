@@ -19,13 +19,10 @@ public struct ProviderGrant: Sendable, Hashable, Confidential {
 }
 
 extension Connection {
-    /// The providers that the server offers for signing in. A server from before they existed has none.
+    /// The providers that the server offers for signing in. `Failure.missing` does not mean that it has none: a proxy
+    /// gives the same answer while the server behind it is down.
     public func signInProviders() async throws -> [SignInProvider] {
-        do {
-            return SignInProvider.offered(in: try await ask(ProviderSession.providers))
-        } catch Failure.missing {
-            return []
-        }
+        SignInProvider.offered(in: try await ask(ProviderSession.providers))
     }
 
     /// Sends the person to a provider and returns what they come back with.
