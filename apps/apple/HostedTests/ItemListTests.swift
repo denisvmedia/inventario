@@ -47,36 +47,59 @@ struct ItemListTests {
         return ItemList(in: workspace.inventory, service: service, clock: clock)
     }
 
-    /// What stands next to the list.
+    enum Cover {
+        case page, tab
+    }
+
+    /// What is around the list.
     @Observable
-    final class Side {
+    final class Surroundings {
+        var size = CGSize.zero
+        /// The item next to the list.
         var item: ListedItem.ID?
+        /// What the list lies under.
+        var cover: Cover?
     }
 
     private struct Page: View {
         let list: ItemList
         let workspace: Workspace
-        let size: CGSize
-        let side: Side
+        let around: Surroundings
 
         var body: some View {
-            NavigationStack { ItemListPage(list: list, workspace: workspace) }
-                .frame(width: side.item == nil ? nil : 356)
-                .environment(\.frameLayout, FrameLayout(size: size, isNarrowed: side.item != nil))
-                .environment(\.openItem, side.item)
+            TabView(selection: Binding { around.cover == .tab } set: { _ in }) {
+                Tab(value: false) { stack } label: { Text(verbatim: "List") }
+                Tab(value: true) { Color.blue } label: { Text(verbatim: "Other") }
+            }
+            .toolbarVisibility(.hidden, for: .tabBar)
+        }
+
+        private var stack: some View {
+            NavigationStack {
+                ItemListPage(list: list, workspace: workspace)
+                    .navigationDestination(isPresented: Binding { around.cover == .page } set: { _ in }) { Color.green }
+            }
+            .frame(width: around.item == nil ? nil : 356)
+            .environment(\.frameLayout, FrameLayout(size: around.size, isNarrowed: around.item != nil))
+            .environment(\.openItem, around.item)
         }
     }
 
-    private let side = Side()
+    private let around = Surroundings()
 
     /// Waits until the first rows are there.
     private func show(_ list: ItemList, _ size: CGSize = CGSize(width: 390, height: 800)) async throws {
-        window.frame = CGRect(origin: .zero, size: size)
-        let page = Page(list: list, workspace: workspace, size: size, side: side).files(cache).environment(home)
+        resize(to: size)
+        let page = Page(list: list, workspace: workspace, around: around).files(cache).environment(home)
         window.rootViewController = UIHostingController(rootView: page)
         window.isHidden = false
         try await wait("no items") { list.catalog.rows != nil && !list.place.sight.items.isEmpty }
         try await rest()
+    }
+
+    private func resize(to size: CGSize) {
+        around.size = size
+        window.frame = CGRect(origin: .zero, size: size)
     }
 
     private func close() {
@@ -109,11 +132,12 @@ struct ItemListTests {
         let view = try #require(scrollView)
         let end = view.contentOffset.y + distance
         while view.contentOffset.y < end {
+            let start = view.contentOffset.y
             let last = view.contentSize.height + view.adjustedContentInset.bottom - view.bounds.height
-            let next = min(view.contentOffset.y + step, end, last)
-            guard next > view.contentOffset.y else { return }
-            view.contentOffset.y = next
+            view.contentOffset.y = min(start + step, end, last)
             try await Task.sleep(for: .milliseconds(8))
+            // At its end the list goes back.
+            guard view.contentOffset.y > start else { return }
         }
     }
 
@@ -132,13 +156,21 @@ struct ItemListTests {
         }
     }
 
-    /// The number of the first item in sight.
+    /// The number of the first item that a person sees. For the `List` of iOS 26, the rows under the bar are in sight,
+    /// too.
     private func firstInSight(_ list: ItemList) -> Int? {
-        list.catalog.rows?.firstIndex { list.place.sight.items.contains($0.id) }
+        if let rows = scrollView as? UICollectionView {
+            let top = rows.contentOffset.y + rows.adjustedContentInset.top
+            let path = rows.indexPathForItem(at: CGPoint(x: rows.bounds.midX, y: top + 0.3 * ItemRow.height))
+            return path.map { $0.section == 0 ? 0 : $0.item }
+        }
+        return list.catalog.rows?.firstIndex { list.place.sight.items.contains($0.id) }
     }
+}
 
-    // MARK: - The place in the list
+// MARK: - The place in the list
 
+extension ItemListTests {
     @Test
     func theFirstItemStaysFirstInTheOtherForm() async throws {
         defer { close() }
@@ -149,7 +181,7 @@ struct ItemListTests {
         let first = try #require(firstInSight(list))
         #expect(first > 40)
 
-        for shape in [ListShape.tiles, .list] {
+        for shape in [ListShape.tiles, .list, .tiles, .list] {
             UserDefaults.standard.set(shape.rawValue, forKey: ListShape.key)
             let kind: ListForm.Kind = shape == .tiles ? .tiles : .rows
             try await wait("no \(shape)") {
@@ -157,8 +189,8 @@ struct ItemListTests {
             }
             try await rest()
             let now = try #require(firstInSight(list))
-            // Three tiles are in a line, and a part of the first line can lie under the bar.
-            #expect(abs(now - first) <= 3, "\(shape): \(now) instead of \(first)")
+            // Three tiles are in a line.
+            #expect(now == (shape == .tiles ? first / 3 * 3 : first), "\(shape): \(now) instead of \(first)")
         }
     }
 
@@ -173,12 +205,12 @@ struct ItemListTests {
         let offset = try #require(scrollView).contentOffset.y
         let first = try #require(firstInSight(list))
 
-        side.item = "test-\(first + 4)"
+        around.item = "test-\(first + 4)"
         try await wait("no narrow list") { list.place.sight.form?.isNarrowed == true }
         try await rest()
         #expect(list.place.sight.items.contains("test-\(first + 4)"))
 
-        side.item = nil
+        around.item = nil
         try await wait("no wide list") { list.place.sight.form?.isNarrowed == false }
         try await rest()
         let now = try #require(scrollView).contentOffset.y
@@ -212,7 +244,83 @@ struct ItemListTests {
         #expect(abs(first - 70) <= 3, "\(first)")
     }
 
-    // MARK: - The work while the list scrolls
+    /// The cells leave the sight then, also when the app ends before the list comes back.
+    @Test(arguments: [ListShape.list, .tiles], [Cover.page, .tab])
+    func aCoveredListKeepsItsPlace(shape: ListShape, cover: Cover) async throws {
+        defer { close() }
+        UserDefaults.standard.set(shape.rawValue, forKey: ListShape.key)
+        let list = list(samples(200))
+        try await show(list)
+        // The first row is only partly in sight.
+        try await scroll(by: 3030)
+        try await rest()
+        let offset = try #require(scrollView).contentOffset.y
+        let item = try #require(ItemList.kept(list.kept)?.item)
+
+        for _ in 0..<2 {
+            around.cover = cover
+            try await wait("the list is not covered") { scrollView == nil }
+            try await rest()
+            #expect(ItemList.kept(list.kept)?.item == item)
+
+            around.cover = nil
+            try await wait("the list does not come back") { scrollView != nil }
+            try await rest()
+            #expect(abs(try #require(scrollView).contentOffset.y - offset) < 1)
+            #expect(ItemList.kept(list.kept)?.item == item)
+        }
+    }
+
+    /// Tiles grow and shrink with each point of the width. Only another number of them in a line makes a new grid.
+    @Test
+    func tilesStayWhereTheyAreInAWindowThatChangesItsWidth() async throws {
+        defer { close() }
+        UserDefaults.standard.set(ListShape.tiles.rawValue, forKey: ListShape.key)
+        let list = list(samples(300))
+        try await show(list, CGSize(width: 1000, height: 800))
+        try await scroll(by: 6000)
+        try await rest()
+        let first = try #require(firstInSight(list))
+        #expect(first > 100)
+
+        var grids = [ObjectIdentifier(list.place.sight)]
+        var columns = [try #require(list.place.sight.form?.columns)]
+        for width in Array(stride(from: 996, to: 700, by: -4)) + Array(stride(from: 700, through: 1000, by: 4)) {
+            resize(to: CGSize(width: width, height: 800))
+            try await Task.sleep(for: .milliseconds(20))
+            let sight = list.place.sight
+            if grids.last != ObjectIdentifier(sight) { grids.append(ObjectIdentifier(sight)) }
+            if columns.last != sight.form?.columns { columns.append(try #require(sight.form?.columns)) }
+            guard width.isMultiple(of: 100) else { continue }
+            try await rest()
+            let now = try #require(firstInSight(list))
+            let line = columns[columns.count - 1]
+            #expect(now == first / line * line, "\(width) wide: \(now) instead of \(first)")
+        }
+        #expect(columns.count > 2)
+        #expect(grids.count == columns.count)
+    }
+}
+
+// MARK: - More of the list
+
+extension ItemListTests {
+    @Test
+    func aPageThatHasFailedWithoutANetworkComesBackWithIt() async throws {
+        defer { close() }
+        let list = list(samples(100))
+        try await show(list)
+        service.change { $0.failure = .network }
+        try await scroll(by: 5000)
+        try await wait("the next page does not fail") { list.catalog.nextFailure == .network }
+        try await rest()
+        #expect(list.catalog.rows?.count == 30)
+
+        service.change { $0.failure = nil }
+        workspace.serverMayBeInReach()
+        try await wait("the next page does not come") { (list.catalog.rows?.count ?? 0) > 30 }
+        #expect(list.catalog.nextFailure == nil)
+    }
 
     /// Each item is drawn when it comes into sight, and not again when a page arrives. In the first seconds of an app,
     /// SwiftUI does not compare the cells yet, and that takes longer on a busy machine. So the test takes the first
@@ -240,6 +348,7 @@ struct ItemListTests {
         Issue.record("\(counts)")
     }
 
+    /// The limit of the cache says nothing about pictures that a view holds, so the test looks at the pictures.
     @Test
     func aLongListKeepsFewPictures() async throws {
         defer { close() }
@@ -249,12 +358,29 @@ struct ItemListTests {
         let list = list(items)
         try await show(list)
 
-        try await scroll(by: 20000, step: 60)
+        let files = items.compactMap { $0.cover?.fileID }
+        var pictures: [String: Weak] = [:]
+        for _ in 0..<20 {
+            try await scroll(by: 1000, step: 60)
+            for file in files {
+                if let picture = cache.cached(file, .tile) { pictures[file] = Weak(picture) }
+            }
+        }
         try await rest()
-
-        let kept = items.compactMap { $0.cover?.fileID }.compactMap { cache.cached($0, .tile) }
-        let bytes = kept.reduce(0) { $0 + $1.bytesPerRow * $1.height }
-        #expect(!kept.isEmpty)
+        #expect(pictures.count > 200)
+        let bytes = pictures.values.reduce(0) { $0 + ($1.picture.map { $0.bytesPerRow * $0.height } ?? 0) }
         #expect(bytes <= 48 << 20)
+
+        // The cache is empty then, and only the views hold pictures.
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        try await wait("the views keep pictures that are out of sight") {
+            pictures.values.count { $0.picture != nil } < 60
+        }
+    }
+
+    private final class Weak {
+        weak var picture: CGImage?
+
+        init(_ picture: CGImage) { self.picture = picture }
     }
 }

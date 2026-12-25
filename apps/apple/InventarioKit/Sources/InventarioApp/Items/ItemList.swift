@@ -69,6 +69,7 @@ final class ItemList {
         guard limited != query else { return }
         query = limited
         place.awaited = nil
+        place.held = nil
         beginnings += 1
     }
 
@@ -103,7 +104,9 @@ final class ItemList {
     /// The item that has to come into sight now that the first rows are there.
     func takeAwaited() -> ListedItem.ID? {
         defer { place.awaited = nil }
-        return place.awaited.flatMap { item in catalog.rows?.contains { $0.id == item } == true ? item : nil }
+        guard let item = place.awaited, catalog.rows?.contains(where: { $0.id == item }) == true else { return nil }
+        place.held = item
+        return item
     }
 
     /// Loads more pages until none of the rows in sight is near the end.

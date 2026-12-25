@@ -126,8 +126,8 @@ struct ItemListTests {
         #expect(list.catalog.rows?.count == 30)
 
         let sight = ListSight()
-        sight.items = ["25"]
-        list.place.settle(sight)
+        sight.enter("25")
+        list.place.settle(sight, at: .top)
         await list.loadMore()
 
         #expect(list.catalog.rows?.count == 60)
@@ -207,8 +207,8 @@ struct ItemListTests {
         await load(first)
         #expect(await first.catalog.loadMore())
         let sight = ListSight()
-        sight.items = ["40", "41"]
-        first.place.settle(sight)
+        for item in ["40", "41"] { sight.enter(item) }
+        first.place.settle(sight, at: .top)
 
         let second = list(kept: ItemList.kept(first.kept))
         await load(second)

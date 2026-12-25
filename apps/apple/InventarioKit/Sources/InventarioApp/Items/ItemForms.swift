@@ -46,13 +46,14 @@ struct ItemRows<Top: View, Bottom: View>: View {
             .environment(\.defaultMinListRowHeight, 1)
             .modifier(RowScrollPlace(scroll: scroll))
             .onAppear {
-                if case .item(let id) = list.place.beginning(
-                    of: form, in: list.catalog.rows ?? [], opened: opened
-                ) {
-                    scroll.show(id, of: list.catalog, in: reader)
-                }
-                list.place.settle(sight)
+                // A list that another page has covered is still at its place.
+                guard list.place.sight !== sight else { return }
+                if #unavailable(iOS 27) { sight.firstRow = { [scroll] in scroll.firstRow } }
+                let beginning = list.place.beginning(of: form, in: list.catalog.rows ?? [], opened: opened)
+                if case .item(let id) = beginning { scroll.show(id, of: list.catalog, in: reader) }
+                list.place.settle(sight, at: beginning)
             }
+            .modifier(FreePlace(place: list.place))
             .onChange(of: list.beginnings) { reader.scrollTo(Self.start, anchor: .top) }
             .onChange(of: list.returns) { withAnimation { reader.scrollTo(Self.start, anchor: .top) } }
             .onChange(of: list.catalog.query) {
@@ -84,6 +85,15 @@ private struct CalmCell: View {
     var body: some View { cell.equatable() }
 }
 
+/// Lets a list go from the item that it holds when the person scrolls.
+private struct FreePlace: ViewModifier {
+    let place: ListPlace
+
+    func body(content: Content) -> some View {
+        content.onScrollPhaseChange { _, phase in if phase != .idle { place.held = nil } }
+    }
+}
+
 /// A section without the looks of one, as wide as the list.
 private struct PlainSection: ViewModifier {
     func body(content: Content) -> some View {
@@ -100,6 +110,7 @@ private struct PlainSection: ViewModifier {
 struct ItemGrid<Top: View, Bottom: View>: View {
     @Environment(\.openItem) private var opened
     @State private var made = Once<ListSight>()
+    @State private var beginning: ListPlace.Beginning
     @State private var position: ScrollPosition
     let list: ItemList
     let form: ListForm
@@ -117,11 +128,13 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         self.top = top()
         self.bottom = bottom()
         // The first picture is at the right place already.
-        let position = switch list.place.beginning(of: form, in: list.catalog.rows ?? [], opened: opened) {
+        let beginning = list.place.beginning(of: form, in: list.catalog.rows ?? [], opened: opened)
+        let position = switch beginning {
         case .top: ScrollPosition(idType: ListedItem.ID.self)
         case .item(let id): ScrollPosition(id: id, anchor: .top)
         case .offset(let offset): ScrollPosition(idType: ListedItem.ID.self, y: offset)
         }
+        _beginning = State(initialValue: beginning)
         _position = State(initialValue: position)
     }
 
@@ -140,7 +153,13 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 - sight.head }
-        .onAppear { list.place.settle(sight) }
+        .onAppear { list.place.settle(sight, at: beginning) }
+        .modifier(FreePlace(place: list.place))
+        .onChange(of: form) {
+            sight.form = form
+            // Tiles of another size are above the ones in sight now, and the scroll view does not follow them.
+            if let item = list.place.hold(in: list.catalog.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
+        }
         .onChange(of: list.beginnings) { position.scrollTo(edge: .top) }
         .onChange(of: list.returns) { withAnimation { position.scrollTo(edge: .top) } }
         .onChange(of: list.catalog.query) {

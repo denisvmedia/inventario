@@ -25,7 +25,7 @@ struct ItemListContent<Header: View>: View {
                 ItemGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
             }
         }
-        .id(form)
+        .id(form.arrangement)
         .scrollContentBackground(.hidden)
         .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
         .refreshable {
@@ -166,13 +166,13 @@ struct ItemCell: View {
         .accessibilityIdentifier("item")
         .onScrollVisibilityChange(threshold: 0.3) { isVisible in
             if isVisible {
-                sight.items.insert(look.id)
+                sight.enter(look.id)
                 nearEnd()
             } else {
-                sight.items.remove(look.id)
+                sight.leave(look.id)
             }
         }
-        .onDisappear { sight.items.remove(look.id) }
+        .onDisappear { sight.leave(look.id) }
         .counted(look.id)
     }
 }

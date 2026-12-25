@@ -466,6 +466,12 @@ saved view or a report opens as `Route.items(query:)`.
   rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
   of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
   first.
+- **Place.** `ListSight` knows the items in sight without telling a view. All cells
+  disappear when another page or tab covers the list, so the last ones in sight stay
+  there. `ListPlace.held` is the item that the list was moved to. It counts as the first
+  one until the person scrolls, or the list would move a bit further with each new form
+  or width. The `List` of iOS 26 counts rows under the bar as in sight, so `RowScroll`
+  looks there which cell is the first one below it.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.

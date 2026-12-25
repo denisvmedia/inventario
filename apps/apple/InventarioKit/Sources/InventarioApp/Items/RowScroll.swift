@@ -23,6 +23,31 @@ final class RowScroll {
         }
     }
 
+    /// The number of the first item below the bar, 0 also while something above the items is there. It only looks at
+    /// the cells on the screen, because the list must not lay itself out while SwiftUI draws.
+    var firstRow: Int? {
+        guard let list else { return nil }
+        let top = list.contentOffset.y + list.adjustedContentInset.top
+        let first = list.visibleCells
+            .filter { $0.frame.maxY - top > 0.3 * $0.frame.height }
+            .min { $0.frame.minY < $1.frame.minY }
+        guard let path = first.flatMap(list.indexPath) else { return nil }
+        return path.section == 0 ? 0 : path.item
+    }
+
+    /// The view of the `List`. It is the one that is closest to the finder.
+    private var list: UICollectionView? {
+        func search(_ view: UIView) -> UICollectionView? {
+            view as? UICollectionView ?? view.subviews.lazy.compactMap(search).first
+        }
+        var place = finder?.superview
+        while let view = place {
+            if let list = search(view) { return list }
+            place = view.superview
+        }
+        return nil
+    }
+
     /// The window, or the top view of a page that is not in it yet.
     private var root: UIView? {
         var view = finder
