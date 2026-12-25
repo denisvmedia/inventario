@@ -1,0 +1,246 @@
+import Testing
+
+@testable import InventarioApp
+@testable import InventarioCore
+
+struct ItemListTests {
+    private let service = StubItems(ListedItem.samples(100))
+
+    private func list(
+        _ wanted: CatalogQuery = CatalogQuery(), kept: ItemList.Kept? = nil, clock: any Clock<Duration> = HastyClock()
+    ) -> ItemList {
+        ItemList(wanted, kept: kept, in: .sample("home"), service: service, clock: clock)
+    }
+
+    private func load(_ list: ItemList, version: Int = 0) async {
+        await list.load(ItemList.Request(query: list.query, version: version))
+    }
+
+    // MARK: - Loading
+
+    @Test(.timeLimit(.minutes(1)))
+    func onlyTypingWaits() async {
+        // Its waits never end, so nothing loads after typing.
+        let list = list(clock: PatientClock())
+        await load(list)
+        #expect(service.now.requests.count == 1)
+
+        list.change { $0.isLent = true }
+        await load(list)
+        #expect(service.now.requests.count == 2)
+
+        list.change { $0.search = "bi" }
+        let typing = Task { await load(list) }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(service.now.requests.count == 2)
+        typing.cancel()
+        await typing.value
+        #expect(service.now.requests.count == 2)
+    }
+
+    @Test
+    func aListThatComesBackIntoSightDoesNotLoadAgain() async {
+        let list = list()
+        await load(list)
+        await load(list)
+        #expect(service.now.requests.count == 1)
+
+        await load(list, version: 1)
+        #expect(service.now.requests.count == 2)
+    }
+
+    @Test
+    func aClearedSearchBringsEverythingBackWhileTheArchiveIsCounted() async {
+        let list = list()
+        await load(list)
+        list.change { $0.search = "bicycle" }
+        await load(list)
+
+        // The view cancels the load, which counts the archive, and starts the next one.
+        list.change { $0.search = "" }
+        await load(list)
+
+        #expect(service.now.requests.last?.query == CatalogQuery())
+        #expect(list.catalog.query == CatalogQuery())
+    }
+
+    @Test
+    func anotherQueryBeginsAtTheTop() {
+        let list = list()
+        list.change { $0.search = "a" }
+        list.change { $0.search = "a" }
+        #expect(list.beginnings == 1)
+
+        list.change { $0.sort = ItemOrder.nameDescending.rawValue }
+        #expect(list.beginnings == 2)
+    }
+
+    @Test
+    func pagesLoadWhileTheEndIsInSight() async {
+        let list = list()
+        await load(list)
+        await list.loadMore()
+        #expect(list.catalog.rows?.count == 30)
+
+        let sight = ListSight()
+        sight.items = ["25"]
+        list.place.settle(sight)
+        await list.loadMore()
+
+        #expect(list.catalog.rows?.count == 60)
+    }
+
+    // MARK: - The tab
+
+    @Test
+    func aTapOnTheOpenTabClearsTheListFirst() {
+        let list = list()
+        list.change {
+            $0.search = "a"
+            $0.isLent = true
+            $0.sort = ItemOrder.nameDescending.rawValue
+        }
+
+        list.returnToStart()
+        #expect(list.query == CatalogQuery { $0.sort = ItemOrder.nameDescending.rawValue })
+        #expect(list.returns == 0)
+
+        list.returnToStart()
+        #expect(list.returns == 1)
+    }
+
+    // MARK: - What the list was opened for
+
+    @Test
+    func theSubjectOfAListStays() {
+        let list = list(CatalogQuery { $0.area = "kitchen" })
+        #expect(!list.isFiltered)
+        #expect(list.filterCount == 0)
+
+        list.change {
+            $0.area = "cellar"
+            $0.isLent = true
+        }
+
+        #expect(list.query.area == "kitchen")
+        #expect(list.isFiltered)
+        #expect(list.filterCount == 1)
+    }
+
+    @Test
+    func severalConditionsAreFilters() {
+        let list = list(CatalogQuery {
+            $0.type = "music"
+            $0.isLent = true
+        })
+        #expect(list.start == CatalogQuery())
+        #expect(list.filterCount == 2)
+    }
+
+    // MARK: - After the app has left the memory
+
+    @Test
+    func aListComesBackAsItWas() async {
+        let first = list()
+        first.change { $0.search = "bi" }
+        await load(first)
+        #expect(await first.catalog.loadMore())
+        let sight = ListSight()
+        sight.items = ["40", "41"]
+        first.place.settle(sight)
+
+        let second = list(kept: ItemList.kept(first.kept))
+        await load(second)
+
+        #expect(second.query.search == "bi")
+        #expect(second.catalog.rows?.count == 90)
+        #expect(second.takeAwaited() == "40")
+        #expect(second.takeAwaited() == nil)
+    }
+
+    @Test
+    func aVeryLongListComesBackAtItsTop() async {
+        let list = list(kept: ItemList.Kept(query: CatalogQuery().text, pages: 21, item: "600"))
+        await load(list)
+        #expect(list.catalog.rows?.count == 30)
+        #expect(list.takeAwaited() == nil)
+    }
+
+    @Test(arguments: [nil, "", "{", "[]"])
+    func anythingElseIsNoList(text: String?) {
+        #expect(ItemList.kept(text) == nil)
+    }
+
+    // MARK: - The filters above the items
+
+    private func workspace() async throws -> Workspace {
+        let inventories = StubInventories()
+        inventories.change {
+            $0.locations = .success([Location(id: "flat", name: "Flat", icon: "", description: "", address: "")])
+            $0.areas = .success([Area(id: "kitchen", location: "flat", name: "Kitchen", icon: "")])
+        }
+        let active = try await Connections.Active.sample()
+        let workspace = Workspace(
+            .sample("home"), among: [.sample("home")], active: active, owner: try #require(active.owner),
+            service: inventories
+        )
+        await workspace.loadLists()
+        return workspace
+    }
+
+    @Test
+    func eachChosenConditionHasAChip() async throws {
+        let list = list(CatalogQuery(text: "area_id=kitchen&tags=home,old&no_photo=true&color=red&status=sold"))
+        let workspace = try await workspace()
+        let chips = list.chosen(in: workspace)
+
+        #expect(chips.map(\.id) == ["area", "tag-home", "tag-old", "no_photo", "inactive", "other", "status"])
+        #expect(chips.first?.text == "Kitchen")
+        #expect(chips[1].next.tags == ["old"])
+
+        // Each tap takes away one of them, and in the end the list shows everything.
+        for count in (0..<chips.count).reversed() {
+            list.search(try #require(list.chosen(in: workspace).first).next)
+            #expect(list.chosen(in: workspace).count == count)
+        }
+        #expect(list.query == CatalogQuery())
+    }
+
+    @Test
+    func theSubjectHasNoChip() async throws {
+        let workspace = try await workspace()
+        let list = list(CatalogQuery { $0.area = "kitchen" })
+        #expect(list.chosen(in: workspace).isEmpty)
+        #expect(workspace.name(of: list.start) == "Kitchen")
+        // Nothing in an area is without a place.
+        #expect(list.quick.map(\.id) == ["lent", "expiring"])
+    }
+
+    @Test
+    func theQuickFilterForNoPlaceTakesThePlaceAway() {
+        let list = list()
+        list.change {
+            $0.location = "flat"
+            $0.isLent = true
+        }
+        let chip = list.quick.last
+        #expect(chip?.id == "unassigned")
+        #expect(chip?.next.isUnassigned == true)
+        #expect(chip?.next.location.isEmpty == true)
+        #expect(list.quick.filter(\.isOn).map(\.id) == ["lent"])
+    }
+
+    @Test
+    func aResetKeepsTheSearchAndTheOrder() {
+        let list = list()
+        list.change {
+            $0.search = "a"
+            $0.sort = ItemOrder.nameDescending.rawValue
+            $0.isLent = true
+        }
+        list.search(list.query.withoutFilters(list.start))
+        #expect(!list.isFiltered)
+        #expect(list.query.search == "a")
+        #expect(list.query.sort == ItemOrder.nameDescending.rawValue)
+    }
+}

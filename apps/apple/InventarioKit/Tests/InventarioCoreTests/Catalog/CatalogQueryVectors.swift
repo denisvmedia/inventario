@@ -12,15 +12,18 @@ final class CatalogQueryVectors: VectorRunner {
         case "filters": return .number(.init(query.filterCount))
         case "archive": return query.archive?.vector ?? .null
         case "subject": return .flag(query.isSubject)
-        case "page":
-            return switch query.spot {
-            case .area(let id): VectorValue(["area", id])
-            case .location(let id): VectorValue(["location", id])
-            case nil: .null
-            }
+        case "page": return page(of: query)
         case "tagged": return query.tagged(try vector.texts("tags")).vector
         case "lacking": return query.lacking(try vector.gaps("missing")).vector
         default: return try answer(vector, query: query, start: try vector.query("start"))
+        }
+    }
+
+    private static func page(of query: CatalogQuery) -> VectorValue {
+        switch query.spot {
+        case .area(let id): VectorValue(["area", id])
+        case .location(let id): VectorValue(["location", id])
+        case nil: .null
         }
     }
 
@@ -50,7 +53,9 @@ extension VectorInput {
         if case .text(let text) = try value(name) { return CatalogQuery(text: text) }
         let part = try part(name)
         func text(_ name: String) throws -> String { part.has(name) ? try part.text(name) : "" }
-        func flag(_ name: String, else usual: Bool = false) throws -> Bool { part.has(name) ? try part.flag(name) : usual }
+        func flag(_ name: String, else usual: Bool = false) throws -> Bool {
+            part.has(name) ? try part.flag(name) : usual
+        }
         var query = CatalogQuery()
         query.search = try text("search")
         query.area = try text("area")
@@ -96,7 +101,8 @@ extension CatalogQuery {
         }
         if !isActiveOnly { result["active"] = .flag(false) }
         if !tags.isEmpty { result["tags"] = VectorValue(tags) }
-        if !missing.isEmpty { result["missing"] = VectorValue(ItemGap.allCases.filter(missing.contains).map(\.rawValue)) }
+        let gaps = ItemGap.allCases.filter(missing.contains).map(\.rawValue)
+        if !gaps.isEmpty { result["missing"] = VectorValue(gaps) }
         if !other.isEmpty { result["other"] = .list(other.map(\.vector)) }
         return .object(result)
     }

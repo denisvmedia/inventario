@@ -115,14 +115,19 @@ class AppTestCase: XCTestCase {
 
     /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
     /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
-    private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         wait("\(element) cannot be pressed", file: file, line: line) {
             if element.isEnabled && element.isHittable { return true }
-            let notNow = self.app.buttons["Not Now"].firstMatch
-            if notNow.exists { notNow.tap() }
+            self.savePasswordLater()
             return false
         }
+    }
+
+    /// Answers the question of iOS, if it is there.
+    func savePasswordLater() {
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.exists { notNow.tap() }
     }
 
     /// A field that has the focus gets no tap. The tap would open the menu of iOS, which covers other fields.
@@ -150,6 +155,20 @@ class AppTestCase: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         press(button("THIRD_PARTY_NOTICES"))
         see(app.staticTexts["legal-text"])
+    }
+
+    /// Types the password in the form for a new account, which has to have the focus. iOS may offer a strong password
+    /// at that moment. Its panel takes the place of the keyboard, and the letters get lost until somebody closes it.
+    func typeNewPassword(_ text: String) {
+        seeFocus(newPassword)
+        app.typeText(text)
+        wait("The password is not complete") {
+            if (self.newPassword.value as? String)?.count == text.count { return true }
+            let close = self.app.buttons["xmark"].firstMatch
+            if close.exists { close.tap() }
+            self.replaceText(of: self.newPassword, with: text)
+            return false
+        }
     }
 
     /// Goes from the first screen to the sign-in.

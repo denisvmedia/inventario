@@ -1,0 +1,57 @@
+import InventarioCore
+import SwiftUI
+
+/// Brings an item of a `List` to the top of it.
+///
+/// The list of iOS 26 ends the app when it has to scroll to a row that it does not have yet, or no longer has. The rows
+/// and the scroll both wait for the next frame, and something can change until then. So the views first get the rows of
+/// this moment, and then carry out the scroll. They cannot do that during a change of the list, so it is in a task.
+@Observable
+final class RowScroll {
+    /// The list is not to be seen until it is at its place.
+    fileprivate private(set) var isUnderWay = false
+    @ObservationIgnored fileprivate weak var finder: UIView?
+
+    func show(_ item: ListedItem.ID, of catalog: Catalog, in reader: ScrollViewProxy) {
+        isUnderWay = true
+        Task {
+            defer { isUnderWay = false }
+            root?.layoutIfNeeded()
+            guard catalog.rows?.contains(where: { $0.id == item }) == true else { return }
+            reader.scrollTo(item, anchor: .top)
+            root?.layoutIfNeeded()
+        }
+    }
+
+    /// The window, or the top view of a page that is not in it yet.
+    private var root: UIView? {
+        var view = finder
+        while let next = view?.superview { view = next }
+        return view
+    }
+}
+
+/// Belongs around the list that a `RowScroll` moves.
+struct RowScrollPlace: ViewModifier {
+    let scroll: RowScroll
+
+    func body(content: Content) -> some View {
+        content
+            // It appears at once, also in a window that changes with an animation.
+            .animation(nil) { $0.opacity(scroll.isUnderWay ? 0 : 1) }
+            .background { Finder(scroll: scroll) }
+    }
+
+    /// An empty view that knows where it is.
+    private struct Finder: UIViewRepresentable {
+        let scroll: RowScroll
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_ view: UIView, context: Context) { scroll.finder = view }
+    }
+}

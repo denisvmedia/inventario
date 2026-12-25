@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import UIKit
 
 @testable import InventarioApp
 @testable import InventarioCore
@@ -66,13 +67,19 @@ struct InvitationSearchTests {
 
     @Test
     func aTextThatIsBeingTypedIsNotWrong() async throws {
-        let search = try search(clock: PatientClock())
-        let look = Task { await search.look(at: "https://ho") }
+        let (naps, slept) = AsyncStream.makeStream(of: Duration.self)
+        let clock = NappingClock(wakesAfter: InvitationSearch.pause) { slept.yield($0) }
+        let search = try search(clock: clock)
 
-        await Task.yield()
+        let look = Task {
+            await search.look(at: "https://ho")
+            slept.finish()
+        }
+        for await nap in naps where nap > InvitationSearch.pause { break }
+
+        #expect(search.result == .none)
         look.cancel()
         await look.value
-
         #expect(search.result == .none)
     }
 }
@@ -104,6 +111,21 @@ struct ShellPartsTests {
         let status = LastStatus()
 
         #expect([true, false, false, true, true].map(status.isReturn) == [false, false, false, true, false])
+    }
+
+    /// Where the bar with the tabs takes a touch: at its leading edge, in the middle and at the place of the button.
+    @Test(arguments: [
+        ([true, false, false], true), ([true, true, true], false),
+        // A bar that does not work now, for example under a question, and one with a gap in the middle.
+        ([false, false, false], false), ([true, false, true], false), ([true, true, false], false)
+    ])
+    func onlyABarThatIsSmallForCertainMakesRoomForTheButton(touches: [Bool], isSmall: Bool) {
+        let bar = TouchBar(frame: CGRect(x: 0, y: 0, width: 400, height: 83))
+        bar.touches = touches
+
+        #expect((TabBarWatch.shrunkCenter(of: bar) != nil) == isSmall)
+        bar.isHidden = true
+        #expect(TabBarWatch.shrunkCenter(of: bar) == nil)
     }
 
     /// The person must not think that the device has forgotten the session.
@@ -142,5 +164,14 @@ struct ShellPartsTests {
         #expect(605 + 570 / 2 + russian.fieldWidth < 1210 - 104 - BarSize.margin)
         #expect(!layout(1210, tabs: 600, isLargeText: true).hasRoomOnTop)
         #expect(!layout(834, tabs: 460).hasRoomOnTop)
+    }
+}
+
+/// A bar that takes a touch in some of three parts.
+private final class TouchBar: UITabBar {
+    var touches: [Bool] = []
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        touches[Int(point.x * 3 / bounds.width)] ? self : nil
     }
 }

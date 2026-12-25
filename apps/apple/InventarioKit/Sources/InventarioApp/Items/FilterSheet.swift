@@ -5,6 +5,7 @@ import SwiftUI
 /// button follow it.
 struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(ListShape.key) private var shape = ListShape.list
     let list: ItemList
     let workspace: Workspace
@@ -35,7 +36,7 @@ struct FilterSheet: View {
             }
             .safeAreaBar(edge: .bottom) { footer }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private var query: CatalogQuery { list.query }
@@ -68,7 +69,9 @@ struct FilterSheet: View {
                         if list.catalog.archived > 0 {
                             Text(list.catalog.archived, format: .number).foregroundStyle(.brandMuted)
                         }
-                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.brandMuted)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.brandMuted)
                             .accessibilityHidden(true)
                     }
                 }
@@ -185,13 +188,14 @@ struct FilterSheet: View {
     // MARK: - The end
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        let isTall = typeSize.isAccessibilitySize
+        return (isTall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
             Button {
                 var next = start
                 next.search = query.search
                 list.search(next)
             } label: {
-                Text(.Items.resetFilters).padding(.vertical, 4)
+                Text(.Items.resetFilters).frame(maxWidth: isTall ? .infinity : nil).padding(.vertical, 4)
             }
             .buttonStyle(.glass)
             .disabled(list.filterCount == 0)

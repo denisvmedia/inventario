@@ -332,7 +332,8 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has. Elements are
+with one made-up account, and the password says which inventories it has. "Home" and
+"Library" have the items of `UITests/Shared/StubItems.swift`. Elements are
 found by accessibility identifiers, which are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
@@ -350,16 +351,27 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
 - **Which inventory opens.** The only one, or the last one of this account. `Home` keeps
   the list on the device, so the last one opens before the server has answered. The
   first start asks for `default_group_id`. Without an answer to the question, the
-  person gets `ChooserScreen`.
+  person gets `ChooserScreen`, with the failure above the list.
+- **What replaces an open inventory.** The choice of the person, and an inventory that
+  they have just created. When the list cannot be loaded after a creation or after
+  joining, `InventoriesSheet` says so, and the new inventory opens when the person tries
+  again. No request that ends later takes them away from where they are.
 - **Tabs.** Items, Places, Activity, Files and Inbox. Each tab has its own path. The
   bar with the tabs is at the bottom of a narrow window. In a wide one the tabs are in
-  the top row until the person asks for the sidebar.
+  the top row until the person asks for the sidebar, which then stays in every inventory.
 - **Account button.** Every root has it. With one inventory it opens the settings, with
   several a list of them. Another inventory opens at the same tab.
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
-  buttons, so it is always in sight. A list on a later page has the bar of the system
-  with the field under it. `ListPage` does all of this.
+  buttons, so it is always in sight. On an iPad on its side, the field is in the row of
+  the tabs from the start, and only the title goes away. A list on a later page has the
+  bar of the system with the field under it. `ListPage` does all of this. It can also
+  hold a row of chips below the field.
+- **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
+  place, VoiceOver takes the one that comes last in the order, which would be the item.
+  `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
+  field, and the order still starts with it. On iOS 26 the order starts with the items,
+  whatever their priority is.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its
@@ -387,6 +399,9 @@ Button("Open") { open(.item(id: id)) }
   something itself.
 - `close` leaves the page, sheet or cover. `dismiss` does nothing for an item next to
   its list.
+- Both belong to the page that calls them. A request can end after the person has left
+  its page, and then they do nothing. `open` also does nothing on a page that has a sheet
+  or a cover over it.
 - `\.openItem` is the ID of the item next to the list, for the mark in its row.
 - `\.returns[tab]` changes when the person taps a tab whose root is in sight.
 - A screen whose subject is gone (`Failure.missing`) shows `GonePage`.
@@ -405,6 +420,8 @@ types, tags, sellers, custom fields, saved views and the number of Inbox entries
   app comes back, the version changes.
 - A list that cannot be loaded stays as it was. `placesFailure` and
   `customFieldsFailure` say so where a missing list would do harm.
+- `customFields` is empty until `hasLoadedCustomFields` is true. A form that sends an item
+  before that would delete the values of its custom fields.
 - With one location, `hasSeveralLocations` is false, and no screen names the location.
 
 ### Data of an account
@@ -417,16 +434,46 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
   and account. The names are checksums, because an ID comes from a server. No backup
   has them.
 - `Housekeeper` deletes the folders of all others at a sign-in, a sign-out, a change of
-  the server and a start with a session. A start without a session deletes nothing,
-  because the same person may sign in again. What a sign-out could not delete goes at the
-  next sign-in.
+  the server and each start. A session that has ended (`Active.hasEnded`) deletes nothing,
+  also at a start, because the same person may sign in again. Neither does a start that
+  cannot read the Keychain.
+- If the app ends while a sign-out waits for the server, the next start deletes the files:
+  the store has the new scope before the server gets the request.
+- A folder first moves to `accounts/removed` and is deleted there, so a screen that opens a
+  file does not wait for the deletion. Each start deletes what is left in `removed`.
 - Whoever still writes for an account that is gone gets no folder.
 - The open tab, the paths and an open form are a `LocalCopy`, written when the app
   leaves the screen and taken once at the start. A path of another inventory is
   dropped, and only its tab stays. There is no `SceneStorage`, because the system
   decides where that is kept, and the app has one window.
+- A page can put a text of its own into this copy, such as its filters. It is a
+  `KeptPage`, calls `open.keep(_:)` once, and finds the text in `open.kept` when it
+  begins. Leaving the page drops the text.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
+
+## Item list
+
+`ItemList` is the model of a list, `Catalog` has its rows, and `CatalogQuery` in the core
+is what it looks for. A query is written and read as the parameters of the server, so a
+saved view or a report opens as `Route.items(query:)`.
+
+- **Subject.** A list that opens for one place, type, seller, tag or for the archive keeps
+  that: `ItemList.start`. Several conditions at once are filters that a person can
+  remove.
+- **In another page.** `ItemListContent` is the list without its head. Its `header` moves
+  with the items.
+- **Choosing one item.** `ItemPicker` is a sheet that gives back an item, or nil for "No
+  value".
+- **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
+  when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
+  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
+  of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
+  first.
+- **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
+  shows, so a new page does not draw the rows around it again. No `@State` changes while
+  the list moves. `HostedTests/ItemListTests.swift` counts this.
+- **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
 ## Layout of the app
 

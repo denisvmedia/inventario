@@ -5,10 +5,10 @@ import SwiftUI
 /// and in the top row of a wide one, where the person can also show them in a sidebar.
 struct InventoryFrame: View {
     @State private var windowTop: CGFloat = 0
-    @State private var start = SidebarKeeper.Start()
     let workspace: Workspace
     let navigator: Navigator
     let uploads: Uploads
+    let sidebar: SidebarKeeper.Choice
 
     var body: some View {
         TabView(selection: Binding { navigator.tab } set: { navigator.choose($0) }) {
@@ -17,7 +17,7 @@ struct InventoryFrame: View {
                     TabStack(tab: tab, workspace: workspace, navigator: navigator, windowTop: windowTop) {
                         root(of: tab)
                     }
-                    .background { SidebarKeeper(start: start) }
+                    .background { SidebarKeeper(choice: sidebar) }
                 } label: {
                     Label { Text(tab.title) } icon: { Image(systemName: tab.symbol) }
                 }
@@ -77,12 +77,12 @@ struct ModalLayer: ViewModifier {
         Binding {
             navigator.modal.flatMap { $0.route.presentation == presentation ? $0 : nil }
         } set: { new in
-            if new == nil { navigator.close(nil) }
+            if new == nil, let modal = navigator.modal { navigator.close(.modal(modal.id)) }
         }
     }
 
     private func page(_ modal: Navigator.Modal) -> some View {
         NavigationStack { RouteView(modal.route, in: workspace) }
-            .position(nil, in: navigator)
+            .actions(of: .modal(modal.id), in: navigator)
     }
 }

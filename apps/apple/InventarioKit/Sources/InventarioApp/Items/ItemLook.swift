@@ -2,7 +2,7 @@ import InventarioCore
 import SwiftUI
 
 /// What needs attention on an item.
-struct ItemMark: Hashable {
+nonisolated struct ItemMark: Hashable {
     let text: LocalizedStringResource
     let isWarning: Bool
 
@@ -15,6 +15,7 @@ struct ItemMark: Hashable {
     }
 
     /// The marks of an item, the most urgent one first.
+    @MainActor
     static func of(_ item: ListedItem, _ activity: ItemActivity?, today: Day) -> [ItemMark] {
         var marks: [ItemMark] = []
         if let status = item.status, status != .inUse { marks.append(ItemMark(text: status.label, isWarning: false)) }
@@ -29,7 +30,7 @@ struct ItemMark: Hashable {
 
 /// Everything that a row, a card or a tile shows. Two equal ones look the same, so a row is drawn again only when
 /// something in it has changed.
-struct ItemLook: Hashable {
+nonisolated struct ItemLook: Hashable {
     let id: ListedItem.ID
     let name: String
     /// Nil when the page around the list already says where the items are.

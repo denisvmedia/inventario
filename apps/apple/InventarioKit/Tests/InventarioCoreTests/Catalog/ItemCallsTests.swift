@@ -12,9 +12,11 @@ struct ItemCallsTests {
             .json(
                 """
                 {"data": [
-                  {"id": "1", "attributes": {"name": "Bicycle", "asset_number": 42, "status": "in_use", "type": "equipment",
+                  {"id": "1", "attributes": {
+                    "name": "Bicycle", "asset_number": 42, "status": "in_use", "type": "equipment",
                    "area_id": "a1", "current_price": "10.50", "warranty_expires_at": "2027-01-31"}},
-                  {"id": "2", "attributes": {"name": "Lamp", "asset_number": 12345, "status": "borrowed", "draft": true}}
+                  {"id": "2", "attributes": {
+                    "name": "Lamp", "asset_number": 12345, "status": "borrowed", "draft": true}}
                  ], "meta": {"commodities": 61, "total_pages": 3,
                   "covers": {"1": {"file_id": "f1", "thumbnails": {"small": "/small"}}}}}
                 """
@@ -82,7 +84,9 @@ struct ItemCallsTests {
         #expect(server.requests.isEmpty)
     }
 
-    @Test(arguments: ["2027-02-29", "2026-13-01", "2026-00-10", "2026-1-1", "26-01-01", "2026-01-01T00:00:00Z", "+026-01-01"])
+    @Test(arguments: [
+        "2027-02-29", "2026-13-01", "2026-00-10", "2026-1-1", "26-01-01", "2026-01-01T00:00:00Z", "+026-01-01"
+    ])
     func aTextThatIsNoDayIsRefused(text: String) {
         #expect(Day(text) == nil)
     }

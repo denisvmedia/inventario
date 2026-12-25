@@ -31,9 +31,9 @@ extension Connection {
     }
 
     /// Which of the items are lent out or in service.
-    public func activity(of items: [ListedItem.ID], in inventory: Inventory) async throws
-        -> [ListedItem.ID: ItemActivity]
-    {
+    public func activity(
+        of items: [ListedItem.ID], in inventory: Inventory
+    ) async throws -> [ListedItem.ID: ItemActivity] {
         guard !items.isEmpty else { return [:] }
         let query = items.map { URLQueryItem(name: "commodity_id", value: $0) }
         async let loans = api(Items.loanCounts, inventory.slug, query: query)["data"]

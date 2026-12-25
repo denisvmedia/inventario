@@ -41,13 +41,33 @@ struct WorkspaceTests {
     func missingCustomFieldsHaveAFailure() async throws {
         service.change { $0.customFields = .failure(.server) }
         let workspace = try await workspace()
+        #expect(!workspace.hasLoadedCustomFields)
 
         await workspace.loadLists()
         #expect(workspace.customFieldsFailure == .server)
+        #expect(!workspace.hasLoadedCustomFields)
 
         service.change { $0.customFields = .success([]) }
         await workspace.loadLists()
         #expect(workspace.customFieldsFailure == nil)
+        #expect(workspace.hasLoadedCustomFields)
+    }
+
+    /// The next load cancels the one before. That is no answer of the server.
+    @Test
+    func aCanceledLoadKeepsTheFailure() async throws {
+        service.change {
+            $0.customFields = .failure(.server)
+            $0.areas = .failure(.network)
+        }
+        let workspace = try await workspace()
+        await workspace.loadLists()
+
+        service.change { $0.isCanceled = true }
+        await workspace.loadLists()
+
+        #expect(workspace.customFieldsFailure == .server)
+        #expect(workspace.placesFailure == .network)
     }
 
     @Test
@@ -95,5 +115,17 @@ struct WorkspaceTests {
         #expect(try await !workspace(among: [home]).canMoveItems)
         #expect(try await !workspace(among: [home, .sample("club", role: .viewer)]).canMoveItems)
         #expect(try await workspace(among: [home, .sample("club", role: .user)]).canMoveItems)
+    }
+
+    @Test
+    func anInventoryThatThePersonHasJoinedIsAPlaceToMoveTo() async throws {
+        let home = Inventory.sample("home")
+        let workspace = try await workspace(among: [home])
+
+        workspace.update(home, among: [home, .sample("club", role: .user)])
+        #expect(workspace.canMoveItems)
+
+        workspace.update(home, among: [home, .sample("club", role: .viewer)])
+        #expect(!workspace.canMoveItems)
     }
 }

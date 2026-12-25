@@ -138,7 +138,11 @@ targets:
   InventarioHostedTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [HostedTests]
+    sources:
+      - HostedTests
+      # The made-up inventories and items of the app tests.
+      - InventarioKit/Tests/InventarioAppTests/Shell/Samples.swift
+      - InventarioKit/Tests/InventarioAppTests/Items/ItemSamples.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

@@ -43,6 +43,8 @@ final class InventoryScenarioTests: ScenarioTestCase {
         // The app keeps where it is when it leaves the screen.
         XCUIDevice.shared.press(.home)
         wait("The app stays on the screen") { self.app.state != .runningForeground }
+        // XCTest sees the app in the background before the app knows it and saves where the person is.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
         app.launchArguments = []
         app.launch()

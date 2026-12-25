@@ -45,7 +45,10 @@ struct ItemListPage: View {
             pinned: list.isFiltered ? AnyView(FilterRow(list: list, workspace: workspace)) : nil,
             isBusy: list.catalog.isLoading && list.catalog.rows != nil
         ) {
-            ItemListContent(list: list, workspace: workspace) { pending = PendingAction(action: $0, item: $1) } header: {}
+            ItemListContent(list: list, workspace: workspace) { action, item in
+                pending = PendingAction(action: action, item: item)
+            } header: {
+            }
         }
         .modifier(ItemActionLayer(pending: $pending, workspace: workspace))
         .sheet(isPresented: $isFiltering) {

@@ -68,6 +68,13 @@
     <string name="error_unexpected">The server sent an unexpected response. Check whether this is an Inventario server.</string>
     <string name="error_wrong_code">The code is wrong or has expired. Enter the current one, or cancel and sign in again.</string>
     <string name="error_credentials">The server did not accept your sign-in details.</string>
+    <string name="error_password_short">Use at least 8 characters.</string>
+    <string name="error_password_long">This is too long: the limit is 256 characters.</string>
+    <string name="error_password_common">This is one of the most common passwords, or one of them with digits or symbols added. Choose another.</string>
+    <string name="error_password_personal">Do not use “inventario”, your email, your name or a part of them.</string>
+    <string name="error_password_pattern">Do not repeat the same characters, and do not use a sequence such as abcdefgh or a row of keys such as qwertyui.</string>
+    <string name="error_wrong_password">This is not your current password.</string>
+    <string name="error_registration_closed">This server does not accept new accounts. If someone invited you, paste the invitation link.</string>
     <string name="error_expired">Your session has ended. Sign in again.</string>
     <string name="error_forbidden">You do not have permission for this action.</string>
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>
@@ -650,7 +657,7 @@
     <string name="other_files">Other files</string>
     <string name="part_numbers">Part numbers</string>
     <string name="password_changed">Password changed</string>
-    <string name="password_rules">At least 8 characters with an uppercase letter, a lowercase letter and a digit</string>
+    <string name="password_rules">At least 8 characters</string>
     <string name="paused">Paused</string>
     <string name="pending_invites">Invitations</string>
     <string name="personal_export">Copy of my data</string>

@@ -6,19 +6,18 @@ import SwiftUI
 struct ChooserScreen: View {
     @State private var form: InventoryForm?
     let home: Home
-    /// Why there is no list.
-    let failure: Failure?
 
     var body: some View {
+        // Without a list, nobody knows whether the person has inventories.
+        let isUnknown = home.inventories.isEmpty && home.failure != nil
         NavigationStack {
             List {
-                if let failure {
-                    FailureRow(failure) { Task { await home.retry() } }
-                        .listRowBackground(Color.clear)
-                } else if home.inventories.isEmpty {
+                HomeProgress(home: home)
+                    .listRowBackground(Color.clear)
+                if home.inventories.isEmpty, !isUnknown, !home.isWaiting {
                     EmptyState(Text(.Shell.noGroups), symbol: "shippingbox")
                         .listRowBackground(Color.clear)
-                } else {
+                } else if !home.inventories.isEmpty {
                     Section {
                         ForEach(home.inventories) { inventory in
                             InventoryRow(inventory: inventory, isOpen: false) { home.open(inventory) }
@@ -26,7 +25,7 @@ struct ChooserScreen: View {
                     }
                     .listRowBackground(Color.brandSurface)
                 }
-                if failure == nil {
+                if !isUnknown {
                     Section { InventoryFormButtons(form: $form) }
                         .listRowBackground(Color.brandSurface)
                 }
@@ -48,6 +47,19 @@ struct ChooserScreen: View {
             .toolbarTitleDisplayMode(home.inventories.isEmpty ? .inline : .large)
         }
         .inventoryForms($form, home: home)
+    }
+}
+
+/// Whether the person waits for the list of the inventories, or why it may be old. Takes no room when all is well.
+struct HomeProgress: View {
+    let home: Home
+
+    var body: some View {
+        if home.isWaiting {
+            ProgressLine()
+        } else if let failure = home.failure {
+            FailureRow(failure) { Task { await home.retry() } }
+        }
     }
 }
 

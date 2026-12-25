@@ -14,6 +14,8 @@ enum StubInventario {
     static let passwordOfViewer = "Password5"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Too easy for a new account.
+    static let commonPassword = "Password123"
     static let code = "123456"
     static let backupCode = "abcd-efgh"
     /// Leads to a new account, and to the inventory "Club".
@@ -62,6 +64,8 @@ enum StubInventario {
         let path = request.target.prefix { $0 != "?" }
         switch (request.method, String(path)) {
         case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
+        case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
+        case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
         case ("GET", "/api/v1/groups"):
             let groups = world.inventories.withLock { $0.map(group) }
             return .json(#"{"data": [\#(groups.joined(separator: ","))], "meta": {"total_pages": 1}}"#)
@@ -69,6 +73,7 @@ enum StubInventario {
             let attributes = (body["data"] as? [String: Any])?["attributes"] as? [String: Any]
             let name = attributes?["name"] as? String ?? ""
             world.inventories.withLock { $0.append(name) }
+            world.failures.withLock { _ = $0.insert(.list) }
             return .status(201, #"{"data": \#(group(name))}"#)
         case ("GET", "/api/v1/invites/\(invitation)"):
             return .json(#"{"data": {"attributes": {"group_name": "Club", "used": false, "expired": false}}}"#)
@@ -107,6 +112,9 @@ enum StubInventario {
 
     /// The name of the person says what the account waits for.
     private static func newAccount(_ body: [String: Any]) async -> Reply {
+        guard body["password"] as? String != commonPassword else {
+            return .status(400, #"{"errors": [{"code": "validation_password_common"}]}"#)
+        }
         let name = body["name"] as? String ?? ""
         if name == patientPerson { try? await Task.sleep(for: .seconds(600)) }
         return .json(#"{"status": "\#(name)"}"#)
@@ -124,9 +132,17 @@ enum StubInventario {
         )
     }
 
+    private enum Request {
+        case list, invitation
+    }
+
     /// What the server knows.
     private final class World: Sendable {
         /// The names of the inventories of the person.
         let inventories = Mutex<[String]>([])
+        /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
+        let failures = Mutex<Set<Request>>([.invitation])
+
+        func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }
 }

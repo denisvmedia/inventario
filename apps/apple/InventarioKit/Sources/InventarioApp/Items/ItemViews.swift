@@ -3,19 +3,24 @@ import SwiftUI
 
 /// The words for something that needs attention.
 struct MarkLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let mark: ItemMark
     /// Whether it lies on a picture.
     var isOnCover = false
 
     var body: some View {
+        let lines = typeSize.isAccessibilitySize ? 2 : 1
         Text(mark.text)
             .font(.caption.weight(.semibold))
-            .lineLimit(1)
+            .lineLimit(lines)
             .minimumScaleFactor(0.8)
             .foregroundStyle(mark.isWarning ? .brandDanger : .accentColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(isOnCover ? Color.brandSurface : Color.brandBackground, in: .capsule)
+            .background(
+                isOnCover ? Color.brandSurface : Color.brandBackground,
+                in: .rect(cornerRadius: lines == 1 ? 100 : 14)
+            )
     }
 }
 
@@ -33,19 +38,12 @@ struct ItemRow: View {
                 .frame(width: 56, height: 56)
                 .clipShape(.rect(cornerRadius: 13))
                 .coverSource(of: look.id, in: covers)
-            VStack(alignment: .leading, spacing: 2) {
-                line(Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 2), mark: 0)
-                if !detail.isEmpty || look.marks.count > 1 {
-                    line(
-                        Text(verbatim: detail)
-                            .font(.subheadline)
-                            .foregroundStyle(.brandMuted)
-                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1),
-                        mark: 1
-                    )
-                }
-                if typeSize.isAccessibilitySize {
-                    ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0) }
+            if typeSize.isAccessibilitySize || look.marks.isEmpty {
+                marksBelow
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    marksBeside
+                    marksBelow
                 }
             }
         }
@@ -54,27 +52,60 @@ struct ItemRow: View {
         .frame(minHeight: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
     }
 
-    private var detail: String {
-        [look.place ?? "", look.assetID].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    /// The marks are at the end of the lines, one in each, so that they take as little room from the text as they can.
-    /// Large text has the whole line.
-    private func line(_ text: some View, mark index: Int) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            text.frame(maxWidth: .infinity, alignment: .leading)
-            if look.marks.indices.contains(index), !typeSize.isAccessibilitySize {
-                MarkLabel(mark: look.marks[index]).fixedSize()
+    /// The marks are at the end of the lines, one in each. A single one is next to the place, because the name needs
+    /// its room more.
+    private var marksBeside: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                name.frame(idealWidth: 100).frame(maxWidth: .infinity, alignment: .leading)
+                if look.marks.count > 1 { MarkLabel(mark: look.marks[0]).fixedSize() }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                detail.frame(maxWidth: .infinity, alignment: .leading)
+                if let mark = look.marks.prefix(2).last { MarkLabel(mark: mark).fixedSize() }
             }
         }
+    }
+
+    /// For large text, and for a narrow list next to an item.
+    private var marksBelow: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            name
+            if look.place != nil || !look.assetID.isEmpty { detail }
+            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var name: some View {
+        Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+    }
+
+    /// The place gives way to the asset ID, which has to stay complete.
+    private var detail: some View {
+        let place = look.place ?? ""
+        let assetID = place.isEmpty || look.assetID.isEmpty ? look.assetID : " · " + look.assetID
+        return Group {
+            if typeSize.isAccessibilitySize {
+                Text(verbatim: place + assetID).lineLimit(3)
+            } else {
+                HStack(spacing: 0) {
+                    if !place.isEmpty { Text(verbatim: place).frame(idealWidth: 40, alignment: .leading) }
+                    if !assetID.isEmpty { Text(verbatim: assetID).layoutPriority(1) }
+                }
+                .lineLimit(1)
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.brandMuted)
     }
 }
 
 /// An item on a wide window: a large picture next to everything that a row says, and the value.
 struct ItemCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.covers) private var covers
     let look: ItemLook
     let size: CardSize
@@ -84,23 +115,15 @@ struct ItemCard: View {
             CoverImage(look.cover, size: .tile, symbol: look.symbol)
                 .coverSource(of: look.id, in: covers)
                 .overlay(alignment: .bottomLeading) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, isOnCover: true) }
-                    }
-                    .padding(6)
+                    if !typeSize.isAccessibilitySize { marks(.leading).padding(6) }
                 }
                 .frame(width: size.photo)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: look.name).font(.headline).lineLimit(size.isLow ? 1 : 2)
-                if let place = look.place {
-                    Text(verbatim: place).font(.subheadline).foregroundStyle(.brandMuted).lineLimit(1)
-                }
-                if !look.assetID.isEmpty {
-                    Text(verbatim: look.assetID).font(.footnote).foregroundStyle(.brandMuted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let value = look.value {
-                    Text(verbatim: value).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(alignment: .bottom, spacing: 8) {
+                    facts
+                    // The picture is too narrow for them in large text.
+                    if typeSize.isAccessibilitySize { marks(.trailing) }
                 }
             }
             .padding(.horizontal, 14)
@@ -112,12 +135,33 @@ struct ItemCard: View {
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
+    }
+
+    /// The value is at the lower edge.
+    private var facts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let place = look.place {
+                Text(verbatim: place).font(.subheadline).foregroundStyle(.brandMuted)
+            }
+            if !look.assetID.isEmpty {
+                Text(verbatim: look.assetID).font(.footnote).foregroundStyle(.brandMuted)
+            }
+            Spacer(minLength: 0)
+            if let value = look.value { Text(verbatim: value).font(.subheadline.weight(.semibold)) }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func marks(_ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 4) {
+            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, isOnCover: side == .leading) }
+        }
     }
 }
 
 /// The size of the cards for a text size and the height of the window.
-struct CardSize: Equatable {
+nonisolated struct CardSize: Equatable {
     let isLow: Bool
     let photo: CGFloat
     let height: CGFloat
@@ -126,7 +170,7 @@ struct CardSize: Equatable {
 
     init(_ layout: FrameLayout, scale: CGFloat) {
         isLow = layout.isLow
-        photo = layout.isLow ? 104 : layout.isLargeText ? 156 : 132
+        photo = layout.isLow ? 116 : layout.isLargeText ? 156 : 132
         height = layout.isLow ? max(22 + 78 * scale, 104) : max(22 + 104 * scale, 132)
         width = layout.isLow ? 300 : layout.isLargeText ? 440 : 320
     }
@@ -162,7 +206,6 @@ struct ItemTile: View {
         .background(look.isOpen ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
-        .counted()
     }
 }
 
@@ -204,17 +247,17 @@ extension View {
 
 // MARK: - Counting
 
-/// How often the rows, cards and tiles have been drawn. Only the tests read it.
+/// How often the row, card or tile of each item has been drawn. Only the tests read it.
 enum DrawnItems {
     #if DEBUG
-    static var count = 0
+    static var counts: [ListedItem.ID: Int] = [:]
     #endif
 }
 
 extension View {
-    fileprivate func counted() -> Self {
+    func counted(_ item: ListedItem.ID) -> Self {
         #if DEBUG
-        DrawnItems.count += 1
+        DrawnItems.counts[item, default: 0] += 1
         #endif
         return self
     }
