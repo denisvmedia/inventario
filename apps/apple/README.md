@@ -328,7 +328,8 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has. Elements are
+with one made-up account, and the password says which inventories it has. "Home" and
+"Library" have the items of `UITests/Shared/StubItems.swift`. Elements are
 found by accessibility identifiers, which are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
@@ -355,7 +356,8 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
   buttons, so it is always in sight. A list on a later page has the bar of the system
-  with the field under it. `ListPage` does all of this.
+  with the field under it. `ListPage` does all of this. It can also hold a row of chips
+  below the field.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its
@@ -421,8 +423,32 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
   leaves the screen and taken once at the start. A path of another inventory is
   dropped, and only its tab stays. There is no `SceneStorage`, because the system
   decides where that is kept, and the app has one window.
+- A page can put a text of its own into this copy, such as its filters. It is a
+  `KeptPage`, calls `open.keep(_:)` once, and finds the text in `open.kept` when it
+  begins. Leaving the page drops the text.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
+
+## Item list
+
+`ItemList` is the model of a list, `Catalog` has its rows, and `CatalogQuery` in the core
+is what it looks for. A query is written and read as the parameters of the server, so a
+saved view or a report opens as `Route.items(query:)`.
+
+- **Subject.** A list that opens for one place, type, seller, tag or for the archive keeps
+  that: `ItemList.start`. Several conditions at once are filters that a person can
+  remove.
+- **In another page.** `ItemListContent` is the list without its head. Its `header` moves
+  with the items.
+- **Choosing one item.** `ItemPicker` is a sheet that gives back an item, or nil for "No
+  value".
+- **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
+  when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
+  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there.
+- **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
+  shows, so a new page does not draw the rows around it again. No `@State` changes while
+  the list moves. `HostedTests/ItemListTests.swift` counts this.
+- **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
 ## Layout of the app
 
