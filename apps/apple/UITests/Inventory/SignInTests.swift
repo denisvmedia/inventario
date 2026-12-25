@@ -15,12 +15,12 @@ final class SignInTests: AppTestCase {
         seeFocus(password)
         password.typeText(StubInventario.password + "\n")
 
-        see("Made-up Person")
+        seeInventory()
         wait("The keyboard stays") { !self.app.keyboards.firstMatch.exists }
         app.terminate()
         app.launchArguments = []
         app.launch()
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testAWrongPasswordIsCleared() {
@@ -31,7 +31,7 @@ final class SignInTests: AppTestCase {
         seeFocus(password)
         password.typeText(StubInventario.password)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testThePasswordCanBeShownWhileItIsTyped() {
@@ -44,7 +44,7 @@ final class SignInTests: AppTestCase {
         press(button("show-password"))
         see(password)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheSecondStep() {
@@ -64,7 +64,7 @@ final class SignInTests: AppTestCase {
         seeFocus(field("code"))
         // The last digit sends it.
         field("code").typeText(StubInventario.code)
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheTabKeyGoesToThePassword() throws {
@@ -76,7 +76,7 @@ final class SignInTests: AppTestCase {
         // The key writes a tab, which must not get into the password.
         press(app.keyboards.buttons["tab"])
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheWholeFormForAnAccountIsInSight() throws {
@@ -100,7 +100,7 @@ final class SignInTests: AppTestCase {
         seeFocus(field("code"))
         field("code").typeText(StubInventario.backupCode)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testAForgottenPassword() {

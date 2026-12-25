@@ -5,8 +5,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/inbox"]
 android.status = "done"
 android.evidence = ["AppUi.kt#InventoryWorkspace", "AppUi.kt#Tab"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["AppTab.swift#AppTab", "InventoryFrame.swift#InventoryFrame"]
 
 [[capability]]
 id = "shell.wide-layout"
@@ -14,8 +14,8 @@ title = "On a wide screen the navigation is at the side, the item list fills the
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AppUi.kt#ListPane", "InventoryLayout.kt#InventoryLayout"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["TabStack.swift#TabStack", "Layout.swift#FrameLayout"]
 
 [[capability]]
 id = "shell.lookups"
@@ -32,8 +32,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["AppUi.kt#InventoryWorkspace", "Organize.kt#ItemLookups"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["Workspace.swift#Workspace"]
 
 [[capability]]
 id = "shell.state-restore"
@@ -41,8 +41,8 @@ title = "The open tab, the pages on it and the list filters survive rotation, re
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AppUi.kt#ServerGate", "Catalog.kt#OpenedList"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["Navigator.swift#Navigator", "Home.swift#Home"]
 
 [[capability]]
 id = "shell.reload-on-network"
@@ -50,5 +50,5 @@ title = "Lists that failed for lack of a connection load again by themselves whe
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Chrome.kt#OnConnected", "Chrome.kt#FailureRow"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["NetworkWatch.swift#NetworkWatch", "Workspace.swift#Workspace"]

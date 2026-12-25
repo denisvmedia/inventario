@@ -6,6 +6,7 @@ android.status = "done"
 android.evidence = ["CameraScreen.kt#CameraScreen"]
 apple.status = "pending"
 apple.issue = 3490
+apple.routes = ["scan"]
 
 [[capability]]
 id = "camera.permission"

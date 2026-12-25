@@ -13,6 +13,7 @@ android.evidence = [
 android.routes = ["item/{id}"]
 apple.status = "pending"
 apple.issue = 3486
+apple.routes = ["item"]
 
 [[capability]]
 id = "item.photos"
@@ -97,3 +98,4 @@ android.evidence = ["ItemCare.kt#HistoryScreen"]
 android.routes = ["history/{id}"]
 apple.status = "pending"
 apple.issue = 3486
+apple.routes = ["history"]

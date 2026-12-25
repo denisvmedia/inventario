@@ -31,3 +31,18 @@ nonisolated final class NotingClock: Clock {
         waits.withLock { $0.append(now.duration(to: deadline)) }
     }
 }
+
+/// A clock on which short waits end at once and longer ones only when they are canceled. `onSleep` hears about each.
+struct NappingClock: Clock {
+    let wakesAfter: Duration
+    let onSleep: @Sendable (Duration) -> Void
+    /// Time stands still, so a wait has exactly the length that the caller wants.
+    let now = ContinuousClock.now
+    var minimumResolution: Duration { .zero }
+
+    func sleep(until deadline: ContinuousClock.Instant, tolerance: Duration?) async throws {
+        let duration = now.duration(to: deadline)
+        onSleep(duration)
+        if duration > wakesAfter { try await Task.sleep(for: .seconds(3600)) }
+    }
+}

@@ -8,6 +8,7 @@ android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#AppLockScreen"]
 android.routes = ["app-lock"]
 apple.status = "pending"
 apple.issue = 3503
+apple.routes = ["appLock"]
 
 [[capability]]
 id = "lock.unlock"

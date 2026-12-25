@@ -12,3 +12,4 @@ android.evidence = ["Delivery.kt#DeliveryScreen", "Delivery.kt#TokenSheet"]
 android.routes = ["delivery"]
 apple.status = "pending"
 apple.issue = 3500
+apple.routes = ["delivery"]

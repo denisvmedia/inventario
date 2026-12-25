@@ -12,3 +12,4 @@ android.evidence = [
 android.routes = ["labels"]
 apple.status = "pending"
 apple.issue = 3502
+apple.routes = ["labels"]

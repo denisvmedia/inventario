@@ -1,5 +1,5 @@
 /// An inventory. The server calls it a group, but SwiftUI has a type of that name.
-public struct Inventory: Sendable, Hashable, Identifiable {
+public struct Inventory: Sendable, Hashable, Codable, Identifiable {
     public let id: String
     /// The short name in the addresses of the server.
     public let slug: String
@@ -19,7 +19,7 @@ public struct Inventory: Sendable, Hashable, Identifiable {
 }
 
 /// A part of an inventory that its settings can hide.
-public enum InventorySection: String, CaseIterable, Sendable {
+public enum InventorySection: String, CaseIterable, Codable, Sendable {
     case warranties, maintenance, loans, upcoming
 }
 

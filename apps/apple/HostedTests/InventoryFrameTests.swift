@@ -1,0 +1,177 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import InventarioApp
+@testable import InventarioCore
+
+/// Runs inside the app, because only a window opens sheets and gives a navigation stack a reason to change its path.
+@MainActor
+struct InventoryFrameTests {
+    /// A server that is out of reach.
+    private struct NoServer: InventoryService {
+        func inventories() async throws -> [Inventory] { throw Failure.network }
+        func defaultInventory() async throws -> Inventory.ID? { throw Failure.network }
+        func create(_ inventory: NewInventory) async throws -> Inventory { throw Failure.network }
+        func invitation(_ token: String) async throws -> Invitation { throw Failure.network }
+        func accept(invitation token: String) async throws -> Inventory.ID { throw Failure.network }
+        func locations(of inventory: Inventory) async throws -> [Location] { throw Failure.network }
+        func areas(of inventory: Inventory) async throws -> [Area] { throw Failure.network }
+        func itemTypes(of inventory: Inventory) async throws -> [ItemType] { throw Failure.network }
+        func tags(of inventory: Inventory) async throws -> [ItemTag] { throw Failure.network }
+        func sellers(of inventory: Inventory) async throws -> [Seller] { throw Failure.network }
+        func customFields(of inventory: Inventory) async throws -> [CustomField] { throw Failure.network }
+        func savedViews(of inventory: Inventory) async throws -> [SavedView] { throw Failure.network }
+        func inboxCount(of inventory: Inventory) async throws -> Int { throw Failure.network }
+    }
+
+    /// Shows one inventory after the other, as `HomeView` does.
+    @MainActor
+    @Observable
+    final class Desk {
+        var workspace: Workspace
+        var navigator: Navigator
+        let sidebar = SidebarKeeper.Choice()
+
+        init(_ workspace: Workspace) {
+            self.workspace = workspace
+            navigator = Navigator(nil, in: workspace.inventory.id)
+        }
+    }
+
+    private struct DeskView: View {
+        let desk: Desk
+
+        var body: some View {
+            InventoryFrame(
+                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar
+            )
+            .id(desk.workspace.inventory.id)
+        }
+    }
+
+    private let active: Connections.Active
+    private let desk: Desk
+    private let window: UIWindow
+    private var navigator: Navigator { desk.navigator }
+
+    init() async throws {
+        let account = Account(id: "one", name: "Made-up Person", email: "person@example.org")
+        let session = Session(
+            account: account, access: Secret("access"), refresh: nil, csrf: nil, expiresAt: .distantFuture
+        )
+        let store = MemorySessionStore(
+            SavedConnection(endpoint: try Endpoint("home.example"), scope: "scope", session: session)
+        )
+        let connections = Connections(plane: .inventory, client: AppClient(device: .iPhone), store: store)
+        try await connections.restore()
+        active = try #require(await connections.active)
+        desk = Desk(try Self.workspace("home", of: active))
+        let folder = URL.temporaryDirectory.appending(path: "hosted-tests")
+        let home = Home(
+            active, account: account, service: NoServer(),
+            folders: AccountFolders(lasting: folder.appending(path: "lasting"), cache: folder.appending(path: "cache"))
+        )
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: DeskView(desk: desk).environment(home))
+        window.isHidden = false
+    }
+
+    private static func workspace(_ name: String, of active: Connections.Active) throws -> Workspace {
+        let inventory = Inventory(
+            id: name, slug: name, name: name, icon: "", description: "", currency: "EUR", role: .owner,
+            hiddenSections: [], isMigrating: false
+        )
+        return Workspace(
+            inventory, among: [inventory], active: active, owner: try #require(active.owner), service: NoServer()
+        )
+    }
+
+    /// Waits until the window shows what the navigator says, and a little longer, in case something changes it again.
+    private func wait(until isMet: () -> Bool) async throws {
+        for _ in 0..<100 where !isMet() { try await Task.sleep(for: .milliseconds(100)) }
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
+    private var presented: UIViewController? { window.rootViewController?.presentedViewController }
+
+    /// The controllers of a kind in the window that are on the screen, without those of a sheet.
+    private func controllers<Kind: UIViewController>(_ kind: Kind.Type) -> [Kind] {
+        func all(in controller: UIViewController) -> [UIViewController] {
+            [controller] + controller.children.flatMap(all)
+        }
+        return window.rootViewController.map(all)?.compactMap { $0 as? Kind }
+            .filter { $0.viewIfLoaded?.window != nil } ?? []
+    }
+
+    /// The window goes from wide to narrow and back. In a wide one the item is in a navigation stack of its own.
+    @Test
+    func anotherWidthKeepsThePathAndTheSheet() async throws {
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let path: [Route] = [.items(query: "tag=a"), .item(id: "1"), .history(item: "1")]
+        path.forEach(open)
+        let form = Route.editItem(id: "1")
+        open(form)
+        try await wait { presented != nil }
+        let sheet = try #require(presented)
+
+        for (width, stacks) in [(400, 1), (1000, 2), (400, 1)] as [(CGFloat, Int)] {
+            window.frame.size.width = width
+            try await wait { controllers(UINavigationController.self).count == stacks }
+            #expect(controllers(UINavigationController.self).count == stacks)
+            #expect(navigator.path(of: .items) == path)
+            #expect(navigator.modal?.route == form)
+            // Another sheet with the same form would lack what the person has typed.
+            #expect(presented === sheet)
+        }
+    }
+
+    @Test
+    func theFormOpensWhenTheCameraIsGone() async throws {
+        defer { window.isHidden = true }
+        open(.scan)
+        try await wait { presented != nil }
+        let camera = try #require(presented)
+
+        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
+        navigator.open(form, after: .modal(try #require(navigator.modal).id))
+        try await wait { presented != nil && presented != camera }
+
+        #expect(navigator.modal?.route == form)
+        #expect(try #require(presented) != camera)
+        #expect(presented?.isBeingDismissed == false)
+    }
+
+    /// The tabs of each inventory are new, and the system would show its own choice.
+    @Test
+    func theSidebarStaysInAnotherInventory() async throws {
+        defer { window.isHidden = true }
+        // Only an iPad has a sidebar.
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        try await wait { sidebar != nil }
+        #expect(sidebar?.isHidden == true)
+
+        for isHidden in [false, true] {
+            sidebar?.isHidden = isHidden
+            let old = sidebar
+            try await wait { true }
+            let next = desk.workspace.inventory.id + "+"
+            desk.workspace = try Self.workspace(next, of: active)
+            desk.navigator = Navigator(nil, in: next)
+            try await wait { sidebar != nil && sidebar !== old }
+
+            #expect(sidebar !== old)
+            #expect(sidebar?.isHidden == isHidden)
+        }
+    }
+
+    private var sidebar: UITabBarController.Sidebar? { controllers(UITabBarController.self).first?.sidebar }
+
+    /// Opens a route from the last page of the items.
+    private func open(_ route: Route) {
+        let last = navigator.steps(of: .items).last
+        navigator.open(route, after: last.map { .step(.items, $0) } ?? .root(.items))
+    }
+}
