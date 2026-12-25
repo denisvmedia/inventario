@@ -33,7 +33,8 @@ public struct CoverImage: View {
 
     fileprivate struct Loaded {
         let fileID: String
-        let size: CoverSize
+        /// Nil for a picture in another size, which stands in for the right one.
+        let size: CoverSize?
         let picture: CGImage
     }
 
@@ -67,6 +68,7 @@ public struct CoverImage: View {
                     let image = Image(decorative: picture, scale: 1).interpolation(.high)
                     context.draw(image, in: Self.filling(size, with: picture))
                 }
+                .clipped()
             } else {
                 Rectangle()
                     .fill(.fill.tertiary)
@@ -99,9 +101,14 @@ public struct CoverImage: View {
     }
 
     private func load() async {
-        guard let files, let cover, let picture = try? await files.picture(of: cover, size), !Task.isCancelled else {
-            return
+        guard !Task.isCancelled else { return }
+        holder.isGone = false
+        guard let files, let cover else { return }
+        // The cache can lose its picture before the right one is there.
+        if holder.loaded?.fileID != cover.fileID, let picture = files.cached(cover.fileID, size) {
+            holder.loaded = Loaded(fileID: cover.fileID, size: nil, picture: picture)
         }
+        guard let picture = try? await files.picture(of: cover, size), !Task.isCancelled else { return }
         holder.loaded = Loaded(fileID: cover.fileID, size: size, picture: picture)
     }
 

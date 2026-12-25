@@ -144,9 +144,10 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     /// the rows of this moment, and then carries out the scroll. It cannot do that during a change of the form, so
     /// that calls this in a task.
     private func show(in scroll: ScrollViewProxy, _ animation: Animation? = nil) {
-        place.window?.layoutIfNeeded()
+        guard let window = place.window else { return }
+        window.layoutIfNeeded()
         withAnimation(animation) { move(scroll) }
-        place.window?.layoutIfNeeded()
+        window.layoutIfNeeded()
     }
 
     /// `place` knows the error of this moment. A task that has waited can still have an old one.

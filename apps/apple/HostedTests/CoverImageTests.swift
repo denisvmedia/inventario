@@ -74,14 +74,7 @@ struct CoverImageTests {
     /// Whether the middle of a view is red when it is drawn for the first time.
     private func startsRed(_ view: some View) throws -> Bool {
         let renderer = ImageRenderer(content: view.environment(\.files, cache).frame(width: 60, height: 60))
-        let picture = try #require(renderer.cgImage)
-        var pixel: [UInt8] = [0, 0, 0, 0]
-        let context = try #require(CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ))
-        context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60
+        return Self.isRed(try #require(renderer.cgImage))
     }
 
     @Test
@@ -128,6 +121,27 @@ struct CoverImageTests {
         #expect(pictures[145].picture != nil)
 
         position.row = 0
-        try await wait("The first row has no picture") { cache.cached(covers[0].fileID, .row) != nil }
+        try await wait("The first row has no picture") { Self.isRed(window) }
+    }
+
+    /// Whether the middle of the first row is red on the screen.
+    private static func isRed(_ window: UIWindow) -> Bool {
+        let area = CGRect(x: window.bounds.midX, y: window.safeAreaInsets.top + 30, width: 1, height: 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(bounds: area, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        return picture.cgImage.flatMap(isRed) ?? false
+    }
+
+    private static func isRed(_ picture: CGImage) -> Bool {
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        context?.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60
     }
 }
