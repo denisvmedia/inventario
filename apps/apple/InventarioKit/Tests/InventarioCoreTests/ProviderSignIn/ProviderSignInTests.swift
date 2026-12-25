@@ -135,7 +135,9 @@ struct ProviderSignInTests {
 
     @Test(arguments: [
         ("error=canceled", Failure.ssoCanceled), ("error=provider_unavailable", .ssoUnavailable),
-        ("error=other", .ssoExpired), ("grant=not.valid", .ssoExpired)
+        ("error=other", .ssoExpired), ("grant=not.valid", .ssoExpired),
+        // The grant of another server.
+        ("grant=h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc", .ssoExpired)
     ])
     func aVisitWithoutAGrantFails(rest: String, failure: Failure) async throws {
         let server = try await StubServer()
@@ -145,6 +147,18 @@ struct ProviderSignInTests {
             try await connection.authorize(with: provider, for: .signIn, in: TestWebSession { $0.address(rest) })
         }
         #expect(server.requests.isEmpty)
+    }
+
+    @Test
+    func theGrantOfTheServerKeepsItsMark() async throws {
+        let connection = try Connection.sample(try await StubServer(), session: nil)
+        let grant = GrantMark.of(connection.endpoint) + "AQvK3pXw8Zc"
+
+        let given = try await connection.authorize(
+            with: provider, for: .signIn, in: TestWebSession { $0.address("grant=\(grant)") }
+        )
+
+        #expect(given.value == Secret(grant))
     }
 
     @Test

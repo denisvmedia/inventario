@@ -46,7 +46,7 @@ extension Connection {
         }
         guard try presentSignIn() == signIn else { throw CancellationError() }
         // The page is gone, so there is nothing to wait for after an address that means something else.
-        switch ProviderReturn(try visit.get().absoluteString, state: attempt.state) {
+        switch ProviderReturn(try visit.get().absoluteString, state: attempt.state, server: endpoint) {
         case .grant(let grant): return ProviderGrant(grant, verifier: attempt.verifier)
         case .failure(let failure): throw failure
         case nil: throw Failure.ssoExpired

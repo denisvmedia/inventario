@@ -11,8 +11,8 @@ enum ProviderReturn: Sendable, Equatable {
     private static let longestAddress = 8192
 
     /// Nil for an address that is not the way back from the visit with this `state`. Everything has to be as the server
-    /// writes it.
-    init?(_ address: String, state: String) {
+    /// writes it. A grant of another server than `server` is a failure.
+    init?(_ address: String, state: String, server: Endpoint) {
         guard address.utf8.count <= Self.longestAddress, address.hasPrefix(Self.start) else { return nil }
         let pairs = address.dropFirst(Self.start.count).split(separator: "&", omittingEmptySubsequences: false)
             .map { $0.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false) }
@@ -22,7 +22,7 @@ enum ProviderReturn: Sendable, Equatable {
         switch (values["grant"], values["error"]) {
         case (let grant?, nil):
             guard grant.wholeMatch(of: /[A-Za-z0-9_-]{1,7000}/) != nil else { return nil }
-            self = .grant(Secret(String(grant)))
+            self = GrantMark.allows(String(grant), at: server) ? .grant(Secret(String(grant))) : .failure(.ssoExpired)
         case (nil, "canceled"): self = .failure(.ssoCanceled)
         case (nil, "provider_unavailable"): self = .failure(.ssoUnavailable)
         default: return nil

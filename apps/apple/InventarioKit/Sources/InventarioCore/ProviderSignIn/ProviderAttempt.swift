@@ -20,7 +20,7 @@ struct ProviderAttempt: Sendable, Confidential {
         state = try Self.random()
     }
 
-    private var challenge: String { Self.encoded(Data(SHA256.hash(data: Data(verifier.value.utf8)))) }
+    private var challenge: String { Data(SHA256.hash(data: Data(verifier.value.utf8))).base64URL }
 
     /// The page to open in the browser.
     func page(
@@ -35,12 +35,6 @@ struct ProviderAttempt: Sendable, Confidential {
     private static func random() throws(Failure) -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw .unexpected }
-        return encoded(Data(bytes))
-    }
-
-    /// Base64 with the signs that need no escape in an address, and without the padding.
-    private static func encoded(_ data: Data) -> String {
-        data.base64EncodedString()
-            .replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
+        return Data(bytes).base64URL
     }
 }
