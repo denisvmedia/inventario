@@ -129,7 +129,8 @@ final class ItemListScenes: AppTestCase {
     private func scrollFilters() {
         let start = button("apply").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
             .withOffset(CGVector(dx: 0, dy: -40))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)))
+        // The drag ends without speed. A shorter one lets the small sheet spring back instead of becoming the large one.
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -400)))
     }
 
     private func scrollDown(until name: String, file: StaticString = #filePath, line: UInt = #line) {
