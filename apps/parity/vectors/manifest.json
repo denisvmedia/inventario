@@ -7,9 +7,7 @@
   },
   "catalog-query.json": {
     "android": "done",
-    "apple": {
-      "pending": 3485
-    }
+    "apple": "done"
   },
   "csv.json": {
     "android": "done",
@@ -101,9 +99,7 @@
   },
   "warranty.json": {
     "android": "done",
-    "apple": {
-      "pending": 3485
-    }
+    "apple": "done"
   },
   "wire.json": {
     "android": "done",
