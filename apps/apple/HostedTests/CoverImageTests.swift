@@ -63,10 +63,10 @@ struct CoverImageTests {
         try picture.write(to: folder.appending(path: "\(fileID)-\(size.rawValue)"))
     }
 
-    private func wait(_ isMet: () -> Bool) async throws {
+    private func wait(_ message: @autoclosure () -> String, _ isMet: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(20)
         while !isMet() {
-            try #require(ContinuousClock.now < end)
+            try #require(ContinuousClock.now < end, "\(message())")
             try await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -113,17 +113,21 @@ struct CoverImageTests {
 
         for row in stride(from: 0, to: covers.count, by: 5) {
             position.row = row
-            try await wait { covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil } }
+            try await wait("Row \(row) has no picture") {
+                covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
+            }
         }
         let pictures = covers.map { Weak(cache.cached($0.fileID, .row)) }
         #expect(pictures.count { $0.picture != nil } == covers.count)
         // The memory of the cache is empty then, and only the views hold pictures.
         NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
 
-        try await wait { pictures.count { $0.picture != nil } < 40 }
+        try await wait("\(pictures.count { $0.picture != nil }) pictures are still held") {
+            pictures.count { $0.picture != nil } < 40
+        }
         #expect(pictures[145].picture != nil)
 
         position.row = 0
-        try await wait { cache.cached(covers[0].fileID, .row) != nil }
+        try await wait("The first row has no picture") { cache.cached(covers[0].fileID, .row) != nil }
     }
 }
