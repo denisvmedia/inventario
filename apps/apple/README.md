@@ -86,11 +86,11 @@ has their list.
 
 `tools/test.sh --ui` does all of this for each simulator: it starts a new
 Inventario server with the seeded data in memory, runs the tests, and lets
-`apps/parity/tools/oracle.py` check what they left on the server. It fails when no
-scenario test ran. The server is the release in the first line of
-[`tools/fixture.txt`](tools/fixture.txt). It is downloaded once, into `build/servers/`,
-and compared with the checksums of the release. `--server` takes another release or
-a program that you built:
+`apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
+scenario that is done on Apple has no test that passed, or when there is no picture.
+The server is the first release in [`tools/fixture.txt`](tools/fixture.txt). It is
+downloaded once, into `build/servers/`, and compared with the checksums of the
+release. `--server` takes another release or a program that you built:
 
 ```bash
 tools/test.sh --ui --only iphone --server v0.10.0
@@ -120,22 +120,24 @@ python3 ../parity/tools/oracle.py check S02 --server http://127.0.0.1:33460
 
 Without `INVENTARIO_SERVER`, as in Xcode, the scenario tests are skipped and say why.
 
-A new scenario test is a method of a subclass of `ScenarioTestCase`, with the
-comment `// parity:<id>` above it. All tests of a run share one server, so a test must
+A new scenario test is a method of a subclass of `ScenarioTestCase` whose name ends with
+`ScenarioTests`. The name of the method starts with `test<id>`, such as
+`testS02ThePasswordSignsIn`: this is how `tools/test.sh` finds out that the scenario ran.
+The comment `// parity:<id>` above it is for `parity.py check`. All tests of a run share one server, so a test must
 also pass after the others and after its own first try. `keepPicture` takes a picture
 under a fixed name.
 
 ### CI
 
 `.github/workflows/apple.yml` runs `tools/test.sh` on an iPhone 18 Pro and an iPad
-Pro 11-inch (M5) with iOS 27.2. The server is the release in the first line of
+Pro 11-inch (M5) with iOS 27.2. The server is the first release in
 `tools/fixture.txt`, or one built from the change when it touches a part of the server
 that the apps use. Every night the same tests run against the server of `master` and
 the other releases in `tools/fixture.txt`, and a job of its own runs them on iOS 26.
 That job downloads the runtime that `tools/ios26-runtime.txt` names, so it is not part
-of the pull request checks, except for a pull request that changes the job, that file
-or `tools/ios26-simulators.sh`. To run all of it, start the workflow by hand on
-GitHub.
+of the pull request checks, except for a pull request that changes the job, the Xcode of
+the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
+workflow by hand on GitHub.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.

@@ -270,6 +270,9 @@ python3 apps/parity/tools/oracle.py check S01 S02 --server http://127.0.0.1:3346
 python3 apps/parity/tools/oracle.py check --done android --server http://127.0.0.1:33450
 ```
 
+The state does not say whether each test ran, so `apps/apple/tools/test.sh` also wants a
+test that passed for each scenario in `oracle.py list --done apple`.
+
 It also does the steps that happen on the web, between two steps of a test:
 
 ```bash

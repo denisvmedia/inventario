@@ -118,12 +118,13 @@ print_unstable() {
     | "\($prefix)Unstable: \($target) \(.name) passed only the second time. First: \($reason)"'
 }
 
-# Prints how many tests of the test target or the test class NAME passed.
+# Prints the names of the tests that passed. NAME is the end of the name of their test target or test class.
 passed_tests() {
   local bundle="$1" name="$2"
-  xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq --arg name "$name" '
-    [ .. | objects | select(.name? == $name and (.nodeType? // "" | test("test bundle$|^Test Suite$")))
-      | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed") ] | length'
+  xcrun xcresulttool get test-results tests --path "$bundle" --compact | jq -r --arg name "$name" '
+    .. | objects
+    | select((.nodeType? // "" | test("test bundle$|^Test Suite$")) and (.name? // "" | endswith($name)))
+    | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed").name'
 }
 
 # Whether an app has crashed in a test that has passed. Such a test keeps the crash report of its first try.
@@ -138,7 +139,7 @@ has_crashed() {
 # Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
 # "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
 run_tests() {
-  local scheme="$1" device="$2" udid="$3" kind="$4" target count bundle options=()
+  local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle options=()
   shift 4
   for target in "$@"; do options+=("-only-testing:$target"); done
   if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
@@ -158,12 +159,12 @@ run_tests() {
     return 1
   fi
   for target in "$@"; do
-    count="$(passed_tests "$bundle" "$target")" || return 1
-    echo "$target: $count passed"
-    if [[ "$count" == 0 ]]; then
+    passed="$(passed_tests "$bundle" "$target")" || return 1
+    if [[ -z "$passed" ]]; then
       echo "$target ran no test." >&2
       return 1
     fi
+    echo "$target: $(wc -l <<< "$passed" | tr -d ' ') passed"
   done
 }
 
@@ -192,32 +193,43 @@ trap stop_server EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Copies the pictures of the scenario tests on DEVICE to results/screenshots/DEVICE.
+# Copies the pictures of the scenario tests on DEVICE to results/screenshots/DEVICE. No picture is a failure.
 export_pictures() {
   local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="$build/exported-pictures"
   rm -rf "$pictures" "$exported"
   mkdir -p "$pictures"
-  xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported" >/dev/null
+  xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported" >/dev/null || return 1
   # The name in the list is the one that the test gave, then a number and a UUID. A second try has the later picture.
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$exported/manifest.json" |
     while IFS=$'\t' read -r file name; do
       if [[ "$name" =~ ^([A-Z][0-9]{2}-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
-        mv "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png"
+        mv "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
       fi
-    done
+    done || return 1
   rm -rf "$exported"
-}
-
-# Checks that scenario tests ran on DEVICE, and that the server is in the state that they leave.
-check_scenarios() {
-  local device="$1" bundle="$2" count
-  count="$(passed_tests "$bundle" InventoryScenarioTests)" || return 1
-  echo "InventoryScenarioTests: $count passed on $device against $server"
-  if [[ "$count" == 0 ]]; then
-    echo "No scenario test ran." >&2
+  if [[ -z "$(ls "$pictures")" ]]; then
+    echo "The scenario tests on the $device have kept no picture." >&2
     return 1
   fi
-  python3 -B ../parity/tools/oracle.py check --done apple --server "http://127.0.0.1:$port"
+}
+
+# Checks that each scenario that is done has a test that passed on DEVICE, and that the server is in the state that the
+# scenarios leave. The name of the test starts with "test" and the id, such as testS02ThePasswordSignsIn.
+check_scenarios() {
+  local device="$1" app finished passed="" scenario missing=""
+  finished="$(python3 -B ../parity/tools/oracle.py list --done apple)" || return 1
+  for app in Inventario InventarioAdmin; do
+    passed+="$(passed_tests "$results/$app-$device-ui.xcresult" ScenarioTests)"$'\n' || return 1
+  done
+  echo "== Scenarios on $device against $server"
+  for scenario in $finished; do
+    if ! grep -qE "^test$scenario([^0-9]|$)" <<< "$passed"; then
+      echo "$scenario: FAILED, no test with a name like test$scenario... has passed on the $device" >&2
+      missing=1
+    fi
+  done
+  python3 -B ../parity/tools/oracle.py check --done apple --server "http://127.0.0.1:$port" || return 1
+  [[ -z "$missing" ]]
 }
 
 if [[ -n "$lint" ]]; then
@@ -293,9 +305,8 @@ if [[ -n "$unit$ui" ]]; then
       fi
     done
     if [[ -n "$ui" ]]; then
-      bundle="$results/Inventario-$device-ui.xcresult"
-      export_pictures "$device" "$bundle" || failed="$failed $device-pictures"
-      check_scenarios "$device" "$bundle" || failed="$failed $device-scenarios"
+      export_pictures "$device" "$results/Inventario-$device-ui.xcresult" || failed="$failed $device-pictures"
+      check_scenarios "$device" || failed="$failed $device-scenarios"
       stop_server
     fi
     if [[ -n "${CI:-}" ]]; then
