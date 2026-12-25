@@ -106,12 +106,13 @@ print_unstable() {
     | "\($prefix)Unstable: \($target) \(.name) passed only the second time. First: \($reason)"'
 }
 
-# Whether an app has crashed in a test that has passed. Such a test keeps the crash report of its first try.
-has_crashed() {
+# Whether no app has crashed. A test that passes the second time keeps the crash report of its first try. When the
+# reports cannot be read, the answer is no.
+is_without_crash() {
   local files="${1%.xcresult}-attachments"
   rm -rf "$files"
-  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 0
-  jq -e '[.. | objects | .suggestedHumanReadableName? // empty | select(endswith(".ips"))] | length > 0' \
+  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 1
+  jq -e '[.. | objects | .suggestedHumanReadableName? // empty | select(endswith(".ips"))] | length == 0' \
     "$files/manifest.json" >/dev/null
 }
 
@@ -138,8 +139,8 @@ run_tests() {
     return 1
   }
   print_unstable "$bundle"
-  if [[ "$kind" == ui ]] && has_crashed "$bundle"; then
-    echo "The app has crashed in a UI test. The report is in ${bundle%.xcresult}-attachments." >&2
+  if [[ "$kind" == ui ]] && ! is_without_crash "$bundle"; then
+    echo "The app has crashed in a UI test, or its reports cannot be read. See ${bundle%.xcresult}-attachments." >&2
     return 1
   fi
   for target in "$@"; do

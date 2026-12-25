@@ -76,4 +76,13 @@ struct NewAccountFormTests {
         form.name = "P"
         #expect(form.isEdited)
     }
+
+    @Test
+    func anotherEmailIsAnEdit() throws {
+        var form = NewAccountForm(endpoint: try Endpoint("home.example"), email: "person@example.org")
+        form.email = "other@example.org"
+        #expect(form.isEdited)
+        form.email = "person@example.org"
+        #expect(!form.isEdited)
+    }
 }

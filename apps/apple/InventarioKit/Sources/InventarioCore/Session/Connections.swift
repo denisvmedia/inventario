@@ -156,9 +156,10 @@ extension Connections {
         }
     }
 
-    /// Returns when no call with the session, sign-out or change of the server is under way. A call can need a renewal
-    /// of the session. Its answer is lost when the system suspends the app in the middle of it, and then the person has
-    /// to sign in again. So an app that leaves the screen asks the system for time until this returns.
+    /// Returns when no sign-out, no change of the server and no call that can need a renewal of the session is under
+    /// way. The answer to a renewal is lost when the system suspends the app in the middle of it, and then the person
+    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. The download
+    /// of a signed link never renews the session, so it does not count.
     public func settled() async {
         var ended: Task<Void, any Error>?
         repeat {
