@@ -106,7 +106,7 @@ final class ItemScenarioTests: ScenarioTestCase {
             if choice.exists { press(choice) }
         }
         type("\(name)\n", into: search)
-        press(item(name))
+        openItem(name)
         see(app.staticTexts["item-name"].firstMatch)
     }
 }

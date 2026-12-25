@@ -80,13 +80,19 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        case ("GET", let path) where path.hasPrefix("/api/v1/files/download/"):
+        case (let method, let path): return itemAnswer(method, path, request.target)
+        }
+    }
+
+    private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
+        switch method {
+        case "GET" where path.hasPrefix("/api/v1/files/download/"):
             // The number of a photo is in its path, whether this is the photo or a small picture of it.
             let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
             return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
-        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return list(of: path, request.target)
+        case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
         // A write about an item is taken and changes nothing.
-        case (_, let path) where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
+        case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
         default: return .status(404)
         }
     }

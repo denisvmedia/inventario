@@ -47,6 +47,18 @@ class AppTestCase: XCTestCase {
     func item(_ name: String) -> XCUIElement {
         app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
+
+    /// Opens the page of an item from the list. The question about the password can take the tap away.
+    func openItem(_ name: String) {
+        let title = app.staticTexts["item-name"].firstMatch
+        wait("The page of \(name) does not open") {
+            self.savePasswordLater()
+            let row = self.item(name)
+            if row.exists && row.isHittable { row.tap() }
+            return title.waitForExistence(timeout: 5)
+        }
+    }
+
     /// Opens the menu of the page of an item and chooses an entry by its title.
     func choose(_ entry: String) {
         press(button("item-actions"))

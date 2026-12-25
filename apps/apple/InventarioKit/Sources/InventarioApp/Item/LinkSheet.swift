@@ -7,14 +7,22 @@ struct LinkSheet: View {
         case address, title
     }
 
-    /// The most code points that the server takes.
-    private static let longestAddress = 2048
-    private static let longestTitle = 255
+    private struct Draft: Equatable {
+        /// The most code points that the server takes.
+        private static let longestAddress = 2048
+        private static let longestTitle = 255
+
+        var address = "" {
+            didSet { address = address.cut(to: Self.longestAddress) }
+        }
+        var title = "" {
+            didSet { title = title.cut(to: Self.longestTitle) }
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
-    @State private var address = ""
-    @State private var title = ""
+    @State private var draft = Draft()
     @State private var submission = Submission()
     /// Whether the person has tried to save an address that is none.
     @State private var isAsked = false
@@ -22,19 +30,19 @@ struct LinkSheet: View {
 
     var body: some View {
         SheetPage(
-            title: .Item.linkDocument, isBusy: submission.isBusy, isEdited: !address.isEmpty || !title.isEmpty,
+            title: .Item.linkDocument, isBusy: submission.isBusy, isEdited: draft != Draft(),
             error: error, focus: focus
         ) {
             Section {
                 FieldRow(
-                    .Item.documentUrl, text: $address, prompt: "https://", focus: $focus, .address, next: .title
+                    .Item.documentUrl, text: $draft.address, prompt: "https://", focus: $focus, .address, next: .title
                 )
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("document-address")
                 if let error { ErrorRow(error) }
-                FieldRow(.Item.documentTitle, text: $title, focus: $focus, .title)
+                FieldRow(.Item.documentTitle, text: $draft.title, focus: $focus, .title)
                     .submitLabel(.done)
                     .onSubmit(submit)
                     .accessibilityIdentifier("document-title")
@@ -43,29 +51,24 @@ struct LinkSheet: View {
             MainButton(.Common.save, isBusy: submission.isBusy, action: submit)
         }
         .onAppear { focus = .address }
-        .onChange(of: address) { _, new in
-            address = new.cut(to: Self.longestAddress)
-            isAsked = false
-            submission.reset()
-        }
-        .onChange(of: title) { _, new in
-            title = new.cut(to: Self.longestTitle)
+        .onChange(of: draft) { old, new in
+            if old.address != new.address { isAsked = false }
             submission.reset()
         }
     }
 
     private var error: LocalizedStringResource? {
-        submission.failure?.text ?? (isAsked && WebAddress(address) == nil ? .Item.webAddressError : nil)
+        submission.failure?.text ?? (isAsked && WebAddress(draft.address) == nil ? .Item.webAddressError : nil)
     }
 
     private func submit() {
-        guard WebAddress(address) != nil else {
+        guard WebAddress(draft.address) != nil else {
             isAsked = true
             focus = .address
             return
         }
-        submission.run { [save, address, title] in
-            try await save(address, title)
+        submission.run { [save, draft] in
+            try await save(draft.address, draft.title)
         } onSuccess: {
             dismiss()
         }

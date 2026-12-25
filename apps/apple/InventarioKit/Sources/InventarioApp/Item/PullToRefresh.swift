@@ -5,7 +5,8 @@ import UIKit.UIGestureRecognizerSubclass
 /// option for that. So the recognizer of the zoom waits until this one knows where a touch goes, and loses each touch
 /// that goes down. It gets all others, because a swipe to the side goes back through it, too.
 ///
-/// If a version of iOS has another name for that recognizer, `testAPullLoadsTheItemAgainAndKeepsItsPage` fails there.
+/// Where iOS has no recognizer of that name, this changes nothing: a pull from the top closes the page, and all other
+/// touches work. `testAPullLoadsTheItemAgainAndKeepsItsPage` fails there.
 struct PullToRefresh: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> Watch {
         let watch = Watch()

@@ -19,7 +19,9 @@ public struct StatusChange: Sendable, Equatable {
     public var status: ItemStatus?
     /// The day of the sale, of the loss and so on.
     public var date: Day
-    public var note: String
+    public var note: String {
+        didSet { note = note.cut(to: Self.longestNote) }
+    }
     /// The sale price as it was typed.
     public var price: String
 

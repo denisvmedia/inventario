@@ -52,10 +52,7 @@ struct StatusSheet: View {
         } action: {
             MainButton(.Common.save, isBusy: submission.isBusy, action: submit).disabled(change.status == nil)
         }
-        .onChange(of: change) {
-            submission.reset()
-            change.note = change.note.cut(to: StatusChange.longestNote)
-        }
+        .onChange(of: change) { submission.reset() }
     }
 
     private var details: some View {
@@ -105,17 +102,32 @@ struct StatusSheet: View {
 
 /// Text of several lines in a form, with its name above it.
 private struct NoteRow: View {
-    let name: LocalizedStringResource
-    @Binding var text: String
+    private let name: LocalizedStringResource
+    /// It can take less than the person has typed.
+    @Binding private var text: String
+    /// What the field shows.
+    @State private var entry: String
+
+    init(name: LocalizedStringResource, text: Binding<String>) {
+        self.name = name
+        _text = text
+        _entry = State(initialValue: text.wrappedValue)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.fieldName).foregroundStyle(.brandMuted).accessibilityHidden(true)
-            TextField(name, text: $text, prompt: Text(verbatim: ""), axis: .vertical)
+            TextField(name, text: $entry, prompt: Text(verbatim: ""), axis: .vertical)
                 .lineLimit(2...8)
                 .accessibilityIdentifier("status-note")
         }
         .padding(.vertical, 4)
         .listRowBackground(Color.brandSurface)
+        .onChange(of: entry) { _, typed in
+            text = typed
+            guard text != typed else { return }
+            // On iOS 26 the field misses a value that changes and goes back in one update, so it first shows it all.
+            Task { if entry == typed { entry = text } }
+        }
     }
 }

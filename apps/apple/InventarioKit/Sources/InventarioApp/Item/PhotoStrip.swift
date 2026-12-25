@@ -76,26 +76,55 @@ private struct PhotoPage: View {
         let isDue: Bool
     }
 
+    /// Holds the sharp picture for as long as the photo is on the screen. iOS 26 keeps the state and the last body of
+    /// every photo that the strip has shown, so neither of them has the picture itself.
+    @Observable
+    final class Holder {
+        var sharp: CGImage?
+    }
+
     /// The longer side of the sharp picture, in pixels.
     private static let sharpness = 1440
 
     @Environment(\.files) private var files
-    @State private var sharp: CGImage?
+    @State private var holder = Holder()
     let photo: ItemPhoto
     let isInSight: Bool
 
     var body: some View {
         CoverImage(photo.cover, size: .detail, symbol: "photo")
             .overlay {
-                if let sharp { Image(decorative: sharp, scale: 1).resizable().scaledToFill() }
+                if holder.sharp != nil {
+                    Canvas { [holder] context, size in
+                        guard let sharp = holder.sharp else { return }
+                        context.draw(
+                            Image(decorative: sharp, scale: 1).interpolation(.high), in: Self.filling(size, with: sharp)
+                        )
+                    }
+                }
             }
             .clipped()
             .contentShape(.rect)
             .task(id: Request(id: photo.id, isDue: isInSight && photo.file != nil)) { await sharpen() }
+            .onDisappear { holder.sharp = nil }
     }
 
     private func sharpen() async {
-        guard isInSight, sharp == nil, let file = photo.file, let files, await files.loadsUnasked(file) else { return }
-        sharp = try? await files.picture(ofOriginal: file, longerSide: Self.sharpness)
+        guard isInSight, holder.sharp == nil, let file = photo.file, let files, await files.loadsUnasked(file) else {
+            return
+        }
+        let sharp = try? await files.picture(ofOriginal: file, longerSide: Self.sharpness)
+        // The photo can have left the screen in the meantime.
+        if !Task.isCancelled { holder.sharp = sharp }
+    }
+
+    /// The place of the whole picture when it covers the view. The view cuts off the rest.
+    private static func filling(_ size: CGSize, with picture: CGImage) -> CGRect {
+        let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+        let scale = max(size.width / width, size.height / height)
+        return CGRect(
+            x: (size.width - width * scale) / 2, y: (size.height - height * scale) / 2,
+            width: width * scale, height: height * scale
+        )
     }
 }

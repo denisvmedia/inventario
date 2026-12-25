@@ -85,7 +85,7 @@ final class FrameTests: AppTestCase {
         see(item("Bicycle"))
         // On iOS 26 the tree has the list first, whatever its priority is.
         if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'item'") }
-        press(item("Bicycle"))
+        openItem("Bicycle")
         // The system ignores a touch while the page still opens, and the counter needs a moment after a swipe.
         var lastSwipe = Date.distantPast
         wait("The second photo is not in sight") {
@@ -117,7 +117,7 @@ final class FrameTests: AppTestCase {
     /// The page opens out of its cover in the list, and a pull down from the top could also close it.
     func testAPullLoadsTheItemAgainAndKeepsItsPage() {
         signIn()
-        press(item("Bicycle"))
+        openItem("Bicycle")
         see(photos)
         let load = "GET /api/v1/g/home/commodities/2"
         wait("The item does not load") { self.server.targets.contains(load) }
