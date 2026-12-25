@@ -30,7 +30,6 @@ struct SecondStepScreen: View {
                     .disabled(!model.canVerify && !model.isBusy)
             }
         }
-        .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(.Common.cancel, role: .cancel, action: model.cancelSecondStep)

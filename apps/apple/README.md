@@ -200,7 +200,18 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Background.** When the app leaves the screen, it asks iOS for time until
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
-  the links for a forgotten password and a new account, which operators do not have.
+  the links for a forgotten password and a new account and the buttons of the
+  providers, which operators do not have.
+- **Provider.** `Connection.authorize` sends the person to a provider such as Google and
+  returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
+  which is the sheet of the system in the app and a fake one in tests. The return page
+  of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
+  that address itself, so no build registers the scheme, and a Debug build uses the same
+  one. `ProviderReturn` accepts only what the server writes. A visit whose server or
+  account has changed meanwhile ends with a `CancellationError`.
+- **Keyboard.** `SignInScreen` opens it by itself only when it is known that the server
+  has no provider, or when an email is there already. On a small iPhone it would hide
+  the buttons of the providers.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
@@ -225,6 +236,26 @@ field through `AppTestCase.type`, which does not tap a field that has the focus.
 would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
+
+## Checks on a device
+
+The tests cannot see some things. Try these on a real iPhone before a release.
+
+**A sign-in with a provider.** It needs a server with a provider, for example single
+sign-on. Go through each of these:
+
+1. Tap "Continue with …" and "Cancel" in the question of iOS. The screen says that the
+   sign-in was canceled.
+2. Tap it again, tap "Continue", and close the sheet. The screen says the same.
+3. Tap it again and sign in at the provider. "Open Inventario" on the last page closes
+   the sheet, and the app is signed in.
+4. Do the same with an account that has a second step in Inventario. The app asks for
+   the code after the sheet has closed.
+
+For a simulator, a server and a provider on the same Mac are enough. The provider for
+the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
+every person is let in at once. `docker-compose.e2e-oauth.yaml` lists the settings of
+the server.
 
 ## Conventions
 

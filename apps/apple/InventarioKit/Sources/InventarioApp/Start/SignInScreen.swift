@@ -52,31 +52,16 @@ public struct SignInScreen: View {
     }
 
     public var body: some View {
+        // The second step takes the place of the first. After a visit to a provider, a page that is pushed gets a back
+        // button beside "Cancel", although the page hides it.
         NavigationStack {
-            StartPage {
-                ActionForm(error: failure?.text, focus: focus) {
-                    PageHeader(.Start.signIn)
-                    if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
-                    Section { server }
-                    if let step = model.providerStep {
-                        Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
-                    } else {
-                        form
-                    }
-                } action: {
-                    if model.providerStep == nil {
-                        VStack(spacing: 4) {
-                            MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
-                                .disabled(!model.canSignIn && !model.isBusy)
-                            if offersAccounts && hasRoom { links }
-                        }
-                    }
-                }
+            if model.needsCode {
+                SecondStepScreen(model).transition(.move(edge: .trailing))
+            } else {
+                firstStep.transition(.move(edge: .leading))
             }
-            // It would be empty, and the keyboard leaves little room.
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
         }
+        .animation(.default, value: model.needsCode)
         .sheet(item: $request, onDismiss: showAnswer) { request in
             switch request {
             case .newPassword: ForgotPasswordSheet(connection, email: model.email) { answer = .resetLinkSent }
@@ -112,11 +97,38 @@ public struct SignInScreen: View {
 
     // MARK: Parts
 
+    private var firstStep: some View {
+        StartPage {
+            ActionForm(error: failure?.text, focus: focus) {
+                PageHeader(.Start.signIn)
+                if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                Section { server }
+                if let step = model.providerStep {
+                    Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
+                } else {
+                    form
+                }
+            } action: {
+                if model.providerStep == nil {
+                    VStack(spacing: 4) {
+                        MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
+                            .disabled(!model.canSignIn && !model.isBusy)
+                        if offersAccounts && hasRoom { links }
+                    }
+                }
+            }
+        }
+        // It would be empty, and the keyboard leaves little room.
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
     @ViewBuilder private var form: some View {
         if let providers = offer.providers, !providers.isEmpty {
             Section {
-                ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn)
-                if let failure, model.way == .provider { ErrorRow(failure.text) }
+                ProviderButtons(
+                    providers: providers, isBusy: model.isBusy, failure: model.way == .provider ? failure : nil,
+                    signIn: signIn
+                )
             }
         }
         Section { credentials }
@@ -197,10 +209,6 @@ public struct SignInScreen: View {
     /// The second step shows its own.
     private var failure: Failure? { model.needsCode ? nil : model.failure }
 
-    private var needsCode: Binding<Bool> {
-        Binding { model.needsCode } set: { if !$0 { model.cancelSecondStep() } }
-    }
-
     private var isNoticeShown: Binding<Bool> {
         Binding { notice != nil } set: { isShown in
             guard !isShown else { return }
@@ -228,7 +236,10 @@ public struct SignInScreen: View {
     /// Opens the keyboard for a person who has only the password to sign in with, or has begun to enter it. For anybody
     /// else it would hide the buttons of the providers.
     private func begin() {
-        guard let providers = offer.providers, !isCovered else { return }
+        // Behind a sheet, a question or the second step, a field would take the keyboard away from there.
+        guard let providers = offer.providers, !isCovered, request == nil, notice == nil, !model.needsCode,
+            !model.isBusy
+        else { return }
         if providers.isEmpty || !model.email.isBlank { type() } else { focus = nil }
     }
 

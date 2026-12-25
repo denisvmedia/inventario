@@ -5,6 +5,7 @@ import SwiftUI
 struct ProviderButtons: View {
     let providers: [SignInProvider]
     let isBusy: Bool
+    let failure: Failure?
     let signIn: (SignInProvider) -> Void
 
     var body: some View {
@@ -15,6 +16,8 @@ struct ProviderButtons: View {
                     .multilineTextAlignment(.center)
             }
             .buttonStyle(.bordered)
+            // Without a color of its own it looks like the main button when that is disabled.
+            .tint(.accentColor)
             .buttonSizing(.flexible)
             .controlSize(.large)
             .disabled(isBusy)
@@ -23,6 +26,8 @@ struct ProviderButtons: View {
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         .listRowSeparator(.hidden)
+        // There is no card that it could be a part of.
+        if let failure { ErrorRow(failure.text).listRowBackground(Color.clear) }
     }
 }
 
