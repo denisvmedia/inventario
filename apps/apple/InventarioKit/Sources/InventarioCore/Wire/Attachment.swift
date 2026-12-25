@@ -15,6 +15,16 @@ public struct Attachment: Sendable, Hashable, Identifiable {
     /// Nil for a kind that this version does not know.
     public let kind: FileKind?
     public let links: [Link]
+    /// Where to read it. Nil when the answer did not say it, and then the server is asked before a download.
+    let addresses: FileLinks?
+
+    public var isPhoto: Bool { mimeType.hasPrefix("image/") }
+
+    /// Its picture for a list. Nil for a file that the server makes no pictures of.
+    public var preview: ItemCover? {
+        guard isPhoto, addresses?.thumbnails.isEmpty != true else { return nil }
+        return ItemCover(fileID: id, thumbnails: addresses?.thumbnails)
+    }
 
     /// The server attaches no backup to an item and keeps none in Trash.
     public var isBackup: Bool { links.contains { $0.entityType == "export" } }
@@ -33,14 +43,22 @@ extension Attachment: WireModel {
 
     static let schemas = [WireSchema("models.FileEntity", Field.allCases)] + Link.schemas
 
-    /// Some answers have the fields of a file in the row itself.
-    init(_ row: JSONValue) throws(Failure) {
+    /// The files of a list, each with the links to it.
+    static func list(in answer: JSONValue) throws(Failure) -> [Attachment] {
+        var files: [Attachment] = []
+        for row in try answer.rows() { files.append(try Attachment(row, in: answer)) }
+        return files
+    }
+
+    /// Some answers have the fields of a file in the row itself. The links are in `answer`, next to the rows.
+    init(_ row: JSONValue, in answer: JSONValue = .null) throws(Failure) {
         let data = row["attributes"].isNull ? row : row["attributes"]
         id = try row.needed("id")
         title = data[Field.title].text.isBlank ? data[Field.path].text : data[Field.title].text
         mimeType = data[Field.mimeType].text
         kind = FileKind(rawValue: data[Field.kind].text)
         links = data[Field.links].list.map(Link.init)
+        addresses = FileLinks.of(id, in: answer)
     }
 }
 

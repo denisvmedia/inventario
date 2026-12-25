@@ -17,7 +17,7 @@ public actor Connection {
     }
 
     /// A session and the sign-in that it goes back to. A renewal gives another session of the same sign-in.
-    private struct SignedIn: Equatable {
+    struct SignedIn: Equatable {
         let session: Session
         /// Counts the sign-ins on this connection.
         let signIn: Int
@@ -165,25 +165,7 @@ extension Connection {
         }
     }
 
-    /// Saves the content of an address that the server gave out, and returns its type, such as `image/jpeg`. The
-    /// address has to be one of `operation`. More bytes than `limit` are `Failure.tooLarge`, and nothing is saved.
-    ///
-    /// A signed link is bound to the refresh token it was made for, so it gets no other session than the present one,
-    /// and no access token. `Failure.credentials` then means that a new link is needed.
-    @discardableResult
-    public func fetch(
-        _ operation: APIOperation, at address: String, to file: URL, limit: Int? = nil
-    ) async throws -> String? {
-        guard operation.method == .get, let link = endpoint.api(link: address), operation.matches(link.path) else {
-            throw Failure.unexpected
-        }
-        let call = Call(method: .get, url: link.url, patience: .transfer)
-        let target = Target(file: file, limit: limit)
-        if link.isSigned { return try await save(call, to: target, as: try current().session, bearer: false) }
-        return try await authorized { try await self.save(call, to: target, as: $0) }
-    }
-
-    private func current() throws -> SignedIn {
+    func current() throws -> SignedIn {
         guard phase == .open else { throw CancellationError() }
         guard let signedIn else { throw Failure.expired }
         return signedIn
@@ -191,7 +173,8 @@ extension Connection {
 
     /// What `old` has become, because another call can have renewed it. After the end of a sign-in somebody can sign in
     /// here again, and their session is not for a call of before.
-    private func latest(of old: SignedIn) throws -> SignedIn {
+    @discardableResult
+    func latest(of old: SignedIn) throws -> SignedIn {
         let present = try current()
         guard present.signIn == old.signIn else { throw Failure.expired }
         return present
@@ -199,7 +182,7 @@ extension Connection {
 
     /// Does `work` with the session, and once more with a new one when the server refuses it. `start` is the session
     /// that the call has begun with, when that was earlier.
-    private func authorized<Result: Sendable>(
+    func authorized<Result: Sendable>(
         as start: SignedIn? = nil, _ work: (Session) async throws -> Result
     ) async throws -> Result {
         let start = try start ?? current()
@@ -352,7 +335,7 @@ extension Connection {
 // MARK: - Sending
 
 extension Connection {
-    private func json(
+    func json(
         _ call: Call, as session: Session? = nil
     ) async throws -> (value: JSONValue, response: HTTPURLResponse) {
         var call = call
@@ -361,7 +344,7 @@ extension Connection {
         return (try answer.content(), answer.response)
     }
 
-    private func save(
+    func save(
         _ call: Call, to target: Target, as session: Session, bearer: Bool = true
     ) async throws -> String? {
         var call = call
