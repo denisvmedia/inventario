@@ -88,9 +88,11 @@ extension Connection {
         return try await json(Call(method: operation.method, url: url, body: body.map(Call.Body.json) ?? .empty)).value
     }
 
-    /// Sends what proves who the person is.
+    /// Sends what proves who the person is. The server takes some proofs only once, so this is a call for `settled`.
     func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
         let url = try endpoint.api(operation)
+        calls.begin()
+        defer { calls.end() }
         guard await turn.enter() else { throw CancellationError() }
         defer { await turn.leave() }
         guard phase == .open else { throw CancellationError() }
@@ -201,7 +203,8 @@ extension Connection {
     /// Waits for the renewal that is under way.
     func renewalEnds() async { _ = await renewal?.task.result }
 
-    /// Waits until no call with the session and no renewal is under way. The answer to a call can lead to a renewal.
+    /// Waits until no sign-in, no call with the session and no renewal is under way. The answer to a call can lead to a
+    /// renewal.
     func settled() async {
         while !calls.isEmpty || renewal != nil {
             await renewalEnds()

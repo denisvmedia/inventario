@@ -92,8 +92,8 @@ public struct ServerGate<SignIn: View, Root: View>: View {
         if case .ready(let active) = model.stage { active.connection.endpoint } else { nil }
     }
 
-    /// The system suspends the app soon after it leaves the screen. A renewal of the session that is under way gets the
-    /// time to end, because without its answer the person would have to sign in again.
+    /// The system suspends the app soon after it leaves the screen. A sign-in or a renewal of the session that is under
+    /// way gets the time to end, because without its answer the person would have to sign in again.
     private func finishInBackground() {
         let time = BackgroundTime()
         Task {
