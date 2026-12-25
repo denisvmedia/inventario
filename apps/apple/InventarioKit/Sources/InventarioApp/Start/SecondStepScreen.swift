@@ -7,6 +7,8 @@ struct SecondStepScreen: View {
     }
 
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
     @Bindable private var model: SignInModel
 
     init(_ model: SignInModel) {
@@ -38,8 +40,9 @@ struct SecondStepScreen: View {
                     .accessibilityIdentifier("cancel")
             }
         }
-        .onChange(of: field, initial: true) { focus = field }
-        .onChange(of: model.isBusy) { focus = field }
+        .insists(on: $wish, focus: $focus)
+        .onChange(of: field, initial: true) { (focus, wish) = (field, field) }
+        .onChange(of: model.isBusy) { (focus, wish) = (field, field) }
     }
 
     private var code: some View {

@@ -24,6 +24,8 @@ public struct SignInScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
     @State private var model: SignInModel
     @State private var request: Request?
     /// The answer to a request. It is shown when the sheet of the request is gone.
@@ -91,6 +93,10 @@ public struct SignInScreen: View {
         }
         .onChange(of: isCovered, initial: true) {
             if !isCovered { type() }
+        }
+        .insists(on: $wish, focus: $focus)
+        .onChange(of: canType) {
+            if !canType { wish = nil }
         }
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode { type() }
@@ -191,9 +197,15 @@ public struct SignInScreen: View {
         if !model.isBusy { refusals += 1 }
     }
 
+    /// Behind a sheet, a question or the second step, a field would take the keyboard away from there.
+    private var canType: Bool {
+        !isCovered && request == nil && notice == nil && !model.needsCode && !model.isBusy
+    }
+
     /// Puts the cursor where the next text goes.
     private func type() {
-        focus = model.email.isBlank ? .email : .password
+        let field = model.email.isBlank ? Field.email : .password
+        (focus, wish) = (field, field)
     }
 }
 
