@@ -465,8 +465,9 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   (`hiddenInAppSwitcher()`). `SecretRow` copies one with `UIPasteboard.setSecret`: it stays
   on this device and goes away after five minutes.
 - **Copy of the data.** `CopyDownloads` brings the archive into a folder of the account,
-  also while another page is open. Then the page asks where to save it, or a banner
-  leads there. The file is deleted after that.
+  also while another page is open. Then the page asks where to put it, or a banner
+  leads there. The system moves the file with `fileMover`, and the app deletes what is
+  left. A `fileExporter` would leave copies outside the folder of the account.
 
 ## Layout of the app
 

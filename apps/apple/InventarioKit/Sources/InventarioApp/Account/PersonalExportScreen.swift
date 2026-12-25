@@ -49,17 +49,7 @@ struct PersonalExportScreen: View {
             try? await Task.sleep(for: .seconds(next.timeIntervalSince(now)))
             now = .now
         }
-        .onAppear { downloads.isPageInSight = true }
-        .onDisappear { downloads.isPageInSight = false }
-        .fileExporter(
-            isPresented: Binding { downloads.isPageInSight && downloads.arrived != nil } set: { _ in },
-            item: downloads.arrived, contentTypes: [.gzip], defaultFilename: downloads.arrived?.file.lastPathComponent
-        ) { result in
-            downloads.finish()
-            if case .success = result { banners?.show(.Account.fileSaved) }
-        } onCancellation: {
-            downloads.finish()
-        }
+        .modifier(CopyPlaceQuestion(downloads: downloads) { banners?.show(.Account.fileSaved) })
     }
 
     private func request(_ list: PersonalCopyList) -> some View {

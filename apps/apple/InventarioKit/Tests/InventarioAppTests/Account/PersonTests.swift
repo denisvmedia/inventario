@@ -95,7 +95,7 @@ struct PersonTests {
 
         #expect(server.requests == ["download 1"])
         #expect(files == ["inventario.tar.gz"])
-        #expect(downloads.arrived?.file.lastPathComponent == "inventario.tar.gz")
+        #expect(downloads.arrived?.lastPathComponent == "inventario.tar.gz")
         downloads.finish()
         #expect(files == [])
         #expect(downloads.arrived == nil)

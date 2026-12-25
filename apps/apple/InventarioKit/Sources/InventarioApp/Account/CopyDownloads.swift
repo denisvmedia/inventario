@@ -1,8 +1,5 @@
-import CoreTransferable
-import Foundation
 import InventarioCore
-import Observation
-import UniformTypeIdentifiers
+import SwiftUI
 
 /// What the page with the copies of the personal data asks the server for.
 protocol CopyService: Sendable {
@@ -13,17 +10,6 @@ protocol CopyService: Sendable {
 
 extension Connection: CopyService {}
 
-/// A downloaded archive on its way to the place that the person chooses.
-nonisolated struct DownloadedCopy: Transferable, Equatable, Sendable {
-    let file: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .gzip) { SentTransferredFile($0.file) }
-            // The system ends the app when it exports a file without a name.
-            .suggestedFileName { $0.file.lastPathComponent }
-    }
-}
-
 /// Brings an archive to the device, one at a time. It belongs to the signed-in person and not to a page, so a large
 /// archive arrives also while they look at something else.
 @Observable
@@ -33,7 +19,7 @@ final class CopyDownloads {
     /// Why the last one did not arrive.
     private(set) var failure: (copy: PersonalCopy.ID, failure: Failure)?
     /// It waits until the person has chosen a place for it.
-    private(set) var arrived: DownloadedCopy?
+    private(set) var arrived: URL?
     /// Whether the page is in sight, which asks for the place at once.
     var isPageInSight = false
     /// Runs when an archive arrives while the page is not in sight.
@@ -59,7 +45,7 @@ final class CopyDownloads {
             let folder = try emptyFolder()
             let file = folder.appending(path: copy.fileName)
             try await service.download(copy, to: file)
-            arrived = DownloadedCopy(file: file)
+            arrived = file
             current = nil
             if !isPageInSight { onArrival() }
         } catch {
@@ -81,5 +67,27 @@ final class CopyDownloads {
             try FileManager.default.removeItem(at: file)
         }
         return folder
+    }
+}
+
+/// Asks where to put an archive that has arrived, as long as the page is in sight. The system moves the file. An
+/// exporter would leave copies of it in the folders of the app, also after a sign-out.
+struct CopyPlaceQuestion: ViewModifier {
+    let downloads: CopyDownloads
+    let onSaved: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { downloads.isPageInSight = true }
+            .onDisappear { downloads.isPageInSight = false }
+            .fileMover(
+                isPresented: Binding { downloads.isPageInSight && downloads.arrived != nil } set: { _ in },
+                file: downloads.arrived
+            ) { result in
+                downloads.finish()
+                if case .success = result { onSaved() }
+            } onCancellation: {
+                downloads.finish()
+            }
     }
 }
