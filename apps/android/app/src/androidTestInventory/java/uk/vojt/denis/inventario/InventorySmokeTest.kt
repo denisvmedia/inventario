@@ -58,17 +58,20 @@ class InventorySmokeTest : SmokeTest() {
             }
             verifyTileHeights()
             verifyPinnedSearch()
+            // parity:S03
             click("Add item")
             fill("Item name", name)
             ui.activityRule.scenario.recreate()
             field("Item name").assertTextContains(name)
             click("Save")
             waitFor("Edit item")
+            // parity:S04
             click("Add")
             click("Choose a photo")
             choosePhoto()
             waitForPhoto()
 
+            // parity:S05
             val updatedArea = runBlocking {
                 val api = InventoryApi(helper)
                 val found = api.items(group.slug, name).entries.single { it.name == name }
@@ -96,6 +99,7 @@ class InventorySmokeTest : SmokeTest() {
             click("Back")
             waitForDetails(name)
             click("Back")
+            // parity:S07
             search(name)
             showAs("Tiles")
             waitForTile()
@@ -106,15 +110,18 @@ class InventorySmokeTest : SmokeTest() {
             waitFor("Edit item")
             click("Back")
 
+            // parity:S08
             click("Activity")
             waitFor("Next 30 days")
             click("Lent out")
             waitFor("Camera Lens")
+            // parity:S09
             // Another inventory opens on the same tab.
             listOf(other.name, group.name).forEach {
                 openInventory(it)
                 waitFor("Upcoming")
             }
+            // parity:S10
             click("Inventories and settings")
             click("Settings")
             click("Sellers")
@@ -125,6 +132,7 @@ class InventorySmokeTest : SmokeTest() {
             click("Back")
             click("Sign out")
             click("Sign out", last = true)
+            // parity:S06
             login("teammate@test-org.com")
             pickGroup(group.name)
             search(name)
@@ -153,6 +161,7 @@ class InventorySmokeTest : SmokeTest() {
             waitFor("Warranty expiring")
             click("Upcoming")
             waitFor("Next 30 days")
+            // parity:S11
             click("Places")
             click(updatedArea.name)
             ui.waitUntil(conditionDescription = "area list with no prior item", timeoutMillis = 20_000) {
@@ -172,6 +181,7 @@ class InventorySmokeTest : SmokeTest() {
             click(name)
             waitForDetails(name)
 
+            // parity:S12
             device.executeShellCommand("wm size 1800x1200")
             waitForTag("search")
             waitForDetails(name)
@@ -195,6 +205,7 @@ class InventorySmokeTest : SmokeTest() {
     }
 
     private fun configure(address: String) {
+        // parity:S01
         click("About and licenses")
         click("PolyForm Strict License 1.0.0")
         waitForTextPart("Required Notice: Copyright 2026 Denis Vojťuk")
@@ -203,6 +214,7 @@ class InventorySmokeTest : SmokeTest() {
         waitForTextPart("The following bundled libraries are distributed under the Apache License")
         click("Back")
         click("Back")
+        // parity:S02
         fill("Server address", address)
         click("Connect")
     }
