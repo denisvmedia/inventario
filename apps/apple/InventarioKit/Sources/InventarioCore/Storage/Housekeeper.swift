@@ -18,7 +18,7 @@ public struct Housekeeper: Sendable {
             guard let kept = retention.kept(after: state) else { continue }
             // The files of the uploads are in the folders, so the uploads go first.
             let count = await dropUploads(kept)
-            // What could not be deleted goes at the next sign-in, sign-out or start.
+            // What could not be deleted goes the next time, at the latest when somebody signs in.
             try? folders.keepOnly(kept)
             if count > 0 { await lost(count) }
         }

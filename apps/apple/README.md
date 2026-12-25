@@ -302,9 +302,10 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
 - The folders are in `accounts` in Application Support and in Caches, one for each scope
   and account. The names are checksums, because an ID comes from a server. No backup
   has them.
-- `Housekeeper` deletes the folders of all others whenever the connection changes. A
-  start without a session deletes only what belongs to another server, because the same
-  person may sign in again. An app that cannot read its session deletes nothing.
+- `Housekeeper` deletes the folders of all others at a sign-in, a sign-out, a change of
+  the server and a start with a session. A start without a session deletes nothing,
+  because the same person may sign in again. What a sign-out could not delete goes at the
+  next sign-in.
 - Whoever still writes for an account that is gone gets no folder.
 - The open tab, the paths and an open form are a `LocalCopy`, written when the app
   leaves the screen and taken once at the start. A path of another inventory is
