@@ -10,18 +10,21 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.security.MessageDigest
+import java.util.Base64
 
 class MobileSignInTest {
     private val callback = "${BuildConfig.APPLICATION_ID}:/oauth2redirect"
 
     private val oidc = SignInProvider("oidc", "Authelia")
 
-    private class Linking(server: MockWebServer) {
+    private class Linking(server: MockWebServer, linking: Boolean) {
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", session("A"))))
-        val link = MobileSignIn(connections, linking = true, scope)
+        val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", if (linking) session("A") else null)))
+        val link = MobileSignIn(connections, linking, scope)
         var opened: HttpUrl? = null
         val state get() = opened!!.queryParameter("state")!!
 
@@ -29,9 +32,15 @@ class MobileSignInTest {
         suspend fun ended() = withTimeout(4000) { link.status.first { it != MobileSignInStatus.Waiting && it != MobileSignInStatus.Exchanging } }
     }
 
-    private fun linking(work: suspend Linking.(MockWebServer) -> Unit) = runBlocking {
-        MockWebServer().use { server -> Linking(server).run { try { work(server) } finally { scope.cancel() } } }
+    private fun linking(work: suspend Linking.(MockWebServer) -> Unit) = visit(linking = true, work)
+
+    private fun visit(linking: Boolean, work: suspend Linking.(MockWebServer) -> Unit) = runBlocking {
+        MockWebServer().use { server -> Linking(server, linking).run { try { work(server) } finally { scope.cancel() } } }
     }
+
+    /** A grant as a server on [host] writes it. */
+    private fun grantOf(host: String) = "h1-" + Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(MessageDigest.getInstance("SHA-256").digest(host.toByteArray())) + "AQvalid-grant"
 
     @Test fun connectingOpensTheBrowserForALinkAndReportsTheProvider() = linking { server ->
         start(oidc)
@@ -47,6 +56,45 @@ class MobileSignInTest {
         link.accept("$callback?state=$state&grant=valid-grant")
         assertEquals(MobileSignInStatus.Linked(oidc), ended())
         assertEquals("/api/v1/auth/oauth/mobile/link", nextRequest(server).path)
+    }
+
+    @Test fun aSignInFinishesOnlyAtTheServerItWasStartedOn() = visit(linking = false) { server ->
+        start(oidc)
+        link.accept("$callback?state=$state&grant=${grantOf("other.example.test")}")
+        assertEquals(MobileSignInStatus.Failed(Failure.SsoExpired), link.status.value)
+        link.accept("$callback?state=$state&grant=${grantOf(server.url("/").host)}")
+        assertEquals("the attempt is over", MobileSignInStatus.Failed(Failure.SsoExpired), link.status.value)
+        assertEquals(0, server.requestCount)
+
+        start(oidc)
+        server.enqueue(response("""{"mfa_required":true,"mfa_token":"challenge"}"""))
+        val grant = grantOf(server.url("/").host)
+        link.accept("$callback?state=$state&grant=$grant")
+        assertEquals("challenge", (ended() as MobileSignInStatus.Challenge).token)
+        val request = nextRequest(server)
+        assertEquals("/api/v1/auth/oauth/mobile/exchange", request.path)
+        assertEquals("the server gets all of it", grant, JSONObject(request.body.readUtf8()).getString("grant"))
+    }
+
+    @Test fun aProviderIsConnectedOnlyAtTheServerItWasStartedOn() = linking { server ->
+        start(oidc)
+        link.accept("$callback?state=$state&grant=${grantOf("other.example.test")}")
+        assertEquals(MobileSignInStatus.Failed(Failure.SsoExpired), link.status.value)
+        assertEquals(0, server.requestCount)
+
+        start(oidc)
+        server.enqueue(response("""{"provider":"oidc","email":"me@example.com"}"""))
+        link.accept("$callback?state=$state&grant=${grantOf(server.url("/").host)}")
+        assertEquals(MobileSignInStatus.Linked(oidc), ended())
+    }
+
+    @Test fun aGrantOfAnyServerAfterARestartAsksToStartAgain() = visit(linking = false) { server ->
+        for (host in listOf(server.url("/").host, "other.example.test")) {
+            link.accept("$callback?state=${"a".repeat(43)}&grant=${grantOf(host)}")
+            assertEquals(MobileSignInStatus.Failed(Failure.SsoExpired), link.status.value)
+            link.cancel()
+        }
+        assertEquals(0, server.requestCount)
     }
 
     @Test fun aReturnThatNobodyWaitsForDoesNotReachTheConnectedAccounts() = linking {

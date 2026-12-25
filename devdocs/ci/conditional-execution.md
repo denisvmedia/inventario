@@ -71,6 +71,7 @@ Android releases use `android/v*` and run the Android workflow.
 | `frontend`         | Any `frontend/**`, `Makefile`                                                                                                                            |
 | `changelog`        | `CHANGELOG.md` alone. Gates the `changelog` job of `frontend-test.yml`, which runs the CHANGELOG.md guard of the What's new page when no other frontend input changed. The file is in neither `frontend` nor `image_inputs`: what a change to it alone can break is the parse. New entries go in `changelog.d/`, which the build does not read |
 | `deployment_guide` | `DEPLOYMENT.md` alone. Gates `go-test.yml`, whose `go/cmd/inventario/initconfig` test checks the config.yaml example in the file against the keys the config reader accepts |
+| `oauth_return_vectors` | `apps/parity/vectors/oauth-return.json` alone. Gates `go-test.yml`, whose `go/services/oauth` test checks that the server names itself in a sign-in the way the mobile apps read it |
 | `frontend_codegen` | The codegen script, `frontend/package*.json`, `frontend/src/types/api.d.ts`, plus any Go file or `Makefile` (Go drives `swagger.json`, the codegen input) |
 | `frontend_i18n`    | `frontend/src/**`, `frontend/i18next.config.ts`, `frontend/scripts/i18n-check.mjs`, `frontend/package*.json`                                            |
 | `e2e`              | `e2e/**` or `docker-compose.e2e.yaml`                                                                                                                    |
@@ -126,9 +127,10 @@ under `dorny/paths-filter`'s default semantics.
 - The unit tests of both apps read `apps/parity/vectors/**`, so a change there
   also runs `android.yml` and `apple.yml` with the published backend. So does a
   change of `apps/parity/tools/oracle.py`, which checks the server after the UI
-  tests of both apps. When only the values of one app change in
-  `vectors/manifest.json` or `scenarios.toml`, the router skips the jobs of the
-  other one.
+  tests of both apps. A Go test reads `oauth-return.json` too, so a pull request
+  that changes that file runs `go-test.yml`. When only the values of one app
+  change in `vectors/manifest.json` or `scenarios.toml`, the router skips the
+  jobs of the other one.
 
 ## Android build and release
 
