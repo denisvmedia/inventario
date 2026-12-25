@@ -71,8 +71,8 @@ extension Reply {
         whole(200, data, headers: ["Content-Type: image/jpeg"])
     }
 
-    /// What the server sends while it makes a thumbnail.
-    static let placeholder = whole(200, Data("GIF89a".utf8), headers: ["Content-Type: image/gif"])
+    /// What the server sends while it makes a thumbnail: a picture that the system can read.
+    static let placeholder = whole(200, Picture.data(.gif), headers: ["Content-Type: image/gif"])
 }
 
 enum Picture {
@@ -92,8 +92,12 @@ enum Picture {
 
     /// `orientation` is the one of EXIF: how a camera was held.
     static func jpeg(width: Int = 40, height: Int = 30, orientation: Int = 1) -> Data {
+        data(.jpeg, width: width, height: height, orientation: orientation)
+    }
+
+    static func data(_ type: UTType, width: Int = 40, height: Int = 30, orientation: Int = 1) -> Data {
         let data = NSMutableData()
-        let output = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
+        let output = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)!
         let properties = [kCGImagePropertyOrientation: orientation] as CFDictionary
         CGImageDestinationAddImage(output, make(width: width, height: height), properties)
         CGImageDestinationFinalize(output)
