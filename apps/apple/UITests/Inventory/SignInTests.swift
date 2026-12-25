@@ -110,9 +110,10 @@ final class SignInTests: AppTestCase {
         signIn(with: StubInventario.slowWrongPassword)
         press(button("forgot-password"))
         seeFocus(field("reset-email"))
+        XCTAssertFalse(error.exists, "The refusal came before the sheet")
 
-        // The refusal comes meanwhile.
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
+        // It comes meanwhile.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 9))
 
         seeFocus(field("reset-email"))
         press(button("cancel"))

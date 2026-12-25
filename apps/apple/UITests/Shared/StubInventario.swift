@@ -12,7 +12,7 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
-    /// Is refused after four seconds.
+    /// Is refused after eight seconds.
     static let slowWrongPassword = "Password5"
     /// Too easy for a new account.
     static let commonPassword = "Password123"
@@ -48,7 +48,7 @@ enum StubInventario {
     }
 
     private static func signIn(_ secret: String?, to world: World) async -> Reply {
-        if secret == slowWrongPassword { try? await Task.sleep(for: .seconds(4)) }
+        if secret == slowWrongPassword { try? await Task.sleep(for: .seconds(8)) }
         return switch secret {
         case password: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
