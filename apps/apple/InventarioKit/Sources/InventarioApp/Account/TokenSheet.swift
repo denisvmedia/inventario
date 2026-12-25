@@ -171,7 +171,7 @@ private struct TokenSecretPage: View {
                 MainButton(.Common.close, isBusy: false) { dismiss() }
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            .background { Color.brandBackground.ignoresSafeArea() }
+            .pageBackground()
             .navigationTitle(Text(.Account.apiToken))
             .navigationBarTitleDisplayMode(.inline)
         }

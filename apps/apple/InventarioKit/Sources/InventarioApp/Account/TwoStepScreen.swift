@@ -259,6 +259,6 @@ extension View {
     fileprivate func formPage() -> some View {
         frame(maxWidth: 680)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { Color.brandBackground.ignoresSafeArea() }
+            .pageBackground()
     }
 }

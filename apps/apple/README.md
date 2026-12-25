@@ -319,7 +319,6 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
-
 - **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
@@ -327,7 +326,9 @@ above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sh
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
 and `PasswordRow` have the name above the text. `FailureRow` offers to try again,
 `EmptyState` stands in for an empty list, and `Failure.text` is the text of a
-failure. `Brand.swift` has the colors.
+failure. `Brand.swift` has the colors. A page gets its color with `pageBackground()`,
+which goes behind the keyboard. Otherwise a page of an iPad in landscape can have a black
+or white part below, after a sheet with a keyboard.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
@@ -338,8 +339,8 @@ as it is after its installation. `UITests/Shared/StubInventario.swift` is a serv
 with one made-up account, and the password says which inventories it has.
 `StubAccount.swift` has the pages of the account. Elements are
 found by accessibility identifiers, which are the same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
-field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
+sign-in, iOS sometimes offers to save the password. That question covers the app, and
+`AppTestCase.press` and `AppTestCase.scroll` say no to it. Text goes into a field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
 would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
