@@ -74,7 +74,9 @@ internal class Photos(
         withContext(Dispatchers.IO) {
             val stored = File(directory, key)
             if (!stored.isFile) downloads.withPermit { store(stored, download) }
-            if (stored.isFile) decodePhoto(stored, side) ?: null.also { stored.delete() } else null
+            if (!stored.isFile) return@withContext null
+            stored.setLastModified(System.currentTimeMillis())
+            decodePhoto(stored, side) ?: null.also { stored.delete() }
         }
 
     /** The cover for a document that is put together in the background. */
@@ -113,20 +115,31 @@ internal class Photos(
         context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered == false
 
     private suspend fun store(target: File, download: suspend (File) -> Unit) {
-        val partial = File.createTempFile("part-", ".tmp", directory)
+        val partial = File.createTempFile(PARTIAL, ".tmp", directory)
         try {
             download(partial)
             if (partial.length() > 0L) partial.renameTo(target)
         } finally { partial.delete() }
     }
 
-    /** Drops the files opened longest ago once the cache outgrows its limit. */
-    suspend fun trim() = withContext(Dispatchers.IO) {
-        var total = 0L
-        directory.listFiles().orEmpty().sortedByDescending(File::lastModified).forEach { file ->
-            total += file.length()
-            if (total > 300L * 1024 * 1024) file.delete()
-        }
+    suspend fun trim() = withContext(Dispatchers.IO) { trimMedia(directory, 300L * 1024 * 1024, System.currentTimeMillis()) }
+}
+
+private const val PARTIAL = "part-"
+
+/**
+ * Deletes the files that were used longest ago until the rest fits into [limit] bytes. The date of a file is its last use. A file
+ * that does not fit leaves its room to the older ones, so one large video does not cost all the pictures.
+ */
+internal fun trimMedia(directory: File, limit: Long, now: Long) {
+    // A download in progress has no complete file yet. After an hour, it is what an app that was ended has left.
+    val (partial, complete) = directory.listFiles().orEmpty().partition { it.name.startsWith(PARTIAL) }
+    partial.filter { now - it.lastModified() > 60 * 60 * 1000 }.forEach(File::delete)
+    var kept = 0L
+    complete.map { it to it.lastModified() }.sortedByDescending { it.second }.forEach { (file, used) ->
+        val size = file.length()
+        // Another date means that a screen has opened the file in the meantime.
+        if (kept + size <= limit || file.lastModified() != used) kept += size else file.delete()
     }
 }
 
