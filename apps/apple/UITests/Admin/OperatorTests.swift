@@ -66,6 +66,30 @@ final class OperatorTests: AppTestCase {
         see(row("role"))
     }
 
+    func testTheSecondStepInLandscape() {
+        type(StubOffice.email + "\n", into: field("email"))
+        seeFocus(password)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
+        password.typeText(StubOffice.Course.secondStep.rawValue + "\n")
+
+        seeFocus(field("code"))
+        // The keyboard leaves little room on an iPhone, and the field and the button have to fit in it.
+        wait("The field or the button is not in sight") {
+            self.field("code").frame.minY >= self.app.navigationBars.firstMatch.frame.maxY
+                && self.field("code").frame.maxY <= self.button("main-action").frame.minY
+                && self.button("main-action").frame.maxY <= self.app.keyboards.firstMatch.frame.minY
+        }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // In the form it would slide below "Cancel".
+            see(app.navigationBars.staticTexts["Verify your sign-in"].firstMatch)
+        }
+        // The last digit sends the code.
+        field("code").typeText(StubOffice.code)
+
+        see("Platform administrator", in: "role")
+    }
+
     func testTheSecondStep() {
         signIn(.secondStep)
         seeFocus(field("code"))
@@ -92,6 +116,11 @@ final class OperatorTests: AppTestCase {
         press(button("copy"))
         XCTAssertEqual(button("copy").label, "Copied")
 
+        press(button("change-server"))
+        press(button("cancel"))
+        wait("The server screen stays") { !self.field("address").exists }
+        seeNoKeyboard()
+
         // The command is about the email that was refused.
         type("x", into: field("email"))
         wait("The command stays") { !command.exists && !self.error.exists }
@@ -105,14 +134,29 @@ final class OperatorTests: AppTestCase {
         }
     }
 
-    func testARoleThatCannotBeLoadedIsNotGuessed() {
+    /// The keyboard would come with the focus, about half a second after the page.
+    private func seeNoKeyboard(file: StaticString = #filePath, line: UInt = #line) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard is there", file: file, line: line)
+    }
+
+    func testTheRoleIsKnownWithoutTheProfile() {
         signIn(.supportAgentLater)
 
         see(error)
-        XCTAssertFalse(row("role").exists)
-        press(button("retry"))
         see("Support agent", in: "role")
+        XCTAssertFalse(row("two-step").exists)
+        press(button("retry"))
         see("Not required", in: "two-step")
+        see("Support agent", in: "role")
+    }
+
+    func testAnUnknownRoleIsNotGuessed() {
+        signIn(.otherRole)
+
+        see("Not required", in: "two-step")
+        seeError("role")
+        XCTAssertFalse(row("role").exists)
     }
 
     func testTheSessionIsGoneWhenTheAppEnds() {

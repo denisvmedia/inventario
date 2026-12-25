@@ -8,6 +8,8 @@ enum StubOffice {
         case platformAdmin = "Platform1"
         /// The server has a problem when it is asked about the operator for the first time.
         case supportAgentLater = "Support1"
+        /// A role that comes with a later version.
+        case otherRole = "Other1"
         /// The server ends the session at the first request.
         case ended = "Ended1"
         case secondStep = "Second1"
@@ -52,7 +54,7 @@ enum StubOffice {
         case .secondStep: .json(#"{"mfa_required": true, "mfa_token": "token", "expires_in": 300}"#)
         case .noSecondStep:
             .status(501, #"{"mfa_required": true, "code": "backoffice.mfa_not_implemented", "email": "\#(email)"}"#)
-        case .platformAdmin, .supportAgentLater, .ended: session(course)
+        case .platformAdmin, .supportAgentLater, .otherRole, .ended: session(course)
         }
     }
 
@@ -60,20 +62,27 @@ enum StubOffice {
         .json(
             """
             {"access_token": "\(course.rawValue)", "expires_in": 900, "token_type": "Bearer",
-             "user": {"id": "op", "name": "Made-up Operator", "email": "\(email)", "role": "platform_admin"}}
+             "user": {"id": "op", "name": "Made-up Operator", "email": "\(email)", "role": "\(role(in: course))"}}
             """,
             headers: ["Set-Cookie: backoffice_refresh_token=refresh; Path=/api/v1/backoffice; HttpOnly"]
         )
     }
 
+    private static func role(in course: Course) -> String {
+        switch course {
+        case .supportAgentLater: "support_agent"
+        case .otherRole: "auditor"
+        default: "platform_admin"
+        }
+    }
+
     private static func profile(for authorization: String, question: Int) -> Reply {
         let course = Course(rawValue: authorization.replacing("Bearer ", with: ""))
-        let role = course == .supportAgentLater ? "support_agent" : "platform_admin"
         if course == .supportAgentLater && question == 1 { return .status(503) }
-        if course == nil || course == .ended { return .status(401, "Unauthorized") }
+        guard let course, course != .ended else { return .status(401, "Unauthorized") }
         return .json(
             """
-            {"id": "op", "name": "Made-up Operator", "email": "\(email)", "role": "\(role)",
+            {"id": "op", "name": "Made-up Operator", "email": "\(email)", "role": "\(role(in: course))",
              "mfa_enforced": \(course == .platformAdmin), "last_login_at": "2026-12-24T10:15:00.123456Z"}
             """
         )
