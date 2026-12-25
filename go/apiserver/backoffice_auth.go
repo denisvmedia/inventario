@@ -650,7 +650,7 @@ func (api *BackofficeAuthAPI) confirmOperator(ctx context.Context, userID, passw
 	return nil
 }
 
-// endSessionsOnReuse ends every session of the operator whose revoked
+// endSessionsOnReuse ends every session of the operator whose exchanged
 // refresh token was presented: it revokes their refresh tokens and stamps
 // them, so RequireBackofficeAuth refuses the access tokens of those sessions
 // too; the middleware does not read the session of an access token.
@@ -775,18 +775,18 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Reuse detection (#2168, porting #967 H4). GetByHash returns revoked
-	// rows unfiltered, so a cookie that hashes to an already-revoked row
-	// means the presenter is replaying a token the legitimate session has
-	// since rotated away from. Treat it as theft and revoke every session
+	// rows unfiltered, so a cookie that hashes to an exchanged row means
+	// the presenter is replaying a token the legitimate session has since
+	// rotated away from. Treat it as theft and revoke every session
 	// the operator has: a stolen cookie then buys at most one more rotation
 	// before the whole family dies. This plane guards platform operators,
 	// so it must not detect theft later than the tenant plane does.
 	//
 	// Runs BEFORE the user-active and blacklist checks so theft is caught
 	// even for an operator who has since been disabled, and the 401 is
-	// byte-identical to the plain-expired branch so the response tells an
+	// byte-identical to the plain refusal below so the response tells an
 	// attacker nothing about which of the two fired.
-	if refreshToken.RevokedAt != nil {
+	if refreshToken.IsExchanged() {
 		api.endSessionsOnReuse(r.Context(), refreshToken.BackofficeUserID)
 		slog.WarnContext(r.Context(), "Backoffice refresh token reuse detected",
 			"admin_id", refreshToken.BackofficeUserID,
@@ -799,9 +799,9 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !refreshToken.IsValid() {
-		// Genuinely expired (RevokedAt == nil, past ExpiresAt): no theft
+		// Expired, or revoked because its session was ended: no theft
 		// signal, no cascade — just clear the cookie.
-		slog.WarnContext(r.Context(), "Backoffice refresh: token expired", "token_id", refreshToken.ID)
+		slog.WarnContext(r.Context(), "Backoffice refresh: token expired or its session ended", "token_id", refreshToken.ID)
 		clearBackofficeRefreshCookie(w, r)
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 		return

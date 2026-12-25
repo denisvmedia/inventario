@@ -101,8 +101,8 @@ sequenceDiagram
     A->>A: Hash the cookie value
     A->>DB: Look up token by hash (revoked rows ARE returned, not filtered)
     DB-->>A: RefreshToken record
-    A->>A: Revoked? → reuse detected (#967 H4): revoke ALL the user's tokens + audit-warn → 401
-    A->>A: Else IsValid()? (revoked_at nil, not expired)
+    A->>A: IsExchanged()? → reuse detected (#967 H4): revoke ALL the user's tokens + audit-warn → 401
+    A->>A: Else IsValid()? (revoked_at nil, not expired) No → plain 401, nothing else ends
     A->>DB: Look up user
     DB-->>A: User record
     A->>DB: Rotate (#967 H2): INSERT a fresh 30-day row, then revoke the consumed row
@@ -136,7 +136,7 @@ back-office plane (#1785):
   not reuse detection: the two refreshes are most often one browser, the response of the
   first sets the cookie that replaces the consumed one, and the cascade would end every
   session of the account. A later replay of the consumed cookie meets reuse detection,
-  since its row is revoked by then. The minted access token carries the
+  since its row is marked as exchanged by then. The minted access token carries the
   **new** row id as its `rti` claim so `/users/me/sessions` keeps resolving the caller's
   current session. A stolen cookie is therefore valid only until the legitimate client's
   next refresh (≈ the access-token lifetime, 15 min).
@@ -146,15 +146,29 @@ back-office plane (#1785):
     now reflect the **latest** refresh rather than the original login. `is_current` is
     unaffected — it is resolved from the access token's `rti` claim, not the cookie hash.
 - **Reuse detection (H4).** `GetByTokenHash` returns revoked rows unfiltered, so a cookie
-  that hashes to an already-revoked row means the legitimate session has rotated past it —
+  that hashes to an exchanged row means the legitimate session has rotated past it —
   i.e. a replay. The handler revokes **all** of that user's refresh tokens
   (`RevokeByUserID`), stamps the user in the token blacklist (`BlacklistUserTokens`, the
   `backoffice:<id>` key for an operator) so the access tokens of those sessions are refused
   too, emits a `slog.Warn("Refresh token reuse detected", …)` plus a durable
   audit row (`Action="refresh_token_reuse_detected"`), and returns a `401` byte-identical to
-  the plain-expired response (opaque to the attacker). A genuinely *expired* (never-revoked)
-  token is **not** treated as theft — no cascade.
-  - Trade-off: a benign stale tab replaying after logout/rotation also trips the cascade
+  the plain refusal (opaque to the attacker). A token that *expired*, or whose session was
+  *ended*, is **not** treated as theft: it gets the plain `401` with a cleared cookie, and
+  no other session ends.
+  - Why a row is revoked is in `session_ended`. Every end of a session (`RevokeByID`,
+    `RevokeByUserID`, `RevokeAllExceptID`; `Revoke` and `RevokeByBackofficeUserID` in the
+    back office) sets it together with `revoked_at`: a sign-out here or from another device,
+    a new password, a block, an administrator, reuse detection itself. The exchange
+    (`ConsumeByID`, `Consume`) leaves it `false`. `IsExchanged()` is "revoked and not
+    `session_ended`".
+  - Each of these writes touches only a row that is not revoked yet, so the first one
+    decides. A sign-out that meets a running rotation leaves the consumed row exchanged, and
+    a rotation that meets a sign-out hands out no session.
+  - `false` is the default, so a row revoked by a server that does not know the column
+    counts as exchanged. During a rolling upgrade a device that was signed out can therefore
+    still end every session when it comes back, if an old pod handled the sign-out or handles
+    the refresh; no exchange is ever taken for a sign-out.
+  - Trade-off: a benign stale tab replaying after a rotation also trips the cascade
     (one extra "reuse detected" log + an idempotent revoke-all, and the stamp signs the
     account out at once). The FE single-flights refresh per tab, so this only happens across
     tabs racing the same expiry, when one tab's refresh reads the token after the other's
@@ -240,7 +254,7 @@ sequenceDiagram
     C->>A: POST /api/v1/auth/logout (Authorization: Bearer <access_token>)
     Note over A,C: refresh_token cookie sent automatically
     A->>BL: BlacklistToken(jti, exp) — access token cannot be reused
-    A->>DB: Hash cookie → GetByTokenHash → set revoked_at
+    A->>DB: Hash cookie → GetByTokenHash → RevokeByID: set revoked_at and session_ended
     A-->>C: 200 {message: "Logged out successfully"}
     Note over A,C: Set-Cookie: refresh_token= MaxAge=-1 (delete cookie)
 ```
@@ -248,8 +262,8 @@ sequenceDiagram
 After logout:
 - The **access token** is added to the blacklist keyed by its `jti` claim for the
   remainder of its TTL. Any in-flight request using the old token will be rejected.
-- The **refresh token** record in the database has its `revoked_at` timestamp set,
-  preventing any future refresh using that cookie.
+- The **refresh token** record in the database has its `revoked_at` timestamp and
+  `session_ended` set. A refresh with that cookie gets a `401` and ends no other session.
 - The browser cookie is deleted by sending a `Set-Cookie` with `MaxAge=-1`.
 
 > **Logout during an impersonation session.** While impersonating, the `refresh_token`
@@ -324,7 +338,9 @@ refresh_tokens table
 │                                 inserts a fresh one) rather than bumping this in place (#967)
 ├── ip_address   (VARCHAR 45)  — client IP at creation
 ├── user_agent   (TEXT)        — browser UA at creation
-└── revoked_at   (TIMESTAMP)   — set on logout; NULL = active
+├── revoked_at   (TIMESTAMP)   — set when the session ends or the token is exchanged; NULL = active
+└── session_ended (BOOLEAN)    — true: revoked because the session ended; false on a revoked
+                                  row: exchanged for a newer token
 ```
 
 Row-Level Security policies ensure that application-role queries are automatically

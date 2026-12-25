@@ -258,7 +258,7 @@ func (r *BackofficeRefreshTokenRegistry) Revoke(ctx context.Context, backofficeU
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		now := time.Now()
 		query := fmt.Sprintf(
-			`UPDATE %s SET revoked_at = $1 WHERE id = $2 AND backoffice_user_id = $3 AND revoked_at IS NULL`,
+			`UPDATE %s SET revoked_at = $1, session_ended = TRUE WHERE id = $2 AND backoffice_user_id = $3 AND revoked_at IS NULL`,
 			r.tableNames.BackofficeRefreshTokens(),
 		)
 		res, err := tx.ExecContext(ctx, query, now, id, backofficeUserID)
@@ -327,7 +327,7 @@ func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(ctx context.Co
 		}
 		now := time.Now()
 		query := fmt.Sprintf(
-			`UPDATE %s SET revoked_at = $1 WHERE backoffice_user_id = $2 AND revoked_at IS NULL`,
+			`UPDATE %s SET revoked_at = $1, session_ended = TRUE WHERE backoffice_user_id = $2 AND revoked_at IS NULL`,
 			r.tableNames.BackofficeRefreshTokens(),
 		)
 		if _, err := tx.ExecContext(ctx, query, now, backofficeUserID); err != nil {
