@@ -111,6 +111,16 @@ class AppTestCase: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
     }
 
+    /// Types the password in the form for a new account, which has to have the focus. iOS offers a strong password at
+    /// that moment, and letters that come while its panel opens get lost.
+    func typeNewPassword(_ text: String) {
+        func isComplete() -> Bool { (newPassword.value as? String)?.count == text.count }
+        seeFocus(newPassword)
+        app.typeText(text)
+        if !isComplete() { replaceText(of: newPassword, with: text) }
+        wait("The password is not complete", until: isComplete)
+    }
+
     /// Goes from the first screen to the sign-in.
     func connect(to address: String) {
         type(address, into: field("address"))
