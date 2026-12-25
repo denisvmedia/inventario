@@ -11,6 +11,8 @@ struct ActionFormTests {
     @Observable
     final class Page {
         var error: LocalizedStringResource?
+        /// Another error, at the last field.
+        var lastError: LocalizedStringResource?
         var focus: Int? = 1
         var frames: [String: CGRect] = [:]
         /// The part of the window at the top that belongs to the system.
@@ -26,19 +28,24 @@ struct ActionFormTests {
         let page: Page
 
         var body: some View {
-            ActionForm(error: page.error, focus: page.focus) {
+            ActionForm(error: page.lastError ?? page.error, focus: page.focus) {
                 Section {
                     row(1)
-                    // The id goes around the frame. The form does not find a row by an id further in.
-                    if let error = page.error {
-                        ErrorRow(error).onFrame { page.frames["error"] = $0 }.id(ErrorRow.id)
-                    }
+                    if let error = page.error { errorRow(error, "error") }
                     row(2)
                     row(3)
+                    if let error = page.lastError { errorRow(error, "last error") }
                 }
             } action: {
                 MainButton("Go", isBusy: false) {}.onFrame { page.frames["button"] = $0 }
             }
+            // The sizes above are for this text size, and a simulator can have another one.
+            .dynamicTypeSize(.large)
+        }
+
+        /// The id goes around the frame. The form does not find a row by an id further in.
+        private func errorRow(_ error: LocalizedStringResource, _ name: String) -> some View {
+            ErrorRow(error).onFrame { page.frames[name] = $0 }.id(ErrorRow.id(String(localized: error)))
         }
 
         private func row(_ id: Int) -> some View {
@@ -79,6 +86,18 @@ struct ActionFormTests {
             try await rest()
             #expect(page.isInSight("error"))
         }
+    }
+
+    @Test
+    func theErrorOfTheFormIsInSightAlsoWhenThereIsOneAbove() async throws {
+        defer { window.isHidden = true }
+        page.error = "Something is wrong with the first field"
+        page.focus = 3
+        try await rest()
+
+        page.lastError = "Something is wrong with the last field"
+        try await rest()
+        #expect(page.isInSight("last error"))
     }
 
     @Test

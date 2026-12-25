@@ -136,7 +136,7 @@ struct NewAccountSheet: View {
             Section { person }
             Section {
                 invitation
-                if problems.contains(.invitation) { ErrorRow(.Common.inviteLinkError) }
+                if let invitationError { ErrorRow(invitationError) }
             }
             if let failure = submission.failure { Section { ErrorRow(failure.text) } }
         } action: {
@@ -148,10 +148,16 @@ struct NewAccountSheet: View {
         .task(id: form) { await typed() }
     }
 
+    /// The error to show. The one of the field that has the focus comes first, because the person is correcting it.
     private var error: LocalizedStringResource? {
-        if problems.contains(.email) { return .Common.emailError }
-        if problems.contains(.invitation) { return .Common.inviteLinkError }
-        return submission.failure?.text
+        if focus == .invitation, let invitationError { return invitationError }
+        return emailError ?? invitationError ?? submission.failure?.text
+    }
+
+    private var emailError: LocalizedStringResource? { problems.contains(.email) ? .Common.emailError : nil }
+
+    private var invitationError: LocalizedStringResource? {
+        problems.contains(.invitation) ? .Common.inviteLinkError : nil
     }
 
     @ViewBuilder private var person: some View {
@@ -166,7 +172,7 @@ struct NewAccountSheet: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .accessibilityIdentifier("new-email")
-        if problems.contains(.email) { ErrorRow(.Common.emailError) }
+        if let emailError { ErrorRow(emailError) }
         PasswordRow($form.password, hint: .Common.passwordRules, focus: $focus, .password, next: .invitation)
             .textContentType(.newPassword)
     }

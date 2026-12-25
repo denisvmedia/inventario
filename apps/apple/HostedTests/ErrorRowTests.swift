@@ -10,6 +10,7 @@ struct ErrorRowTests {
     @Test
     func theFormFollowsTheErrorTogetherWithItsRemedy() async throws {
         let place = ErrorPlace()
+        place.text = "Something is wrong"
         let row = ErrorRow("Something is wrong") { Color.clear.frame(height: 150) }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -17,7 +18,7 @@ struct ErrorRowTests {
         window.isHidden = false
         defer { window.isHidden = true }
 
-        for _ in 0..<50 where place.frame == nil { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<50 where place.height == 0 { try await Task.sleep(for: .milliseconds(100)) }
 
         #expect(place.height > 150)
     }

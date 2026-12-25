@@ -56,19 +56,21 @@ public struct ErrorRow<Remedy: View>: View {
             remedy
         }
         // With the remedy, so the form keeps that above its button, too.
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frame = $0 })
-        .onDisappear { place?.frame = nil }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frames[name] = $0 })
+        .onDisappear { place?.frames[name] = nil }
         .listRowBackground(Color.brandSurface)
         .listRowSeparator(.hidden, edges: .top)
         .listRowInsets(.top, 0)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-        .id(ErrorRow<EmptyView>.id)
+        .id(ErrorRow<EmptyView>.id(name))
     }
+
+    private var name: String { String(localized: text) }
 }
 
 extension ErrorRow where Remedy == EmptyView {
-    /// The id of the row in an `ActionForm`, with a remedy or without.
-    static var id: String { "error" }
+    /// The id of the row in an `ActionForm`, with a remedy or without. A form can have an error at more than one field.
+    static func id(_ text: String) -> String { "error: \(text)" }
 }
 
 /// Stands in for something that could not be loaded, and loads it again.

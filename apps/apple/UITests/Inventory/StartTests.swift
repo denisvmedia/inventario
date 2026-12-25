@@ -54,6 +54,15 @@ final class StartTests: AppTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
         seeErrorAboveTheButton()
+
+        // On an iPad the whole form is in sight, so there is nothing to move.
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let middle = error.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 150)))
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
+        XCTAssertGreaterThan(
+            error.frame.minY, button("main-action").frame.minY, "The form does not stay where the person puts it"
+        )
     }
 
     /// Compares the frames, because `isHittable` ends the test when it meets a row that moves.
