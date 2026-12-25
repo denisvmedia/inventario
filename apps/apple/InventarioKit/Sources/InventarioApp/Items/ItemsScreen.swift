@@ -66,7 +66,7 @@ struct ItemListPage: View {
         // A long text would be cut off after its first word.
         if typeSize.isAccessibilitySize { return Text(.Shell.items) }
         if let subject = workspace.name(of: list.start) { return Text(.Items.searchIn(subject)) }
-        if let total = list.catalog.total, total > 0, list.query == CatalogQuery({ $0.sort = list.query.sort }) {
+        if let total = list.total, total > 0, list.query == CatalogQuery({ $0.sort = list.query.sort }) {
             return Text(.Items.searchItemCount(total))
         }
         return Text(.Items.search)

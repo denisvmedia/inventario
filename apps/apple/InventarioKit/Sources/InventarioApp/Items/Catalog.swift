@@ -29,6 +29,9 @@ final class Catalog {
     private(set) var archived = 0
     /// The query that the rows belong to.
     private(set) var query: CatalogQuery?
+    /// The last query that the server was asked for, and how many of its pages. The answer can still be on its way, or
+    /// have failed.
+    @ObservationIgnored private(set) var asked: (query: CatalogQuery, pages: Int)?
 
     /// When one of these rows comes into sight, the next page is due.
     @ObservationIgnored private(set) var tail: Set<ListedItem.ID> = []
@@ -53,9 +56,17 @@ final class Catalog {
         self.pages = pages
     }
 
+    /// How many pages of `query` belong on the screen: as many as there were, and one of a query that is new.
+    func pages(of query: CatalogQuery) -> Int {
+        if query == self.query { return pages }
+        guard let asked else { return pages }
+        return query == asked.query ? asked.pages : 1
+    }
+
     /// Loads a query from its start, and the same query as far as it was. The rows stay until the new ones are there.
     func load(_ next: CatalogQuery) async {
-        let count = query == nil || query == next ? pages : 1
+        let count = pages(of: next)
+        asked = (next, count)
         turn += 1
         let own = turn
         isLoading = true
@@ -67,7 +78,7 @@ final class Catalog {
         isLoading = false
         guard isLoaded, let rows else { return }
         async let archive: Void = countArchive(of: next, turn: own)
-        async let activity: Void = loadActivity(of: rows, turn: own, isNew: true)
+        async let activity: Void = loadActivity(of: rows, turn: own)
         _ = await (archive, activity)
     }
 
@@ -108,7 +119,7 @@ final class Catalog {
             guard own == turn else { return false }
             pages += 1
             show((rows ?? []) + page.entries, page)
-            Task { await loadActivity(of: page.entries, turn: own, isNew: false) }
+            Task { await loadActivity(of: page.entries, turn: own) }
             return true
         } catch {
             if own == turn { nextFailure = error as? Failure }
@@ -135,14 +146,15 @@ final class Catalog {
         if own == turn { archived = found }
     }
 
-    private func loadActivity(of rows: [ListedItem], turn own: Int, isNew: Bool) async {
+    /// The answer names each of the `rows`. What another page has got in the meantime stays.
+    private func loadActivity(of rows: [ListedItem], turn own: Int) async {
         var found: [ListedItem.ID: ItemActivity] = [:]
         for start in stride(from: 0, to: rows.count, by: PageSize.scrolled) {
             let ids = rows[start..<min(start + PageSize.scrolled, rows.count)].map(\.id)
             guard let part = try? await service.activity(of: ids, in: inventory), own == turn else { return }
             found.merge(part) { $1 }
         }
-        let next = isNew ? found : activity.merging(found) { $1 }
+        let next = activity.merging(found) { $1 }
         if next != activity { activity = next }
     }
 }

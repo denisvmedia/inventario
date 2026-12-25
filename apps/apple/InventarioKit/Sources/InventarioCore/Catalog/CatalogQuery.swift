@@ -57,6 +57,18 @@ extension CatalogQuery {
         return single.count { $0 } + missing.count + other.count
     }
 
+    /// How many filters are set in a list that was opened for `start`. What `start` asks for is none of them.
+    public func filterCount(beyond start: CatalogQuery) -> Int {
+        var own = self
+        if area == start.area { own.area = "" }
+        if location == start.location { own.location = "" }
+        if type == start.type { own.type = "" }
+        if seller == start.seller { own.seller = "" }
+        own.tags.removeAll(where: start.tags.contains)
+        own.isArchive = isArchive && !start.isArchive
+        return own.filterCount
+    }
+
     /// Whether something narrows the list that was opened for `start`.
     public func narrows(_ start: CatalogQuery) -> Bool { subject != start.subject }
 

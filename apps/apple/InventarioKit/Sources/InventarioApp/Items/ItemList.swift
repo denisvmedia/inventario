@@ -58,8 +58,11 @@ final class ItemList {
     /// Whether the person has chosen something that narrows the list.
     var isFiltered: Bool { query.narrows(start) }
     var isNarrowed: Bool { isFiltered || !query.search.isEmpty }
-    /// How many conditions are set, and whether there is an order.
-    var filterCount: Int { query.filterCount - start.filterCount + (query.sort.isEmpty ? 0 : 1) }
+    /// How many conditions the person has set, and whether there is an order.
+    var filterCount: Int { query.filterCount(beyond: start) + (query.sort.isEmpty ? 0 : 1) }
+    /// How many items the query finds. Until the next answer it is the number of the last one, and after a failure
+    /// nobody knows it.
+    var total: Int? { catalog.failure == nil ? catalog.total : nil }
 
     func search(_ next: CatalogQuery) {
         let limited = next.within(start)
@@ -79,7 +82,7 @@ final class ItemList {
     func load(_ request: Request) async {
         guard request != read || catalog.failure != nil else { return }
         // Only typing waits. A chosen filter shows at once.
-        if let shown = catalog.query, shown.search != request.query.search {
+        if let asked = catalog.asked, asked.query.search != request.query.search {
             guard (try? await clock.sleep(for: Self.pause)) != nil else { return }
         }
         // A load that is canceled halfway can already have changed the rows.
@@ -89,9 +92,10 @@ final class ItemList {
         if !Task.isCancelled { read = request }
     }
 
-    /// Waits until the rows are those of this version, so that the sign of a pull goes away with the old ones.
+    /// Waits until the rows are those of this version or of a later one, so that the sign of a pull goes away with the
+    /// old rows.
     func finish(_ version: Int) async {
-        while self.version != version || catalog.isLoading {
+        while (self.version ?? -1) < version || catalog.isLoading {
             guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
         }
     }
@@ -121,7 +125,7 @@ final class ItemList {
 
 extension ItemList: KeptPage {
     var kept: String? {
-        let kept = Kept(query: query.text, pages: catalog.pages, item: place.first(of: catalog.rows ?? []))
+        let kept = Kept(query: query.text, pages: catalog.pages(of: query), item: place.first(of: catalog.rows ?? []))
         return (try? JSONEncoder().encode(kept)).flatMap { String(bytes: $0, encoding: .utf8) }
     }
 
