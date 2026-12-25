@@ -12,6 +12,8 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Too easy for a new account.
+    static let commonPassword = "Password123"
     static let code = "123456"
     static let backupCode = "abcd-efgh"
     /// Leads to a new account, and to the inventory "Club".
@@ -91,6 +93,9 @@ enum StubInventario {
 
     /// The name of the person says what the account waits for.
     private static func newAccount(_ body: [String: Any]) async -> Reply {
+        guard body["password"] as? String != commonPassword else {
+            return .status(400, #"{"errors": [{"code": "validation_password_common"}]}"#)
+        }
         let name = body["name"] as? String ?? ""
         if name == patientPerson { try? await Task.sleep(for: .seconds(600)) }
         return .json(#"{"status": "\#(name)"}"#)
