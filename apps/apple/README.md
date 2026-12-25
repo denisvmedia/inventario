@@ -124,6 +124,7 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
 | `Endpoint` | A server address that the app may use, and every address that is built from it |
 | `Connections` | The server in use. An app gets it from `stored(on:client:)` and calls `restore()` at the start, then `check`, `select` and `signOut` |
 | `Connection` | The session on one server: `login`, `verify`, `ask`, `api`, `upload` and `fetch` |
+| `FileCache` | The pictures and files of one inventory, see [Pictures and files](#pictures-and-files) |
 | `Failure` | What went wrong, with the key of its text |
 | `SessionStore` | Where the server and the session are kept: in the Keychain, or in a `MemorySessionStore` for tests |
 
@@ -176,6 +177,39 @@ reads, with `go/docs/swagger.json`.
 The tests in `Tests/InventarioCoreTests/` talk to `StubServer`, a real server on this
 Mac: `URLProtocol` gives no metrics, and the rules for lost answers depend on them.
 Time is a `TestClock` that a test moves forward.
+
+## Pictures and files
+
+`FileCache` has the pictures and files of one inventory, in memory and on the device.
+The frame of the app makes one when an inventory opens and hands it down with
+`.files(cache)`. That also trims it, and empties its memory when the device is short of it.
+
+| To get | Use |
+| --- | --- |
+| The cover of an item in a list | `CoverImage(cover, size:symbol:)`. The caller sets the frame and the shape |
+| The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
+| A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
+| A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted later, so take a copy to share it |
+| Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
+
+- **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
+  task is canceled, and the download ends if no other view waits for the same file. An
+  inventory loads at most four files at once, and originals take at most three of the
+  four places.
+- **Links.** The server signs a link for some minutes and binds it to the refresh cookie
+  of the session that asked for it. A refused link says nothing about the session:
+  `FileCache` asks for a new link once, and only a refusal of that question renews the
+  session. The answers with files have their links next to the rows, so read them with
+  `Attachment.list(in:)`.
+- **Placeholders.** The server sends a GIF while it makes a thumbnail. It is never
+  stored. The app asks again after 0.6, 1.6 and 3.5 seconds.
+- **Disk.** All inventories of an account share one folder, whose place the frame
+  decides. A file gets its name when it is complete. When an inventory opens and the
+  folder has more than 300 MB, the files that were used longest ago are deleted. On a
+  full disk, the older half makes room.
+- **Memory.** Decoded thumbnails take at most a sixty-fourth of the memory of the
+  device. An original is not kept: it takes memory as long as its view holds it.
 
 ## Start and sign-in
 
