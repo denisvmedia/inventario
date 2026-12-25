@@ -152,6 +152,12 @@ stays empty.
   server answers with an error of its own, such as 500 or 503. Before, they
   asked to check whether the address belongs to an Inventario server
   ([#3522](https://github.com/denisvmedia/inventario/pull/3522)).
+- In the Android app, opening a file larger than 300 MB no longer makes the app
+  delete all pictures that it keeps on the phone the next time an inventory opens
+  ([#3525](https://github.com/denisvmedia/inventario/pull/3525)).
+- When the Android app needs room for new pictures, it keeps the ones you see every
+  day and deletes those you have not opened for the longest time
+  ([#3525](https://github.com/denisvmedia/inventario/pull/3525)).
 
 ### Security
 
