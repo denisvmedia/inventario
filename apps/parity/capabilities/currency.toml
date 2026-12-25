@@ -12,3 +12,4 @@ android.evidence = ["InventorySettings.kt#CurrencyScreen"]
 android.routes = ["currency"]
 apple.status = "pending"
 apple.issue = 3500
+apple.routes = ["currency"]

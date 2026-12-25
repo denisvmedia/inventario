@@ -8,3 +8,4 @@ android.evidence = ["Paper.kt#InsuranceScreen"]
 android.routes = ["insurance"]
 apple.status = "pending"
 apple.issue = 3502
+apple.routes = ["insurance"]

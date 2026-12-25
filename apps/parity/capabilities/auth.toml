@@ -45,5 +45,5 @@ apps = ["inventory", "admin"]
 operations = ["POST /auth/logout"]
 android.status = "done"
 android.evidence = ["Sessions.kt#Connections", "Uploads.kt#unsentText"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["Exit.swift#ExitQuestion"]

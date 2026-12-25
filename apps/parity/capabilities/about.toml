@@ -7,3 +7,4 @@ android.evidence = ["AboutAndLicenses.kt#AboutScreen"]
 android.routes = ["about"]
 apple.status = "done"
 apple.evidence = ["AboutView.swift#AboutView"]
+apple.routes = ["about"]

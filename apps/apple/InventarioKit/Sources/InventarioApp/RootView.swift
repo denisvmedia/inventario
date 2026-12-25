@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The first view of the inventory app.
 public struct RootView: View {
+    @State private var banners = Banners()
     private let connections: Connections
 
     /// `connections` is the only one of its plane in the process, also with several windows.
@@ -13,8 +14,18 @@ public struct RootView: View {
     public var body: some View {
         ServerGate(connections, texts: .inventory, hasArtwork: true) { active in
             SignInScreen(active, offersAccounts: true)
-        } root: { _, account in
-            NotBuiltYet(account.name)
+                .onAppear { banners.bottom = nil }
+        } root: { active, account in
+            HomeView(active, account: account, connections: connections)
+        }
+        .environment(banners)
+        .modifier(BannerLayer(banners: banners))
+        .task {
+            await Housekeeper(connections, folders: .ofThisApp).run { kept in
+                await Uploads.ofThisApp.keepOnly(kept)
+            } lost: { count in
+                await banners.show(.Shell.unsentFilesLost(count))
+            }
         }
     }
 }

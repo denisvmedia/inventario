@@ -5,8 +5,8 @@ apps = ["inventory"]
 operations = ["GET /groups", "GET /auth/me"]
 android.status = "done"
 android.evidence = ["AppUi.kt#SignedIn"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["Home.swift#Home", "ChooserScreen.swift#ChooserScreen"]
 
 [[capability]]
 id = "groups.switch"
@@ -15,8 +15,8 @@ apps = ["inventory"]
 operations = ["GET /groups"]
 android.status = "done"
 android.evidence = ["AccountMenu.kt#InventorySheet", "AccountMenu.kt#AccountButton"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["InventoriesSheet.swift#InventoriesSheet", "AccountButton.swift#AccountButton"]
 
 [[capability]]
 id = "groups.create"
@@ -25,8 +25,8 @@ apps = ["inventory"]
 operations = ["POST /groups"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#NewInventorySheet"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["NewInventorySheet.swift#NewInventorySheet"]
 
 [[capability]]
 id = "groups.join"
@@ -36,8 +36,8 @@ operations = ["GET /invites/{token}", "POST /invites/{token}/accept"]
 vectors = ["invitations.json"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#JoinSheet"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["JoinSheet.swift#JoinSheet"]
 
 [[capability]]
 id = "groups.roles"
@@ -46,5 +46,5 @@ apps = ["inventory"]
 vectors = ["roles.json"]
 android.status = "done"
 android.evidence = ["WireModels.kt#Group"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["Workspace.swift#Workspace"]

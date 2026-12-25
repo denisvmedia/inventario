@@ -8,6 +8,7 @@ android.evidence = ["Account.kt#AccountScreen"]
 android.routes = ["account"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["account"]
 
 [[capability]]
 id = "account.avatar"
@@ -49,6 +50,7 @@ android.evidence = ["Account.kt#TwoStepScreen"]
 android.routes = ["two-step"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["twoStep"]
 
 [[capability]]
 id = "account.sessions"
@@ -65,6 +67,7 @@ android.evidence = ["Account.kt#SessionsScreen", "Account.kt#deviceName"]
 android.routes = ["sessions"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["devices"]
 
 [[capability]]
 id = "account.login-history"
@@ -76,6 +79,7 @@ android.evidence = ["Account.kt#LoginHistoryScreen"]
 android.routes = ["login-history"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["signInHistory"]
 
 [[capability]]
 id = "account.api-tokens"
@@ -91,6 +95,7 @@ android.evidence = ["Account.kt#ApiTokensScreen", "Delivery.kt#TokenSheet"]
 android.routes = ["api-tokens"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["accessTokens"]
 
 [[capability]]
 id = "account.personal-export"
@@ -107,6 +112,7 @@ android.evidence = ["Account.kt#PersonalExportScreen"]
 android.routes = ["personal-export"]
 apple.status = "pending"
 apple.issue = 3497
+apple.routes = ["personalExport"]
 
 [[capability]]
 id = "account.delete"

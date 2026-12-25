@@ -1,46 +1,94 @@
 import Foundation
+import Synchronization
 
 /// An Inventario server inside the test. Its people are made up, and each password stands for one course of a sign-in.
 enum StubInventario {
     static let email = "person@example.org"
-    /// Signs in at once.
+    /// Signs in at once a person who has one inventory, "Home".
     static let password = "Password1"
+    /// Signs in a person who has two inventories, "Home" and "Office".
+    static let passwordWithTwoInventories = "Password3"
+    /// Signs in a person who has no inventory.
+    static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
     /// Too easy for a new account.
     static let commonPassword = "Password123"
     static let code = "123456"
     static let backupCode = "abcd-efgh"
+    /// Leads to a new account, and to the inventory "Club".
     static let invitation = "stub-invitation-0123456789"
     /// A person whose registration takes as long as the test runs.
     static let patientPerson = "patient"
 
     /// `delay` is the time that each answer takes.
     static func start(delay: Duration = .zero) async throws -> StubServer {
-        try await StubServer { request in
+        let world = World()
+        return try await StubServer { request in
             try? await Task.sleep(for: delay)
-            return await answer(request)
+            return await answer(request, in: world)
         }
     }
 
-    private static func answer(_ request: StubServer.Request) async -> Reply {
+    private static func answer(_ request: StubServer.Request, in world: World) async -> Reply {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
-        case "/api/v1/auth/login":
-            switch body["password"] as? String {
-            case password: return session
-            case passwordWithSecondStep: return .json(#"{"mfa_required": true, "mfa_token": "token"}"#)
-            default: return .status(401, "Invalid credentials")
-            }
+        case "/api/v1/auth/login": return signIn(body["password"] as? String, to: world)
         case "/api/v1/auth/login/mfa":
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
-            return isRight ? session : .status(401, "Invalid code")
+            return isRight ? session(of: world, with: ["Home"]) : .status(401, "Invalid code")
         case "/api/v1/auth/logout": return .status(204)
         case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
+        default: return inventoryAnswer(request, body, in: world)
+        }
+    }
+
+    private static func signIn(_ secret: String?, to world: World) -> Reply {
+        switch secret {
+        case password: session(of: world, with: ["Home"])
+        case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
+        case passwordWithoutInventory: session(of: world, with: [])
+        case passwordWithSecondStep: .json(#"{"mfa_required": true, "mfa_token": "token"}"#)
+        default: .status(401, "Invalid credentials")
+        }
+    }
+
+    private static func inventoryAnswer(
+        _ request: StubServer.Request, _ body: [String: Any], in world: World
+    ) -> Reply {
+        let path = request.target.prefix { $0 != "?" }
+        switch (request.method, String(path)) {
+        case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
+        case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
+        case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
+        case ("GET", "/api/v1/groups"):
+            let groups = world.inventories.withLock { $0.map(group) }
+            return .json(#"{"data": [\#(groups.joined(separator: ","))], "meta": {"total_pages": 1}}"#)
+        case ("POST", "/api/v1/groups"):
+            let attributes = (body["data"] as? [String: Any])?["attributes"] as? [String: Any]
+            let name = attributes?["name"] as? String ?? ""
+            world.inventories.withLock { $0.append(name) }
+            world.failures.withLock { _ = $0.insert(.list) }
+            return .status(201, #"{"data": \#(group(name))}"#)
+        case ("GET", "/api/v1/invites/\(invitation)"):
+            return .json(#"{"data": {"attributes": {"group_name": "Club", "used": false, "expired": false}}}"#)
+        case ("POST", "/api/v1/invites/\(invitation)/accept"):
+            world.inventories.withLock { $0.append("Club") }
+            return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
+        // Each list of an inventory is empty.
+        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return .json(#"{"data": [], "meta": {}}"#)
         default: return .status(404)
         }
+    }
+
+    /// The id of an inventory is its name.
+    private static func group(_ name: String) -> String {
+        """
+        {"id": "\(name)", "type": "groups", "attributes": {
+          "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR", "current_user_role": "owner"}}
+        """
     }
 
     /// The name of the person says what the account waits for.
@@ -53,11 +101,29 @@ enum StubInventario {
         return .json(#"{"status": "\#(name)"}"#)
     }
 
-    private static let session = Reply.json(
-        """
-        {"access_token": "access", "csrf_token": "csrf", "expires_in": 900, "token_type": "Bearer",
-         "user": {"id": "user", "name": "Made-up Person", "email": "\(email)"}}
-        """,
-        headers: ["Set-Cookie: refresh_token=refresh; Path=/api/v1/auth; HttpOnly"]
-    )
+    /// Signs in the person, who has `inventories` from now on.
+    private static func session(of world: World, with inventories: [String]) -> Reply {
+        world.inventories.withLock { $0 = inventories }
+        return .json(
+            """
+            {"access_token": "access", "csrf_token": "csrf", "expires_in": 900, "token_type": "Bearer",
+             "user": {"id": "user", "name": "Made-up Person", "email": "\(email)"}}
+            """,
+            headers: ["Set-Cookie: refresh_token=refresh; Path=/api/v1/auth; HttpOnly"]
+        )
+    }
+
+    private enum Request {
+        case list, invitation
+    }
+
+    /// What the server knows.
+    private final class World: Sendable {
+        /// The names of the inventories of the person.
+        let inventories = Mutex<[String]>([])
+        /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
+        let failures = Mutex<Set<Request>>([.invitation])
+
+        func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
+    }
 }
