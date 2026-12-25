@@ -2,8 +2,11 @@ import Foundation
 import InventarioCore
 
 extension Day {
-    /// The day in the language of the person. It is the same day in every time zone.
-    var shown: String { start.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)) }
+    /// The day in the language of the person. It is the same day in every time zone. A line never ends inside it.
+    var shown: String {
+        start.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
+            .replacing(" ", with: "\u{A0}")
+    }
 }
 
 extension Decimal {

@@ -53,10 +53,11 @@ class AppTestCase: XCTestCase {
         press(app.buttons[entry].firstMatch)
     }
 
-    /// Pulls the page of an item down for a refresh.
-    func pullItemPage() {
+    /// Pulls the page of an item down for a refresh. The finger starts on its name or on another part of its head.
+    func pullItemPage(from part: String = "item-name") {
         let page = app.scrollViews.containing(.any, identifier: "item-name").firstMatch
-        let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        let start = app.descendants(matching: .any)[part].firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
     }
 

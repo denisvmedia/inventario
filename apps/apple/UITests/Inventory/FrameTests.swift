@@ -79,8 +79,16 @@ final class FrameTests: AppTestCase {
     func testThePageAndTheSheetStayWhenTheDeviceTurns() {
         signIn()
         press(item("Bicycle"))
-        photos.swipeLeft()
-        wait("The second photo is not in sight") { self.photos.value as? String == "2 / 5" }
+        // The system ignores a touch while the page still opens, and the counter needs a moment after a swipe.
+        var lastSwipe = Date.distantPast
+        wait("The second photo is not in sight") {
+            let place = self.photos.value as? String
+            if place == "1 / 5", lastSwipe.timeIntervalSinceNow < -4 {
+                self.photos.swipeLeft()
+                lastSwipe = Date()
+            }
+            return place == "2 / 5"
+        }
         choose("Change status")
         press(app.descendants(matching: .any)["status-sold"].firstMatch)
         type("12", into: field("sale-price"))
@@ -106,14 +114,17 @@ final class FrameTests: AppTestCase {
         see(photos)
         let load = "GET /api/v1/g/home/commodities/2"
         wait("The item does not load") { self.server.targets.contains(load) }
-        let before = server.targets.filter { $0 == load }.count
 
-        // The system ignores a touch while the page still opens. A page that has closed fails the next pull.
-        wait("The pull loads nothing") {
-            self.pullItemPage()
-            return self.server.targets.filter { $0 == load }.count > before
+        // The place is a button, and a button takes a touch before the page does.
+        for part in ["item-name", "item-area"] {
+            let before = server.targets.filter { $0 == load }.count
+            // The system ignores a touch while the page still opens. A page that has closed fails the next pull.
+            wait("The pull from \(part) loads nothing") {
+                self.pullItemPage(from: part)
+                return self.server.targets.filter { $0 == load }.count > before
+            }
+            see(app.staticTexts["item-name"].firstMatch)
         }
-        see(app.staticTexts["item-name"].firstMatch)
         // It also scrolls up and back down to its beginning.
         app.swipeUp()
         app.swipeDown()

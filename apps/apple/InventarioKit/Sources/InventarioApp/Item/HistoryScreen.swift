@@ -90,6 +90,7 @@ struct HistoryScreen: View {
             .listRowBackground(Color.brandSurface)
             bottom(model).listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
+        .contentMargins(.top, 8, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
         .overlay {
@@ -119,6 +120,8 @@ struct HistoryScreen: View {
 }
 
 private struct EventRow: View {
+    /// As wide as the widest symbol in the text size of the person.
+    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28
     let event: ItemEvent
     let workspace: Workspace
 
@@ -126,12 +129,12 @@ private struct EventRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Image(systemName: event.symbol)
                 .foregroundStyle(.tint)
-                .frame(width: 28)
+                .frame(width: symbolWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.label)
                 let detail = event.detail(in: workspace)
-                if !detail.isBlank { Text(verbatim: detail) .font(.subheadline) }
+                if !detail.isBlank { Text(verbatim: detail).font(.subheadline) }
                 Text(verbatim: event.line).font(.footnote).foregroundStyle(.brandMuted)
             }
         }

@@ -1,33 +1,58 @@
 import SwiftUI
-import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Leaves a pull down to the refresh. The zoom out of the list closes the page on the same movement, and SwiftUI has no
-/// option for that, so the recognizer of the zoom is off on this page. The back button, the swipe from the side and
-/// the pinch go back as ever.
+/// option for that. So the recognizer of the zoom waits until this one knows where a touch goes, and loses each touch
+/// that goes down. It gets all others, because a swipe to the side goes back through it, too.
 ///
-/// The system adds that recognizer after the page has appeared. This one only looks for it when a finger comes down,
-/// and takes no touch itself. If a version of iOS has another name for it, `testAPullLoadsTheItemAgainAndKeepsItsPage`
-/// fails there.
+/// If a version of iOS has another name for that recognizer, `testAPullLoadsTheItemAgainAndKeepsItsPage` fails there.
 struct PullToRefresh: UIGestureRecognizerRepresentable {
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Watch { Watch() }
-
-    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
-        let recognizer = UITapGestureRecognizer()
-        recognizer.delegate = context.coordinator
-        return recognizer
+    func makeUIGestureRecognizer(context: Context) -> Watch {
+        let watch = Watch()
+        watch.delaysTouchesEnded = false
+        return watch
     }
 
-    final class Watch: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            var view = recognizer.view
+    /// Looks where a touch goes first, and recognizes nothing.
+    final class Watch: UIGestureRecognizer {
+        private static let zoom = "com.apple.UIKit.ZoomInteractiveDismissSwipeDown"
+        private var start: CGPoint?
+
+        override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { other.name == Self.zoom }
+
+        /// A pull can start on a button, which takes the touch first.
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if start == nil, touches.count == 1 {
+                start = touches.first?.location(in: nil)
+            } else {
+                state = .failed
+            }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let start, let place = touches.first?.location(in: nil), place != start else { return }
+            if place.y - start.y > abs(place.x - start.x) { endZoom() }
+            state = .failed
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
+
+        override func reset() { start = nil }
+
+        private func endZoom() {
+            var view = view
             while let current = view {
-                for other in current.gestureRecognizers ?? []
-                where other.name == "com.apple.UIKit.ZoomInteractiveDismissSwipeDown" {
+                for other in current.gestureRecognizers ?? [] where other.name == Self.zoom {
+                    // This drops the present touch and waits for the next one.
                     other.isEnabled = false
+                    other.isEnabled = true
                 }
                 view = current.superview
             }
-            return false
         }
     }
 }
