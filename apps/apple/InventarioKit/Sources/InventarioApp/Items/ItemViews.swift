@@ -38,24 +38,12 @@ struct ItemRow: View {
                 .frame(width: 56, height: 56)
                 .clipShape(.rect(cornerRadius: 13))
                 .coverSource(of: look.id, in: covers)
-            VStack(alignment: .leading, spacing: 2) {
-                line(
-                    Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 2),
-                    mark: look.marks.count > 1 ? look.marks[0] : nil
-                )
-                if !detail.isEmpty || !look.marks.isEmpty {
-                    line(
-                        Text(verbatim: detail)
-                            .font(.subheadline)
-                            .foregroundStyle(.brandMuted)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                            // The asset ID at the end stays.
-                            .truncationMode(.middle),
-                        mark: look.marks.count > 1 ? look.marks[1] : look.marks.first
-                    )
-                }
-                if typeSize.isAccessibilitySize {
-                    ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0) }
+            if typeSize.isAccessibilitySize || look.marks.isEmpty {
+                marksBelow
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    marksBeside
+                    marksBelow
                 }
             }
         }
@@ -67,17 +55,52 @@ struct ItemRow: View {
         .counted(look.id)
     }
 
-    private var detail: String {
-        [look.place ?? "", look.assetID].filter { !$0.isEmpty }.joined(separator: " · ")
+    /// The marks are at the end of the lines, one in each. A single one is next to the place, because the name needs
+    /// its room more.
+    private var marksBeside: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                name.frame(idealWidth: 100).frame(maxWidth: .infinity, alignment: .leading)
+                if look.marks.count > 1 { MarkLabel(mark: look.marks[0]).fixedSize() }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                detail.frame(maxWidth: .infinity, alignment: .leading)
+                if let mark = look.marks.prefix(2).last { MarkLabel(mark: mark).fixedSize() }
+            }
+        }
     }
 
-    /// The marks are at the end of the lines, one in each. A single one is next to the place, because the name needs
-    /// its room more. Large text has the whole line.
-    private func line(_ text: some View, mark: ItemMark?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            text.frame(maxWidth: .infinity, alignment: .leading)
-            if let mark, !typeSize.isAccessibilitySize { MarkLabel(mark: mark).fixedSize() }
+    /// For large text, and for a narrow list next to an item.
+    private var marksBelow: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            name
+            if look.place != nil || !look.assetID.isEmpty { detail }
+            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var name: some View {
+        Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+    }
+
+    /// The place gives way to the asset ID, which has to stay complete.
+    private var detail: some View {
+        let place = look.place ?? ""
+        let assetID = place.isEmpty || look.assetID.isEmpty ? look.assetID : " · " + look.assetID
+        return Group {
+            if typeSize.isAccessibilitySize {
+                Text(verbatim: place + assetID).lineLimit(3)
+            } else {
+                HStack(spacing: 0) {
+                    if !place.isEmpty { Text(verbatim: place).frame(idealWidth: 40, alignment: .leading) }
+                    if !assetID.isEmpty { Text(verbatim: assetID).layoutPriority(1) }
+                }
+                .lineLimit(1)
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.brandMuted)
     }
 }
 

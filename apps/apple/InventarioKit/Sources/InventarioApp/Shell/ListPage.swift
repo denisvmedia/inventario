@@ -93,7 +93,7 @@ struct ListPage<Content: View>: View {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         // An iPhone on its side has no safe area above the row.
-                        TopButtons(filter: filter) { field }
+                        TopButtons(filter: filter) { field.floated }
                             .padding(.top, BarSize.row - BarSize.button)
                         pinned
                     }
@@ -195,6 +195,9 @@ struct SearchField: View {
     let focus: FocusState<Bool>.Binding
     /// 0 for a field that lies on the page, 1 for one that floats over a list.
     var floating: CGFloat = 0
+
+    /// The field in one row with the buttons, made of the same glass.
+    var floated: SearchField { SearchField(search: search, focus: focus, floating: 1) }
 
     var body: some View {
         HStack(spacing: 8) {

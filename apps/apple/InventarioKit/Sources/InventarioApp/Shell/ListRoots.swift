@@ -140,6 +140,8 @@ private struct CollapsingHeader: View {
 struct WideListRoot<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.topRow) private var topRow
+    /// Whether rows lie under the row of the tabs.
+    @State private var isScrolled = false
     let title: Text
     let field: SearchField
     let filter: ListFilter?
@@ -166,6 +168,11 @@ struct WideListRoot<Content: View>: View {
                     top.padding(.horizontal, BarSize.margin).offset(y: layout.windowTop - layout.top)
                 }
             }
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top > 8
+            } action: { _, new in
+                isScrolled = new
+            }
             .onAppear { topRow?.isUsed = true }
             .onDisappear { topRow?.isUsed = false }
             .onChange(of: filter?.count, initial: true) { topRow?.filter = filter }
@@ -175,10 +182,13 @@ struct WideListRoot<Content: View>: View {
 
     private var top: some View {
         HStack(spacing: BarSize.spacing) {
-            if layout.hasRoomOnTop { name }
+            // Nothing keeps it readable over the pictures, and the tab has the same name.
+            if layout.hasRoomOnTop {
+                name.opacity(isFieldOnTop && isScrolled ? 0 : 1).animation(.default, value: isScrolled)
+            }
             Spacer()
             if isFieldOnTop {
-                field
+                field.floated
                     .frame(width: layout.fieldWidth)
                     .padding(.trailing, (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing))
             }

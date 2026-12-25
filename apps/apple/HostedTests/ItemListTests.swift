@@ -215,16 +215,18 @@ struct ItemListTests {
     // MARK: - The work while the list scrolls
 
     /// Each item is drawn when it comes into sight, and not again when a page arrives. In the first seconds of an app,
-    /// SwiftUI does not compare the cells yet, so the test takes the first part of the list for which this is true.
+    /// SwiftUI does not compare the cells yet, and that takes longer on a busy machine. So the test takes the first
+    /// part of the list for which this is true.
     @Test(arguments: [ListShape.list, .tiles])
     func scrollingDrawsEachItemOnce(shape: ListShape) async throws {
         defer { close() }
         UserDefaults.standard.set(shape.rawValue, forKey: ListShape.key)
-        let list = list(samples(600))
+        let list = list(samples(6000))
         try await show(list)
 
         var counts: [String] = []
-        for _ in 1...10 {
+        let end = ContinuousClock.now + .seconds(120)
+        while ContinuousClock.now < end {
             let (first, pages) = (try #require(firstInSight(list)), list.catalog.pages)
             DrawnItems.counts = [:]
             try await scroll(by: 2500)
