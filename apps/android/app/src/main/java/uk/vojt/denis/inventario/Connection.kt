@@ -46,6 +46,7 @@ import kotlin.coroutines.resume
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+    PasswordShort, PasswordLong, PasswordCommon, PasswordPersonal, PasswordPattern, WrongPassword, RegistrationClosed,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
     LastOwner, LastMember, OwnerRole, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
@@ -58,6 +59,9 @@ internal class AppError(val failure: Failure, val status: Int = 0) : IOException
 private val refusals = mapOf(
     "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
     "group.owner_required" to Failure.OwnerRole,
+    "validation_password_too_short" to Failure.PasswordShort, "validation_password_too_long" to Failure.PasswordLong,
+    "validation_password_common" to Failure.PasswordCommon, "validation_password_personal" to Failure.PasswordPersonal,
+    "validation_password_pattern" to Failure.PasswordPattern,
     "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
     "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
     "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
