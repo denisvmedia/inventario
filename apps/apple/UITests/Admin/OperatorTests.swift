@@ -86,7 +86,7 @@ final class OperatorTests: AppTestCase {
         seeError("Run this command on the server")
         let command = app.staticTexts["command"].firstMatch
         XCTAssertEqual(command.label, "inventario backoffice mfa setup --email \(StubOffice.email)")
-        wait("The keyboard covers the command") { !self.app.keyboards.firstMatch.exists && command.isHittable }
+        seeCopyAboveTheButton()
         // It takes two lines on both devices. With its padding, one line is 50 points high and two are 72.
         XCTAssertGreaterThan(command.frame.height, 60, "The command is cut")
         press(button("copy"))
@@ -95,6 +95,14 @@ final class OperatorTests: AppTestCase {
         // The command is about the email that was refused.
         type("x", into: field("email"))
         wait("The command stays") { !command.exists && !self.error.exists }
+    }
+
+    /// "Copy" is the last part of the error. The keyboard is away, because it would cover the command.
+    private func seeCopyAboveTheButton(file: StaticString = #filePath, line: UInt = #line) {
+        wait("The command is not in sight", file: file, line: line) {
+            guard !self.app.keyboards.firstMatch.exists, self.button("copy").exists else { return false }
+            return self.button("copy").frame.maxY <= self.button("main-action").frame.minY
+        }
     }
 
     func testARoleThatCannotBeLoadedIsNotGuessed() {
