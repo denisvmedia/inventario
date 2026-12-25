@@ -12,6 +12,7 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     private struct Sight: Equatable {
         let focus: ID?
         let error: String?
+        let isErrorCovered: Bool
         let room: CGFloat
     }
 
@@ -20,13 +21,18 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     @State private var fieldsHeight = CGFloat.infinity
     @State private var actionHeight = CGFloat.zero
     @State private var room = CGFloat.zero
+    @State private var place = ErrorPlace()
+    /// Whether an error is the row to show, because it is newer than the focus.
+    @State private var isErrorNewer = true
+    /// Whether nothing has changed for a moment.
+    @State private var isAtRest = true
     private let error: LocalizedStringResource?
     private let focus: ID?
     private let fields: Fields
     private let action: Action
 
     /// `error` is the text of the `ErrorRow` among the fields, and `focus` the id of the row that has the keyboard.
-    /// Both stay in sight. VoiceOver reads the error when it is new.
+    /// The one that is newer stays in sight. VoiceOver reads the error when it is new.
     public init(
         error: LocalizedStringResource?, focus: ID?, @ViewBuilder fields: () -> Fields,
         @ViewBuilder action: () -> Action
@@ -39,7 +45,7 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
 
     public var body: some View {
         ScrollViewReader { scroll in
-            Form { fields }
+            Form { fields.environment(\.errorPlace, place) }
                 .formStyle(.grouped)
                 .listSectionSpacing(.compact)
                 .contentMargins(.top, 8, for: .scrollContent)
@@ -60,29 +66,43 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
                     room = new
                     show(in: scroll)
                 }
-                .onChange(of: focus) { withAnimation { show(in: scroll) } }
-                .onChange(of: error.map { String(localized: $0) }) {
+                .onChange(of: focus) {
+                    // A focus that moves together with a new error belongs to it: it goes to the field that is wrong.
+                    if isAtRest { isErrorNewer = false }
+                    withAnimation { show(in: scroll) }
+                }
+                .onChange(of: errorText) {
+                    isErrorNewer = true
+                    isAtRest = false
                     error?.announce()
                     withAnimation { show(in: scroll) }
                 }
-                // A new row, the keyboard and a turn of the device get their final size only after an animation.
-                .task(id: Sight(focus: focus, error: error.map { String(localized: $0) }, room: room)) {
-                    guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
-                    withAnimation { show(in: scroll) }
+                // From here on the person says what is in sight.
+                .onScrollPhaseChange { _, phase in if phase == .interacting { isErrorNewer = false } }
+                // A new row, the keyboard and a turn of the device get their final size only after an animation. With
+                // the keyboard, the system also moves the list to the text field, and the error behind the button.
+                .task(id: Sight(focus: focus, error: errorText, isErrorCovered: isErrorCovered, room: room)) {
+                    await settle(in: scroll)
                 }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             action
                 .padding(.horizontal, margin ?? 0)
                 .scenePadding(margin == nil ? .horizontal : [])
-                .padding(.top, 16)
+                .padding(.top, Self.space)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background { fadeOut }
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { actionHeight = $0 }
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY + Self.space }, action: {
+                    place.limit = $0
+                })
         }
         .frame(maxHeight: fieldsHeight + actionHeight)
     }
+
+    /// The space above the button.
+    private static var space: CGFloat { 16 }
 
     /// The space on both sides of the fields and the button. Nil stands for the one of the system. That one differs
     /// between the sides when the form takes only a part of an iPad.
@@ -92,20 +112,58 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     private var fadeOut: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.brandBackground.opacity(0), .brandBackground], startPoint: .top, endPoint: .bottom)
-                .frame(height: 16)
+                .frame(height: Self.space)
             Color.brandBackground
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 
+    private var errorText: String? { error.map { String(localized: $0) } }
+
+    private var isErrorCovered: Bool { isErrorNewer && error != nil && place.isCovered }
+
+    /// Shows the row again after each animation. The list ignores a request that comes while the system moves it, so
+    /// there are some more for an error that is still covered.
+    private func settle(in scroll: ScrollViewProxy) async {
+        for _ in 0..<5 {
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            isAtRest = true
+            withAnimation { show(in: scroll) }
+            if !isErrorCovered { return }
+        }
+    }
+
     private func show(in scroll: ScrollViewProxy) {
-        if let focus { scroll.scrollTo(focus) }
-        if error != nil { scroll.scrollTo(ErrorRow.id) }
+        if error != nil, isErrorNewer {
+            // Without an anchor, the list does not move for a row that is in sight only in part. An error in large text
+            // can be higher than the room, and then its first line matters.
+            let isTooHigh = place.height > room
+            scroll.scrollTo(ErrorRow.id, anchor: isErrorCovered ? (isTooHigh ? .top : .bottom) : nil)
+        } else if let focus {
+            scroll.scrollTo(focus)
+        }
+    }
+}
+
+/// Where the error of a form and the top of its button are in the window. They move in each frame of an animation, and
+/// the form has to change only when the button covers the error, or no longer does.
+@Observable
+final class ErrorPlace {
+    private(set) var isCovered = false
+    var height: CGFloat { frame?.height ?? 0 }
+    @ObservationIgnored var frame: CGRect? { didSet { compare() } }
+    @ObservationIgnored var limit = CGFloat.infinity { didSet { compare() } }
+
+    private func compare() {
+        let isCovered = frame.map { $0.maxY > limit } ?? false
+        if isCovered != self.isCovered { self.isCovered = isCovered }
     }
 }
 
 extension EnvironmentValues {
+    /// Where an `ErrorRow` puts its place in the window.
+    @Entry var errorPlace: ErrorPlace?
     /// Whether the main button is in a navigation bar, which has little room for it.
     @Entry var isInBar = false
 }
