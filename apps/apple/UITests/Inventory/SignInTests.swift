@@ -51,15 +51,16 @@ final class SignInTests: AppTestCase {
         signIn(with: StubInventario.passwordWithSecondStep)
         seeFocus(field("code"))
         field("code").typeText("12ab")
-        XCTAssertEqual(field("code").value as? String, "12")
+        wait("The code has a letter") { self.field("code").value as? String == "12" }
         field("code").typeText("0000")
         see(error)
         seeFocus(field("code"))
+        press(button("switch-code"))
         press(button("cancel"))
-        see(field("email"))
+        seeFocus(password)
         XCTAssertEqual(field("email").value as? String, StubInventario.email)
 
-        type(StubInventario.passwordWithSecondStep, into: password)
+        password.typeText(StubInventario.passwordWithSecondStep)
         press(button("main-action"))
         seeFocus(field("code"))
         // The last digit sends it.
@@ -92,7 +93,7 @@ final class SignInTests: AppTestCase {
         press(button("create-account"))
         type(String(repeating: "n", count: 98), into: field("new-name"))
         field("new-name").typeText("ame")
-        XCTAssertEqual((field("new-name").value as? String)?.count, 100)
+        wait("The name is too long") { (self.field("new-name").value as? String)?.count == 100 }
     }
 
     func testABackupCode() {
@@ -103,6 +104,19 @@ final class SignInTests: AppTestCase {
         field("code").typeText(StubInventario.backupCode)
         press(button("main-action"))
         seeInventory()
+    }
+
+    func testTheAnswerOfASignInLeavesTheKeyboardToASheet() {
+        signIn(with: StubInventario.slowWrongPassword)
+        press(button("forgot-password"))
+        seeFocus(field("reset-email"))
+
+        // The refusal comes meanwhile.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
+
+        seeFocus(field("reset-email"))
+        press(button("cancel"))
+        see(error)
     }
 
     func testAForgottenPassword() {

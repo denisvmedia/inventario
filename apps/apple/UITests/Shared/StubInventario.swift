@@ -12,6 +12,8 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Is refused after four seconds.
+    static let slowWrongPassword = "Password5"
     /// Too easy for a new account.
     static let commonPassword = "Password123"
     static let code = "123456"
@@ -34,7 +36,7 @@ enum StubInventario {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
-        case "/api/v1/auth/login": return signIn(body["password"] as? String, to: world)
+        case "/api/v1/auth/login": return await signIn(body["password"] as? String, to: world)
         case "/api/v1/auth/login/mfa":
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
             return isRight ? session(of: world, with: ["Home"]) : .status(401, "Invalid code")
@@ -45,8 +47,9 @@ enum StubInventario {
         }
     }
 
-    private static func signIn(_ secret: String?, to world: World) -> Reply {
-        switch secret {
+    private static func signIn(_ secret: String?, to world: World) async -> Reply {
+        if secret == slowWrongPassword { try? await Task.sleep(for: .seconds(4)) }
+        return switch secret {
         case password: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])

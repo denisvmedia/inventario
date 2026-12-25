@@ -96,12 +96,16 @@ class AppTestCase: XCTestCase {
         element.tap()
     }
 
-    /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
-    /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
+    /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
+    /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
+    /// to it. It is an alert on some devices and a sheet on others.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
+        var place = CGRect.null
         wait("\(element) cannot be pressed", file: file, line: line) {
-            if element.isEnabled && element.isHittable { return true }
+            let old = place
+            place = element.exists ? element.frame : .null
+            if element.isEnabled && element.isHittable { return place == old }
             let notNow = self.app.buttons["Not Now"].firstMatch
             if notNow.exists { notNow.tap() }
             return false
@@ -162,7 +166,8 @@ class AppTestCase: XCTestCase {
         type(address, into: field("address"))
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
-        press(button("main-action"))
+        // On a real iPad the keyboard leaves while the test types, and moves the button when it comes back.
+        field("address").typeText("\n")
         seeFocus(field("email"))
     }
 
@@ -173,6 +178,6 @@ class AppTestCase: XCTestCase {
         type(secret, into: password)
         // The field shows a dot for each character.
         wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
-        press(button("main-action"))
+        password.typeText("\n")
     }
 }

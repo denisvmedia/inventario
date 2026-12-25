@@ -9,6 +9,16 @@ extension String {
     func hasNewTab(after old: String) -> Bool { self != old && filter { $0 != "\t" } == old }
 }
 
+extension Binding<String> {
+    /// Puts `right` in the place of what the person has just typed. The field has to show `typed` first: on iOS 26 it
+    /// misses a value that changes and goes back in one update, and keeps the wrong text on the screen.
+    @MainActor
+    fileprivate func correct(_ typed: String, to right: String) {
+        guard right != typed else { return }
+        Task { if wrappedValue == typed { wrappedValue = right } }
+    }
+}
+
 /// A row of a form with the name of a field above it. The name stays in sight while the field has a text. A tap
 /// anywhere in the row starts typing.
 private struct NamedRow<Field: View>: View {
@@ -78,14 +88,11 @@ public struct FieldRow<ID: Hashable>: View {
         .id(id)
         .modifier(NextField(focus: focus, next: next))
         // A text field does not look at its binding again when the value there has stayed the same.
-        .onChange(of: entry) { old, _ in
-            if entry.hasNewTab(after: old) {
-                entry = old
-                if let next { focus.wrappedValue = next }
-            } else {
-                text = entry
-                entry = text
-            }
+        .onChange(of: entry) { old, new in
+            let isTab = new.hasNewTab(after: old)
+            if !isTab { text = new }
+            $entry.correct(new, to: isTab ? old : text)
+            if isTab, let next { focus.wrappedValue = next }
         }
         .onChange(of: text) { entry = text }
     }
@@ -152,9 +159,9 @@ public struct PasswordRow<ID: Hashable>: View {
         }
         .id(id)
         .modifier(NextField(focus: focus, next: next))
-        .onChange(of: password) { old, _ in
-            guard password.hasNewTab(after: old) else { return }
-            password = old
+        .onChange(of: password) { old, new in
+            guard new.hasNewTab(after: old) else { return }
+            $password.correct(new, to: old)
             if let next { focus.wrappedValue = next }
         }
         .onChange(of: scenePhase) {
