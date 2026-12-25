@@ -41,6 +41,12 @@ class AppTestCase: XCTestCase {
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
+    /// The search field of a list. SwiftUI makes it a search field for VoiceOver.
+    var search: XCUIElement { app.searchFields["search"].firstMatch }
+    /// An item in a list. The name comes first in its label.
+    func item(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
     /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
     /// in a row of plain buttons.
     func tab(_ title: String) -> XCUIElement {

@@ -34,17 +34,23 @@ struct ScanButtonBelow: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// The area that a list shows. A new item begins there. Empty for a list of several.
+    @Entry var newItemArea = ""
+}
+
 /// Opens the camera. A long press offers the form without the camera, too.
 struct ScanButton: View {
     static let size: CGFloat = 58
 
     @Environment(\.open) private var open
+    @Environment(\.newItemArea) private var area
 
     var body: some View {
         Menu {
             Button(.Shell.scanItem, systemImage: "camera") { open(.scan) }
                 .accessibilityIdentifier("scan-item")
-            Button(.Shell.byHand, systemImage: "square.and.pencil") { open(.newItem(NewItem())) }
+            Button(.Shell.byHand, systemImage: "square.and.pencil") { addItem() }
                 .accessibilityIdentifier("add-by-hand")
         } label: {
             Image(systemName: "camera.fill")
@@ -59,9 +65,13 @@ struct ScanButton: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
         .accessibilityLabel(Text(.Shell.scanItem))
-        .accessibilityAction(named: Text(.Shell.addItem)) { open(.newItem(NewItem())) }
+        .accessibilityAction(named: Text(.Shell.addItem)) { addItem() }
         .accessibilityShowsLargeContentViewer { Label(.Shell.scanItem, systemImage: "camera") }
         .accessibilityIdentifier("scan")
+    }
+
+    private func addItem() {
+        open(.newItem(NewItem(area: area.isEmpty ? nil : area)))
     }
 }
 

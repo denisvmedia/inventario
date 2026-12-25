@@ -78,7 +78,7 @@ final class FrameTests: AppTestCase {
 
     func testThePageAndTheSheetStayWhenTheDeviceTurns() {
         signIn()
-        press(app.buttons["Example 2"])
+        press(item("Bicycle"))
         press(button("edit"))
         see(button("close"))
 

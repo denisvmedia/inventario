@@ -9,19 +9,20 @@ private final class ScrollOffset {
 /// The root of a tab on an iPhone and in a narrow window.
 struct NarrowListRoot<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    @FocusState private var isSearching: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset = ScrollOffset()
     let title: Text
-    @Binding var text: String
-    let prompt: Text
+    let search: ListSearch
+    let isSearching: FocusState<Bool>.Binding
     let filter: ListFilter?
+    let pinned: AnyView?
     let content: Content
 
     var body: some View {
         content
             .contentMargins(.top, 0, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) {
-                Color.clear.frame(height: isSearching ? 0 : room).accessibilityHidden(true)
+                Color.clear.frame(height: isSearching.wrappedValue ? 0 : room).accessibilityHidden(true)
             }
             .onScrollGeometryChange(for: CGFloat.self) { [way] in
                 min($0.contentOffset.y + $0.contentInsets.top, way)
@@ -29,17 +30,21 @@ struct NarrowListRoot<Content: View>: View {
                 offset.value = new
             }
             .safeAreaBar(edge: .top, spacing: 0) {
-                TopButtons(filter: filter) { Spacer() }
-                    .opacity(isSearching ? 0 : 1)
-                    .accessibilityHidden(isSearching)
+                VStack(spacing: 0) {
+                    TopButtons(filter: filter) { Spacer() }
+                        .opacity(isSearching.wrappedValue ? 0 : 1)
+                        .accessibilityHidden(isSearching.wrappedValue)
+                    // The row itself is in the header, which moves.
+                    if pinned != nil { Color.clear.frame(height: BarSize.chips).accessibilityHidden(true) }
+                }
             }
             .overlay(alignment: .top) {
                 CollapsingHeader(
-                    title: title, text: $text, prompt: prompt, isSearching: $isSearching, offset: offset,
+                    title: title, search: search, isSearching: isSearching, pinned: pinned, offset: offset,
                     titleHeight: titleHeight, way: way, trailing: trailing
                 )
             }
-            .animation(.snappy, value: isSearching)
+            .animation(reduceMotion ? nil : .snappy, value: isSearching.wrappedValue)
     }
 
     /// The title has one line, and its size is limited as in the bars of the system.
@@ -54,10 +59,11 @@ struct NarrowListRoot<Content: View>: View {
 
 /// The title and the field, which move with the list until the field is in the row of the buttons.
 private struct CollapsingHeader: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: Text
-    @Binding var text: String
-    let prompt: Text
-    var isSearching: FocusState<Bool>.Binding
+    let search: ListSearch
+    let isSearching: FocusState<Bool>.Binding
+    let pinned: AnyView?
     let offset: ScrollOffset
     let titleHeight: CGFloat
     let way: CGFloat
@@ -65,8 +71,9 @@ private struct CollapsingHeader: View {
 
     var body: some View {
         let moved = isSearching.wrappedValue ? way : min(offset.value, way)
-        // 1 when the field is next to the buttons.
-        let near = min(max((moved - way + BarSize.button) / BarSize.button, 0), 1)
+        // 1 when the field is next to the buttons. With less motion it makes room for them in one step.
+        let way = min(max((moved - way + BarSize.button) / BarSize.button, 0), 1)
+        let near = reduceMotion ? way.rounded(.up) : way
         VStack(alignment: .leading, spacing: 4) {
             title
                 .font(.pageTitle)
@@ -77,20 +84,22 @@ private struct CollapsingHeader: View {
                 .opacity(1 - Double(moved / titleHeight))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHidden(isSearching.wrappedValue)
+                .padding(.horizontal, BarSize.margin)
             HStack(spacing: BarSize.spacing) {
-                SearchField(text: $text, prompt: prompt, focus: isSearching, floating: near)
+                SearchField(search: search, focus: isSearching, floating: near)
                 if isSearching.wrappedValue { closeButton }
             }
+            .padding(.horizontal, BarSize.margin)
             .padding(.trailing, isSearching.wrappedValue ? 0 : near * trailing)
+            pinned
         }
-        .padding(.horizontal, BarSize.margin)
         .offset(y: BarSize.row - moved)
     }
 
     /// Ends the search, also the one that has found something.
     private var closeButton: some View {
         Button {
-            text = ""
+            search.text = ""
             isSearching.wrappedValue = false
         } label: {
             Label { Text(.Common.close) } icon: { Image(systemName: "xmark") }
@@ -110,9 +119,9 @@ struct WideListRoot<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.topRow) private var topRow
     let title: Text
-    @Binding var text: String
-    let prompt: Text
+    let field: SearchField
     let filter: ListFilter?
+    let pinned: AnyView?
     let content: Content
 
     var body: some View {
@@ -120,10 +129,13 @@ struct WideListRoot<Content: View>: View {
             .contentMargins(.top, 0, for: .scrollContent)
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
-                    if !layout.hasTabsOnTop { top }
-                    if !isFieldOnTop { below.padding(.bottom, 8) }
+                    Group {
+                        if !layout.hasTabsOnTop { top }
+                        if !isFieldOnTop { below.padding(.bottom, pinned == nil ? 8 : 2) }
+                    }
+                    .padding(.horizontal, BarSize.margin)
+                    pinned
                 }
-                .padding(.horizontal, BarSize.margin)
             }
             .overlay(alignment: .top) {
                 // The tabs are in the middle of this row, above the safe area.
@@ -143,7 +155,7 @@ struct WideListRoot<Content: View>: View {
             if layout.hasRoomOnTop { name }
             Spacer()
             if isFieldOnTop {
-                SearchField(text: $text, prompt: prompt)
+                field
                     .frame(width: layout.fieldWidth)
                     .padding(.trailing, (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing))
             }
@@ -155,7 +167,7 @@ struct WideListRoot<Content: View>: View {
     private var below: some View {
         HStack(spacing: 16) {
             if !layout.hasRoomOnTop && !layout.isNarrowed { name }
-            SearchField(text: $text, prompt: prompt)
+            field
         }
     }
 

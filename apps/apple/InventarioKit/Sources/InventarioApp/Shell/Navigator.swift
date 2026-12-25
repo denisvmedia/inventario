@@ -2,6 +2,12 @@ import InventarioCore
 import Observation
 import SwiftUI
 
+/// A page that looks the same again after the app has left the memory, for example with its filters.
+protocol KeptPage: AnyObject {
+    /// What the page has to know for that. Nil when it has nothing to say.
+    var kept: String? { get }
+}
+
 /// Where the person is in an inventory: the tab, the path of each tab, and the sheet or cover on top.
 @Observable
 final class Navigator {
@@ -13,7 +19,7 @@ final class Navigator {
     }
 
     /// Where a page is.
-    struct Position {
+    struct Position: Hashable {
         let tab: AppTab
         /// 0 for the root of the tab.
         let depth: Int
@@ -33,6 +39,12 @@ final class Navigator {
         /// An open form. A cover does not come back: a camera that opens by itself is a surprise, and the pictures of a
         /// viewer are on the page below it.
         var sheet: Route?
+        /// What the pages of each tab have kept, by their position in the path.
+        var kept: [AppTab: [Int: String]] = [:]
+    }
+
+    private struct Page {
+        weak var page: (any KeptPage)?
     }
 
     private(set) var tab: AppTab
@@ -42,6 +54,9 @@ final class Navigator {
     private(set) var returns: [AppTab: Int] = [:]
     /// Waits until the present sheet or cover is gone. The system shows only one at a time.
     @ObservationIgnored private var next: Route?
+    @ObservationIgnored private var pages: [Position: Page] = [:]
+    /// What pages have kept that nobody has opened since the start of the app.
+    @ObservationIgnored private var restored: [AppTab: [Int: String]] = [:]
 
     /// The paths belong to one inventory. In another one, only the tab stays.
     init(_ place: Place?, in inventory: Inventory.ID) {
@@ -52,11 +67,33 @@ final class Navigator {
         }
         paths = place.paths
         modal = place.sheet.map(Modal.init)
+        restored = place.kept
     }
 
     func place(in inventory: Inventory.ID) -> Place {
         let sheet = modal.map(\.route).flatMap { $0.presentation == .sheet ? $0 : nil }
-        return Place(inventory: inventory, tab: tab, paths: paths, sheet: sheet)
+        var kept = restored
+        for (position, page) in pages { kept[position.tab, default: [:]][position.depth] = page.page?.kept }
+        return Place(inventory: inventory, tab: tab, paths: paths, sheet: sheet, kept: kept)
+    }
+
+    // MARK: - What a page keeps
+
+    /// The page at `position` is asked for what it keeps when the app leaves the screen.
+    func keep(_ page: any KeptPage, at position: Position) {
+        pages[position] = Page(page: page)
+    }
+
+    /// What the page at `position` has kept. It is good for one time.
+    func takeKept(at position: Position) -> String? {
+        restored[position.tab]?.removeValue(forKey: position.depth)
+    }
+
+    private func setPath(_ path: [Route], of tab: AppTab) {
+        let same = zip(self.path(of: tab), path).prefix { $0 == $1 }.count
+        restored[tab] = restored[tab]?.filter { $0.key <= same }
+        pages = pages.filter { $0.key.tab != tab || $0.key.depth <= same }
+        paths[tab] = path
     }
 
     // MARK: - Going somewhere
@@ -70,13 +107,13 @@ final class Navigator {
         next = nil
         let tab = position?.tab ?? tab
         let path = path(of: tab)
-        paths[tab] = path.prefix(position?.depth ?? path.count) + [route]
+        setPath(path.prefix(position?.depth ?? path.count) + [route], of: tab)
     }
 
     /// Leaves the page at `position`, or the sheet or the cover when it is nil.
     func close(_ position: Position?) {
         if let position {
-            paths[position.tab] = Array(path(of: position.tab).prefix(max(position.depth - 1, 0)))
+            setPath(Array(path(of: position.tab).prefix(max(position.depth - 1, 0))), of: position.tab)
         } else {
             modal = nil
         }
@@ -89,7 +126,7 @@ final class Navigator {
         } else if path(of: tab).isEmpty {
             returns[tab, default: 0] += 1
         } else {
-            paths[tab] = []
+            setPath([], of: tab)
         }
     }
 
@@ -135,7 +172,7 @@ final class Navigator {
         guard start <= path.count else { return }
         let part = start..<min(end ?? path.count, path.count)
         let routes = steps.map(\.route)
-        paths[tab] = path[..<start] + routes + (routes.count >= part.count ? path[part.upperBound...] : [])
+        setPath(path[..<start] + routes + (routes.count >= part.count ? path[part.upperBound...] : []), of: tab)
     }
 }
 
@@ -147,6 +184,13 @@ struct OpenAction {
 
     func callAsFunction(_ route: Route) {
         withAnimation { navigator?.open(route, after: position) }
+    }
+
+    /// What the page that calls it has kept before the app left the memory.
+    var kept: String? { position.flatMap { navigator?.takeKept(at: $0) } }
+
+    func keep(_ page: any KeptPage) {
+        if let position { navigator?.keep(page, at: position) }
     }
 }
 

@@ -56,7 +56,7 @@ public struct HomeView: View {
 
 /// Makes a value when a view is on the screen for the first time. SwiftUI makes the struct of a view again and again,
 /// and a `Home` that nobody sees would take the saved place away from the one on the screen.
-private final class Once<Value> {
+final class Once<Value> {
     private var value: Value?
 
     func value(_ make: () -> Value) -> Value {

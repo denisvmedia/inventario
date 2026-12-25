@@ -11,6 +11,7 @@ struct TabStack<Root: View>: View {
     @State private var size = CGSize.zero
     @State private var insets = EdgeInsets()
     @State private var topRow = TopRow()
+    @Namespace private var covers
     let tab: AppTab
     let workspace: Workspace
     let navigator: Navigator
@@ -28,6 +29,7 @@ struct TabStack<Root: View>: View {
                     .navigationDestination(for: Navigator.Step.self, destination: page)
             }
             .frame(width: split == nil ? nil : layout.listWidth)
+            .environment(\.covers, layout.hasTwoColumns ? nil : covers)
             .environment(\.frameLayout, layout.narrowed(split != nil))
             .environment(\.openItem, split.flatMap(item))
             if let split, let step = navigator.steps(of: tab, from: split, to: split + 1).first {
@@ -73,8 +75,16 @@ struct TabStack<Root: View>: View {
 
     private func page(_ step: Navigator.Step) -> some View {
         RouteView(step.route, in: workspace)
+            .modifier(OpenFromCover(item: layout.hasTwoColumns ? nil : itemFromList(step), covers: covers))
             .position(Navigator.Position(tab: tab, depth: step.depth), in: navigator)
             .environment(\.depth, step.depth)
+    }
+
+    /// The item of a page that opens from a list with its cover.
+    private func itemFromList(_ step: Navigator.Step) -> String? {
+        guard case .item(let id) = step.route else { return nil }
+        let before = navigator.path(of: tab).prefix(step.depth - 1).last
+        return before?.isItemList ?? (tab == .items) ? id : nil
     }
 
     /// The item next to the list. The row with the tabs and the buttons stays free above it.
@@ -111,6 +121,16 @@ struct TabStack<Root: View>: View {
 
     private func tellBanners() {
         if navigator.tab == tab { banners?.bottom = bannerRoom }
+    }
+}
+
+/// The page of an item opens out of its cover in the list, and goes back into it.
+private struct OpenFromCover: ViewModifier {
+    let item: String?
+    let covers: Namespace.ID
+
+    func body(content: Content) -> some View {
+        if let item { content.navigationTransition(.zoom(sourceID: item, in: covers)) } else { content }
     }
 }
 
