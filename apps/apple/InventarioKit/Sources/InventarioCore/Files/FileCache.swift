@@ -11,6 +11,12 @@ import Synchronization
 public final class FileCache: Sendable {
     private typealias Start = Result<Connection.SignedIn, any Error>
 
+    /// Whoever asks after another sign-in gets a download of their own, because the one of before ends with an error.
+    struct Request<File: Hashable & Sendable>: Hashable, Sendable {
+        let file: File
+        let signIn: Int?
+    }
+
     /// The pauses before each request for a picture. The server sends a placeholder while it makes a size.
     private static let pauses: [Duration] = [.zero, .milliseconds(600), .milliseconds(1600), .milliseconds(3500)]
     private static let largestThumbnail = 6 << 20
@@ -22,8 +28,8 @@ public final class FileCache: Sendable {
     private let memory: PictureMemory
     private let clock: any Clock<Duration>
     private let hasNoDataLimit: @Sendable () async -> Bool
-    let thumbnails = SharedWork<PictureMemory.Key, CGImage?>()
-    let originals = SharedWork<String, URL>()
+    let thumbnails = SharedWork<Request<PictureMemory.Key>, CGImage?>()
+    let originals = SharedWork<Request<String>, URL>()
     let downloads = Gate(limit: 4)
     /// Large files leave a place for the pictures of a list.
     let largeDownloads = Gate(limit: 3)
@@ -76,7 +82,9 @@ public final class FileCache: Sendable {
         let key = PictureMemory.Key(fileID: cover.fileID, size: size)
         if let picture = memory.picture(key) { return picture }
         let start = await connection.signInNow()
-        return try await thumbnails.value(for: key) { try await self.load(cover, key, start) }
+        return try await thumbnails.value(for: Request(file: key, signIn: try? start.get().signIn)) {
+            try await self.load(cover, key, start)
+        }
     }
 
     /// `start` is the sign-in that the request has begun with. What is on the device needs none.
@@ -131,7 +139,7 @@ public final class FileCache: Sendable {
     public func original(of attachment: Attachment) async throws -> URL {
         let name = try Self.originalName(of: attachment)
         let start = await connection.signInNow()
-        return try await originals.value(for: name) {
+        return try await originals.value(for: Request(file: name, signIn: try? start.get().signIn)) {
             if !self.store.use(name) { try await self.download(attachment, as: name, start.get()) }
             return self.store.url(name)
         }

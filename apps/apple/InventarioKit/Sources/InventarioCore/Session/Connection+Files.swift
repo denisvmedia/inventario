@@ -34,10 +34,6 @@ extension Connection {
         return try await authorized { try await self.save(call, to: target, as: $0) }
     }
 
-    /// The sign-in of this moment, for a request that has to wait before it can be sent. Somebody else can sign in
-    /// until then. The failure is the one of a request without a session.
-    func signInNow() -> Result<SignedIn, any Error> { Result { try current() } }
-
     /// Does the same for a signed link that can be too old. `known` came with a list. When there is none, or the
     /// server refuses it, `source` gives another one, once. `Failure.missing` means that the server has none.
     ///
@@ -76,6 +72,10 @@ extension Connection {
             throw Failure.unexpected
         }
     }
+
+    /// The sign-in of this moment, for a request that has to wait before it can be sent. Somebody else can sign in
+    /// until then. The failure is the one of a request without a session.
+    func signInNow() -> Result<SignedIn, any Error> { Result { try current() } }
 
     private func link(_ address: String, of operation: APIOperation) throws(Failure) -> Endpoint.APILink {
         guard operation.method == .get, let link = endpoint.api(link: address), operation.matches(link.path) else {

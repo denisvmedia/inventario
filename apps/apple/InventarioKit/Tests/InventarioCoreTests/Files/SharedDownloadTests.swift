@@ -65,7 +65,7 @@ struct SharedDownloadTests {
         let cache = try FileCache.sample(server, in: folder.url)
 
         let rows = load(Array(repeating: "photo", count: 20), from: cache)
-        try await cache.thumbnails.has(20, for: PictureMemory.Key(fileID: "photo", size: .row))
+        try await cache.thumbnails.has(20, for: .init(file: .init(fileID: "photo", size: .row), signIn: 0))
         held.open()
 
         for row in rows { #expect(try await row.limitedValue != nil) }
@@ -79,7 +79,7 @@ struct SharedDownloadTests {
         let cache = try FileCache.sample(server, in: folder.url)
 
         let pages = (1...5).map { _ in Task { try await cache.original(of: .sample()) } }
-        try await cache.originals.has(5, for: "photo-original")
+        try await cache.originals.has(5, for: .init(file: "photo-original", signIn: 0))
         held.open()
 
         for page in pages { #expect(try await page.limitedValue == folder.file("photo-original")) }
@@ -93,7 +93,7 @@ struct SharedDownloadTests {
         let server = try await holding(held)
         let cache = try FileCache.sample(server, in: folder.url)
         let rows = load(["photo", "photo"], from: cache)
-        try await cache.thumbnails.has(2, for: PictureMemory.Key(fileID: "photo", size: .row))
+        try await cache.thumbnails.has(2, for: .init(file: .init(fileID: "photo", size: .row), signIn: 0))
 
         // The first row can be the one that started the download.
         rows[0].cancel()
@@ -155,7 +155,7 @@ struct SharedDownloadTests {
         }
         let cache = try FileCache.sample(server, in: folder.url)
         let rows = load(["photo", "photo", "photo"], from: cache)
-        try await cache.thumbnails.has(3, for: PictureMemory.Key(fileID: "photo", size: .row))
+        try await cache.thumbnails.has(3, for: .init(file: .init(fileID: "photo", size: .row), signIn: 0))
         held.open()
 
         for row in rows { await #expect(throws: Failure.server) { try await row.limitedValue } }

@@ -47,6 +47,28 @@ struct LateRequestTests {
         #expect(try folder.names.isEmpty)
     }
 
+    /// Both ask for the same files. The new request does not get the error of the old one.
+    @Test
+    func aRequestAfterTheNextSignInDoesNotWaitForAnOldOne() async throws {
+        let server = try await server { _ in .picture() }
+        let connection = try Connection.sample(server)
+        let cache = FileCache(in: folder.url, for: "home", from: connection)
+        var new: [Task<Void, any Error>] = []
+
+        let late = try await requests(to: cache) {
+            try await signInAsAnother(on: connection)
+            new = [
+                Task { _ = try await cache.picture(of: .sample(), .row) },
+                Task { _ = try await cache.original(of: .sample()) }
+            ]
+            try await cache.downloads.hasLine(longerThan: 3)
+        }
+
+        for request in late { await #expect(throws: Failure.expired) { try await request.limitedValue } }
+        for request in new { try await request.limitedValue }
+        #expect(try folder.names == ["photo-original", "photo-row"])
+    }
+
     @Test
     func aRequestThatWaitsForAThumbnailIsNotForTheNextSignIn() async throws {
         let server = try await server { _ in .placeholder }
