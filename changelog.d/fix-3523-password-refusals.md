@@ -5,9 +5,9 @@
   pattern. The reason stands under the password field, for a new account and for
   **Change password**. The hint no longer asks for an uppercase letter and a
   digit, which the server does not require
-  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+  ([#3527](https://github.com/denisvmedia/inventario/pull/3527)).
 - The Android app no longer cuts a password after 200 characters
-  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+  ([#3527](https://github.com/denisvmedia/inventario/pull/3527)).
 - The Android app says when the current password is wrong, and when a server
   does not accept new accounts
-  ([#0000](https://github.com/denisvmedia/inventario/pull/0000)).
+  ([#3527](https://github.com/denisvmedia/inventario/pull/3527)).
