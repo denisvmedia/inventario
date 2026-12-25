@@ -111,9 +111,11 @@ struct ListPage<Content: View>: View {
 }
 
 /// Without a container of its own, VoiceOver finds the rows that lie under the bar in the place of its buttons. The
-/// container has to be around everything that the list has.
+/// container has to be around everything that the list has. It comes after the field and the buttons.
 private struct BelowBar: ViewModifier {
-    func body(content: Content) -> some View { content.accessibilityElement(children: .contain) }
+    func body(content: Content) -> some View {
+        content.accessibilityElement(children: .contain).accessibilitySortPriority(-1)
+    }
 }
 
 /// The row with the filter button and the account button, and what is left of them.
@@ -180,6 +182,7 @@ struct SearchField: View {
                 .overlay { if search.isBusy { ProgressView().controlSize(.small) } }
                 // A quick answer needs no sign that something is under way.
                 .animation(search.isBusy ? .default.delay(0.4) : .default, value: search.isBusy)
+                .accessibilityHidden(true)
             field
             if !search.text.isEmpty {
                 Button {

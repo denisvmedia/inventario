@@ -6,16 +6,24 @@ import Observation
 final class Home {
     enum Stage {
         case loading
-        case failed(Failure)
-        /// No inventory is open. The person opens, creates or joins one.
+        /// No inventory is open. The person opens, creates or joins one, or reads why there is no list.
         case choosing
         case open(Workspace, Navigator)
     }
 
+    /// What the person expects from the next list, after they have created or joined an inventory.
+    private enum Wish {
+        case open(Inventory.ID)
+        /// The list appears when there are several.
+        case list
+    }
+
     private(set) var stage = Stage.loading
     private(set) var inventories: [Inventory] = []
-    /// Why the list could not be loaded, also while an inventory from the memory of the device is open.
+    /// Why the list may be old, or why there is none.
     private(set) var failure: Failure?
+    /// Whether the person has asked for something that needs a new list.
+    private(set) var isWaiting = false
     /// Whether the sheet with the inventories is open.
     var isChoosing = false
 
@@ -29,8 +37,9 @@ final class Home {
     @ObservationIgnored private var last: Inventory.ID?
     /// Counts the requests for the list. An answer that a later request has overtaken could lack a new inventory.
     @ObservationIgnored private var request = 0
-    /// The one that the person has just created or joined. It opens with the first list that has it.
-    @ObservationIgnored private var chosen: Inventory.ID?
+    @ObservationIgnored private var wish: Wish?
+    /// What had to wait because of a failure. It comes back when the person tries again.
+    @ObservationIgnored private var missedWish: Wish?
 
     /// Opens the last inventory at once, without the server.
     init(_ active: Connections.Active, account: Account, service: any InventoryService, folders: AccountFolders) {
@@ -57,10 +66,8 @@ final class Home {
 
     // MARK: - Loading
 
-    /// Loads the list, and opens what the person expects when nothing is open. `new` is an inventory that they have
-    /// just created or joined.
-    func load(opening new: Inventory.ID? = nil) async {
-        if let new { chosen = new }
+    /// Loads the list, and opens what the person expects when nothing is open.
+    func load() async {
         request += 1
         let number = request
         do {
@@ -68,52 +75,74 @@ final class Home {
             guard number == request else { return }
             failure = nil
             inventories = list
-            if let chosen, let inventory = list.first(where: { $0.id == chosen }) {
-                show(inventory)
-            } else if let workspace {
-                if let inventory = list.first(where: { $0.id == workspace.inventory.id }) {
-                    workspace.update(inventory, among: list)
-                } else {
-                    // The person is no longer a member, or the inventory is gone.
-                    try await decide()
-                }
+            let wish = wish
+            forgetWishes()
+            if case .open(let id) = wish, let new = list.first(where: { $0.id == id }) {
+                show(new)
+            } else if let workspace, let inventory = list.first(where: { $0.id == workspace.inventory.id }) {
+                workspace.update(inventory, among: list)
             } else {
-                try await decide()
+                // Also when the person is no longer a member of the open one, or when it is gone.
+                try await decide(number)
             }
+            if case .list = wish, workspace != nil, hasSeveral { isChoosing = true }
             remember()
         } catch {
             guard number == request, let failure = error as? Failure else { return }
-            self.failure = failure
-            workspace?.missed(failure)
-            if workspace == nil { stage = .failed(failure) }
+            miss(failure)
         }
     }
 
+    /// The person has created an inventory. It opens with the first list that has it.
+    func created(_ inventory: Inventory) async { await wait(for: .open(inventory.id)) }
+
+    /// The person has joined an inventory. It opens when it is the only one. Otherwise the person sees it in the list.
+    func joined() async { await wait(for: .list) }
+
     /// Tries again after a failure.
-    func retry() async {
-        if case .failed = stage { stage = .loading }
+    func retry() async { await wait(for: wish ?? missedWish) }
+
+    private func wait(for wish: Wish?) async {
+        isWaiting = true
+        defer { isWaiting = false }
+        self.wish = wish
         await load()
     }
 
     /// The network is back, or the app is.
     func serverMayBeInReach() {
-        if case .failed(.network) = stage {
+        if let workspace {
+            workspace.serverMayBeInReach()
+        } else if failure == .network {
             Task { await retry() }
-        } else {
-            workspace?.serverMayBeInReach()
         }
     }
 
-    /// The person has joined an inventory. It opens when it is the only one. Otherwise the person sees it in the list.
-    func joined() async {
-        await load()
-        if workspace != nil, hasSeveral { isChoosing = true }
+    private func miss(_ failure: Failure) {
+        self.failure = failure
+        guard let workspace else { return stage = .choosing }
+        workspace.missed(failure)
+        guard let wish else { return }
+        // The creation has worked, so the person must read what has not. The open inventory can have a form that they
+        // go on with, so from now on only they decide when another one takes its place.
+        isChoosing = true
+        missedWish = wish
+        self.wish = nil
     }
 
-    private func decide() async throws {
+    private func forgetWishes() {
+        wish = nil
+        missedWish = nil
+    }
+
+    private func decide(_ number: Int) async throws {
         var opening = Opening(inventories, last: last, preferred: nil)
         if opening == .askForDefault {
-            opening = Opening(inventories, last: last, preferred: .some(try await service.defaultInventory()))
+            let preferred: Result<Inventory.ID?, any Error>
+            do { preferred = .success(try await service.defaultInventory()) } catch { preferred = .failure(error) }
+            // In the meantime the person can have opened, created or joined one.
+            guard number == request, workspace == nil else { return }
+            opening = Opening(inventories, last: last, preferred: .some(try preferred.get()))
         }
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
     }
@@ -122,9 +151,16 @@ final class Home {
 
     /// Opens another inventory at the same tab.
     func open(_ inventory: Inventory) {
+        forgetWishes()
         guard inventory.id != workspace?.inventory.id else { return }
         show(inventory)
         remember()
+    }
+
+    /// Leads from the root of the open tab to the settings. An item goes away for them, also in a wide window, because
+    /// they are no part of it.
+    func openSettings() {
+        if let navigator { navigator.open(.settings, after: .root(navigator.tab)) }
     }
 
     private func show(_ inventory: Inventory) {
@@ -136,7 +172,7 @@ final class Home {
         let workspace = Workspace(inventory, among: inventories, active: active, owner: owner, service: service)
         stage = .open(workspace, Navigator(place, in: inventory.id))
         last = inventory.id
-        chosen = nil
+        isChoosing = false
     }
 
     // MARK: - The memory of the device

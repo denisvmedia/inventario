@@ -8,6 +8,8 @@ public enum Failure: Error, CaseIterable, Sendable {
     case invalidAddress, network, localNetworkDenied, certificate, server, unexpected
     case credentials, wrongCode, expired, forbidden, rateLimited, missing, conflict, lastSignIn, invalidFields, tooLarge
     case storage, camera, label
+    case passwordShort, passwordLong, passwordCommon, passwordPersonal, passwordPattern
+    case wrongPassword, registrationClosed
     case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
@@ -28,6 +30,13 @@ extension Failure {
         case .unexpected: "error_unexpected"
         case .credentials: "error_credentials"
         case .wrongCode: "error_wrong_code"
+        case .passwordShort: "error_password_short"
+        case .passwordLong: "error_password_long"
+        case .passwordCommon: "error_password_common"
+        case .passwordPersonal: "error_password_personal"
+        case .passwordPattern: "error_password_pattern"
+        case .wrongPassword: "error_wrong_password"
+        case .registrationClosed: "error_registration_closed"
         case .expired: "error_expired"
         case .forbidden: "error_forbidden"
         case .rateLimited: "error_rate"
@@ -87,6 +96,11 @@ extension Failure {
         "group.last_owner": .lastOwner,
         "group.last_member": .lastMember,
         "group.owner_required": .ownerRole,
+        "validation_password_too_short": .passwordShort,
+        "validation_password_too_long": .passwordLong,
+        "validation_password_common": .passwordCommon,
+        "validation_password_personal": .passwordPersonal,
+        "validation_password_pattern": .passwordPattern,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,
         "tenant.slug_taken": .slugTaken,

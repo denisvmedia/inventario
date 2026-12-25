@@ -6,11 +6,11 @@ public struct NewInventory: Sendable, Equatable {
     public static let longestName = 100
     public static let longestDescription = 200
 
-    /// The server takes only these icons (`go/models/group_icons.go`), and this order keeps related ones together.
+    /// The icons that the server takes (`go/models/group_icons.go`), in an order that keeps related ones together.
     public static let icons = [
         "🏠", "🏡", "🏘️", "🏰", "🛏️", "🛋️", "🏢", "🏛️", "💼", "💻", "🖨️", "📇", "📦", "🗄️", "🗃️", "🗂️", "📁", "🧰", "🌳", "🌲",
         "🌵", "🌷", "🍀", "⛰️", "🚗", "🚚", "🚲", "✈️", "🧳", "⛵", "🎨", "🎸", "🎮", "📚", "📷", "⚽", "🎲", "🧩", "⭐", "💎",
-        "🔥", "⚙️", "🛠️", "🎯", "🏷️"
+        "🔥", "⚙️", "🛠️", "🎯", "🏷️", "💡", "🛡️", "🔒", "🧪", "🧷"
     ]
 
     let name: String

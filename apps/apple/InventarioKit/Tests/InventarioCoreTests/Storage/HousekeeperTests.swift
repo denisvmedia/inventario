@@ -12,15 +12,18 @@ struct HousekeeperTests {
         folder = try Folder()
     }
 
-    /// Runs the housekeeper until `body` returns. `uploads` are the owners of files that wait for the server.
+    /// Runs the housekeeper until `body` returns. `uploads` are the owners of files that wait for the server, and
+    /// `onDrop` runs when the housekeeper drops some of them.
     private func keepHouse(
-        for connections: Connections, uploads: [DataOwner] = [], _ body: (House) async throws -> Void
+        for connections: Connections, uploads: [DataOwner] = [], onDrop: @escaping @Sendable () -> Void = {},
+        _ body: (House) async throws -> Void
     ) async throws {
         let house = House(uploads: uploads)
         let folders = folder.accounts
         let work = Task {
             await Housekeeper(connections, folders: folders).run { kept in
-                house.state.change { state in
+                onDrop()
+                return house.state.change { state in
                     let gone = state.uploads.filter { !kept.contains(.account($0)) && !kept.contains(.scope($0.scope)) }
                     state.uploads.removeAll(where: gone.contains)
                     return gone.count
@@ -96,6 +99,64 @@ struct HousekeeperTests {
         }
     }
 
+    /// Before the first unlock of a device, nobody can say whether somebody is signed in.
+    @Test
+    func aStartThatCannotReadTheStoreDeletesNothing() async throws {
+        let connections = Connections(client: .sample, store: LockedStore(), clock: TestClock())
+        leaveFile(of: person)
+
+        try await keepHouse(for: connections, uploads: [person]) { house in
+            await #expect(throws: Failure.storage) { try await connections.restore() }
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(hasFile(of: person))
+            #expect(house.state.value.lost.isEmpty)
+        }
+    }
+
+    /// The person swipes the app away while it waits for the server. The question has said that the files go.
+    @Test
+    func theNextStartEndsASignOutThatWasCutShort() async throws {
+        let (store, answers) = (TestStore(), Latch())
+        let server = try await StubServer { _ in
+            await answers.wait()
+            return .status(204)
+        }
+        let first = try await Connections.sample(server, store: store)
+        leaveFile(of: person)
+        let exit = Task { [first] in try await first.signOut(of: try #require(await first.active)) }
+        try await store.forgets("scope")
+        defer {
+            exit.cancel()
+            answers.open()
+        }
+
+        let next = Connections(client: .sample, store: store, clock: TestClock())
+        try await keepHouse(for: next, uploads: [person]) { house in
+            try await next.restore()
+            try await waitUntilGone(person)
+            #expect(try await house.state.first { !$0.lost.isEmpty }.lost == [1])
+        }
+    }
+
+    /// A deletion of many files takes a while, and the app can end in the middle of it.
+    @Test
+    func aStartWithoutASessionEndsAnEarlierDeletion() async throws {
+        let server = try await StubServer()
+        let store = TestStore()
+        try store.write(SavedConnection(server, session: nil, hasEnded: true))
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
+        leaveFile(of: person)
+        let left = ["lasting", "cache"].map { folder.file("\($0)/accounts/removed/1") }
+        for folder in left { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+
+        try await keepHouse(for: connections) { _ in
+            for removed in left.map({ $0.deletingLastPathComponent() }) {
+                while try !Folder.names(in: removed).isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+            }
+            #expect(hasFile(of: person))
+        }
+    }
+
     @Test
     func anotherPersonOnTheSameServerFindsNothing() async throws {
         let server = try await StubServer { _ in .signedIn("B") }
@@ -129,6 +190,23 @@ struct HousekeeperTests {
         }
     }
 
+    /// The files that wait are in the folders, and what sends them would fail when they disappear first.
+    @Test
+    func theUploadsGoBeforeTheFolders() async throws {
+        let server = try await StubServer()
+        let connections = try await Connections.sample(server)
+        leaveFile(of: other)
+        let (folders, other) = (folder.accounts, other)
+        let wasThere = Watched<Bool?>(nil)
+
+        try await keepHouse(for: connections, uploads: [other]) {
+            wasThere.change { $0 = LocalCopy<String>("note", of: other, in: folders).read() != nil }
+        } _: { _ in
+            try await waitUntilGone(other)
+            #expect(wasThere.value == true)
+        }
+    }
+
     /// The person signs in again and finds their drafts.
     @Test
     func aSessionThatEndsKeepsTheFiles() async throws {
@@ -144,6 +222,13 @@ struct HousekeeperTests {
             #expect(house.state.value.lost.isEmpty)
         }
     }
+}
+
+/// The Keychain of a device that nobody has unlocked since it started.
+private struct LockedStore: SessionStore {
+    func read() throws -> SavedConnection? { throw Failure.storage }
+    func write(_ value: SavedConnection) throws { throw Failure.storage }
+    func clear() throws { throw Failure.storage }
 }
 
 /// What the housekeeper has done with the uploads.

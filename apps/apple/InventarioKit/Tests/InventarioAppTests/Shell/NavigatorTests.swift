@@ -6,11 +6,13 @@ import Testing
 
 struct NavigatorTests {
     private let navigator = Navigator(nil, in: "home")
-    private let root = Navigator.Position(tab: .items, depth: 0)
+    private let root = Navigator.Page.root(.items)
 
-    private func page(_ depth: Int, _ tab: AppTab = .items) -> Navigator.Position {
-        Navigator.Position(tab: tab, depth: depth)
-    }
+    /// The page that is at `depth` in the path of the items now.
+    private func page(_ depth: Int) -> Navigator.Page { .step(.items, navigator.steps(of: .items)[depth - 1]) }
+
+    /// The sheet or the cover of now.
+    private var modal: Navigator.Page { .modal(navigator.modal?.id ?? UUID()) }
 
     @Test
     func aSecondTapDoesNotOpenThePageTwice() {
@@ -61,7 +63,7 @@ struct NavigatorTests {
         navigator.open(.newItem(NewItem()), after: page(1))
         #expect(navigator.modal != nil)
 
-        navigator.open(.item(id: "2"), after: nil)
+        navigator.open(.item(id: "2"), after: modal)
 
         #expect(navigator.modal == nil)
         #expect(navigator.path(of: .items) == [.item(id: "1"), .item(id: "2")])
@@ -73,21 +75,97 @@ struct NavigatorTests {
         let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
         navigator.open(.scan, after: root)
 
-        navigator.open(form, after: nil)
+        navigator.open(form, after: modal)
         #expect(navigator.modal == nil)
         navigator.modalClosed()
 
         #expect(navigator.modal?.route == form)
+
+        navigator.close(modal)
+        navigator.modalClosed()
+        #expect(navigator.modal == nil)
     }
 
     @Test
     func aClosedSheetStaysClosed() {
         navigator.open(.newItem(NewItem()), after: root)
 
-        navigator.close(nil)
+        navigator.close(modal)
         navigator.modalClosed()
 
         #expect(navigator.modal == nil)
+    }
+
+    // MARK: - Pages that finish late
+
+    /// A page has saved something and goes away. The person has gone back before the answer and has opened another one.
+    @Test
+    func aPageThatIsGoneClosesNoOther() {
+        navigator.open(.item(id: "1"), after: root)
+        let late = page(1)
+        navigator.open(.item(id: "2"), after: root)
+
+        navigator.close(late)
+        navigator.open(.history(item: "1"), after: late)
+        navigator.open(.editItem(id: "1"), after: late)
+
+        #expect(navigator.path(of: .items) == [.item(id: "2")])
+        #expect(navigator.modal == nil)
+    }
+
+    @Test
+    func aSheetThatIsGoneClosesNoOther() {
+        let form = Route.editItem(id: "1")
+        navigator.open(form, after: root)
+        let late = modal
+        navigator.close(late)
+        navigator.modalClosed()
+        navigator.open(form, after: root)
+
+        navigator.close(late)
+        navigator.open(.item(id: "2"), after: late)
+
+        #expect(navigator.modal?.route == form)
+        #expect(navigator.path(of: .items).isEmpty)
+    }
+
+    /// What a page opens after its request must not take the form away that the person has opened in the meantime.
+    @Test
+    func aPageBelowAFormOpensNothing() {
+        let form = Route.editItem(id: "1")
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(form, after: page(1))
+
+        navigator.open(.history(item: "1"), after: page(1))
+        navigator.open(.items(query: "a"), after: root)
+        navigator.open(.scan, after: page(1))
+
+        #expect(navigator.modal?.route == form)
+        #expect(navigator.path(of: .items) == [.item(id: "1")])
+    }
+
+    /// Between two of them there is a moment without any.
+    @Test
+    func aPageDoesNotTakeThePlaceOfAFormThatWaits() {
+        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
+        navigator.open(.scan, after: root)
+        navigator.open(form, after: modal)
+
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(.editItem(id: "1"), after: root)
+        navigator.modalClosed()
+
+        #expect(navigator.modal?.route == form)
+        #expect(navigator.path(of: .items).isEmpty)
+    }
+
+    @Test
+    func aRootStays() {
+        navigator.open(.item(id: "1"), after: root)
+
+        navigator.close(root)
+
+        #expect(navigator.path(of: .items) == [.item(id: "1")])
     }
 
     // MARK: - Tabs
@@ -159,7 +237,7 @@ struct NavigatorTests {
         #expect(navigator.place(in: "home").sheet == form)
         #expect(Navigator(navigator.place(in: "home"), in: "home").modal?.route == form)
 
-        navigator.close(nil)
+        navigator.close(modal)
         navigator.open(.viewer(files: [], start: 0, item: "1"), after: page(1))
 
         #expect(navigator.place(in: "home").sheet == nil)
@@ -194,18 +272,20 @@ struct NavigatorTests {
 
     // MARK: - What a page keeps
 
-    private final class Page: KeptPage {
+    private final class List: KeptPage {
         let kept: String?
 
         init(_ kept: String?) { self.kept = kept }
     }
 
+    private let list = Navigator.Page.step(.items, Navigator.Step(depth: 1, route: .items(query: "tag=a")))
+
     @Test
     func aPageGetsBackWhatItHasKept() throws {
-        let (list, silent) = (Page("query"), Page(nil))
+        let (keeper, silent) = (List("query"), List(nil))
         navigator.open(.items(query: "tag=a"), after: root)
-        navigator.keep(list, at: page(1))
-        navigator.keep(silent, at: root)
+        navigator.keep(keeper, of: list)
+        navigator.keep(silent, of: root)
         let place = navigator.place(in: "home")
         #expect(place.kept == [.items: [1: "query"]])
         #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
@@ -213,8 +293,8 @@ struct NavigatorTests {
         let next = Navigator(place, in: "home")
         // A page that nobody has opened yet keeps what it has.
         #expect(next.place(in: "home").kept == place.kept)
-        #expect(next.takeKept(at: page(1)) == "query")
-        #expect(next.takeKept(at: page(1)) == nil)
+        #expect(next.takeKept(of: list) == "query")
+        #expect(next.takeKept(of: list) == nil)
     }
 
     @Test
@@ -224,11 +304,14 @@ struct NavigatorTests {
             kept: [.items: [0: "root", 1: "query"]]
         )
         let navigator = Navigator(place, in: "home")
+        let keeper = List("query")
+        navigator.keep(keeper, of: list)
 
         navigator.open(.items(query: "tag=b"), after: root)
 
-        #expect(navigator.takeKept(at: page(1)) == nil)
-        #expect(navigator.takeKept(at: root) == "root")
+        #expect(navigator.takeKept(of: .step(.items, navigator.steps(of: .items)[0])) == nil)
+        #expect(navigator.place(in: "home").kept == [.items: [0: "root"]])
+        #expect(navigator.takeKept(of: root) == "root")
     }
 
     @Test
@@ -236,6 +319,6 @@ struct NavigatorTests {
         let place = Navigator.Place(
             inventory: "home", tab: .items, paths: [:], sheet: nil, kept: [.items: [0: "root"]]
         )
-        #expect(Navigator(place, in: "office").takeKept(at: root) == nil)
+        #expect(Navigator(place, in: "office").takeKept(of: root) == nil)
     }
 }

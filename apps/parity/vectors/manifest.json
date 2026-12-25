@@ -81,6 +81,10 @@
       "pending": 3498
     }
   },
+  "passwords.json": {
+    "android": "done",
+    "apple": "done"
+  },
   "roles.json": {
     "android": "done",
     "apple": "done"

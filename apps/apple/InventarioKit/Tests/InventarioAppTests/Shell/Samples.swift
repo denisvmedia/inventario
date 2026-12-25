@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import Testing
 
 @testable import InventarioApp
 @testable import InventarioCore
@@ -42,6 +43,33 @@ final class Device: Sendable {
     var folders: AccountFolders {
         AccountFolders(lasting: url.appending(path: "lasting"), cache: url.appending(path: "cache"))
     }
+
+    /// A start of the app with a person who is signed in.
+    @MainActor
+    func home(
+        _ service: StubInventories, account: String = "one", isBorrowed: Bool = false
+    ) async throws -> Home {
+        let active = try await Connections.Active.sample(account: account, isBorrowed: isBorrowed)
+        let account = try #require(active.account)
+        return Home(active, account: account, service: service, folders: folders)
+    }
+}
+
+/// Waits until `isMet`. The time limit of the test ends it, too.
+func wait(until isMet: () -> Bool) async throws {
+    while !isMet() { try await Task.sleep(for: .milliseconds(1)) }
+}
+
+/// Holds up what awaits `wait` until the test calls `end`.
+nonisolated struct Hold {
+    let wait: @Sendable () async -> Void
+    let end: () -> Void
+
+    init() {
+        let (held, open) = AsyncStream.makeStream(of: Void.self)
+        wait = { for await _ in held {} }
+        end = { open.finish() }
+    }
 }
 
 /// An inventory server without a network. Each list is empty until a test gives it an answer.
@@ -55,11 +83,14 @@ nonisolated final class StubInventories: InventoryService {
         var tags: Result<[ItemTag], Failure> = .success([])
         var customFields: Result<[CustomField], Failure> = .success([])
         var inboxCount: Result<Int, Failure> = .success(0)
+        /// Whether the requests for areas and custom fields end as those of a canceled task.
+        var isCanceled = false
         /// How often somebody has asked for the inventories and for the default.
         var listRequests = 0
         var defaultRequests = 0
-        /// Runs before the answer with the inventories.
+        /// Run before the next answer with the inventories and with the default.
         var beforeList: (@Sendable () async -> Void)?
+        var beforeDefault: (@Sendable () async -> Void)?
     }
 
     private let answers: Mutex<Answers>
@@ -83,21 +114,30 @@ nonisolated final class StubInventories: InventoryService {
     }
 
     func defaultInventory() async throws -> Inventory.ID? {
-        try answers.withLock { answers in
+        let (answer, wait) = answers.withLock { answers in
             answers.defaultRequests += 1
-            return try answers.preferred.get()
+            defer { answers.beforeDefault = nil }
+            return (answers.preferred, answers.beforeDefault)
         }
+        await wait?()
+        return try answer.get()
+    }
+
+    private func unlessCanceled<Value>(_ answer: (Answers) -> Result<Value, Failure>) throws -> Value {
+        let now = now
+        if now.isCanceled { throw CancellationError() }
+        return try answer(now).get()
     }
 
     func create(_ inventory: NewInventory) async throws -> Inventory { throw Failure.unexpected }
     func invitation(_ token: String) async throws -> Invitation { try now.invitation.get() }
     func accept(invitation token: String) async throws -> Inventory.ID { throw Failure.unexpected }
     func locations(of inventory: Inventory) async throws -> [Location] { try now.locations.get() }
-    func areas(of inventory: Inventory) async throws -> [Area] { try now.areas.get() }
+    func areas(of inventory: Inventory) async throws -> [Area] { try unlessCanceled(\.areas) }
     func itemTypes(of inventory: Inventory) async throws -> [ItemType] { [] }
     func tags(of inventory: Inventory) async throws -> [ItemTag] { try now.tags.get() }
     func sellers(of inventory: Inventory) async throws -> [Seller] { [] }
-    func customFields(of inventory: Inventory) async throws -> [CustomField] { try now.customFields.get() }
+    func customFields(of inventory: Inventory) async throws -> [CustomField] { try unlessCanceled(\.customFields) }
     func savedViews(of inventory: Inventory) async throws -> [SavedView] { [] }
     func inboxCount(of inventory: Inventory) async throws -> Int { try now.inboxCount.get() }
 }

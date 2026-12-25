@@ -48,7 +48,11 @@ extension Connection {
             "password": .text(account.password.value)
         ]
         body["invite_token"] = account.invitation.map(JSONValue.text)
-        return NewAccount.Status(try await ask(Registration.register, body: .object(body)))
+        do {
+            return NewAccount.Status(try await ask(Registration.register, body: .object(body)))
+        } catch Failure.forbidden {
+            throw Failure.registrationClosed
+        }
     }
 
     /// Asks for an email with a link to set a new password. The server gives the same answer to every address.

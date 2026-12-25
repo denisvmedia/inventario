@@ -3,8 +3,10 @@ title: Android
 description: Use your whole inventory from an Android phone or tablet.
 ---
 
-[Download Inventario for Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
-to use your inventory on a phone or tablet with Android 8 or later.
+Use your inventory on a phone or tablet with Android 8 or later. Open the newest
+[Android release](https://github.com/denisvmedia/inventario/releases?q=android)
+and download the file whose name starts with `inventario-v` and ends with
+`-testing.apk`.
 
 1. Enter the address you use to open Inventario, such as
    `inventory.example.org`, and tap **Connect**. A port, a path, and a full API
@@ -20,8 +22,9 @@ compatibility tests run against Inventario v0.8.0.
 
 Inventario for Android uses the [PolyForm Strict License 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
 Open **About and licenses** on the connection screen or in **Settings** to read
-the license and third-party notices offline. The Android v0.1.0 release linked
-above was published under MIT.
+the license and third-party notices offline. The first release,
+[Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0),
+was published under MIT.
 
 ## Sign in with a provider
 
@@ -199,6 +202,11 @@ server does not change. Sign in again with your password.
 The Android package ID is `uk.vojt.denis.inventario`. Android installs this
 version next to the APK from `android/v0.1.0`. In the new installation, connect
 to your server and sign in again.
+
+The testing APKs of each release are signed with a temporary key, so Android does
+not install one over another. Remove the app before you install a later one, and
+sign in again. Your inventory stays on the server. Photos and files that wait for
+their upload are only on the phone, so let them finish first.
 
 Tap **Settings → Server**, or **Change server** on the sign-in screen. The app
 keeps the previous connection until you confirm the new one. The change ends the

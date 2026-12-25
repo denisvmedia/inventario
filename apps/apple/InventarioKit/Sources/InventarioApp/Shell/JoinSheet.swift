@@ -76,6 +76,8 @@ struct JoinSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     @State private var link = ""
+    /// Goes up when the person tries again.
+    @State private var attempt = 0
     @State private var search: InvitationSearch
     @State private var submission = Submission()
     private let service: any InventoryService
@@ -100,6 +102,11 @@ struct JoinSheet: View {
                     .onSubmit(join)
                     .accessibilityIdentifier("invitation")
                 if let error { ErrorRow(error) }
+                if case .failed = search.result {
+                    Button(.Common.retry) { attempt += 1 }
+                        .accessibilityIdentifier("retry")
+                        .listRowBackground(Color.brandSurface)
+                }
                 if case .found(_, let name) = search.result { NoticeRow(.Shell.inviteTo(name)) }
                 if search.result == .searching { ProgressLine().listRowBackground(Color.brandSurface) }
             }
@@ -112,7 +119,7 @@ struct JoinSheet: View {
             link = new.cut(to: Self.longestLink)
             submission.reset()
         }
-        .task(id: link) { await search.look(at: link) }
+        .task(id: [link, String(attempt)]) { await search.look(at: link) }
     }
 
     private var error: LocalizedStringResource? { submission.failure?.text ?? search.error }
