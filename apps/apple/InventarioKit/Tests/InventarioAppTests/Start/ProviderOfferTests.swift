@@ -10,20 +10,29 @@ struct ProviderOfferTests {
         var answers: [Result<[SignInProvider], Failure>]
         private(set) var count = 0
         let (returns, network) = AsyncStream.makeStream(of: Void.self)
+        let clock: any Clock<Duration>
 
-        init(_ answers: Result<[SignInProvider], Failure>...) { self.answers = answers }
+        init(_ answers: [Result<[SignInProvider], Failure>], clock: any Clock<Duration> = PatientClock()) {
+            self.answers = answers
+            self.clock = clock
+        }
 
-        lazy var offer = ProviderOffer(networkReturns: { self.returns }, request: {
+        lazy var offer = ProviderOffer(networkReturns: { self.returns }, clock: clock, request: {
             self.count += 1
             return try self.answers.removeFirst().get()
         })
+
+        /// Waits until there were `count` requests and the last one has failed.
+        func fails(_ count: Int) async {
+            while self.count < count || offer.providers == nil { await Task.yield() }
+        }
     }
 
     private func sample() throws -> [SignInProvider] { [try #require(.sample("google"))] }
 
     @Test
     func theServerIsAskedOnce() async throws {
-        let server = Server(.success(try sample()))
+        let server = Server([.success(try sample())])
         #expect(server.offer.providers == nil)
 
         await server.offer.follow()
@@ -33,15 +42,15 @@ struct ProviderOfferTests {
         #expect(server.count == 1)
     }
 
-    @Test(arguments: [Failure.network, .localNetworkDenied])
-    func aRequestThatDidNotArriveIsRepeatedWhenTheNetworkReturns(failure: Failure) async throws {
-        let server = Server(.failure(failure), .failure(.network), .success(try sample()))
+    @Test
+    func aRequestIsRepeatedWhenTheNetworkReturns() async throws {
+        let server = Server([.failure(.network), .failure(.network), .success(try sample())])
         let following = Task { await server.offer.follow() }
-        while server.offer.providers == nil { await Task.yield() }
+        await server.fails(1)
         #expect(server.offer.providers == [])
 
         server.network.yield()
-        while server.count == 1 { await Task.yield() }
+        await server.fails(2)
         server.network.yield()
         await following.value
 
@@ -49,10 +58,42 @@ struct ProviderOfferTests {
         #expect(server.count == 3)
     }
 
-    @Test
-    func anotherFailureWaitsForTheNextLook() async throws {
-        let server = Server(.failure(.server), .success(try sample()))
+    @Test(arguments: [Failure.network, .localNetworkDenied, .server])
+    func aRequestIsRepeatedAfterAPause(failure: Failure) async throws {
+        let clock = NotingClock()
+        let server = Server([.failure(failure), .failure(failure), .success(try sample())], clock: clock)
+
         await server.offer.follow()
+
+        #expect(server.offer.providers == (try sample()))
+        #expect(clock.noted == [.seconds(2), .seconds(4)])
+    }
+
+    @Test
+    func thePausesEndAndBeginAnewWithTheNetwork() async throws {
+        let clock = NotingClock()
+        let round = 1 + ProviderOffer.pauses.count
+        let server = Server(Array(repeating: .failure(.network), count: 2 * round), clock: clock)
+        let following = Task { await server.offer.follow() }
+        await server.fails(round)
+        for _ in 0..<100 { await Task.yield() }
+        #expect(server.count == round)
+        #expect(clock.noted == ProviderOffer.pauses)
+
+        server.network.yield()
+        await server.fails(2 * round)
+        #expect(clock.noted == ProviderOffer.pauses + ProviderOffer.pauses)
+        following.cancel()
+        await following.value
+    }
+
+    @Test
+    func aLaterLookAsksAgain() async throws {
+        let server = Server([.failure(.server), .success(try sample())])
+        let following = Task { await server.offer.follow() }
+        await server.fails(1)
+        following.cancel()
+        await following.value
         #expect(server.offer.providers == [])
 
         await server.offer.follow()
