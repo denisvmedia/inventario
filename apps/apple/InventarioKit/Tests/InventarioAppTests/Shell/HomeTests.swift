@@ -225,4 +225,18 @@ struct HomeTests {
         #expect(home.workspace == nil)
         #expect(home.inventories.isEmpty)
     }
+
+    /// The operator does not see where the person was, and the person comes back there.
+    @Test
+    func aBorrowedSessionLeavesThePlaceOfThePerson() async throws {
+        try await useOffice()
+        leave(try await home(StubInventories()))
+
+        let borrowed = try await home(StubInventories(house, office), isBorrowed: true)
+        await borrowed.load()
+        borrowed.open(office)
+        #expect(borrowed.navigator?.path(of: .items) == [])
+
+        #expect(try await home(StubInventories()).navigator?.path(of: .items) == [.item(id: "1")])
+    }
 }

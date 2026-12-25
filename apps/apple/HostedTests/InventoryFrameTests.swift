@@ -80,13 +80,15 @@ struct InventoryFrameTests {
         let form = Route.editItem(id: "1")
         navigator.open(form, after: Navigator.Position(tab: .items, depth: path.count))
         try await wait { presented != nil }
+        let sheet = try #require(presented)
 
         for width in [400, 1000, 400] as [CGFloat] {
             window.frame.size.width = width
             try await wait { true }
             #expect(navigator.path(of: .items) == path)
             #expect(navigator.modal?.route == form)
-            #expect(presented != nil)
+            // Another sheet with the same form would lack what the person has typed.
+            #expect(presented === sheet)
         }
     }
 
