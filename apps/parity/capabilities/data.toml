@@ -5,7 +5,7 @@ apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AppUi.kt#KeepOnlyFilesOf", "Uploads.kt#OtherAccount"]
 apple.status = "pending"
-apple.issue = 3483
+apple.issue = 3488
 
 [[capability]]
 id = "data.no-backup"
@@ -13,5 +13,5 @@ title = "Nothing the app stores goes into a device backup or to another device"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Sessions.kt#KeystoreStore"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.evidence = ["AccountFolders.swift#AccountFolders", "Keychain.swift#Keychain"]

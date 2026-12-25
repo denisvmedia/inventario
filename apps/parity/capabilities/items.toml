@@ -98,6 +98,7 @@ android.evidence = ["Catalog.kt#ItemList", "Catalog.kt#OpenedList"]
 android.routes = ["list/{id}"]
 apple.status = "pending"
 apple.issue = 3485
+apple.routes = ["items"]
 
 [[capability]]
 id = "items.tab-retap"

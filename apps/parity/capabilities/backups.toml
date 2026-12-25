@@ -8,6 +8,7 @@ android.evidence = ["Backups.kt#BackupsScreen"]
 android.routes = ["backups"]
 apple.status = "pending"
 apple.issue = 3501
+apple.routes = ["backups"]
 
 [[capability]]
 id = "backups.download"
@@ -19,6 +20,7 @@ android.evidence = ["Backups.kt#BackupScreen"]
 android.routes = ["backup/{id}"]
 apple.status = "pending"
 apple.issue = 3501
+apple.routes = ["backup"]
 
 [[capability]]
 id = "backups.restore"

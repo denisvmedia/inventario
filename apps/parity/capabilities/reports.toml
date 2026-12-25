@@ -12,6 +12,7 @@ android.evidence = ["ReportsScreen.kt#ReportsScreen", "InventoryApi.kt#Inventory
 android.routes = ["reports"]
 apple.status = "pending"
 apple.issue = 3502
+apple.routes = ["reports"]
 
 [[capability]]
 id = "reports.csv"

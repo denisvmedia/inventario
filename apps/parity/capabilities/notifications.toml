@@ -8,3 +8,4 @@ android.evidence = ["InventorySettings.kt#NotificationsScreen"]
 android.routes = ["notifications"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["notifications"]

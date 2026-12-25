@@ -14,3 +14,4 @@ android.evidence = ["InventorySettings.kt#RecognitionScreen", "InventorySettings
 android.routes = ["recognition"]
 apple.status = "pending"
 apple.issue = 3500
+apple.routes = ["recognition"]

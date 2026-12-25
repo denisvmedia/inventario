@@ -162,9 +162,9 @@ The rules, in short:
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, and creates
   the file. If the app cannot tell whether the file is there, it deletes nothing.
-  Other features keep their files in subfolders of their own beside it. A cleanup
-  works only inside such a subfolder and never removes `installation`, because
-  everybody would be signed out at the next start.
+  Other features keep their files in the folder `accounts` beside it, see
+  [Data of an account](#data-of-an-account). A cleanup works only inside that folder and
+  never removes `installation`, because everybody would be signed out at the next start.
 - **Secrets.** A type with a password, a token, an email address or an answer of the
   server conforms to `Confidential`, so its description and its mirror are empty of
   content. A `Failure` has no associated values.
@@ -218,13 +218,119 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account. Elements are found by accessibility identifiers, which are
+with one made-up account, and the password says which inventories it has. Elements are found by accessibility identifiers, which are
 the same in every language. After a sign-in, iOS sometimes offers to save the password.
 That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
 field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
 would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
+
+## Navigation
+
+`HomeView` is the root view of a signed-in person. `Home` decides which inventory is
+open, `Workspace` is that inventory, and `Navigator` knows where in it the person is.
+
+- **Which inventory opens.** The only one, or the last one of this account. `Home` keeps
+  the list on the device, so the last one opens before the server has answered. The
+  first start asks for `default_group_id`. Without an answer to the question, the
+  person gets `ChooserScreen`.
+- **Tabs.** Items, Places, Activity, Files and Inbox. Each tab has its own path. The
+  bar with the tabs is at the bottom of a narrow window. In a wide one the tabs are in
+  the top row until the person asks for the sidebar.
+- **Account button.** Every root has it. With one inventory it opens the settings, with
+  several a list of them. Another inventory opens at the same tab.
+- **Search.** Items and Files have the title with the search field under it. When the
+  list scrolls, the title goes away and the field moves up between the edge and the
+  buttons, so it is always in sight. A list on a later page has the bar of the system
+  with the field under it. `ListPage` does all of this.
+- **Wide window.** A list fills the window. An item that opens from an item list stands
+  in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
+  the size of the window counts, at any time: 700 points make it wide. An iPhone on its
+  side stays narrow because it is low. In the accessibility text sizes the card needs a
+  window of 1,000 points.
+- **Scan button.** The root of Items has it for people who can write. A tap opens the
+  camera, a long press a menu with the form as the second choice. When the bar with the
+  tabs shrinks, the button moves down into its row.
+
+### Routes
+
+`Route` has a case for each page, sheet and cover of an open inventory, and `RouteView`
+leads from the case to the screen. A screen gets the `Workspace` and what is in its
+case, so another feature can open it without knowing it:
+
+```swift
+@Environment(\.open) private var open
+@Environment(\.close) private var close
+
+Button("Open") { open(.item(id: id)) }
+```
+
+- `open` adds a page after the one that calls it. In a row next to an open item it
+  replaces this item. A sheet or a cover comes on top, and it goes away when it opens
+  something itself.
+- `close` leaves the page, sheet or cover. `dismiss` does nothing for an item next to
+  its list.
+- `\.openItem` is the ID of the item next to the list, for the mark in its row.
+- `\.returns[tab]` changes when the person taps a tab whose root is in sight.
+- A screen whose subject is gone (`Failure.missing`) shows `GonePage`.
+- The message about work that has left its screen, such as a saved draft, goes to
+  `Banners`, which is in the environment.
+
+### Workspace
+
+Every screen of an inventory gets it. It has the role (`canWrite`, `canManagePlaces`),
+the `connection`, and the lists that several screens need: locations and areas, item
+types, tags, sellers, custom fields, saved views and the number of Inbox entries.
+
+- A screen loads with `.task(id: workspace.version)`. `reload()` changes the version. It
+  is for a pull, a save and a finished upload.
+- A screen that cannot load passes its failure to `missed(_:)`. When the network or the
+  app comes back, the version changes.
+- A list that cannot be loaded stays as it was. `placesFailure` and
+  `customFieldsFailure` say so where a missing list would do harm.
+- With one location, `hasSeveralLocations` is false, and no screen names the location.
+
+### Data of an account
+
+Everything that a feature writes to the device goes into a folder of `AccountFolders`.
+`folder(_:of:in:)` makes it for `workspace.owner`. `location(_:of:in:)` only names it, for
+a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
+
+- The folders are in `accounts` in Application Support and in Caches, one for each scope
+  and account. The names are checksums, because an ID comes from a server. No backup
+  has them.
+- `Housekeeper` deletes the folders of all others whenever the connection changes. A
+  start without a session deletes only what belongs to another server, because the same
+  person may sign in again. An app that cannot read its session deletes nothing.
+- Whoever still writes for an account that is gone gets no folder.
+- The open tab, the paths and an open form are a `LocalCopy`, written when the app
+  leaves the screen and taken once at the start. A path of another inventory is
+  dropped, and only its tab stays. There is no `SceneStorage`, because the system
+  decides where that is kept, and the app has one window.
+- A session with `Active.isBorrowed` writes none of this. It has no Change server and no
+  Sign out.
+
+## Layout of the app
+
+`Sources/InventarioApp/` has a folder for each feature:
+
+| Folder | Screens |
+| --- | --- |
+| `Start/`, `About/` | The server, the sign-in, the licenses |
+| `Shell/` | The frame: inventories, tabs, routes, the workspace, sign-out |
+| `Items/`, `Item/`, `Form/`, `Camera/` | The item list, an item, its form and the scan |
+| `Places/`, `Care/`, `Files/`, `Inbox/`, `Viewer/` | The other tabs, and the pictures in full size |
+| `Paper/`, `Reports/` | Labels and insurance, the values |
+| `Inventory/`, `Organize/`, `Data/` | The settings of an inventory, its lists, Trash and backups |
+| `Settings/`, `Account/`, `Lock/` | The settings of the person and of the app |
+| `Uploads/` | The files on their way to the server |
+| `Design/` | Parts that every feature uses |
+
+Each screen has a file of its own. A screen that is not built yet has a
+`PlaceholderPage`, which says what it will show, with the ID of its capability in
+[`apps/parity`](../parity/README.md). To build it, replace the body and keep the
+initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 
 ## Conventions
 

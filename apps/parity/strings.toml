@@ -25,6 +25,12 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
+key = "unsent_files_lost"
+reason = "The Android app deletes the files that wait for an account that is gone without a message."
+issue = 3483
+expires = 2027-12-01
+
+[[apple_only]]
 key = "restore_failed_hint"
 reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
@@ -48,3 +54,10 @@ reason = "The Android text names its system."
 issue = 3481
 expires = 2027-12-01
 android_sha = "121f6ca5"
+
+[[wording]]
+key = "sign_out_confirmation"
+reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
+issue = 3483
+expires = 2027-12-01
+android_sha = "516d1d0d"
