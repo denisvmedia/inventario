@@ -12,7 +12,7 @@ struct OperatorSignIn: View {
 
     var body: some View {
         SignInScreen(active, offersAccounts: false, texts: .operator) { failure, email in
-            if failure == .operatorTwoStep { CommandText(Self.setUpCommand(for: email)) }
+            failure == .operatorTwoStep ? CommandText(Self.setUpCommand(for: email)) : nil
         }
     }
 

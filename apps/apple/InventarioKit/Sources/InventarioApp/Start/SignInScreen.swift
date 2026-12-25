@@ -49,19 +49,19 @@ public struct SignInScreen<Remedy: View>: View {
     private let hasEnded: Bool
     private let offersAccounts: Bool
     private let texts: SignInTexts
-    private let remedy: (Failure, String) -> Remedy
+    private let findRemedy: (Failure, String) -> Remedy?
 
-    /// `offersAccounts` adds the ways to a new account and to a new password. `remedy` shows what helps against a
-    /// refusal, below its text. It gets the refusal and the email.
+    /// `offersAccounts` adds the ways to a new account and to a new password. `remedy` gets a refusal and the email. It
+    /// gives what helps, to show below the text of the refusal, or nil when only another try helps.
     public init(
         _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts,
-        @ViewBuilder remedy: @escaping (Failure, String) -> Remedy
+        remedy: @escaping (Failure, String) -> Remedy?
     ) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
         self.texts = texts
-        self.remedy = remedy
+        findRemedy = remedy
         _model = State(initialValue: SignInModel(active.connection))
     }
 
@@ -114,11 +114,9 @@ public struct SignInScreen<Remedy: View>: View {
             if !isCovered { type() }
         }
         .onChange(of: model.isBusy) {
-            guard !model.isBusy, !model.needsCode else { return }
-            // Typing does not help against this refusal, and the keyboard would cover what does.
-            if model.failure == .operatorTwoStep { focus = nil } else { type() }
+            if !model.isBusy, !model.needsCode { type() }
         }
-        .onChange(of: refusals) { type() }
+        .onChange(of: refusals) { focus = nextField }
         .onChange(of: model.needsCode) {
             if !model.needsCode { type() }
         }
@@ -138,7 +136,7 @@ public struct SignInScreen<Remedy: View>: View {
             .submitLabel(.go)
             .onSubmit(submit)
         if let failure = model.failure, !model.needsCode {
-            ErrorRow(failure.text) { remedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            ErrorRow(failure.text) { remedy }
         }
     }
 
@@ -172,6 +170,12 @@ public struct SignInScreen<Remedy: View>: View {
 
     // MARK: State
 
+    /// What helps against the refusal on the screen.
+    private var remedy: Remedy? {
+        guard !model.needsCode, let failure = model.failure else { return nil }
+        return findRemedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
     private var needsCode: Binding<Bool> {
         Binding { model.needsCode } set: { if !$0 { model.cancelSecondStep() } }
     }
@@ -195,16 +199,18 @@ public struct SignInScreen<Remedy: View>: View {
         if !model.isBusy { refusals += 1 }
     }
 
-    /// Puts the cursor where the next text goes.
+    /// Puts the cursor where the next text goes, unless there is a remedy. The keyboard would cover it.
     private func type() {
-        focus = model.email.isBlank ? .email : .password
+        focus = remedy == nil ? nextField : nil
     }
+
+    private var nextField: Field { model.email.isBlank ? .email : .password }
 }
 
 extension SignInScreen where Remedy == EmptyView {
     /// The sign-in of a user of the inventories.
     init(_ active: Connections.Active) {
-        self.init(active, offersAccounts: true, texts: .inventory) { _, _ in EmptyView() }
+        self.init(active, offersAccounts: true, texts: .inventory) { _, _ in nil }
     }
 }
 
