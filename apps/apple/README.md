@@ -48,6 +48,7 @@ tools/test.sh
 tools/test.sh --lint --core
 tools/test.sh --ui --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
 tools/test.sh --unit --only ipad
+tools/test.sh --unit --ui --app admin
 ```
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
@@ -130,7 +131,7 @@ under a fixed name.
 ### CI
 
 `.github/workflows/apple.yml` runs `tools/test.sh` on an iPhone 18 Pro and an iPad
-Pro 11-inch (M5) with iOS 27.2. The server is the first release in
+Pro 11-inch (M5) with iOS 27.2, in a job for each app and device. The server is the first release in
 `tools/fixture.txt`, or one built from the change when it touches a part of the server
 that the apps use. Every night the same tests run against the server of `master` and
 the other releases in `tools/fixture.txt`, and a job of its own runs them on iOS 26.

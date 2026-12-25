@@ -155,14 +155,15 @@ under `dorny/paths-filter`'s default semantics.
   not, for example for a change of `apps/apple/README.md`.
 - The jobs with tests run on GitHub's `xcode-27` image and select Xcode 27.2,
   because the default Xcode of the image is another version. `checks` runs
-  SwiftLint and the core tests. `device` runs the unit and UI tests of both apps,
-  once on an iPhone and once on an iPad simulator, each on a runner of its own:
-  two simulators on one runner slow each other down until a UI test gives up. All
+  SwiftLint and the core tests. `device` runs the unit and UI tests of each app,
+  once on an iPhone and once on an iPad simulator. Each of the four has a runner
+  of its own: two simulators on one runner slow each other down until a UI test
+  gives up, and the UI tests of both apps take too long for one job. All
   jobs call `apps/apple/tools/test.sh`, which runs the same checks on a
   developer's Mac.
 - `device` tests with the latest released server, which is the first version in
   `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
-  `server` builds it once for macOS on an Ubuntu runner, and both devices use that
+  `server` builds it once for macOS on an Ubuntu runner, and all four jobs use that
   one. The prefilter names the Go files behind the few operations that the Apple
   apps call, and grows with them; `test_route_ci.py` fails when a handler is
   missing. A pull request for another part of the backend starts no macOS runner.

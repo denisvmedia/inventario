@@ -209,7 +209,7 @@ jobs:
 
   # Each device has a runner of its own, because two simulators at once are too much for one.
   device:
-    name: Test on ${{ matrix.name }} (server ${{ matrix.server }})
+    name: Test ${{ matrix.title }} on ${{ matrix.name }} (server ${{ matrix.server }})
     needs: [changes, server]
     # The server job is skipped when a released server is used. When it fails, there is nothing to test with.
     if: >-
@@ -221,12 +221,18 @@ jobs:
       fail-fast: false
       matrix:
         device: [iphone, ipad]
+        # Each app has jobs of its own, because the UI tests of both take too long for one.
+        app: [inventory, admin]
         server: ${{ fromJSON(needs.changes.outputs.servers) }}
         include:
           - device: iphone
             name: iPhone
           - device: ipad
             name: iPad
+          - app: inventory
+            title: Inventario
+          - app: admin
+            title: Inventario Admin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install XcodeGen and SwiftLint
@@ -236,10 +242,11 @@ jobs:
         with:
           name: apple-server
           path: ${{ runner.temp }}/server
-      - name: Test both apps
+      - name: Test the app
         # Below the limit of the job: a job that reaches its limit is canceled, and the uploads are skipped.
         timeout-minutes: 32
         env:
+          APP: ${{ matrix.app }}
           DEVICE: ${{ matrix.device }}
           SERVER: ${{ matrix.server }}
         run: |
@@ -247,10 +254,10 @@ jobs:
             SERVER="$RUNNER_TEMP/server/inventario"
             chmod +x "$SERVER" # An artifact does not keep the mode of a file.
           fi
-          apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --server "$SERVER" \
+          apps/apple/tools/test.sh --unit --ui --app "$APP" --only "$DEVICE" --server "$SERVER" \
             --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
       - name: Upload the screenshots
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.app == 'inventory' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: screenshots-${{ matrix.device }}-${{ matrix.server }}
@@ -262,7 +269,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: apple-${{ matrix.device }}-${{ matrix.server }}-results
+          name: apple-${{ matrix.app }}-${{ matrix.device }}-${{ matrix.server }}-results
           path: apps/apple/build/results/
           if-no-files-found: ignore
 
@@ -288,7 +295,7 @@ jobs:
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install XcodeGen and SwiftLint
@@ -322,7 +329,7 @@ jobs:
         timeout-minutes: 40
         run: apps/apple/tools/ios26-simulators.sh
       - name: Test both apps on both devices
-        timeout-minutes: 60
+        timeout-minutes: 100
         run: apps/apple/tools/test.sh --unit --ui --iphone ios26-iphone --ipad ios26-ipad
       - name: Upload the screenshots
         if: ${{ !cancelled() }}

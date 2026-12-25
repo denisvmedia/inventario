@@ -12,14 +12,14 @@ source tools/pinned.sh
 usage() {
   cat <<'EOF'
 Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
-                     [--only iphone|ipad] [--server SERVER] [--port PORT]
+                     [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
 
 Without a part it runs all of them:
   --lint    SwiftLint
   --core    the tests of InventarioCore, on this Mac
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
-  --ui      the UI tests of both apps, on the same simulators. A test that fails runs one more
+  --ui      the UI tests of the apps, on the same simulators. A test that fails runs one more
             time. The scenario tests get a new Inventario server on each simulator, and
             apps/parity/tools/oracle.py checks what they left on it.
 
@@ -28,6 +28,8 @@ Without a part it runs all of them:
             installed iOS runtime.
   --only iphone|ipad
             run the tests of --unit and --ui on this simulator only
+  --app inventory|admin
+            build and test this app only
   --server SERVER
             the server for --ui: the version of a release, such as v0.11.0, or a program for this
             Mac. The default is the first version in tools/fixture.txt.
@@ -39,7 +41,7 @@ apps/apple/build.
 EOF
 }
 
-lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) server="" port=33460
+lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) only_app="" server="" port=33460
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --lint) lint=1 ;;
@@ -58,6 +60,13 @@ while [[ $# -gt 0 ]]; do
       esac
       shift
       ;;
+    --app)
+      case "${2:-}" in
+        inventory | admin) only_app="$2" ;;
+        *) usage >&2; exit 2 ;;
+      esac
+      shift
+      ;;
     --server | --port)
       [[ $# -ge 2 ]] || { usage >&2; exit 2; }
       if [[ "$1" == --server ]]; then server="$2"; else port="$2"; fi
@@ -69,6 +78,12 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
+# The names of the schemes.
+case "$only_app" in
+  inventory) apps=(Inventario) ;;
+  admin) apps=(InventarioAdmin) ;;
+  *) apps=(Inventario InventarioAdmin) ;;
+esac
 
 build="${build:-$PWD/build}"
 derived="$build/DerivedData"
@@ -222,9 +237,14 @@ export_pictures() {
 # Checks that each scenario that is done has a test that passed on DEVICE, and that the server is in the state that the
 # scenarios leave. The name of the test starts with "test" and the id, such as testS02ThePasswordSignsIn.
 check_scenarios() {
-  local device="$1" app finished passed="" scenario missing=""
-  finished="$(python3 -B ../parity/tools/oracle.py list --done apple)" || return 1
-  for app in Inventario InventarioAdmin; do
+  local device="$1" app finished passed="" scenario missing="" which=(--done apple)
+  if [[ -n "$only_app" ]]; then which+=(--app "$only_app"); fi
+  finished="$(python3 -B ../parity/tools/oracle.py list "${which[@]}")" || return 1
+  if [[ -z "$finished" ]]; then
+    echo "== No scenario of this app is done"
+    return
+  fi
+  for app in "${apps[@]}"; do
     passed+="$(passed_tests "$results/$app-$device-ui.xcresult" ScenarioTests)"$'\n' || return 1
   done
   echo "== Tests of the scenarios on $device"
@@ -236,7 +256,7 @@ check_scenarios() {
   done
   if [[ -z "$missing" ]]; then echo "Each scenario has a test that passed: ${finished//$'\n'/ }"; fi
   echo "== What they left on $server"
-  python3 -B ../parity/tools/oracle.py check --done apple --server "http://127.0.0.1:$port" || return 1
+  python3 -B ../parity/tools/oracle.py check "${which[@]}" --server "http://127.0.0.1:$port" || return 1
   [[ -z "$missing" ]]
 }
 
@@ -281,7 +301,7 @@ if [[ -n "$unit$ui" ]]; then
   tools/generate.sh
   check_release_plists
 
-  for scheme in Inventario InventarioAdmin; do
+  for scheme in "${apps[@]}"; do
     echo "== Build $scheme"
     xcodebuild build-for-testing -quiet -project Inventario.xcodeproj -scheme "$scheme" \
       -destination "id=${!devices[0]}" -derivedDataPath "$derived" COMPILER_INDEX_STORE_ENABLE=NO
@@ -300,7 +320,7 @@ if [[ -n "$unit$ui" ]]; then
       xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
     if [[ -n "$ui" ]]; then start_server "$device"; fi
-    for app in Inventario InventarioAdmin; do
+    for app in "${apps[@]}"; do
       if [[ -n "$unit" ]]; then
         case "$app" in
           Inventario) targets=(InventarioAppTests InventarioHostedTests) ;;
@@ -313,7 +333,9 @@ if [[ -n "$unit$ui" ]]; then
       fi
     done
     if [[ -n "$ui" ]]; then
-      export_pictures "$device" "$results/Inventario-$device-ui.xcresult" || failed="$failed $device-pictures"
+      if [[ "$only_app" != admin ]]; then
+        export_pictures "$device" "$results/Inventario-$device-ui.xcresult" || failed="$failed $device-pictures"
+      fi
       check_scenarios "$device" || failed="$failed $device-scenarios"
       stop_server
     fi

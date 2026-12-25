@@ -4,7 +4,7 @@
     oracle.py act S05 --server http://127.0.0.1:33460
     oracle.py check S01 S02 --server http://127.0.0.1:33460
     oracle.py check --done apple --server http://127.0.0.1:33460
-    oracle.py list --done apple
+    oracle.py list --done apple --app inventory
 
 The scenarios are in ../scenarios.toml. Each one has a function check_<id> here, and act_<id> if a part of it happens
 on the web. Exit code 1 means that the server is in another state, and 2 that the state could not be looked at.
@@ -313,12 +313,12 @@ def step(kind: str, scenario: str) -> Callable[[Server], None]:
     return found
 
 
-def done_on(platform: str) -> list[str]:
-    rows = tomllib.loads(SCENARIOS.read_text("utf-8"))["scenario"]
-    found = [row["id"] for row in rows if row[platform]["status"] == "done"]
-    if not found:
+def done_on(platform: str, app: str | None = None) -> list[str]:
+    """The ids of the scenarios of APP, or of both apps. An app can have none yet, a platform cannot."""
+    rows = [row for row in tomllib.loads(SCENARIOS.read_text("utf-8"))["scenario"] if row[platform]["status"] == "done"]
+    if not rows:
         raise Unusable(f"No scenario is done on {platform}.")
-    return found
+    return [row["id"] for row in rows if app in (None, row["app"])]
 
 
 def check(server: Server, scenarios: list[str]) -> int:
@@ -343,18 +343,23 @@ def main(argv: list[str] | None = None) -> int:
     look.add_argument("--done", choices=("android", "apple"), help="check every scenario that is done on this platform")
     names = commands.add_parser("list", help="print the ids of the scenarios that are done on a platform")
     names.add_argument("--done", choices=("android", "apple"), required=True)
+    for command in (look, names):
+        command.add_argument("--app", choices=("inventory", "admin"), help="with --done, only the scenarios of this app")
     for command in (act, look):
         command.add_argument("--server", required=True, metavar="URL", help="such as http://127.0.0.1:33460")
     args = parser.parse_args(argv)
     if args.command == "check" and bool(args.scenarios) == bool(args.done):
         parser.error("name the scenarios to check, or use --done")
+    if args.command == "check" and args.app and not args.done:
+        parser.error("--app needs --done")
     try:
         if args.command == "list":
-            print("\n".join(done_on(args.done)))
+            for scenario in done_on(args.done, args.app):
+                print(scenario)
             return 0
         server = Server(args.server)
         if args.command == "check":
-            return check(server, args.scenarios or done_on(args.done))
+            return check(server, args.scenarios or done_on(args.done, args.app))
         step("act", args.scenario)(server)
         print(f"{args.scenario}: the step on the web is done")
         return 0

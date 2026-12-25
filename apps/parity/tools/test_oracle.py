@@ -96,8 +96,23 @@ class CommandLine(unittest.TestCase):
         self.assertIn("A01", oracle.done_on("android"))
         self.assertNotIn("S13", oracle.done_on("android"))
 
+    def test_done_can_take_the_scenarios_of_one_app(self) -> None:
+        inventory, admin = oracle.done_on("android", "inventory"), oracle.done_on("android", "admin")
+        self.assertIn("S02", inventory)
+        self.assertEqual(admin, ["A01"])
+        self.assertEqual(sorted(inventory + admin), sorted(oracle.done_on("android")))
+        self.assertEqual(self.run_main("list", "--done", "android", "--app", "admin"), (0, "A01\n"))
+
+    def test_an_app_without_a_scenario_is_no_mistake(self) -> None:
+        rows = '[[scenario]]\nid = "S01"\napp = "inventory"\napple.status = "done"\n'
+        with patch.object(oracle, "SCENARIOS") as file:
+            file.read_text.return_value = rows
+            self.assertEqual(self.run_main("list", "--done", "apple", "--app", "admin"), (0, ""))
+            file.read_text.return_value = rows.replace("done", "pending")
+            self.assertEqual(self.run_main("list", "--done", "apple", "--app", "admin")[0], 2)
+
     def test_no_scenario_is_a_mistake(self) -> None:
-        for arguments in (("check",), ("check", "S01", "--done", "apple")):
+        for arguments in (("check",), ("check", "S01", "--done", "apple"), ("check", "S01", "--app", "admin")):
             with self.assertRaises(SystemExit):
                 self.run_main(*arguments)
 

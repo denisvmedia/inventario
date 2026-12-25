@@ -271,7 +271,8 @@ python3 apps/parity/tools/oracle.py check --done android --server http://127.0.0
 ```
 
 The state does not say whether each test ran, so `apps/apple/tools/test.sh` also wants a
-test that passed for each scenario in `oracle.py list --done apple`.
+test that passed for each scenario in `oracle.py list --done apple`. With
+`--app inventory` or `--app admin`, `--done` takes the scenarios of one app.
 
 It also does the steps that happen on the web, between two steps of a test:
 
