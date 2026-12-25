@@ -20,6 +20,9 @@ extension LocalizedStringResource {
 
 /// Why something did not work.
 public struct ErrorText: View {
+    /// The id of the row that has it in an `ActionForm`.
+    static let rowID = "error"
+
     private let text: LocalizedStringResource
 
     public init(_ text: LocalizedStringResource) {
@@ -39,43 +42,52 @@ public struct ErrorText: View {
 }
 
 /// The error of an `ActionForm`, as the row below the field that it is about.
-public struct ErrorRow: View {
-    static let id = "error"
+public struct ErrorRow<Remedy: View>: View {
     private let text: LocalizedStringResource
+    private let remedy: Remedy
 
-    public init(_ text: LocalizedStringResource) {
+    /// `remedy` is what helps against the error, if there is something to show.
+    public init(_ text: LocalizedStringResource, @ViewBuilder remedy: () -> Remedy = EmptyView.init) {
         self.text = text
+        self.remedy = remedy()
     }
 
     public var body: some View {
-        ErrorText(text)
-            .listRowBackground(Color.brandSurface)
-            .listRowSeparator(.hidden, edges: .top)
-            .listRowInsets(.top, 0)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            .id(Self.id)
+        VStack(alignment: .leading, spacing: 12) {
+            ErrorText(text)
+            remedy
+        }
+        .listRowBackground(Color.brandSurface)
+        .listRowSeparator(.hidden, edges: .top)
+        .listRowInsets(.top, 0)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .id(ErrorText.rowID)
     }
 }
 
 /// Stands in for something that could not be loaded, and loads it again.
 public struct FailureRow: View {
-    private let failure: Failure
+    private let text: LocalizedStringResource
     private let retry: () -> Void
 
     public init(_ failure: Failure, retry: @escaping () -> Void) {
-        self.failure = failure
+        self.init(failure.text, retry: retry)
+    }
+
+    public init(_ text: LocalizedStringResource, retry: @escaping () -> Void) {
+        self.text = text
         self.retry = retry
     }
 
     public var body: some View {
         VStack(spacing: 12) {
-            ErrorText(failure.text)
+            ErrorText(text)
             Button(.Common.retry, action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("retry")
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .onAppear(perform: failure.text.announce)
+        .onAppear(perform: text.announce)
     }
 }

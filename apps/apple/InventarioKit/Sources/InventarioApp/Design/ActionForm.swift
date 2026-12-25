@@ -85,9 +85,13 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
         .accessibilityHidden(true)
     }
 
+    /// An error can be higher than the room above the keyboard. The field goes to the top, and the error follows it.
     private func show(in scroll: ScrollViewProxy) {
-        if let focus { scroll.scrollTo(focus) }
-        if error != nil { scroll.scrollTo(ErrorRow.id) }
+        if let focus {
+            scroll.scrollTo(focus, anchor: error == nil ? nil : .top)
+        } else if error != nil {
+            scroll.scrollTo(ErrorText.rowID)
+        }
     }
 }
 
