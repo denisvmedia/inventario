@@ -1,0 +1,194 @@
+import Foundation
+import InventarioCore
+import Testing
+
+@testable import InventarioApp
+
+struct NavigatorTests {
+    private let navigator = Navigator(nil, in: "home")
+    private let root = Navigator.Position(tab: .items, depth: 0)
+
+    private func page(_ depth: Int, _ tab: AppTab = .items) -> Navigator.Position {
+        Navigator.Position(tab: tab, depth: depth)
+    }
+
+    @Test
+    func aSecondTapDoesNotOpenThePageTwice() {
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(.item(id: "1"), after: root)
+
+        #expect(navigator.path(of: .items) == [.item(id: "1")])
+    }
+
+    @Test
+    func aRowReplacesTheItemNextToTheList() {
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(.history(item: "1"), after: page(1))
+
+        navigator.open(.item(id: "2"), after: root)
+
+        #expect(navigator.path(of: .items) == [.item(id: "2")])
+    }
+
+    /// The person has gone to another tab while a page was at work.
+    @Test
+    func aPageOpensTheNextOneInItsOwnTab() {
+        navigator.choose(.files)
+
+        navigator.open(.item(id: "1"), after: root)
+
+        #expect(navigator.tab == .files)
+        #expect(navigator.path(of: .items) == [.item(id: "1")])
+        #expect(navigator.path(of: .files).isEmpty)
+    }
+
+    @Test
+    func closingAPageAlsoClosesWhatIsAfterIt() {
+        navigator.open(.items(query: "tag=a"), after: root)
+        navigator.open(.item(id: "1"), after: page(1))
+        navigator.open(.history(item: "1"), after: page(2))
+
+        navigator.close(page(2))
+
+        #expect(navigator.path(of: .items) == [.items(query: "tag=a")])
+    }
+
+    // MARK: - Sheets and covers
+
+    @Test
+    func aPageThatOpensFromASheetClosesIt() {
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(.newItem(NewItem()), after: page(1))
+        #expect(navigator.modal != nil)
+
+        navigator.open(.item(id: "2"), after: nil)
+
+        #expect(navigator.modal == nil)
+        #expect(navigator.path(of: .items) == [.item(id: "1"), .item(id: "2")])
+    }
+
+    /// The system refuses a form while the camera is still on the screen.
+    @Test
+    func aFormWaitsUntilTheCameraIsGone() {
+        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
+        navigator.open(.scan, after: root)
+
+        navigator.open(form, after: nil)
+        #expect(navigator.modal == nil)
+        navigator.modalClosed()
+
+        #expect(navigator.modal?.route == form)
+    }
+
+    @Test
+    func aClosedSheetStaysClosed() {
+        navigator.open(.newItem(NewItem()), after: root)
+
+        navigator.close(nil)
+        navigator.modalClosed()
+
+        #expect(navigator.modal == nil)
+    }
+
+    // MARK: - Tabs
+
+    @Test
+    func aTapOnTheOpenTabLeadsToItsRootAndThenTellsIt() {
+        navigator.open(.item(id: "1"), after: root)
+
+        navigator.choose(.items)
+        #expect(navigator.path(of: .items).isEmpty)
+        #expect(navigator.returns[.items] == nil)
+
+        navigator.choose(.items)
+        #expect(navigator.returns[.items] == 1)
+    }
+
+    @Test
+    func eachTabKeepsItsPath() {
+        navigator.open(.item(id: "1"), after: root)
+
+        navigator.choose(.files)
+        navigator.choose(.items)
+
+        #expect(navigator.path(of: .items) == [.item(id: "1")])
+    }
+
+    // MARK: - An item next to its list
+
+    @Test(arguments: [
+        (AppTab.items, [Route.item(id: "1"), .history(item: "1")], 0 as Int?),
+        (.items, [.items(query: "a"), .item(id: "1")], 1),
+        (.places, [.place(.area, id: "a"), .items(query: "a"), .item(id: "1")], 2),
+        // Neither a place nor another tab has an item list next to which the item could stand.
+        (.places, [.place(.area, id: "a"), .item(id: "1")], nil), (.inbox, [.item(id: "1")], nil),
+        (.items, [.items(query: "a")], nil), (.items, [.settings], nil)
+    ])
+    func onlyAnItemFromAnItemListStandsNextToIt(tab: AppTab, path: [Route], position: Int?) {
+        let place = Navigator.Place(inventory: "home", tab: tab, paths: [tab: path])
+
+        #expect(Navigator(place, in: "home").itemBesideList(of: tab) == position)
+    }
+
+    /// The list and the card each have a navigation stack, and both show one path.
+    @Test
+    func twoStacksShareOnePath() {
+        let path: [Route] = [.items(query: "a"), .item(id: "1"), .history(item: "1")]
+        let navigator = Navigator(Navigator.Place(inventory: "home", tab: .items, paths: [.items: path]), in: "home")
+        #expect(navigator.steps(of: .items, to: 1).map(\.route) == [path[0]])
+        #expect(navigator.steps(of: .items, from: 2).map(\.depth) == [3])
+
+        // A stack reports its own part also when nothing has changed.
+        navigator.setSteps(navigator.steps(of: .items, to: 1), of: .items, to: 1)
+        #expect(navigator.path(of: .items) == path)
+        // A swipe back in the card.
+        navigator.setSteps([], of: .items, from: 2)
+        #expect(navigator.path(of: .items) == Array(path.prefix(2)))
+        // A swipe back in the list takes the item away, too.
+        navigator.setSteps([], of: .items, to: 1)
+        #expect(navigator.path(of: .items).isEmpty)
+    }
+
+    // MARK: - The place that comes back
+
+    @Test
+    func theFormComesBackAndACoverDoesNot() {
+        let form = Route.newItem(NewItem(area: "a"))
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(form, after: page(1))
+        #expect(navigator.place(in: "home").sheet == form)
+        #expect(Navigator(navigator.place(in: "home"), in: "home").modal?.route == form)
+
+        navigator.close(nil)
+        navigator.open(.viewer(files: [], start: 0, item: "1"), after: page(1))
+
+        #expect(navigator.place(in: "home").sheet == nil)
+        #expect(navigator.place(in: "home").paths == [.items: [.item(id: "1")]])
+    }
+
+    @Test
+    func inAnotherInventoryOnlyTheTabStays() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .files, paths: [.items: [.item(id: "1")]], sheet: .editItem(id: "1")
+        )
+
+        let navigator = Navigator(place, in: "office")
+
+        #expect(navigator.tab == .files)
+        #expect(navigator.path(of: .items).isEmpty)
+        #expect(navigator.modal == nil)
+    }
+
+    @Test
+    func aPathSurvivesTheFormOnTheDevice() throws {
+        let path: [Route] = [
+            .items(query: "tag=a"), .item(id: "1"), .place(.location, id: "2"), .labels(.areas(["3"])),
+            .insurance(.location("4")), .batch(id: "5"), .draft(id: "6"), .settings
+        ]
+        let place = Navigator.Place(
+            inventory: "home", tab: .places, paths: [.places: path], sheet: .newItem(NewItem(photos: ["a.jpeg"]))
+        )
+
+        #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
+    }
+}

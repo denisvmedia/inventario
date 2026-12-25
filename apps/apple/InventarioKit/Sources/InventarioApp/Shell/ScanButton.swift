@@ -1,0 +1,120 @@
+import SwiftUI
+
+/// Puts the scan button over the lower corner of a list, and leaves room below the last row.
+struct ScanButtonBelow: ViewModifier {
+    /// The distance between the button and the bar with the tabs.
+    private static let gap: CGFloat = 12
+
+    @Environment(\.frameLayout) private var layout
+    @State private var tabBar = TabBarWatch()
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.bottom, ScanButton.size + 2 * Self.gap, for: .scrollContent)
+            // The bar shrinks and grows some time after the list has begun to move.
+            .onScrollGeometryChange(for: Int.self) { Int($0.contentOffset.y / 24) } action: { _, _ in tabBar.look() }
+            .onScrollPhaseChange { _, phase in if phase == .idle { tabBar.lookSoon() } }
+            .overlay(alignment: .bottomTrailing) {
+                ScanButton()
+                    .padding(.trailing, layout.isWide ? 20 : 21)
+                    // The center comes to the center of the small bar. An offset would move the picture only, and
+                    // VoiceOver would press what is below it.
+                    .padding(.bottom, tabBar.shrunkCenter.map { -$0 - ScanButton.size / 2 } ?? Self.gap)
+                    .animation(.snappy, value: tabBar.shrunkCenter)
+                    // The keyboard covers the button, as it covers the tabs.
+                    .ignoresSafeArea(.keyboard)
+            }
+            .background { TabBarFinder(watch: tabBar) }
+            .onAppear { tabBar.lookSoon() }
+            .onChange(of: layout) { tabBar.lookSoon() }
+    }
+}
+
+/// Opens the camera. A long press offers the form without the camera, too.
+struct ScanButton: View {
+    static let size: CGFloat = 58
+
+    @Environment(\.open) private var open
+
+    var body: some View {
+        Menu {
+            Button(.Shell.scanItem, systemImage: "camera") { open(.scan) }
+                .accessibilityIdentifier("scan-item")
+            Button(.Shell.byHand, systemImage: "square.and.pencil") { open(.newItem(NewItem())) }
+                .accessibilityIdentifier("add-by-hand")
+        } label: {
+            Image(systemName: "camera.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.brandOnAccent)
+                .frame(width: Self.size, height: Self.size)
+                .contentShape(.circle)
+        } primaryAction: {
+            open(.scan)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+        .accessibilityLabel(Text(.Shell.scanItem))
+        .accessibilityAction(named: Text(.Shell.addItem)) { open(.newItem(NewItem())) }
+        .accessibilityShowsLargeContentViewer { Label(.Shell.scanItem, systemImage: "camera") }
+        .accessibilityIdentifier("scan")
+    }
+}
+
+/// Knows whether the bar with the tabs is small now.
+///
+/// SwiftUI makes the bar small when a list scrolls, but it tells nobody, and neither the safe area nor a layout guide
+/// changes. A small bar takes touches only at its leading edge, so this asks the bar whether it takes one in the
+/// middle. Without a bar, and with one that answers in another way, the button stays above it, where it covers nothing.
+@Observable
+final class TabBarWatch {
+    /// How far the center of the small bar is below the top of the large one. Nil for a large bar.
+    private(set) var shrunkCenter: CGFloat?
+    @ObservationIgnored fileprivate weak var view: UIView?
+    @ObservationIgnored private var later: Task<Void, Never>?
+
+    func look() {
+        let center = Self.shrunkCenter(of: view?.window.flatMap(Self.tabBar))
+        if center != shrunkCenter { shrunkCenter = center }
+    }
+
+    /// Looks now and again when the animation of the bar has ended.
+    func lookSoon() {
+        look()
+        later?.cancel()
+        later = Task {
+            for _ in 0..<4 {
+                guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                look()
+            }
+        }
+    }
+
+    private static func shrunkCenter(of bar: UITabBar?) -> CGFloat? {
+        guard let bar, !bar.isHidden, bar.bounds.width > 0 else { return nil }
+        // The row of the tabs is above the home indicator, and it is lower on an iPhone on its side.
+        let center = (bar.bounds.height - bar.safeAreaInsets.bottom + 13) / 2
+        return bar.hitTest(CGPoint(x: bar.bounds.midX, y: center), with: nil) == nil ? center : nil
+    }
+
+    private static func tabBar(in view: UIView) -> UITabBar? {
+        if let bar = view as? UITabBar { return bar }
+        for child in view.subviews {
+            if let bar = tabBar(in: child) { return bar }
+        }
+        return nil
+    }
+}
+
+private struct TabBarFinder: UIViewRepresentable {
+    let watch: TabBarWatch
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        watch.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+}

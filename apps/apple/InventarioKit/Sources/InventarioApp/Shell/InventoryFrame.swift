@@ -1,0 +1,89 @@
+import InventarioCore
+import SwiftUI
+
+/// An open inventory: its five tabs, and the sheets and covers over them. The tabs are at the bottom of a narrow window
+/// and in the top row of a wide one, where the person can also show them in a sidebar.
+struct InventoryFrame: View {
+    @State private var windowTop: CGFloat = 0
+    @State private var start = SidebarKeeper.Start()
+    let workspace: Workspace
+    let navigator: Navigator
+    let uploads: Uploads
+
+    var body: some View {
+        TabView(selection: Binding { navigator.tab } set: { navigator.choose($0) }) {
+            ForEach(AppTab.allCases) { tab in
+                Tab(value: tab) {
+                    TabStack(tab: tab, workspace: workspace, navigator: navigator, windowTop: windowTop) {
+                        root(of: tab)
+                    }
+                    .background { SidebarKeeper(start: start) }
+                } label: {
+                    Label { Text(tab.title) } icon: { Image(systemName: tab.symbol) }
+                }
+                .badge(badge(of: tab))
+                .accessibilityIdentifier("tab-\(tab.rawValue)")
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .defaultAdaptableTabBarPlacement(.tabBar)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
+        .modifier(ModalLayer(workspace: workspace, navigator: navigator))
+        .task(id: workspace.version) { await workspace.loadLists() }
+        .environment(\.returns, navigator.returns)
+    }
+
+    @ViewBuilder private func root(of tab: AppTab) -> some View {
+        switch tab {
+        case .items: ItemsScreen(workspace)
+        case .places: PlacesScreen(workspace)
+        case .activity: ActivityScreen(workspace)
+        case .files: FilesScreen(workspace)
+        case .inbox: InboxScreen(workspace)
+        }
+    }
+
+    private func badge(of tab: AppTab) -> Text? {
+        switch tab {
+        case .inbox: Self.badge(workspace.inboxCount)
+        case .files: Self.badge(uploads.failed)
+        default: nil
+        }
+    }
+
+    /// Nil for zero, and "99+" for more than two digits.
+    static func badge(_ count: Int) -> Text? {
+        count > 0 ? Text(verbatim: min(count, 99).formatted() + (count > 99 ? "+" : "")) : nil
+    }
+}
+
+extension EnvironmentValues {
+    /// How often the person has tapped each tab while its root was in sight. A root can react to it with `onChange`.
+    @Entry var returns: [AppTab: Int] = [:]
+}
+
+/// The sheet or the cover of the navigator.
+struct ModalLayer: ViewModifier {
+    let workspace: Workspace
+    let navigator: Navigator
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: modal(.sheet), onDismiss: navigator.modalClosed, content: page)
+            .fullScreenCover(item: modal(.cover), onDismiss: navigator.modalClosed, content: page)
+    }
+
+    private func modal(_ presentation: Route.Presentation) -> Binding<Navigator.Modal?> {
+        Binding {
+            navigator.modal.flatMap { $0.route.presentation == presentation ? $0 : nil }
+        } set: { new in
+            if new == nil { navigator.close(nil) }
+        }
+    }
+
+    private func page(_ modal: Navigator.Modal) -> some View {
+        NavigationStack { RouteView(modal.route, in: workspace) }
+            .position(nil, in: navigator)
+    }
+}
