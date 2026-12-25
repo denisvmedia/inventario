@@ -9,6 +9,7 @@ struct SettingsScreen: View {
         var id: Self { self }
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.open) private var open
     @Environment(Home.self) private var home
     @Environment(Person.self) private var person
@@ -54,12 +55,17 @@ struct SettingsScreen: View {
         Section {
             Button { open(.account) } label: {
                 HStack(spacing: 16) {
-                    InitialsBadge(account: home.account, size: 52)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: home.account.displayName).font(.headline).foregroundStyle(Color.primary)
-                        Text(.Settings.accountHint).font(.note).foregroundStyle(.brandMuted)
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        InitialsBadge(account: home.account, size: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: home.account.displayName).font(.headline).foregroundStyle(Color.primary)
+                            Text(.Settings.accountHint).font(.note).foregroundStyle(.brandMuted)
+                        }
+                        .multilineTextAlignment(.leading)
                     }
-                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     PageArrow()
                 }
@@ -88,6 +94,7 @@ struct SettingsScreen: View {
                             Text(verbatim: workspace.inventory.icon)
                         }
                     }
+                    .labelStyle(.row)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.up.chevron.down")

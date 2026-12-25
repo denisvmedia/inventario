@@ -77,6 +77,7 @@ private struct TokenRow: View {
             } icon: {
                 Image(systemName: "key").foregroundStyle(.tint)
             }
+            .labelStyle(.row)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("token")

@@ -84,6 +84,7 @@ private struct DeviceRow: View {
             } icon: {
                 Image(systemName: symbol).foregroundStyle(.tint)
             }
+            .labelStyle(.row)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(device.isThisOne ? "this-device" : "device")

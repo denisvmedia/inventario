@@ -26,6 +26,7 @@ struct SignInHistoryScreen: View {
                     Image(systemName: event.kind.symbol)
                         .foregroundStyle(event.kind == .failed ? AnyShapeStyle(.brandDanger) : AnyShapeStyle(.tint))
                 }
+                .labelStyle(.row)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("sign-in")
             }

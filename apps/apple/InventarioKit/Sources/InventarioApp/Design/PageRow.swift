@@ -38,6 +38,7 @@ struct PageRow: View {
                 } icon: {
                     Image(systemName: symbol).foregroundStyle(.tint)
                 }
+                .labelStyle(.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if hasPage { PageArrow() }
             }
@@ -45,6 +46,27 @@ struct PageRow: View {
             .contentShape(.rect)
         }
     }
+}
+
+/// The symbol and the texts of a row. With the largest text, the system would let every text flow around the symbol, so
+/// the symbol is above them there.
+struct RowLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                configuration.icon
+                configuration.title
+            }
+        } else {
+            Label(configuration)
+        }
+    }
+}
+
+extension LabelStyle where Self == RowLabelStyle {
+    static var row: Self { Self() }
 }
 
 /// Says that a row opens a page.

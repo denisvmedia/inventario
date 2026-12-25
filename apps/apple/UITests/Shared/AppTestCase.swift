@@ -93,14 +93,19 @@ class AppTestCase: XCTestCase {
         element.tap()
     }
 
-    /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
-    /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
+    /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
+    /// to it. It is an alert on some devices and a sheet on others.
+    private func refuseToSavePassword() {
+        let notNow = app.buttons["Not Now"].firstMatch
+        if notNow.exists { notNow.tap() }
+    }
+
+    /// Waits until a tap gets to the element.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         wait("\(element) cannot be pressed", file: file, line: line) {
             if element.isEnabled && element.isHittable { return true }
-            let notNow = self.app.buttons["Not Now"].firstMatch
-            if notNow.exists { notNow.tap() }
+            self.refuseToSavePassword()
             return false
         }
     }
@@ -123,7 +128,10 @@ class AppTestCase: XCTestCase {
 
     /// Moves a list until the element is in sight. A list has no elements for the rows that are far below.
     func scroll(to element: XCUIElement) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 where !(element.exists && element.isHittable) {
+            refuseToSavePassword()
+            app.swipeUp()
+        }
     }
 
     /// Opens the settings from the root of a tab, for a person with several inventories through their list.

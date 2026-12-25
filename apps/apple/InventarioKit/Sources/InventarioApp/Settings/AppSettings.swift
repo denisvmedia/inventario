@@ -71,6 +71,7 @@ public struct AppSettings: View {
             Label { Text(.Settings.theme) } icon: {
                 Image(systemName: "circle.lefthalf.filled").foregroundStyle(Color.accentColor)
             }
+            .labelStyle(.row)
         }
         .tint(.brandMuted)
         .accessibilityIdentifier("theme")

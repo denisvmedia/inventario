@@ -61,6 +61,7 @@ struct TwoStepScreen: View {
                 } icon: {
                     Image(systemName: status == .off ? "lock.open" : "checkmark.shield").foregroundStyle(.tint)
                 }
+                .labelStyle(.row)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("two-step-state")
             } footer: {
@@ -131,9 +132,7 @@ private struct SetupForm: View {
             MainButton(.Account.turnOn, isBusy: model.submission.isBusy, action: model.turnOn)
                 .disabled(!model.canTurnOn && !model.submission.isBusy)
         }
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { Color.brandBackground.ignoresSafeArea() }
+        .formPage()
     }
 }
 
@@ -165,9 +164,7 @@ private struct BackupCodesPage: View {
         } action: {
             MainButton(.Account.codesSaved, isBusy: false, action: done)
         }
-        .frame(maxWidth: 640)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background { Color.brandBackground.ignoresSafeArea() }
+        .formPage()
     }
 }
 
@@ -254,5 +251,14 @@ extension Binding<String> {
     /// Takes over only the digits of a code.
     var digits: Self {
         Binding { wrappedValue } set: { wrappedValue = SignInModel.digits(of: $0) }
+    }
+}
+
+extension View {
+    /// The place of a form on a page: in the middle of a wide window, with rows as wide as those of the lists.
+    fileprivate func formPage() -> some View {
+        frame(maxWidth: 680)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { Color.brandBackground.ignoresSafeArea() }
     }
 }

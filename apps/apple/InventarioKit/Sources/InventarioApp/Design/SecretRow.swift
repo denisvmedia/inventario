@@ -13,10 +13,12 @@ struct SecretRow: View {
         layout {
             VStack(alignment: .leading, spacing: 4) {
                 Text(name).font(.fieldName).foregroundStyle(.brandMuted)
-                Text(verbatim: secret)
+                // The system puts a hyphen where it breaks a word, and somebody would type it as a part of the secret.
+                // It puts none at an invisible space. The clipboard must not get these spaces.
+                Text(verbatim: secret.map(String.init).joined(separator: "\u{200B}"))
                     .font(.body.monospaced())
-                    .textSelection(.enabled)
                     .privacySensitive()
+                    .accessibilityLabel(Text(verbatim: secret))
                     .accessibilityIdentifier("secret")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,7 +43,7 @@ private struct CopySecretButton: View {
             // In a form, a label puts its symbol in a column of its own, and large text runs into it.
             HStack(spacing: 6) {
                 Image(systemName: isCopied ? "checkmark" : "doc.on.doc").accessibilityHidden(true)
-                Text(isCopied ? .Common.copied : .Common.copy)
+                Text(isCopied ? .Common.copied : .Common.copy).multilineTextAlignment(.leading)
             }
         }
         .buttonStyle(.borderless)
