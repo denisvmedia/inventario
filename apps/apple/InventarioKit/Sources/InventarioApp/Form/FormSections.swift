@@ -6,26 +6,30 @@ struct FormNotices: View {
     let model: FormModel
 
     var body: some View {
-        let state = state
-        if state != nil || model.submissionText != nil || isChanged {
-            Section {
-                if let state { NoticeRow(state) }
-                if let text = model.submissionText { ErrorRow(text) }
-                if case .changed(let both) = model.refusal {
-                    ErrorRow(.Form.changedElsewhere)
-                    if !both.isEmpty { ErrorRow(.Form.changedByBoth(names(of: both))) }
-                }
-            }
+        if state != nil || model.error != nil {
+            Section { row }
         }
     }
+
+    /// One row, which the form keeps in sight as a whole when the error is new.
+    @ViewBuilder private var row: some View {
+        if case .changed(let both) = model.refusal {
+            NoticeRow(.Form.changedElsewhere, detail: both.isEmpty ? nil : .Form.changedByBoth(names(of: both)))
+                .id(errorID)
+        } else if let state {
+            NoticeRow(state, detail: model.error).id(errorID)
+        } else if let error = model.error {
+            ErrorRow(error).padding(.top, 10).padding(.bottom, 4).id(errorID)
+        }
+    }
+
+    private var errorID: String { model.error.map { ErrorRow.id(String(localized: $0)) } ?? "" }
 
     private var state: LocalizedStringResource? {
         if model.isBusy { return nil }
         if model.form?.isPromoting == true { return .Form.promotionRetry }
         return model.form?.waitsForFiles == true ? .Form.uploadRetry : nil
     }
-
-    private var isChanged: Bool { if case .changed = model.refusal { true } else { false } }
 
     private func names(of fields: [FormField]) -> String {
         fields.map { $0.name(in: model.context.fields) }.joined(separator: ", ")
@@ -45,13 +49,10 @@ struct PurchaseSection: View {
                 } second: {
                     FormLineRow(.currency, .Shell.currency, rows.binding(\.currency), kind: .currency, in: rows)
                 }
-                ProblemRow(.price, in: rows)
-                ProblemRow(.currency, in: rows)
                 FormLineRow(
                     .value, .Item.currentValue, rows.binding(\.value), kind: .amount,
-                    prompt: model.context.currency, in: rows
+                    unit: model.context.currency, in: rows
                 )
-                ProblemRow(.value, in: rows)
                 DayRow(
                     .purchased, String(localized: .Item.purchaseDate), rows.binding(\.purchased), startsToday: true,
                     in: rows
@@ -102,7 +103,6 @@ struct MoreSection: View {
                     .webLinks, .Form.webAddresses, rows.binding(\.webLinks), kind: .link, hint: .Form.onePerLine,
                     in: rows
                 )
-                ProblemRow(.webLinks, in: rows)
             } label: {
                 SectionLabel(title: .Form.moreFields, symbol: "list.bullet.rectangle").accessibilityIdentifier("more")
             }
@@ -133,8 +133,6 @@ struct CustomFieldsSection: View {
             }
             ForEach(rows.customFields) { field in
                 CustomFieldRow(field: field, rows: rows)
-                ProblemRow(.custom(field.id), in: rows)
-                ProblemRow(.customCurrency(field.id), in: rows)
             }
         } header: {
             Text(.Form.webCustomFields)
@@ -207,7 +205,11 @@ private struct ChoiceFieldRow: View {
         let options = field.kind == .boolean
             ? [("true", String(localized: .Item.yes)), ("false", String(localized: .Item.no))]
             : field.options.map { ($0.id, $0.label) }
-        return Menu {
+        return CheckedRow(field: .custom(field.id), rows: rows) { menu(options) }
+    }
+
+    private func menu(_ options: [(String, String)]) -> some View {
+        Menu {
             Picker(selection: Binding { text } set: { choose($0) }) {
                 Text(.Items.noValue).tag("")
                 ForEach(options, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
@@ -221,7 +223,6 @@ private struct ChoiceFieldRow: View {
             PickLabel(name: name, value: shown)
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.brandSurface)
         .accessibilityIdentifier(FormField.custom(field.id).identifier)
     }
 

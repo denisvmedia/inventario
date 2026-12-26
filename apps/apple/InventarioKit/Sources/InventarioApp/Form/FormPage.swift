@@ -32,7 +32,8 @@ struct FormPage: View {
                         ) {
                             Button(.Form.discard, role: .destructive) { discard(model) }
                                 .accessibilityIdentifier("discard")
-                            Button(.Form.keepEditing, role: .cancel) {}
+                            // The system hides a button with the role to cancel here.
+                            Button(.Form.keepEditing) {}
                         } message: {
                             Text(.Form.discardIntro)
                         }

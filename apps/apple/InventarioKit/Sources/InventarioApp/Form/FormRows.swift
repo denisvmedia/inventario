@@ -38,6 +38,7 @@ struct FormRows {
     func row(of field: FormField) -> FormField {
         guard !isLarge else { return field }
         return switch field {
+        case .type: .quantity
         case .model: .brand
         case .currency: .price
         case .customCurrency(let id): .custom(id)
@@ -45,15 +46,6 @@ struct FormRows {
         }
     }
 
-    /// The text that the form keeps in sight.
-    var error: LocalizedStringResource? {
-        if let asked = model.asked, let problem = model.problem(of: asked) {
-            return problem.text(currency: model.context.currency)
-        }
-        if model.refusal == .oneUnit { return .Form.oneUnitOnly }
-        if case .changed = model.refusal { return .Form.changedElsewhere }
-        return model.submissionText
-    }
 }
 
 /// What a line of a form is for.
@@ -90,27 +82,37 @@ struct FormLineRow: View {
     let name: LocalizedStringResource
     let kind: LineKind
     let prompt: String
+    /// What the number counts.
+    let unit: String?
     let text: Binding<String>
+    @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ field: FormField, _ name: LocalizedStringResource, _ text: Binding<String>, kind: LineKind = .text,
-        prompt: String = "", in rows: FormRows
+        prompt: String = "", unit: String? = nil, in rows: FormRows
     ) {
         self.field = field
         self.name = name
         self.text = text
         self.kind = kind
         self.prompt = prompt
+        self.unit = unit
         self.rows = rows
     }
 
     var body: some View {
-        FieldRow(name, text: text, prompt: prompt, focus: rows.focus, field, next: rows.next(after: field))
-            .onSubmit { rows.model.goOn(after: field) }
-            .keyboardType(kind.keyboard)
-            .textInputAutocapitalization(kind.capitals)
-            .autocorrectionDisabled(!kind.isWords)
-            .accessibilityIdentifier(field.identifier)
+        CheckedRow(field: field, rows: rows) {
+            HStack(alignment: .lastTextBaseline) {
+                FieldRow(name, text: text, prompt: prompt, focus: rows.focus, field, next: rows.next(after: field))
+                    .onSubmit { rows.model.goOn(after: field) }
+                    .keyboardType(kind.keyboard)
+                    .textInputAutocapitalization(kind.capitals)
+                    .autocorrectionDisabled(!kind.isWords)
+                    .foregroundStyle(isEnabled ? Color.primary : .brandMuted)
+                    .accessibilityIdentifier(field.identifier)
+                if let unit { Text(verbatim: unit).foregroundStyle(.brandMuted).padding(.bottom, 4) }
+            }
+        }
     }
 }
 
@@ -122,6 +124,7 @@ struct FormTextRow: View {
     let kind: LineKind
     let hint: LocalizedStringResource?
     let text: Binding<String>
+    @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ field: FormField, _ name: LocalizedStringResource, _ text: Binding<String>, kind: LineKind = .text,
@@ -136,49 +139,47 @@ struct FormTextRow: View {
     }
 
     var body: some View {
-        LongFieldRow(
-            name, text: text, hint: hint, lines: hint == nil ? 2 : 1, focus: rows.focus, field,
-            next: rows.next(after: field)
-        )
-        .keyboardType(kind.keyboard)
-        .textInputAutocapitalization(kind == .text ? .sentences : .never)
-        .autocorrectionDisabled(!kind.isWords)
-        .accessibilityIdentifier(field.identifier)
+        CheckedRow(field: field, rows: rows) {
+            LongFieldRow(
+                name, text: text, hint: hint, lines: hint == nil ? 2 : 1, focus: rows.focus, field,
+                next: rows.next(after: field)
+            )
+            .keyboardType(kind.keyboard)
+            .textInputAutocapitalization(kind == .text ? .sentences : .never)
+            .autocorrectionDisabled(!kind.isWords)
+            .foregroundStyle(isEnabled ? Color.primary : .brandMuted)
+            .accessibilityIdentifier(field.identifier)
+        }
     }
 }
 
-/// What is wrong with a field, as the row below it. A text that is only begun is no mistake while the person is in the
-/// field.
-struct ProblemRow: View {
-    let rows: FormRows
+/// A field with what is wrong with it. Both are one row, so that the form never shows one of them without the other. A
+/// text that is only begun is no mistake while the person is in the field.
+struct CheckedRow<Content: View>: View {
     let field: FormField
-
-    init(_ field: FormField, in rows: FormRows) {
-        self.field = field
-        self.rows = rows
-    }
+    let rows: FormRows
+    @ViewBuilder let content: Content
 
     var body: some View {
-        if let problem = rows.model.problem(of: field), isShown {
-            let text = problem.text(currency: rows.model.context.currency)
-            if field == rows.model.asked {
-                // The form scrolls to this one.
-                ErrorRow(text)
-            } else {
-                ErrorText(text)
-                    .listRowBackground(Color.brandSurface)
-                    .listRowSeparator(.hidden, edges: .top)
-                    .listRowInsets(.top, 0)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            content
+            if let text { ErrorText(text).padding(.bottom, 4) }
         }
+        .listRowBackground(Color.brandSurface)
+        .id(field)
     }
 
-    private var isShown: Bool {
+    private var text: LocalizedStringResource? {
         let model = rows.model
-        if field == model.asked { return true }
-        // An empty form is no mistake.
-        if field == .name { return false }
-        return rows.focus.wrappedValue != field || model.form?.canBecomeValid(field, in: model.context) == false
+        if field == .quantity, model.refusal == .oneUnit { return .Form.oneUnitOnly }
+        guard let problem = model.problem(of: field) else { return nil }
+        if field != model.asked {
+            // An empty form is no mistake.
+            if field == .name || field == .type { return nil }
+            let isBegun = model.form?.canBecomeValid(field, in: model.context) == true
+            if isBegun, rows.focus.wrappedValue == field { return nil }
+        }
+        return problem.text(currency: model.context.currency)
     }
 }
 
@@ -187,6 +188,11 @@ extension FormModel {
     var submissionText: LocalizedStringResource? {
         if case .file(let failure) = refusal { return failure.uploadText }
         return submission.failure?.text
+    }
+
+    /// The text at the top of the form, which stays in sight when it is new. The one of a field is with the field.
+    var error: LocalizedStringResource? {
+        if case .changed = refusal { .Form.changedElsewhere } else { submissionText }
     }
 }
 
@@ -332,6 +338,18 @@ struct DayRow: View {
     }
 
     var body: some View {
+        CheckedRow(field: field, rows: rows) { row }
+        if isOpen {
+            DatePicker(selection: day, displayedComponents: .date) { Text(verbatim: name) }
+                .datePickerStyle(.graphical)
+                // A day is the same everywhere.
+                .environment(\.timeZone, .gmt)
+                .listRowBackground(Color.brandSurface)
+                .accessibilityIdentifier("calendar-\(identifier)")
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 0) {
             Button {
                 if !isOpen, text.isBlank, startsToday { text = Day.today(in: .current).text }
@@ -357,15 +375,6 @@ struct DayRow: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("clear-\(identifier)")
             }
-        }
-        .listRowBackground(Color.brandSurface)
-        if isOpen {
-            DatePicker(selection: day, displayedComponents: .date) { Text(verbatim: name) }
-                .datePickerStyle(.graphical)
-                // A day is the same everywhere.
-                .environment(\.timeZone, .gmt)
-                .listRowBackground(Color.brandSurface)
-                .accessibilityIdentifier("calendar-\(identifier)")
         }
     }
 

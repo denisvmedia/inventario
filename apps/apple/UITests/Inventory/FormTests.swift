@@ -49,10 +49,9 @@ final class FormTests: AppTestCase {
         openForm()
         press(button("form-area"))
         press(button("area-office"))
-        press(app.descendants(matching: .any)["purchase"].firstMatch)
-        type("12,5", into: field("form-price"))
+        replaceText(of: field("form-quantity"), with: "0")
         press(button("main-action"))
-        // The name comes before the price.
+        // The name comes before the quantity.
         seeError("Enter a name")
         seeFocus(field("form-name"))
         type("Desk", into: field("form-name"))

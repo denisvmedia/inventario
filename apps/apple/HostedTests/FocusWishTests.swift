@@ -109,6 +109,26 @@ struct FocusWishTests {
         #expect(focused == "8")
     }
 
+    /// A list in a sheet has the field that has the keyboard some dozens of views deep.
+    @Test
+    func aLookAtTheKeyboardIsQuickAlsoInADeepPage() throws {
+        let window = try HostedWindow(Color.clear)
+        defer { window.close() }
+        var place: UIView = window.window
+        for _ in 0..<60 {
+            let view = UIView()
+            place.addSubview(view)
+            place = view
+        }
+        let field = UITextField()
+        place.addSubview(field)
+        #expect(field.becomeFirstResponder())
+
+        let time = ContinuousClock().measure { _ = UIApplication.shared.keyboardMarks }
+
+        #expect(time < .seconds(1))
+    }
+
     @Test
     func aFieldOfThePageThatGoesDoesNotCount() async throws {
         page.wish = nil

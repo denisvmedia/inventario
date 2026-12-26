@@ -208,13 +208,15 @@ final class FormModel {
     func save() -> FormField? {
         guard !isBusy, let form else { return nil }
         asked = triesAgain ? nil : form.firstProblem(in: context)
-        guard asked == nil else {
+        if let asked {
             switch asked {
+            case .type: if !context.types.isEmpty { view.sheet = .type }
             case .price, .currency, .value: view.isPurchaseOpen = true
             case .webLinks: view.isMoreOpen = true
             default: break
             }
             wish = asked
+            problem(of: asked)?.text(currency: context.currency).announce()
             return asked
         }
         send { [self] form in .item(try await service.save(form, errand)) }
@@ -242,6 +244,7 @@ final class FormModel {
                 return try await request(form)
             } catch let refusal as FormRefusal {
                 self.refusal = refusal
+                if refusal == .oneUnit { wish = .quantity }
                 throw CancellationError()
             }
         } onSuccess: { [self] in

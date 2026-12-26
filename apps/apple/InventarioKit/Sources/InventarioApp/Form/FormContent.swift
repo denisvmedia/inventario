@@ -20,7 +20,9 @@ struct FormContent: View {
         )
         // Between two fields, no field has the focus for a moment.
         let target = model.wish ?? focus
-        ActionForm(error: rows.error, focus: isAtStart && target == .name ? nil : target.map(rows.row)) {
+        ActionForm(
+            error: model.error, focus: isAtStart && target == .name && model.asked == nil ? nil : target.map(rows.row)
+        ) {
             FormFilesSection(model: model, attaching: attaching)
             FormNotices(model: model)
             Group {
@@ -104,21 +106,20 @@ private struct BasicsSection: View {
         let model = rows.model
         Section {
             FormLineRow(.name, .Form.itemName, rows.binding(\.name), in: rows)
-            ProblemRow(.name, in: rows)
             SideBySide(isStacked: rows.isLarge, id: FormField.quantity, second: 0.4) {
-                PickRow(
-                    name: String(localized: .Items.filterType), value: model.typeName,
-                    symbol: ItemType.symbol(of: model.form?.values.type ?? "", in: model.context.types)
-                ) {
-                    model.view.sheet = .type
+                CheckedRow(field: .type, rows: rows) {
+                    PickRow(
+                        name: String(localized: .Items.filterType), value: model.typeName,
+                        symbol: ItemType.symbol(of: model.form?.values.type ?? "", in: model.context.types)
+                    ) {
+                        model.view.sheet = .type
+                    }
+                    .disabled(model.context.types.isEmpty)
+                    .accessibilityIdentifier(FormField.type.identifier)
                 }
-                .disabled(model.context.types.isEmpty)
-                .accessibilityIdentifier(FormField.type.identifier)
             } second: {
                 FormLineRow(.quantity, .Item.quantityLabel, rows.binding(\.quantity), kind: .count, in: rows)
             }
-            ProblemRow(.quantity, in: rows)
-            if model.refusal == .oneUnit { ErrorRow(.Form.oneUnitOnly) }
             if let failure = model.typeFailure {
                 FailureRow(failure) { Task { await model.loadTypes() } }.listRowBackground(Color.brandSurface)
             }

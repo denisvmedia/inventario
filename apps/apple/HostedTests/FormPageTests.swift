@@ -47,9 +47,12 @@ struct FormPageTests {
         try await Task.sleep(for: .seconds(1))
         let holders = window.inputs.filter(\.isFirstResponder)
         let input = try #require(holders.first)
-        let place = input.convert(input.bounds, to: window.window)
+        let list = try #require(sequence(first: input as UIView, next: \.superview).first { $0 is UICollectionView })
+        // What the bars, the keyboard and the row above it leave free.
+        let free = list.bounds.inset(by: (list as? UICollectionView)?.adjustedContentInset ?? .zero)
+        let place = input.convert(input.bounds, to: list)
         #expect(holder(in: window) == field)
-        #expect(place.minY > 0 && place.maxY < window.window.bounds.maxY, "\(field) is at \(place)")
+        #expect(free.insetBy(dx: 0, dy: -1).contains(place), "\(field) is at \(place) in \(free)")
     }
 
     private func pressReturn(in window: HostedWindow) throws {
@@ -86,6 +89,22 @@ struct FormPageTests {
         try await seeFocus(.webLinks, in: window)
         #expect(model.view.isMoreOpen)
         #expect(window.inputs.first(where: \.isFirstResponder)?.entered == "shop")
+    }
+
+    /// The name is above the screen, and what is wrong with it must not be the only thing in sight.
+    @Test
+    func saveLeadsBackToTheName() async throws {
+        let model = try await device().open(subject)
+        let window = try show(model)
+        defer { window.close() }
+        window.window.frame.size.height = 420
+        try await seeFocus(.name, in: window)
+        model.goOn(after: .serial)
+        try await seeFocus(.notes, in: window)
+
+        #expect(model.save() == .name)
+
+        try await seeFocus(.name, in: window)
     }
 
     /// Return, and the button above the keyboard for the texts in which Return begins a new line.
