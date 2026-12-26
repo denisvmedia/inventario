@@ -77,6 +77,7 @@ final class FormScenarioTests: ScenarioTestCase {
     private func seeItem(_ name: String) {
         wait("The page of the item does not open") { self.app.staticTexts["item-name"].firstMatch.exists }
         XCTAssertEqual(app.staticTexts["item-name"].firstMatch.label, name)
-        XCTAssertFalse(field("form-name").exists)
+        // An iPad shows the page behind the form while that goes away.
+        wait("The form stays") { !self.field("form-name").exists }
     }
 }
