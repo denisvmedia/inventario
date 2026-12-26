@@ -374,6 +374,48 @@ class AccountPagesTest : SmokeTest() {
         ui.waitUntil(20_000) { left }
     }
 
+    /** The app has the new password for the first step, so only the code is left to enter. */
+    @Test fun aNewPasswordLeadsToTheCodeOfTheSecondStep() {
+        answers["GET /auth/mfa/status"] = { json("""{"state":"active","backup_codes_remaining":8}""") }
+        answers["POST /auth/login"] = { json("""{"mfa_required":true,"mfa_token":"challenge"}""") }
+        answers["POST /auth/login/mfa"] = {
+            json("""{"user":{"id":"u1","name":"Member","email":"$EMAIL"},"access_token":"next","csrf_token":"next","expires_in":900}""")
+                .addHeader("Set-Cookie", "refresh_token=next; HttpOnly; Path=/api/v1")
+        }
+        val store = object : ConnectionStore {
+            var value = SavedConnection(connection.endpoint, "scope",
+                Session(Account("u1", "Member", EMAIL), "access", "refresh", "csrf", System.currentTimeMillis() + 999_000L))
+            override fun read() = value
+            override fun write(value: SavedConnection) { this.value = value }
+        }
+        val connections = Connections(store)
+        val signIn = MobileSignIn(connections)
+        val app = @Composable {
+            ServerGate(connections, { active, change -> SignIn(active, signIn, change) }) { active, _ ->
+                AccountScreen(InventoryApi(active.connection), emptyList(), SnackbarHostState(), false, {}, {})
+            }
+        }
+        show(app)
+        waitForTextPart("8")
+        click("Change password")
+        fill("Current password", "Old-Horse-7")
+        fill("New password", "Correct-Horse-7")
+        click("Change password", last = true)
+        waitFor(text(R.string.mfa_title))
+        waitFor(text(R.string.password_changed))
+        ui.onNodeWithText(text(R.string.error_expired)).assertDoesNotExist()
+        assertEquals("nothing opens the account before the code", null, store.value.session)
+
+        ui.activityRule.scenario.recreate()
+        show(app)
+        fill(text(R.string.code), "123456")
+        waitFor("Edit profile")
+        assertEquals(listOf("POST /auth/change-password", "POST /auth/login", "POST /auth/login/mfa"), asked.map { it.first })
+        assertEquals("Correct-Horse-7", JSONObject(asked.elementAt(1).second).getString("password"))
+        assertEquals("challenge", JSONObject(asked.last().second).getString("mfa_token"))
+        assertEquals("next", store.value.session?.refresh)
+    }
+
     @Test fun aFormKeepsItsValuesButNotThePassword() {
         val groups = runBlocking { api.groups() }
         val token = NewToken()

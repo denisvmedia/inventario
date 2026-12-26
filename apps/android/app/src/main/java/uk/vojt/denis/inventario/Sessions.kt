@@ -188,7 +188,8 @@ internal class Connections(
     @Synchronized
     private fun sessionChanged(owner: Connection, session: Session?, refreshed: Boolean) {
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
-        if (owner !== leaving && (!refreshed || session != null)) store.write(SavedConnection(owner.endpoint, current.scope, session))
+        if (owner !== leaving && (!refreshed || session != null))
+            store.write(SavedConnection(owner.endpoint, current.scope, session, ended = session == null))
         state.value = current.copy(account = session?.user, ended = session == null)
     }
 }

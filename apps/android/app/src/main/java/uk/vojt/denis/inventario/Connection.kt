@@ -191,6 +191,12 @@ internal class Connection(
     private var signingOut by leaving::value
     @Volatile private var session = initialSession
 
+    /**
+     * The token for the second step of a sign-in that the app has begun by itself after a new password, or nothing. The sign-in screen asks
+     * for the code. The token is only in memory, and the password is not kept.
+     */
+    val begun = MutableStateFlow("")
+
     /** Why the last renewal that left the session as it was has failed. */
     @Volatile private var notRenewed: Exception? = null
 
@@ -378,14 +384,22 @@ internal class Connection(
     /**
      * Signs in with the answer to [ask]. A change of the password ends every session on the server, and a renewal of the one before
      * would end the new session too. So a renewal that is under way ends first, and a new one waits until the sign-in is over.
-     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in.
+     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in. The server has ended
+     * the session before, so if it wants a code, nobody is signed in until the second step.
      */
     private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
         if (signingOut) throw CancellationException()
         val before = currentCoroutineContext()[SignIn]
         if (before != null && session.let { it != null && it.signIn !== before }) return@withLock LoginResult.Declined
         val payload = ask()
-        if (payload.json.optBoolean("mfa_required")) return@withLock LoginResult.Challenge(payload.json.getString("mfa_token"))
+        if (payload.json.optBoolean("mfa_required")) {
+            val token = payload.json.getString("mfa_token")
+            if (before != null) {
+                begun.value = token
+                if (session != null) replaceSession(null)
+            }
+            return@withLock LoginResult.Challenge(token)
+        }
         val next = decodeSession(payload)
         var kept = false
         try {
@@ -393,6 +407,7 @@ internal class Connection(
             val admitted = merge(flow { emit(admits(this@Connection, next.user)) }, leaving.filter { it }.map { false }).first()
             if (!admitted) return@withLock LoginResult.Declined
             replaceSession(next)
+            begun.value = ""
             kept = true
             LoginResult.Accepted(next)
         } finally {

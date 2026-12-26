@@ -506,6 +506,46 @@ class ConnectionTest {
         }
     }
 
+    /** The renewal of the session before can be refused while the server answers the change, or never be asked for. */
+    @Test fun aPasswordChangeWithASecondStepLeavesOnlyTheCode() = runBlocking {
+        for (endsEarly in listOf(false, true)) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/api/v1/auth/login" -> response("""{"mfa_required":true,"mfa_token":"challenge"}""")
+                    "/api/v1/auth/login/mfa" -> loginReply("A")
+                    "/api/v1/auth/change-password" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        response("{}")
+                    }
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            val change = async(Dispatchers.IO) { changePassword(InventoryApi(connection), "member@example.org", passwords) }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                if (endsEarly) assertEquals(Failure.Expired, failure { connection.api("groups") })
+            } finally { release.countDown() }
+            change.await()
+            assertEquals("challenge", connection.begun.value)
+            assertNull(connections.active.value!!.account)
+            assertNull(store.read()!!.session)
+            assertTrue("the next start says that the session is over", store.read()!!.ended)
+            val requests = a.requestCount
+            assertEquals(Failure.Expired, failure { connection.api("groups") })
+            assertEquals("nothing goes out with the old session", requests, a.requestCount)
+
+            assertTrue(connection.verify(connection.begun.value, "123456", backup = false) is LoginResult.Accepted)
+            assertEquals("", connection.begun.value)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+        }
+    }
+
     @Test fun aSignInHoldsBackNewRenewals() = runBlocking {
         servers { a, _ ->
             val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
@@ -640,6 +680,7 @@ class ConnectionTest {
             a.enqueue(response("""{"mfa_required":true,"mfa_token":"challenge"}"""))
             val connection = Connection(endpoint(a))
             assertEquals(LoginResult.Challenge("challenge"), connection.login("member@example.org", "fixture"))
+            assertEquals("the person has begun it", "", connection.begun.value)
             a.enqueue(loginReply("A").addHeader("Set-Cookie", "refresh_token=; Path=/api/v1/auth; Max-Age=0"))
             assertTrue(connection.verify("challenge", "123456", backup = false) is LoginResult.Accepted)
             a.takeRequest(2, TimeUnit.SECONDS)!!

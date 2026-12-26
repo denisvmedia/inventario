@@ -425,8 +425,8 @@
     <string name="change_currency_warning">Změnu nelze vrátit. Pokud můžete potřebovat původní ceny, nejdřív vytvořte zálohu.</string>
     <string name="change_password">Změnit heslo</string>
     <string name="change_password_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
-    <string name="change_password_code_hint">Všechna zařízení budou odhlášena, i toto, a přístupové tokeny přestanou platit. Pak se znovu přihlaste novým heslem a kódem.</string>
-    <string name="change_password_either_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Je-li zapnuté dvoufázové přihlášení, přihlaste se znovu novým heslem a kódem.</string>
+    <string name="change_password_code_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí a vyžádá si kód.</string>
+    <string name="change_password_either_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Při dvoufázovém přihlášení si vyžádá kód.</string>
     <string name="change_role">Změnit roli</string>
     <string name="change_tags">Změnit štítky</string>
     <string name="change_type">Změnit typ</string>

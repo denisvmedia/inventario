@@ -414,8 +414,8 @@
     <string name="change_currency_warning">This cannot be undone. Make a backup first if you may need the old prices.</string>
     <string name="change_password">Change password</string>
     <string name="change_password_hint">Every device is signed out and access tokens stop working. This device signs in again by itself.</string>
-    <string name="change_password_code_hint">Every device is signed out, this one too, and access tokens stop working. Then sign in again with the new password and a code.</string>
-    <string name="change_password_either_hint">Every device is signed out and access tokens stop working. This device signs in again by itself. If two-step sign-in is on, sign in again with the new password and a code.</string>
+    <string name="change_password_code_hint">Every device is signed out and access tokens stop working. This device signs in again and asks for a code.</string>
+    <string name="change_password_either_hint">Every device is signed out and access tokens stop working. This device signs in again by itself. With two-step sign-in, it asks for a code.</string>
     <string name="change_role">Change role</string>
     <string name="change_tags">Change tags</string>
     <string name="change_type">Change type</string>

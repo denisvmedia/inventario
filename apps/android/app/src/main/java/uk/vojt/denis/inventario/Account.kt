@@ -198,7 +198,7 @@ internal suspend fun turnTwoStepOff(api: InventoryApi, email: String, password: 
 private suspend fun signingInAgain(api: InventoryApi, email: String, password: String, work: suspend () -> Unit) = withContext(NonCancellable) {
     api.connection.inOneSignIn {
         work()
-        // A second factor is asked for on the sign-in screen.
+        // With a second step the session ends here, and the sign-in screen asks for the code.
         attempt({}) { api.connection.login(email, password) }
     }
 }
