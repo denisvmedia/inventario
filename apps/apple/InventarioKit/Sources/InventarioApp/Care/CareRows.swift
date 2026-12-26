@@ -1,18 +1,8 @@
 import InventarioCore
 import SwiftUI
 
-extension UIKeyboardType {
-    /// For a number in a form. On an iPad a pad with digits floats above the form and can cover its field.
-    static var digits: UIKeyboardType { on(phone: .numberPad) }
-    static var amount: UIKeyboardType { on(phone: .decimalPad) }
-
-    private static func on(phone type: UIKeyboardType) -> UIKeyboardType {
-        UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : type
-    }
-}
-
 /// A day in a form.
-struct DayRow: View {
+struct CareDayRow: View {
     let name: LocalizedStringResource
     @Binding var day: Day
 
@@ -43,7 +33,7 @@ struct OptionalDayRows: View {
         Toggle(isOn: Binding { day != nil } set: { day = $0 ? usual : nil }) { Text(name) }
             .listRowBackground(Color.brandSurface)
             .accessibilityIdentifier("care-has-\(name.key)")
-        if let day { DayRow(name: .Item.statusDate, day: Binding { day } set: { self.day = $0 }) }
+        if let day { CareDayRow(name: .Item.statusDate, day: Binding { day } set: { self.day = $0 }) }
     }
 }
 
@@ -95,7 +85,7 @@ struct ReminderRows: View {
         }
         Section {
             if let due = fields.due {
-                DayRow(name: .Item.statusDate, day: Binding { due } set: { fields.due = $0 })
+                CareDayRow(name: .Item.statusDate, day: Binding { due } set: { fields.due = $0 })
             }
             if typeSize.isAccessibilitySize {
                 // The menu has one line for the choice, which is too short for a large word.
@@ -105,7 +95,7 @@ struct ReminderRows: View {
             }
             if fields.repeats != .none {
                 FieldRow(.Care.repeatEvery, text: $fields.interval, focus: focus, .interval)
-                    .keyboardType(.digits)
+                    .keyboardType(.count)
                     .accessibilityIdentifier("care-interval")
             }
         }

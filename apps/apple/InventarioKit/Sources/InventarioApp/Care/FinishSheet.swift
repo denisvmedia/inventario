@@ -35,7 +35,7 @@ struct FinishSheet: View {
                 }
                 .accessibilityIdentifier("finish-record")
                 .listRowBackground(Color.brandSurface)
-                DayRow(name: .Item.statusDate, day: $finish.day)
+                CareDayRow(name: .Item.statusDate, day: $finish.day)
                 if first.record.kind == .services {
                     CostRows(fields: $finish.fields, focus: $focus, isAsked: isAsked)
                 }

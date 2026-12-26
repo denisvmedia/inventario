@@ -102,7 +102,7 @@ struct CareSheet: View {
                 OptionalDayRows(name: .Care.expectedBack, day: $fields.due, usual: today + 7)
             } else {
                 // The server keeps this day when a change says that there is none.
-                DayRow(name: .Care.expectedBack, day: day($fields.due))
+                CareDayRow(name: .Care.expectedBack, day: day($fields.due))
             }
             start(.Care.sentOn)
         }
@@ -118,9 +118,9 @@ struct CareSheet: View {
                 .Care.maintenanceInterval, text: $fields.interval, hint: .Care.maintenanceIntervalHint, focus: $focus,
                 .interval
             )
-            .keyboardType(.digits)
+            .keyboardType(.count)
             .accessibilityIdentifier("care-interval")
-            DayRow(name: .Care.nextDue, day: day($fields.due))
+            CareDayRow(name: .Care.nextDue, day: day($fields.due))
             Toggle(isOn: $fields.isOn) {
                 Text(.Care.maintenanceActive)
                 Text(.Care.maintenanceActiveHint).foregroundStyle(.brandMuted)
@@ -158,7 +158,7 @@ struct CareSheet: View {
 
     /// The day on which the item has left never changes later.
     @ViewBuilder private func start(_ label: LocalizedStringResource) -> some View {
-        if isNew { DayRow(name: label, day: day($fields.start)) }
+        if isNew { CareDayRow(name: label, day: day($fields.start)) }
     }
 
     private func day(_ day: Binding<Day?>) -> Binding<Day> {
