@@ -104,6 +104,13 @@ changelog:
 deployment_guide:
   - 'DEPLOYMENT.md'
 
+# ---- Shared cases of the native sign-in ----------------------------------
+# A Go test in go/services/oauth reads the cases that the mobile apps have for
+# the grant of a provider. The file is not in `go`, so this filter gates
+# go-test.yml alone on it.
+oauth_return_vectors:
+  - 'apps/parity/vectors/oauth-return.json'
+
 # ---- Frontend codegen drift ----------------------------------------------
 # OpenAPI -> TypeScript regeneration is driven by frontend/scripts/codegen.mjs
 # and consumes go/docs/swagger.json (regenerated from the Go surface).
