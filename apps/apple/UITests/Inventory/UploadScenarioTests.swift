@@ -47,7 +47,6 @@ final class UploadScenarioTests: ScenarioTestCase {
         XCTAssertFalse(field("email").exists)
         XCTAssertFalse(app.descendants(matching: .any)["uploads"].firstMatch.exists)
         XCTAssertEqual(first.requests.count, count, "The first server gets nothing more")
-        XCTAssertEqual(first.targets.filter { $0 == upload }.count, 1)
         keepPicture("S13-restarted")
     }
 

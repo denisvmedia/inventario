@@ -47,7 +47,8 @@ struct UploadViewTests {
 
     @Test(arguments: [false, true])
     func aBannerTellsAboutAStuckFileThatIsOutOfSight(isInSight: Bool) async throws {
-        let sample = try await SampleUploads(.network, .network, .tooLarge)
+        // The queue can try the first file again at any time, so every try has the same end.
+        let sample = try await SampleUploads(.network, .network, .network, .network, .network, .network)
         let banners = Banners()
         let window = try HostedWindow(Screen(sample: sample, banners: banners, showsRow: isInSight))
         defer { window.close() }
