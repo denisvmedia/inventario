@@ -411,6 +411,11 @@ section heading the page cannot read.
    for. The release workflow refuses a tag they do not name.
 4. Tag `vX.Y.Z` and push. The workflow publishes the section as the release
    body.
+5. When the release is published, put `vX.Y.Z` into
+   `apps/apple/tools/fixture.txt` as the first version and the release before
+   it as the second, in a pull request of its own. CI downloads these servers
+   for the UI tests of the Apple apps, so the file can only name a release that
+   is already there.
 
 Nothing else carries the version. The binary and the UI both get it from the
 tag at build time, so the `version` in `frontend/package.json` is not used and

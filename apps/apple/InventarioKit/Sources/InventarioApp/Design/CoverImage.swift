@@ -31,10 +31,19 @@ public struct CoverImage: View {
         let files: ObjectIdentifier?
     }
 
-    private struct Loaded {
+    fileprivate struct Loaded {
         let fileID: String
-        let size: CoverSize
+        /// Nil for a picture in another size, which stands in for the right one.
+        let size: CoverSize?
         let picture: CGImage
+    }
+
+    /// Holds the picture for as long as the view is on the screen. iOS 26 keeps the state and the last body of every
+    /// row that a list has shown, so the state has only this, and the body draws nothing after the view has gone.
+    @Observable @MainActor
+    final class Holder {
+        fileprivate var loaded: Loaded?
+        fileprivate var isGone = false
     }
 
     private let cover: ItemCover?
@@ -42,9 +51,7 @@ public struct CoverImage: View {
     private let symbol: String
 
     @Environment(\.files) private var files
-    /// It goes away with a row that is far from the screen. Then only the cache can have the picture, and that has a
-    /// limit.
-    @State private var loaded: Loaded?
+    @State private var holder = Holder()
 
     /// `symbol` is the name of a system symbol.
     public init(_ cover: ItemCover?, size: CoverSize, symbol: String) {
@@ -55,10 +62,13 @@ public struct CoverImage: View {
 
     public var body: some View {
         ZStack {
-            if let picture {
-                Color.clear
-                    .overlay { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
-                    .clipped()
+            if picture != nil {
+                Canvas { context, size in
+                    guard let picture else { return }
+                    let image = Image(decorative: picture, scale: 1).interpolation(.high)
+                    context.draw(image, in: Self.filling(size, with: picture))
+                }
+                .clipped()
             } else {
                 Rectangle()
                     .fill(.fill.tertiary)
@@ -75,25 +85,41 @@ public struct CoverImage: View {
                     }
             }
         }
-        // The parts of the picture that are cut off take no taps.
-        .contentShape(.rect)
         .accessibilityHidden(true)
         .task(id: Request(cover: cover, size: size, files: files.map { ObjectIdentifier($0) })) { await load() }
+        .onAppear { holder.isGone = false }
+        // Then only the cache can have the picture, and that has a limit.
+        .onDisappear { (holder.loaded, holder.isGone) = (nil, true) }
     }
 
     /// The picture in this size, or as good as it is there. The one of another file is never shown.
     private var picture: CGImage? {
-        guard let cover else { return nil }
-        let own = loaded.flatMap { $0.fileID == cover.fileID ? $0 : nil }
+        guard let cover, !holder.isGone else { return nil }
+        let own = holder.loaded.flatMap { $0.fileID == cover.fileID ? $0 : nil }
         if let own, own.size == size { return own.picture }
         return files?.cached(cover.fileID, size) ?? own?.picture
     }
 
     private func load() async {
-        guard let files, let cover, let picture = try? await files.picture(of: cover, size), !Task.isCancelled else {
-            return
+        guard !Task.isCancelled else { return }
+        holder.isGone = false
+        guard let files, let cover else { return }
+        // The cache can lose its picture before the right one is there.
+        if holder.loaded?.fileID != cover.fileID, let picture = files.cached(cover.fileID, size) {
+            holder.loaded = Loaded(fileID: cover.fileID, size: nil, picture: picture)
         }
-        loaded = Loaded(fileID: cover.fileID, size: size, picture: picture)
+        guard let picture = try? await files.picture(of: cover, size), !Task.isCancelled else { return }
+        holder.loaded = Loaded(fileID: cover.fileID, size: size, picture: picture)
+    }
+
+    /// The place of the whole picture when it covers the view. The view cuts off the rest.
+    private static func filling(_ size: CGSize, with picture: CGImage) -> CGRect {
+        let (width, height) = (CGFloat(picture.width), CGFloat(picture.height))
+        let scale = max(size.width / width, size.height / height)
+        let all = CGSize(width: width * scale, height: height * scale)
+        return CGRect(
+            x: (size.width - all.width) / 2, y: (size.height - all.height) / 2, width: all.width, height: all.height
+        )
     }
 }
 

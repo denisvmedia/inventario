@@ -64,6 +64,8 @@ def run_check(facts: Facts, args: argparse.Namespace) -> int:
     vectors = facts.vectors
     states = ", ".join(f"{len(vectors.entries) - len(vectors.waiting(name))} done on {name}" for name in PLATFORMS)
     print(f"{len(vectors.cases)} vector files with {sum(vectors.cases.values())} cases: {states}")
+    states = ", ".join(f"{sum(s.sides[name].status == 'done' for s in facts.catalog.scenarios if name in s.sides)} done on {name}" for name in PLATFORMS)
+    print(f"{len(facts.catalog.scenarios)} scenarios: {states}")
     if problems:
         print(f"parity: {len(problems)} {'problem' if len(problems) == 1 else 'problems'}. apps/parity/README.md explains each code.")
         return 1

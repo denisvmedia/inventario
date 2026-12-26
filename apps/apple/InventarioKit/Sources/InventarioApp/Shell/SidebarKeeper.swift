@@ -38,7 +38,14 @@ struct SidebarKeeper: UIViewControllerRepresentable {
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            if let sidebar = tabBarController?.sidebar { choice.isHidden = sidebar.isHidden }
+            guard let tabs = tabBarController else { return }
+            choice.isHidden = tabs.sidebar.isHidden
+            // Another inventory brings tabs of its own. UIKit of iOS 26.0 still asks the old ones something when the
+            // animation of their sidebar ends, and the app crashes if they are gone by then.
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                withExtendedLifetime(tabs) {}
+            }
         }
 
         override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {

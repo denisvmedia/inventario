@@ -94,7 +94,7 @@ struct JoinSheet: View {
             title: .Shell.joinInventory, isBusy: submission.isBusy, isEdited: !link.isEmpty, error: error, focus: focus
         ) {
             Section {
-                FieldRow(.Common.inviteLink, text: $link, focus: $focus, .link)
+                FieldRow(.Common.inviteLink, text: shortLink, focus: $focus, .link)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -115,11 +115,12 @@ struct JoinSheet: View {
                 .disabled(search.token == nil && !submission.isBusy)
         }
         .onAppear { focus = .link }
-        .onChange(of: link) { _, new in
-            link = new.cut(to: Self.longestLink)
-            submission.reset()
-        }
+        .onChange(of: link) { submission.reset() }
         .task(id: [link, String(attempt)]) { await search.look(at: link) }
+    }
+
+    private var shortLink: Binding<String> {
+        Binding { link } set: { link = $0.cut(to: Self.longestLink) }
     }
 
     private var error: LocalizedStringResource? { submission.failure?.text ?? search.error }

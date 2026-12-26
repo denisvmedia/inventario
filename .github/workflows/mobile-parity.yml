@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 -B apps/parity/tools/test_parity.py
           python3 -B apps/parity/tools/test_route_ci.py
+          python3 -B apps/parity/tools/test_oracle.py
       - name: Check that the checker notices changes
         run: python3 apps/parity/tools/parity.py selftest
       - name: Check

@@ -13,12 +13,13 @@ from datetime import date
 from typing import Any
 
 from .problem import Problem, ToolError
-from .tree import CAPABILITIES, CONFIG, STRINGS, Tree
+from .tree import CAPABILITIES, CONFIG, SCENARIOS, STRINGS, Tree
 
 PLATFORMS = ("android", "apple")
 APPS = ("inventory", "admin")
 STATUSES = ("done", "pending", "exception")
 KINDS = ("platform", "deferred")
+SCENARIO_STATUSES = ("done", "unit", "pending")
 STRING_TABLES = ("android_only", "apple_only", "wording")
 FLOORS = ("call_sites", "operations", "texts", "routes")
 
@@ -78,6 +79,7 @@ class Capability:
     apps: tuple[str, ...]
     operations: tuple[str, ...]
     vectors: tuple[str, ...]
+    scenarios: tuple[str, ...]
     sides: Mapping[str, Side]
     path: str
     line: int
@@ -85,6 +87,14 @@ class Capability:
     @property
     def area(self) -> str:
         return self.path.removeprefix(f"{CAPABILITIES}/").removesuffix(".toml")
+
+
+@dataclass(frozen=True)
+class Scenario:
+    id: str
+    title: str
+    sides: Mapping[str, Side]
+    line: int
 
 
 @dataclass(frozen=True)
@@ -102,6 +112,7 @@ class StringEntry:
 class Catalog:
     capabilities: list[Capability] = field(default_factory=list)
     strings: list[StringEntry] = field(default_factory=list)
+    scenarios: list[Scenario] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
 
 
@@ -217,6 +228,9 @@ def read_catalog(tree: Tree) -> Catalog:
                 catalog.strings.append(StringEntry(
                     table, entry.text("key"), entry.text("reason", required=False), entry.number("issue"), entry.day("expires"),
                     entry.text("android_sha", required=False), line))
+    if SCENARIOS in tree.files:
+        for line, row in reader.tables(tree, SCENARIOS, "scenario").get("scenario", []):
+            catalog.scenarios.append(_scenario(reader, tree.files[SCENARIOS], line, row))
     catalog.problems = reader.problems
     return catalog
 
@@ -225,7 +239,6 @@ def _capability(reader: _Reader, tree: Tree, path: str, line: int, row: Mapping[
     entry = _Entry(reader, path, line, str(row.get("id", "capability without an id")), row)
     entry.known("id", "title", "apps", "operations", "vectors", "scenarios", *PLATFORMS)
     entry.text("title")
-    entry.texts("scenarios")
     apps = entry.texts("apps")
     if not apps or set(apps) - set(APPS):
         entry.wrong('"apps" names the apps that have the capability.', 'Write apps = ["inventory"], ["admin"] or ["inventory", "admin"].')
@@ -236,7 +249,33 @@ def _capability(reader: _Reader, tree: Tree, path: str, line: int, row: Mapping[
             entry.wrong(f"it does not say what {name} does.", f'Write {name}.status = "done", "pending" or "exception".')
             continue
         sides[name] = _side(reader, path, _side_line(tree.files[path], line, name), f"{entry.name} on {name}", table)
-    return Capability(entry.text("id"), str(row.get("title", "")), apps, entry.texts("operations"), entry.texts("vectors"), sides, path, line)
+    return Capability(entry.text("id"), str(row.get("title", "")), apps, entry.texts("operations"), entry.texts("vectors"),
+                      entry.texts("scenarios"), sides, path, line)
+
+
+def _scenario(reader: _Reader, text: str, line: int, row: Mapping[str, Any]) -> Scenario:
+    entry = _Entry(reader, SCENARIOS, line, str(row.get("id", "scenario without an id")), row)
+    entry.known("id", "title", "app", "steps", "leaves", *PLATFORMS)
+    entry.text("title")
+    entry.text("leaves")
+    if row.get("app") not in APPS:
+        entry.wrong('"app" names the app that has the scenario.', f"Write one of: {', '.join(APPS)}.")
+    if not entry.texts("steps"):
+        entry.wrong("it has no steps.", 'Write steps = ["...", "..."].')
+    sides = {}
+    for name in PLATFORMS:
+        table = row.get(name)
+        if not isinstance(table, dict):
+            entry.wrong(f"it does not say what {name} does.", f'Write {name}.status = "done", "unit" or "pending".')
+            continue
+        side = _Entry(reader, SCENARIOS, _side_line(text, line, name), f"{entry.name} on {name}", table)
+        status = side.text("status")
+        if status in SCENARIO_STATUSES:
+            side.known("status", "issue" if status == "pending" else "tests")
+        elif status:
+            side.wrong(f'the status is "{status}".', f"The status is one of: {', '.join(SCENARIO_STATUSES)}.")
+        sides[name] = Side(status, tests=side.texts("tests"), issue=side.number("issue"), line=side.line)
+    return Scenario(entry.text("id"), str(row.get("title", "")), sides, line)
 
 
 def _side_line(text: str, start: int, platform: str) -> int:

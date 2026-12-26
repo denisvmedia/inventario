@@ -138,6 +138,7 @@ on:
       - 'go/apiserver/storage_usage.go'
       - 'go/apiserver/users_me.go'
       - 'go/backup/**/*.go'
+      - 'go/debug/seeddata/*.go'
       - 'go/**/bulk_patch.go'
       - 'go/**/commodity_event*.go'
       - 'go/**/commodity_group_move*.go'
@@ -190,6 +191,8 @@ on:
       - 'go/services/inbox_checks.go'
       - 'go/services/open_holding_checker.go'
       - 'go/services/storage_usage_service.go'
+      - 'apps/parity/scenarios.toml'
+      - 'apps/parity/tools/oracle.py'
       - 'apps/parity/tools/route_ci.py'
       - 'apps/parity/vectors/**'
       # The exceptions come last, because a later entry wins.
@@ -340,6 +343,7 @@ jobs:
               "$package.debug.test/androidx.test.runner.AndroidJUnitRunner" | tee "$RUNNER_TEMP/android-smoke-$flavor.log"
             grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/android-smoke-$flavor.log"
           done
+          python3 -B apps/parity/tools/oracle.py check --done android --server http://127.0.0.1:33450
       - name: Build Android App Bundles
         if: github.ref_type == 'tag'
         working-directory: apps/android

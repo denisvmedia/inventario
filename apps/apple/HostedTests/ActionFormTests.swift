@@ -71,20 +71,24 @@ struct ActionFormTests {
     /// Waits until the form has come to rest.
     private func rest() async throws { try await Task.sleep(for: .seconds(1.5)) }
 
+    /// Whether a row comes into sight and is still there when the form has come to rest. A slow simulator takes long.
+    private func staysInSight(_ row: String) async throws -> Bool {
+        for _ in 0..<100 where !page.isInSight(row) { try await Task.sleep(for: .milliseconds(100)) }
+        try await rest()
+        return page.isInSight(row)
+    }
+
     @Test
     func anErrorStaysInSight() async throws {
         defer { window.isHidden = true }
-        try await rest()
-        #expect(page.isInSight("1"))
+        #expect(try await staysInSight("1"))
 
         page.error = "Something is wrong with the first field"
-        try await rest()
-        #expect(page.isInSight("error"))
+        #expect(try await staysInSight("error"))
 
         for _ in 0..<3 {
             window.frame.size.height -= 1
-            try await rest()
-            #expect(page.isInSight("error"))
+            #expect(try await staysInSight("error"))
         }
     }
 
@@ -96,8 +100,7 @@ struct ActionFormTests {
         try await rest()
 
         page.lastError = "Something is wrong with the last field"
-        try await rest()
-        #expect(page.isInSight("last error"))
+        #expect(try await staysInSight("last error"))
     }
 
     @Test
@@ -112,6 +115,21 @@ struct ActionFormTests {
         #expect((page.top...button.minY - 40).contains(error.minY))
     }
 
+    /// iOS 26 ends the app when a list scrolls to a row that it does not have. The pauses go from the same frame up to
+    /// the scrolls that follow later.
+    @Test
+    func anErrorCanComeAndGoAtAnyMoment() async throws {
+        defer { window.isHidden = true }
+        page.focus = nil
+        try await rest()
+        for step in 0..<300 {
+            page.lastError = step.isMultiple(of: 2) ? (step.isMultiple(of: 4) ? "Too short" : "Too long") : nil
+            try await Task.sleep(for: .milliseconds([0, 1, 8, 17, 40, 90, 398, 400, 402, 410][step % 10]))
+        }
+        page.lastError = "Too short"
+        #expect(try await staysInSight("last error"))
+    }
+
     @Test
     func theNextFieldIsInSightAlsoWhenAnErrorIsLeft() async throws {
         defer { window.isHidden = true }
@@ -119,12 +137,10 @@ struct ActionFormTests {
         try await rest()
 
         page.focus = 3
-        try await rest()
-        #expect(page.isInSight("3"))
+        #expect(try await staysInSight("3"))
 
         window.frame.size.height -= 1
-        try await rest()
-        #expect(page.isInSight("3"))
+        #expect(try await staysInSight("3"))
     }
 }
 

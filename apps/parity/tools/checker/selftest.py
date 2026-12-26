@@ -14,6 +14,7 @@ from typing import NamedTuple, TypeVar
 from .config import Platform
 from .facts import Facts, gather
 from .rules import check
+from .scenario_rules import MARKER
 from .server import server
 from .text_rules import new_entry
 from .texts import SINGLE
@@ -217,6 +218,17 @@ def changed_enum(facts: Facts, _: Platform) -> Change:
     return Change({SWAGGER: json.dumps(document)}, enum.place)
 
 
+# ---- changes to the tests
+
+
+def scenario_without_marker(facts: Facts, platform: Platform) -> Change:
+    scenario = _first((s for s in facts.catalog.scenarios if s.sides[platform.name].status == "done"), "no scenario that is done")
+
+    def unmarked(text: str) -> str:
+        return MARKER.sub(lambda m: "//" if m.group(1) == scenario.id else m.group(0), text)
+    return Change({path: unmarked(facts.tree.files[path]) for path in facts.tree.under(platform.tests, "")}, scenario.id)
+
+
 CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] = (
     ("a renamed symbol that is evidence", "android", "E-EVIDENCE", renamed_evidence),
     ("a call of an operation that no capability lists", "android", "E-OP-ORPHAN", android_operation),
@@ -234,11 +246,13 @@ CHANGES: tuple[tuple[str, str, str, Callable[[Facts, Platform], Change]], ...] =
     ("two capabilities with one id", "android", "E-ID", doubled_id),
     ("a vector file marked done without a runner", "android", "E-VECTOR", vectors_without_runner),
     ("a new value in an enum of the server", "android", "E-ENUM", changed_enum),
+    ("a scenario without its marker in the tests", "android", "E-SCENARIO", scenario_without_marker),
     ("a call of an operation that no capability lists", "apple", "E-OP-ORPHAN", apple_operation),
     ("a new screen", "apple", "E-ROUTE-ORPHAN", apple_route),
     ("a renamed symbol that is evidence", "apple", "E-EVIDENCE", renamed_evidence),
     ("a call that is gone", "apple", "E-OP-MISSING", missing_call),
     ("a vector file marked done without a runner", "apple", "E-VECTOR", vectors_without_runner),
+    ("a scenario without its marker in the tests", "apple", "E-SCENARIO", scenario_without_marker),
 )
 
 
