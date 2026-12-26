@@ -356,7 +356,9 @@ func (api *commoditiesAPI) resolveCoverForOne(r *http.Request, commodity *models
 
 // createCommodity creates a new commodity.
 // @Summary Create a new commodity
-// @Description Add a new commodity
+// @Description Add a new commodity. It has no photos yet, so attributes.cover_file_id must be
+// @Description left out or empty: any file is refused with 422 on that field. Attach a photo to
+// @Description the item, then set it with PATCH /g/{groupSlug}/commodities/{commodityID}/cover.
 // @Tags commodities
 // @Accept json-api
 // @Produce json-api
@@ -419,6 +421,11 @@ func (api *commoditiesAPI) createCommodity(w http.ResponseWriter, r *http.Reques
 		renderSellerWriteError(w, r, err)
 		return
 	}
+	// A new item has no photos yet, so the empty item ID refuses every file.
+	if err := validateItemCover(r.Context(), registrySet.FileRegistry, commodity.CoverFileID, models.FileLinkCommodity, ""); err != nil {
+		renderItemCoverError(w, r, err)
+		return
+	}
 
 	// Use standardized registry access
 	commodityReg := registrySet.CommodityRegistry
@@ -479,7 +486,9 @@ func (api *commoditiesAPI) deleteCommodity(w http.ResponseWriter, r *http.Reques
 // @Description since (an edit, a bulk change, a tag rename), the save is refused with 409
 // @Description commodity.revision_conflict and nothing is written, so it cannot undo that
 // @Description write. Without it, or with 0, the save is not checked. The response carries
-// @Description the item's new revision.
+// @Description the item's new revision. attributes.cover_file_id clears the cover when it is left
+// @Description out or empty; another file than the item has must be one of the item's photos, or
+// @Description the save is refused with 422 on that field.
 // @Tags commodities
 // @Accept json-api
 // @Produce json-api
@@ -578,6 +587,10 @@ func (api *commoditiesAPI) updateCommodity(w http.ResponseWriter, r *http.Reques
 		renderSellerWriteError(w, r, err)
 		return
 	}
+	if err := validateChangedCover(r.Context(), registrySet.FileRegistry, commodity, &updateData); err != nil {
+		renderItemCoverError(w, r, err)
+		return
+	}
 
 	ctx := r.Context()
 	// A client that names the revision its edit started from gets the save
@@ -670,18 +683,12 @@ func (api *commoditiesAPI) setCommodityCover(w http.ResponseWriter, r *http.Requ
 	}
 
 	if desired != "" {
-		if err := api.validateCoverFile(r.Context(), registrySet.FileRegistry, commodity.ID, desired); err != nil {
-			// Two-track error mapping (Copilot review on #1504):
-			//
-			//   - `validation.Errors` → 422 (user-facing input issue;
-			//     `renderEntityError` would otherwise drop these into
-			//     `toJSONAPIError`'s default branch and surface 500).
-			//   - Anything else (registry.ErrNotFound, transient registry
-			//     failures, …) → renderEntityError, which maps NotFound to
-			//     404 per the swagger contract and unknown errors to 500
-			//     instead of masking them as user input problems.
-			if _, ok := errors.AsType[validation.Errors](err); ok {
-				unprocessableEntityError(w, r, err)
+		if err := validateCoverFile(r.Context(), registrySet.FileRegistry, models.FileLinkCommodity, commodity.ID, desired); err != nil {
+			// A broken cover rule is a 422 on the field. The rest goes
+			// through renderEntityError: 404 for a file the group does not
+			// have, 500 for a registry failure.
+			if refusal, ok := errors.AsType[validation.Error](err); ok {
+				unprocessableEntityError(w, r, validation.Errors{"file_id": refusal})
 				return
 			}
 			renderEntityError(w, r, err)
@@ -815,52 +822,6 @@ func (api *commoditiesAPI) setCommodityDraftMark(w http.ResponseWriter, r *http.
 		internalServerError(w, r, err)
 		return
 	}
-}
-
-// validateCoverFile rejects file ids that don't satisfy the cover
-// invariants: must exist, must already belong to this commodity, must
-// be an image. Mirrors the same checks the resolver applies on read so
-// a stale override never lands in the DB in the first place.
-func (api *commoditiesAPI) validateCoverFile(ctx context.Context, fileReg registry.FileRegistry, commodityID, fileID string) error {
-	file, err := fileReg.Get(ctx, fileID)
-	if err != nil {
-		// Surface registry errors as-is so the PATCH handler can map
-		// `ErrNotFound` to 404 (per the swagger contract) and any
-		// other registry failure to 500 via renderEntityError. A
-		// blanket `registry.ErrNotFound` would mask transient errors.
-		return err
-	}
-	if file == nil || file.File == nil {
-		return registry.ErrNotFound
-	}
-	link := file.LinkTo(models.FileLinkCommodity, commodityID)
-	if link == nil {
-		return validationError("file_id", "file is not attached to this commodity")
-	}
-	// A cover is one of the item's photos: the attachments in its images
-	// bucket, which the No photo filter counts as well.
-	if link.Meta != models.FileLinkMetaImages {
-		return validationError("file_id", "file is not attached to this commodity as a photo")
-	}
-	// Cover photos live in the `images` bucket only — both `Type=image`
-	// (MIME-derived, drives thumbnailing) and `Category=images` (user-
-	// meaningful classification) must hold. Without the category check
-	// a JPEG mis-uploaded as `category=invoices` could be set as the
-	// cover (Copilot review on PR #1504).
-	if file.Type != models.FileTypeImage {
-		return validationError("file_id", "file is not an image")
-	}
-	if file.Category != models.FileCategoryImages {
-		return validationError("file_id", "file is not categorised as an image")
-	}
-	return nil
-}
-
-// validationError builds a jellydator-validation error for a single
-// field. Matches the error shape every other commodity handler returns
-// so renderEntityError surfaces a 422 with consistent JSON-API output.
-func validationError(field, msg string) error {
-	return validation.Errors{field: validation.NewError("invalid", msg)}
 }
 
 // Legacy commodity-scoped file routes (`/commodities/{id}/{images,invoices,manuals}*`)
