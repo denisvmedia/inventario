@@ -46,6 +46,10 @@ internal fun Failure.message(): Int = when (this) {
     Failure.PasswordPattern -> R.string.error_password_pattern
     Failure.WrongPassword -> R.string.error_wrong_password
     Failure.RegistrationClosed -> R.string.error_registration_closed
+    Failure.SoleOwner -> R.string.error_sole_owner
+    Failure.OwnsContent -> R.string.error_owns_content
+    Failure.TokenLimit -> R.string.error_token_limit
+    Failure.TokenInventory -> R.string.error_token_inventory
     Failure.Expired -> R.string.error_expired
     Failure.Forbidden -> R.string.error_forbidden
     Failure.RateLimited -> R.string.error_rate
@@ -350,7 +354,7 @@ internal fun CodeFields(code: String, change: (String) -> Unit, backup: Boolean,
     TextButton(onClick = { changeKind(!backup) }) { Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup)) }
 }
 
-private const val CODE_LENGTH = 6
+internal const val CODE_LENGTH = 6
 
 /** An account without its invitation is of no use to the person, so a link that has none is an error. */
 internal fun invitationLine(endpoint: Endpoint) = FormLine("invite", R.string.invite_link, Input.Url, limit = 2048,
