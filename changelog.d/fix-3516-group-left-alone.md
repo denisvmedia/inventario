@@ -28,6 +28,6 @@
   whoever created it, and names the group. Before, it deleted the user when
   somebody else had created the group, which left the group without members. Add
   another owner to the group, or delete it in the back office and wait until the
-  group purge worker has removed it. The command also refuses,
-  changing nothing, when the last other member of a group leaves while it runs
+  group purge worker has removed it. The command also refuses, changing
+  nothing, when the last other member of a group leaves while it runs
   ([#3516](https://github.com/denisvmedia/inventario/issues/3516)).

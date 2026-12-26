@@ -299,7 +299,7 @@ Deleting a group is permanent and removes **all** of its locations, items, files
 
 The group name guards against an accidental click; your password protects against someone using a hijacked session.
 
-Deletion starts as soon as you confirm. If another member saves the group settings at the same moment, their change is refused and the deletion goes ahead.
+Deletion starts as soon as you confirm. If another member saves the group settings at the same moment, their change is refused and the deletion goes ahead. Nobody can join the group from then on, not even with an invite you sent earlier.
 
 :::caution[No undo]
 There's no way to recover a deleted group. If you might want the data later, create a [backup](../backup-and-restore/) first. A deleted group is not in anyone's [personal data export](../settings-and-account/#download-my-data), so members who want their own copy should have it ready before you delete the group.
