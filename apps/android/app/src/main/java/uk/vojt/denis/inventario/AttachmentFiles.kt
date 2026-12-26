@@ -46,26 +46,43 @@ internal fun defaultPhotoName(context: Context, mime: String): String {
     return "${context.getString(R.string.photo_file_name)}.$extension"
 }
 
-internal suspend fun stageFile(context: Context, scope: String, uri: Uri, asPhoto: Boolean = false): StagedFile =
-    stageFile(context, captureDirectory(context, scope), uri, asPhoto)
+/** Stages what can be added of [uris]. [failed] learns why another one cannot. */
+internal suspend fun stageFiles(context: Context, scope: String, uris: List<Uri>, asPhoto: Boolean, failed: (Failure) -> Unit): List<StagedFile> =
+    uris.mapNotNull { uri ->
+        var staged: StagedFile? = null
+        attempt(failed) { staged = stageFile(context, captureDirectory(context, scope), uri, asPhoto) }
+        staged
+    }
+
+private const val NAME_LIMIT = 200
+private val fileExtension = Regex("""\.[A-Za-z0-9]{1,10}\z""")
 
 /** At most [limit] code points of a file name. What goes is the end of the name before the extension, by which other apps know the type. */
 private fun String.shortFileName(limit: Int): String {
-    val extension = Regex("""\.[A-Za-z0-9]{1,10}\z""").find(this)?.value.orEmpty()
+    val extension = fileExtension.find(this)?.value.orEmpty()
     return removeSuffix(extension).takeRunes(limit - extension.length) + extension
 }
 
+/** The name of the photo [name] as a JPEG. */
+internal fun jpegName(name: String): String = "${name.replace(fileExtension, "")}.jpg".shortFileName(NAME_LIMIT)
+
 /** The name of a file on the server when another app calls it [display]. [photo] and [document] are the names for a file without one. */
 internal fun stagedName(display: String, asPhoto: Boolean, photo: String, document: String): String {
-    val name = display.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).shortFileName(200)
+    val name = display.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl).shortFileName(NAME_LIMIT)
     // Some Photo Picker providers expose a numeric media ID as the display name.
     return if (asPhoto && name.substringBeforeLast('.').all(Char::isDigit)) photo else name.ifBlank { document }
 }
 
+/** Copies a file that another app offers into [folder], and converts a photo that the server would refuse. */
+internal suspend fun stageFile(context: Context, folder: File, uri: Uri, asPhoto: Boolean): StagedFile {
+    val copy = copyFile(context, folder, uri, asPhoto)
+    val staged = try { copy.forServer(context) } catch (error: Exception) { copy.file.delete(); throw error }
+    if (staged !== copy) copy.file.delete()
+    return staged
+}
+
 /** Copies a file that another app offers into [folder]. The access to the original ends with the screen that asked for it. */
-internal suspend fun stageFile(
-    context: Context, folder: File, uri: Uri, asPhoto: Boolean,
-): StagedFile = withContext(Dispatchers.IO) {
+private suspend fun copyFile(context: Context, folder: File, uri: Uri, asPhoto: Boolean): StagedFile = withContext(Dispatchers.IO) {
     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
     val display = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }.orEmpty()
@@ -127,7 +144,7 @@ internal suspend fun scanCopies(context: Context, files: List<StagedFile>): List
 }
 
 internal suspend fun readQr(context: Context, scope: String, uri: Uri): String = withContext(Dispatchers.IO) {
-    val staged = stageFile(context, scope, uri)
+    val staged = copyFile(context, captureDirectory(context, scope), uri, asPhoto = false)
     try {
         val map = decodePhoto(staged.file, 1400) ?: throw AppError(Failure.Label)
         try {

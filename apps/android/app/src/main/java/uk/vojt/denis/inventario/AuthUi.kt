@@ -58,6 +58,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.LastSignIn -> R.string.error_last_sign_in
     Failure.InvalidFields -> R.string.error_fields
     Failure.TooLarge -> R.string.error_size
+    Failure.PhotoUnreadable -> R.string.photo_unreadable
     Failure.Storage -> R.string.error_storage
     Failure.Camera -> R.string.error_camera
     Failure.Label -> R.string.error_label

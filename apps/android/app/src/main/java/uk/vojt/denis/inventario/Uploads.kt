@@ -76,11 +76,11 @@ private val PAUSES = listOf(30_000L, 120_000L, 480_000L)
 
 /**
  * Sends files while the user does something else. A file stays on this phone until the server has it or the user discards it,
- * also when the app is closed in between.
+ * also when the app is closed in between. [ready] returns another file when the server would refuse the format of the one it gets.
  */
 internal class UploadQueue(
-    private val folder: File, private val scope: CoroutineScope,
-    private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val active: () -> Active?,
+    private val folder: File, private val scope: CoroutineScope, private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val ready: suspend (StagedFile) -> StagedFile = { it }, private val active: () -> Active?,
 ) {
     private val entries = mutableStateListOf<Upload>()
     private var worker: Job? = null
@@ -238,9 +238,23 @@ internal class UploadQueue(
         }
     }
 
+    private fun Upload.stored() = file?.takeIf { it.file.isFile } ?: throw AppError(Failure.Storage)
+
+    /** Replaces a photo that the server would refuse. A version of the app that keeps photos in any format can have left it here. */
+    private suspend fun prepare(upload: Upload) {
+        val stored = upload.stored()
+        val staged = ready(stored)
+        if (staged === stored) return
+        // It can be discarded in the meantime.
+        if (upload !in entries) { staged.file.delete(); throw AppError(Failure.Storage) }
+        upload.tried = 0
+        keep(upload, staged)
+    }
+
     private suspend fun send(connection: Connection, upload: Upload) {
-        val staged = upload.file?.takeIf { it.file.isFile } ?: throw AppError(Failure.Storage)
         val (_, group, item, backup, kind) = upload.target
+        if (upload.sent.isEmpty() && !backup) prepare(upload)
+        val staged = upload.stored()
         val api = InventoryApi(connection)
         // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
         if (upload.sent.isEmpty() && upload.tried > 0) {

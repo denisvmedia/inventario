@@ -45,7 +45,7 @@ import kotlin.coroutines.resume
 
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
-    Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+    Missing, Conflict, InvalidFields, TooLarge, PhotoUnreadable, Storage, Camera, Label,
     PasswordShort, PasswordLong, PasswordCommon, PasswordPersonal, PasswordPattern, WrongPassword, RegistrationClosed,
     SoleOwner, OwnsContent, TokenLimit, TokenInventory,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,

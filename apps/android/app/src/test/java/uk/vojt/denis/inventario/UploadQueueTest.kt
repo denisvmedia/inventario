@@ -38,6 +38,9 @@ class UploadQueueTest {
     /** The time that the queues of [queues] see, in milliseconds. */
     private var clock = 0L
 
+    /** What makes the server take a file. The queues of [queues] call it. */
+    private var ready: suspend (StagedFile) -> StagedFile = { it }
+
     /** Runs [work] on one thread, as the app does. */
     private fun queues(work: suspend (server: MockWebServer, target: UploadTarget, open: () -> UploadQueue) -> Unit) = runBlocking {
         MockWebServer().use { server ->
@@ -48,7 +51,7 @@ class UploadQueueTest {
                 val scope = CoroutineScope(SupervisorJob() + main)
                 try {
                     withContext(main) {
-                        work(server, UploadTarget(active.mediaKey(), "home", "item-1")) { UploadQueue(temporary.root, scope, { clock }) { active } }
+                        work(server, UploadTarget(active.mediaKey(), "home", "item-1")) { UploadQueue(temporary.root, scope, { clock }, { ready(it) }) { active } }
                     }
                 } finally { scope.cancel() }
             }
@@ -210,6 +213,54 @@ class UploadQueueTest {
         assertEquals(listOf(Failure.TooLarge), queue.of(target.account, "home").map(Upload::failure))
         queue.discard(queue.of(target.account, "home"))
         assertEquals(0, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun aPhotoThatWaitsInAFormatOfThePhoneIsConvertedBeforeItGoes() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(422))
+        val old = open()
+        old.add(target, listOf(photo().copy(title = "Bike.heic", mime = "image/heic", document = true)))
+        until { old.of(target.account).single().failure != null }
+        server.takeRequest()
+
+        ready = { StagedFile(temporary.newFile("converted").apply { writeText("jpeg") }, "Bike.jpg", "image/jpeg", it.document) }
+        server.enqueue(MockResponse().setResponseCode(500))
+        val queue = open()
+        queue.resume()
+        val upload = queue.of(target.account).single()
+        until { upload.failure != null }
+        val sent = server.takeRequest()
+        assertTrue("the server never had this file, so nobody asks for it", sent.path!!.endsWith("/uploads/file"))
+        val body = sent.body.readUtf8()
+        assertTrue(body, body.contains("filename=\"Bike.jpg\"") && body.contains("Content-Type: image/jpeg") && body.contains("jpeg\r\n"))
+
+        // What is on the phone now is the JPEG, also after the next start.
+        val kept = open().of(target.account).single().file!!
+        assertEquals(listOf("Bike.jpg", "image/jpeg", "jpeg", true), listOf(kept.title, kept.mime, kept.file.readText(), kept.document))
+        assertEquals(2, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun aPhotoThatThePhoneCannotConvertIsNotSent() = queues { server, target, open ->
+        ready = { throw AppError(Failure.PhotoUnreadable) }
+        val queue = open()
+        queue.add(target, listOf(photo()))
+        val upload = queue.of(target.account).single()
+        until { upload.failure != null }
+        assertEquals(R.string.photo_unreadable, upload.note())
+        assertEquals(0, server.requestCount)
+        queue.discard(listOf(upload))
+        assertEquals(0, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun aPhotoThatIsDiscardedWhileItIsConvertedLeavesNothing() = queues { server, target, open ->
+        val queue = open()
+        ready = {
+            queue.discard(queue.of(target.account))
+            StagedFile(temporary.newFile("converted"), "Bike.jpg", "image/jpeg")
+        }
+        queue.add(target, listOf(photo()))
+        until { temporary.root.listFiles()!!.isEmpty() }
+        assertEquals(0, queue.size)
+        assertEquals(0, server.requestCount)
     }
 
     /** The session of A ends while the file is on its way, and B signs in on the same connection before the next call. */
