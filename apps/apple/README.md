@@ -490,7 +490,10 @@ saved view or a report opens as `Route.items(query:)`.
 - **Width.** A window gets a new width, and the list gets the form for it, one after the
   other and in either order. In between, tiles of the wrong size are on the screen. So the
   grid goes back to its item at both, and `ListSight` counts nothing until the item is in
-  sight.
+  sight. SwiftUI lays out the list several times in one frame then, and
+  `onScrollVisibilityChange` loses reports for good, as does
+  `onScrollTargetVisibilityChange`. So a view of its own in each cell reports, the
+  `SightMark`, and all of them are renewed when the list is at rest.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.

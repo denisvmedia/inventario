@@ -52,6 +52,7 @@ struct ItemRows<Top: View, Bottom: View>: View {
                 let beginning = list.place.beginning(of: form, in: list.catalog.rows ?? [], opened: opened)
                 if case .item(let id) = beginning { scroll.show(id, of: list.catalog, in: reader) }
                 list.place.settle(sight, at: beginning)
+                sight.askAgain()
             }
             .modifier(FreePlace(place: list.place))
             .onChange(of: list.beginnings) { reader.scrollTo(Self.start, anchor: .top) }
@@ -155,7 +156,10 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         // this anchor the item goes down to the lower edge while the tiles grow.
         .scrollPosition($position, anchor: .top)
         .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 - sight.head }
-        .onAppear { list.place.settle(sight, at: beginning) }
+        .onAppear {
+            list.place.settle(sight, at: beginning)
+            sight.askAgain()
+        }
         .modifier(FreePlace(place: list.place))
         .onChange(of: form) {
             sight.form = form
@@ -176,6 +180,7 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         // Before it appears, the grid has no place yet.
         guard list.place.sight === sight else { return }
         if let item = list.place.hold(in: list.catalog.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
+        sight.askAgain()
     }
 }
 
