@@ -57,6 +57,7 @@ struct MembersScreen: View {
             if inventory.canManagePlaces {
                 Section {
                     Button(.Inventory.invite, systemImage: "person.badge.plus") { sheet = .invitation }
+                        .labelStyle(.row)
                         .accessibilityIdentifier("invite")
                 }
             }
