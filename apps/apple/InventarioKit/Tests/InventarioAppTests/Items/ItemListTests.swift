@@ -231,9 +231,23 @@ struct ItemListTests {
         #expect(kept.pages == 1)
     }
 
+    /// The pages come in threes, so a list can come back a little longer than it was.
+    @Test
+    func aLongListKeepsItsPlaceAlsoTheSecondTime() async {
+        let service = StubItems(ListedItem.samples(700))
+        var kept: ItemList.Kept? = ItemList.Kept(query: CatalogQuery().text, pages: 20, item: "570")
+        for _ in 0..<2 {
+            let list = ItemList(kept: kept, in: .sample("home"), service: service)
+            await load(list)
+            #expect(list.catalog.rows?.count == 630)
+            #expect(list.place.awaited == "570")
+            kept = ItemList.kept(list.kept)
+        }
+    }
+
     @Test
     func aVeryLongListComesBackAtItsTop() async {
-        let list = list(kept: ItemList.Kept(query: CatalogQuery().text, pages: 21, item: "600"))
+        let list = list(kept: ItemList.Kept(query: CatalogQuery().text, pages: 22, item: "640"))
         await load(list)
         #expect(list.catalog.rows?.count == 30)
         #expect(list.takeAwaited() == nil)

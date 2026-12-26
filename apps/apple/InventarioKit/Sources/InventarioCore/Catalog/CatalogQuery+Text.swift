@@ -29,6 +29,13 @@ extension CatalogQuery {
 
     /// What is sent to the server, in one order.
     public var parameters: [Condition] {
+        let own = controls
+        let order = own.last?.name == Name.sort ? 1 : 0
+        return own.dropLast(order) + other + own.suffix(order)
+    }
+
+    /// The conditions that the app has a control for.
+    var controls: [Condition] {
         var result: [Condition] = []
         func put(_ name: String, _ value: String) {
             if !value.isBlank { result.append(Condition(name, value)) }
@@ -48,7 +55,6 @@ extension CatalogQuery {
         put(Name.lent, isLent)
         put(Name.inactive, isActiveOnly, as: "false")
         for gap in missing.map(\.rawValue).sorted() { put(gap, true) }
-        result += other
         put(Name.sort, sort)
         return result
     }
