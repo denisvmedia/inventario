@@ -72,7 +72,10 @@ struct InventoryScreen: View {
             switch sheet {
             case .details: DetailsSheet(service, inventory: inventory) { home.changed($0) }
             case .deletion:
-                DeleteInventorySheet(service, person: workspace.connection, inventory: inventory) { isDeleted = true }
+                DeleteInventorySheet(
+                    service, person: workspace.connection, inventory: inventory, reload: { await home.load() },
+                    onDeleted: { isDeleted = true }
+                )
             }
         }
     }

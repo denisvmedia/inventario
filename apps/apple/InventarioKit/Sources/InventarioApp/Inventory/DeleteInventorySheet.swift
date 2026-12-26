@@ -8,7 +8,6 @@ struct DeleteInventorySheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(Home.self) private var home
     @Environment(Uploads.self) private var uploads
     @FocusState private var focus: Field?
     @State private var name = ""
@@ -20,15 +19,18 @@ struct DeleteInventorySheet: View {
     private let service: any InventorySettingsService
     private let person: any PersonService
     private let inventory: Inventory
+    private let reload: () async -> Void
     private let onDeleted: () -> Void
 
+    /// `reload` asks for the inventory again, because somebody else has renamed it.
     init(
         _ service: any InventorySettingsService, person: any PersonService, inventory: Inventory,
-        onDeleted: @escaping () -> Void
+        reload: @escaping () async -> Void, onDeleted: @escaping () -> Void
     ) {
         self.service = service
         self.person = person
         self.inventory = inventory
+        self.reload = reload
         self.onDeleted = onDeleted
         _loader = State(initialValue: PageLoader { try await person.profile() })
     }
@@ -104,13 +106,12 @@ struct DeleteInventorySheet: View {
 
     private func delete() {
         guard isFilled else { return }
-        submission.run { [service, home, inventory, name, password] in
+        submission.run { [service, reload, inventory, name, password] in
             guard inventory.hasName(name) else { throw Failure.invalidFields }
             do {
                 try await service.delete(inventory, password: Secret(password))
             } catch Failure.invalidFields {
-                // Somebody has renamed the inventory. The form gets the new name with the list.
-                await home.load()
+                await reload()
                 throw Failure.invalidFields
             }
         } onSuccess: {

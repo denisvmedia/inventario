@@ -48,7 +48,10 @@ struct InviteSheet: View {
             title: .Inventory.createInvite, isBusy: submission.isBusy || shared != nil, isEdited: form.isEdited,
             error: error, focus: focus
         ) {
-            Section { NoticeRow(.Inventory.inviteOnce) }
+            Section {
+                // The person can read how long the link works while they choose where to send it.
+                NoticeRow(.Inventory.inviteOnce, detail: shared.map { "\($0.details)" })
+            }
             RolePicker(roles: Role.invites, role: $form.role)
             Section {
                 FieldRow(

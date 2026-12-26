@@ -59,7 +59,7 @@ struct DetailsSheet: View {
                     .accessibilityIdentifier("inventory-description")
                 if let failure = submission.failure { ErrorRow(failure.text) }
             }
-            Section(.Shell.icon) { IconGrid(icon: $form.icon) }
+            Section { IconGrid(icon: $form.icon) } header: { SectionName(.Shell.icon) }
                 .listRowBackground(Color.brandSurface)
         } action: {
             MainButton(.Common.save, isBusy: submission.isBusy, action: save)

@@ -1,14 +1,16 @@
-import InventarioCore
+import CoreGraphics
 import SwiftUI
+import Synchronization
 import Testing
 import UIKit
 
 @testable import InventarioApp
+@testable import InventarioCore
 
 /// Runs inside the app, because the position of a switch and the text of a field are those of the system there.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
-struct InventorySettingsTests {
+struct InventoryFormTests {
     /// A switch whose change the server refuses at once.
     private struct Page: View {
         let switches: InstantSwitches<Int>
@@ -69,6 +71,58 @@ struct InventorySettingsTests {
         try await wait { !asked.isEmpty }
         #expect(asked == [[30, 7]])
     }
+
+    // MARK: - Deletion
+
+    /// The server never deletes an inventory for an account without a password, so there is nothing to fill in. The
+    /// keyboard would cover what the deletion does.
+    @Test(arguments: [(true, 2), (false, 0)])
+    func theFormForADeletionNeedsAPassword(hasPassword: Bool, fields: Int) async throws {
+        let server = Server(hasPassword: hasPassword)
+        let inventory = Inventory(
+            id: "home", slug: "home", name: "Home", icon: "", description: "", currency: "EUR", role: .owner,
+            hiddenSections: [], isMigrating: false
+        )
+        let sheet = DeleteInventorySheet(
+            server, person: server, inventory: inventory, reload: {}, onDeleted: {}
+        )
+        let window = try HostedWindow(sheet.environment(Uploads()))
+        defer { window.close() }
+
+        try await wait { server.isAsked }
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(window.fields.count == fields)
+        #expect(window.focused == nil)
+    }
+}
+
+/// An account with or without a password.
+private final class Server: InventorySettingsService, PersonService {
+    private let hasPassword: Bool
+    private let wasAsked = Mutex(false)
+    var isAsked: Bool { wasAsked.withLock { $0 } }
+
+    nonisolated init(hasPassword: Bool) {
+        self.hasPassword = hasPassword
+    }
+
+    func profile() async throws -> AccountProfile {
+        wasAsked.withLock { $0 = true }
+        let account = Account(id: "1", name: "Made-up Person", email: "person@example.org")
+        return AccountProfile(account: account, hasPassword: hasPassword, hasPhoto: false, defaultInventory: nil)
+    }
+
+    func save(_ details: InventoryDetails, of inventory: Inventory) async throws -> Inventory { inventory }
+    func hide(_ sections: Set<InventorySection>, of inventory: Inventory) async throws -> Inventory { inventory }
+    func leave(_ inventory: Inventory) async throws {}
+    func delete(_ inventory: Inventory, password: Secret) async throws {}
+    func save(_ change: ProfileChange) async throws {}
+    func photo() async throws -> CGImage { throw Failure.missing }
+    func setPhoto(_ picture: URL) async throws -> CGImage { throw Failure.photoRefused }
+    func removePhoto() async throws {}
+    func changePassword(from old: Secret?, to new: Secret) async throws {}
+    func deleteAccount(password: Secret?) async throws {}
 }
 
 extension UIView {

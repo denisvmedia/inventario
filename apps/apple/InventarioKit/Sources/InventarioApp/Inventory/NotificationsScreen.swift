@@ -126,6 +126,7 @@ struct LeadTimeSheet: View {
                 )
                 // The pad with the numbers has no comma, and on an iPad it can cover the field.
                 .keyboardType(.numbersAndPunctuation)
+                .autocorrectionDisabled()
                 .submitLabel(.done)
                 .onSubmit(send)
                 .accessibilityIdentifier("days")

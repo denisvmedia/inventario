@@ -150,6 +150,8 @@ private struct MemberRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The line would begin at the letters of the badge, because they are the first text.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             if let role = member.role { Text(role.title).font(.note).foregroundStyle(.brandMuted) }
         }
         .multilineTextAlignment(.leading)
@@ -185,7 +187,7 @@ private struct InvitationRow: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         name.foregroundStyle(Color.primary)
-                        Text(verbatim: details).font(.note).foregroundStyle(.brandMuted)
+                        Text(verbatim: invitation.details).font(.note).foregroundStyle(.brandMuted)
                     }
                 } icon: {
                     Image(systemName: invitation.email == nil ? "link" : "envelope").foregroundStyle(.tint)
@@ -201,11 +203,13 @@ private struct InvitationRow: View {
     }
 
     private var name: Text { invitation.email.map { Text(verbatim: $0) } ?? Text(.Common.inviteLink) }
+}
 
-    /// An invitation is good for a day only, so the time counts.
-    private var details: String {
-        let role = invitation.role.map { String(localized: $0.title) }
-        guard let end = invitation.expires?.moment else { return role ?? "" }
+extension SentInvitation {
+    /// The role, and until when it works. That can be the next day, so the time counts.
+    var details: String {
+        let role = role.map { String(localized: $0.title) }
+        guard let end = expires?.moment else { return role ?? "" }
         return role.map { String(localized: .Inventory.inviteDetails($0, end)) } ?? end
     }
 }

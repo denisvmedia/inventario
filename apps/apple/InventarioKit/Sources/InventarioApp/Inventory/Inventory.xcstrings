@@ -145,19 +145,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro potvrzení sem napište %@"
+            "value" : "Pro potvrzení napište: %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Type %@ here to confirm"
+            "value" : "To confirm, type: %@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы подтвердить, введите здесь: %@"
+            "value" : "Чтобы подтвердить, введите: %@"
           }
         }
       }
