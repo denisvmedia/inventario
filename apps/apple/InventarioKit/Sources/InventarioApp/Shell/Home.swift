@@ -147,6 +147,30 @@ final class Home {
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
     }
 
+    // MARK: - Changes in the settings
+
+    /// `new` is what the server has said after a change. A list from before it would bring the old state back.
+    func changed(_ new: Inventory) {
+        request += 1
+        inventories = inventories.map { $0.id == new.id ? new : $0 }
+        if let workspace, workspace.inventory.id == new.id { workspace.update(new, among: inventories) }
+        remember()
+    }
+
+    /// The person has left or deleted an inventory. It goes away at once, also when the server is out of reach by now.
+    func lost(_ id: Inventory.ID) {
+        request += 1
+        inventories.removeAll { $0.id == id }
+        if workspace?.inventory.id == id {
+            if case .open(let other) = Opening(inventories, last: id, preferred: .some(nil)) {
+                show(other)
+            } else {
+                stage = .choosing
+            }
+        }
+        remember()
+    }
+
     /// The same person has another name now.
     func rename(_ account: Account) {
         self.account = account

@@ -90,6 +90,54 @@ reason = "The Android app shows nothing in the place of the name."
 issue = 3497
 expires = 2027-12-01
 
+[[apple_only]]
+key = "error_inventory_deleted"
+reason = "The Android app shows the text about the values of a form."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "confirm_name_hint"
+reason = "The Android app does not say that the name has to be typed."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "delete_needs_password"
+reason = "The Android app asks an account without a password for one, and the server refuses it."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_deleted"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_left"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "invite_once"
+reason = "The Android app does not say that one invitation is for one person."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "collection_remove_confirmation"
+reason = "The Android app does not ask before it removes the types."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "notify_all_inventories"
+reason = "The Android app does not say that the settings are those of the account."
+issue = 3499
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
@@ -111,3 +159,16 @@ issue = 3497
 expires = 2027-12-01
 android_sha = "c1cfd5b4"
 
+[[wording]]
+key = "days_before_hint"
+reason = "The Android text does not tell the limit of the server, and that a blank field is allowed."
+issue = 3499
+expires = 2027-12-01
+android_sha = "5b28d338"
+
+[[wording]]
+key = "days_before_list_hint"
+reason = "The Android text does not tell the limits of the server, and that a blank field is allowed."
+issue = 3499
+expires = 2027-12-01
+android_sha = "828bbb23"

@@ -55,7 +55,9 @@ enum StubInventario {
         case "/api/v1/auth/logout": return .status(204)
         case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
-        default: return account.answer(request, body) ?? inventoryAnswer(request, body, in: world)
+        default:
+            return account.answer(request, body) ?? answerInside(request, body, in: world)
+                ?? inventoryAnswer(request, body, in: world)
         }
     }
 
@@ -80,31 +82,54 @@ enum StubInventario {
         case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
         case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
         case ("GET", "/api/v1/groups"):
-            let groups = world.inventories.withLock { $0.map(group) }
+            let groups = world.inventories.withLock { $0.map { group($0, in: world) } }
             return .json(#"{"data": [\#(groups.joined(separator: ","))], "meta": {"total_pages": 1}}"#)
         case ("POST", "/api/v1/groups"):
             let attributes = (body["data"] as? [String: Any])?["attributes"] as? [String: Any]
             let name = attributes?["name"] as? String ?? ""
             world.inventories.withLock { $0.append(name) }
             world.failures.withLock { _ = $0.insert(.list) }
-            return .status(201, #"{"data": \#(group(name))}"#)
+            return .status(201, #"{"data": \#(group(name, in: world))}"#)
         case ("GET", "/api/v1/invites/\(invitation)"):
             return .json(#"{"data": {"attributes": {"group_name": "Club", "used": false, "expired": false}}}"#)
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        // Each list of an inventory is empty.
-        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return .json(#"{"data": [], "meta": {}}"#)
         default: return .status(404)
         }
     }
 
+    /// The answer to a request about one inventory. Nil for the others.
+    private static func answerInside(
+        _ request: StubServer.Request, _ body: [String: Any], in world: World
+    ) -> Reply? {
+        let path = request.target.prefix { $0 != "?" }.split(separator: "/").map(String.init)
+        guard path.count > 3, ["groups", "g"].contains(path[2]) else { return nil }
+        let (name, rest) = (path[3], Array(path.dropFirst(4)))
+        if let reply = world.household.answer(request.method, rest, body) { return reply }
+        switch (request.method, rest.first) {
+        case ("DELETE", nil), ("POST", "leave"):
+            // The server has the same answer for a wrong name and for a wrong password.
+            if rest.isEmpty, body["confirm_word"] as? String != name || body["password"] as? String != password {
+                return .status(422, #"{"errors": [{"status": "Unprocessable Entity"}]}"#)
+            }
+            world.inventories.withLock { $0.removeAll { $0 == name } }
+            return .status(204)
+        case ("PUT", "hidden-sections"): return .json(#"{"data": \#(group(name, in: world))}"#)
+        // Each other list of an inventory is empty.
+        case ("GET", _): return .json(#"{"data": [], "meta": {}}"#)
+        default: return nil
+        }
+    }
+
     /// The id of an inventory is its name.
-    private static func group(_ name: String) -> String {
-        """
-        {"id": "\(name)", "type": "groups", "attributes": {
-          "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR", "current_user_role": "owner"}}
-        """
+    private static func group(_ name: String, in world: World) -> String {
+        let hidden = world.household.hiddenSections.map { "\"\($0)\"" }.joined(separator: ",")
+        return """
+            {"id": "\(name)", "type": "groups", "attributes": {
+              "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR", "current_user_role": "owner",
+              "hidden_sections": [\(hidden)]}}
+            """
     }
 
     /// The name of the person says what the account waits for.
@@ -137,6 +162,7 @@ enum StubInventario {
     private final class World: Sendable {
         /// The names of the inventories of the person.
         let inventories = Mutex<[String]>([])
+        let household = StubHousehold()
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
         let failures = Mutex<Set<Request>>([.invitation])
 

@@ -25,4 +25,10 @@ final class PageLoader<Value: Sendable> {
             if start == number, let failure = error as? Failure { self.failure = failure }
         }
     }
+
+    /// Takes over what the server has said after a change. A request from before it no longer counts.
+    func take(_ new: Value) {
+        number += 1
+        (value, failure) = (new, nil)
+    }
 }

@@ -481,6 +481,23 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
   copies outside the folder of the account.
 
+### Settings of an inventory
+
+`Inventory/` has the settings of the open inventory, its members and the emails of the server.
+`InventoryPart.shown(to:)` says what each role sees.
+
+- **What the server answers.** `Home.changed(_:)` takes over the answer to a change, so every
+  page knows it at once, and a list that was asked for before the change does not count.
+  `Home.lost(_:)` takes an inventory away that the person has left or deleted, without
+  asking the server. A sheet has to be closed first, because its page goes with the inventory.
+- **Switches.** `InstantSwitches` saves each switch when it moves, one request after the other,
+  and `InstantSwitch` shows it. When the server refuses, the switch goes back and says why.
+  If the person has left the page by then, a banner says it.
+- **Invitations.** The button of `InviteSheet` creates the invitation and opens the share sheet of
+  iOS with the link. An invitation is for one person and for a day.
+- **Emails.** The server keeps these settings for the account, although it wants to be asked in
+  an inventory. A list of days that is blank goes back to the default with a bare `null`.
+
 ## Layout of the app
 
 `Sources/InventarioApp/` has a folder for each feature:

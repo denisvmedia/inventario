@@ -96,7 +96,7 @@ struct NewInventorySheet: View {
 }
 
 /// The pictures that the server takes. A tap on the chosen one takes it away.
-private struct IconGrid: View {
+struct IconGrid: View {
     @ScaledMetric private var size: CGFloat = 44
     @Binding var icon: String
 
