@@ -22,20 +22,20 @@ struct PageSection<Rows: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Group(subviews: rows) { rows in
                     ForEach(rows) { row in
-                        if row.id != rows.first?.id { Divider().padding(.leading, PageRow.margin) }
+                        if row.id != rows.first?.id { Divider().padding(.leading, PageCard.margin) }
                         row
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.brandSurface, in: .rect(cornerRadius: PageRow.corner))
-            .clipShape(.rect(cornerRadius: PageRow.corner))
+            .background(Color.brandSurface, in: .rect(cornerRadius: PageCard.corner))
+            .clipShape(.rect(cornerRadius: PageCard.corner))
         }
     }
 }
 
 /// The sizes of a row in a `PageSection`.
-enum PageRow {
+enum PageCard {
     static let margin: CGFloat = 16
     static let corner: CGFloat = 26
 }
@@ -43,7 +43,7 @@ enum PageRow {
 extension View {
     /// The space around the content of a row.
     func pageRow() -> some View {
-        padding(.horizontal, PageRow.margin)
+        padding(.horizontal, PageCard.margin)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)

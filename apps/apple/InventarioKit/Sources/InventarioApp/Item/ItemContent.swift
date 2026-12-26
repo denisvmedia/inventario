@@ -20,7 +20,7 @@ struct ItemContent: View {
         ScrollView {
             if isWide {
                 HStack(alignment: .top, spacing: 24) {
-                    column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, corner: PageRow.corner)) }
+                    column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, corner: PageCard.corner)) }
                     column { photos.isEmpty ? AnyView(papers(photos)) : AnyView(facts) }
                 }
                 .padding(.top, insets.top + 8)
