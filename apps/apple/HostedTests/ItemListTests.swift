@@ -82,6 +82,20 @@ struct ItemListTests {
 
     private func rest() async throws { try await Task.sleep(for: .milliseconds(400)) }
 
+    /// Waits until items are in sight and stay the same for a while. With a new form, a busy machine needs longer for
+    /// this than `rest()`.
+    private func settle(_ list: ItemList) async throws {
+        let end = ContinuousClock.now + .seconds(20)
+        var last: Set<ListedItem.ID> = []
+        while true {
+            try await rest()
+            let shown = list.place.sight.shown
+            if !shown.isEmpty, shown == last { return }
+            try #require(ContinuousClock.now < end, "the list does not come to rest: \(shown.count) items")
+            last = shown
+        }
+    }
+
     private var scrollView: UIScrollView? {
         func search(_ view: UIView) -> UIScrollView? {
             if let view = view as? UIScrollView, view.contentSize.height > view.bounds.height { return view }
@@ -282,8 +296,7 @@ extension ItemListTests {
             #expect(first > 80)
 
             resize(to: CGSize(width: width, height: 800))
-            try await rest()
-            if delay != nil { try await rest() }
+            try await settle(list)
             let now = try #require(firstInSight(list))
             let line = try #require(list.place.sight.form?.columns)
             #expect(now == first / line * line, "\(width) wide: \(now) instead of \(first)")

@@ -35,6 +35,9 @@ final class ListSight {
     /// covers the list or because it gets another form, they stay here, and the list still knows its place.
     private(set) var items: Set<ListedItem.ID> = []
     private var isCounting = false
+    /// The marks of the cells belong to one round. A new round has new marks, and each of them reports.
+    let round = Round()
+    private var nextRound: Task<Void, Never>?
     /// The item that the list is moving to. Until it is in sight, nothing else counts.
     var target: ListedItem.ID? { didSet { count() } }
     /// Finds the first row below the bar. Only the `List` of iOS 26 needs it. There, `onScrollVisibilityChange` counts
@@ -61,6 +64,22 @@ final class ListSight {
 
     func leave(_ item: ListedItem.ID) {
         if current.remove(item) != nil { count() }
+    }
+
+    /// SwiftUI leaves out reports when it lays out a list several times in one frame, as for a window that turns, and
+    /// it does not catch up on them. So all items in sight report again when the list is at rest.
+    func askAgain() {
+        nextRound?.cancel()
+        nextRound = Task {
+            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            current = []
+            round.number += 1
+        }
+    }
+
+    @Observable
+    final class Round {
+        fileprivate(set) var number = 0
     }
 
     private func count() {
