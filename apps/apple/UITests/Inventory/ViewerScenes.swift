@@ -76,10 +76,10 @@ final class ViewerScenes: AppTestCase {
 
         app.swipeLeft()
         seeTitle("Insurance")
-        see(app.webViews.staticTexts["Insurance of the camera"].firstMatch)
+        seeOfficeFile(app.webViews.staticTexts["Insurance of the camera"].firstMatch)
         app.swipeLeft()
         seeTitle("Damaged letter")
-        see("This file has no preview in the app.")
+        seeOfficeFile(app.staticTexts["This file has no preview in the app."].firstMatch)
         app.swipeLeft()
         seeTitle("Shutter")
         see(button("play"))
@@ -107,6 +107,12 @@ final class ViewerScenes: AppTestCase {
             app.swipeUp()
         }
         press(file)
+    }
+
+    /// The system starts a process for the first office file, and a busy Mac needs up to half a minute for that.
+    private func seeOfficeFile(_ text: XCUIElement) {
+        for _ in 0..<3 where !text.exists { _ = text.waitForExistence(timeout: Self.patience) }
+        see(text)
     }
 
     private func seeTitle(_ title: String) {
