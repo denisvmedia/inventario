@@ -350,7 +350,7 @@ struct DayRow: View {
     }
 
     private var row: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 6) {
             Button {
                 if !isOpen, text.isBlank, startsToday { text = Day.today(in: .current).text }
                 withAnimation { isOpen.toggle() }
@@ -369,7 +369,7 @@ struct DayRow: View {
                     Label(.Shell.clear, systemImage: "xmark.circle.fill")
                         .labelStyle(.iconOnly)
                         .foregroundStyle(.brandMuted)
-                        .frame(width: 44, height: 44)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

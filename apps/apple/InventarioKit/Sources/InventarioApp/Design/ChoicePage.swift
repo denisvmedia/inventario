@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A row of a list of choices, with a check when it is the chosen one.
 struct ChoiceRow: View {
+    @ScaledMetric(relativeTo: .body) private var symbolWidth = 28
     let text: Text
     var symbol: String?
     let isChosen: Bool
@@ -10,7 +11,7 @@ struct ChoiceRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 14) {
-                if let symbol { Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28) }
+                if let symbol { Image(systemName: symbol).foregroundStyle(.tint).frame(width: symbolWidth) }
                 text.foregroundStyle(Color.primary).frame(maxWidth: .infinity, alignment: .leading)
                 if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
             }
