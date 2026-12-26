@@ -320,7 +320,7 @@
     <string name="tracking_unavailable">Loans and service records could not be loaded.</string>
     <string name="value_needed">The price is in another currency. Enter the value in %s.</string>
     <string name="wallpaper_colors">Wallpaper colors</string>
-    <string name="wallpaper_colors_hint">Use the color palette of this phone</string>
+    <string name="wallpaper_colors_hint">Use the color palette of this device</string>
     <string name="warranty_end">Warranty until</string>
     <string name="warranty_until">Until %1$s</string>
     <plurals name="add_all_products">
@@ -414,8 +414,8 @@
     <string name="change_currency_warning">This cannot be undone. Make a backup first if you may need the old prices.</string>
     <string name="change_password">Change password</string>
     <string name="change_password_hint">Every device is signed out and access tokens stop working. This device signs in again by itself.</string>
-    <string name="change_password_code_hint">Every device is signed out, this one too, and access tokens stop working. Then sign in again with the new password and a code.</string>
-    <string name="change_password_either_hint">Every device is signed out and access tokens stop working. This device signs in again by itself. If two-step sign-in is on, sign in again with the new password and a code.</string>
+    <string name="change_password_code_hint">Every device is signed out and access tokens stop working. This device signs in again and asks for a code.</string>
+    <string name="change_password_either_hint">Every device is signed out and access tokens stop working. This device signs in again by itself. With two-step sign-in, it asks for a code.</string>
     <string name="change_role">Change role</string>
     <string name="change_tags">Change tags</string>
     <string name="change_type">Change type</string>
@@ -500,7 +500,7 @@
     <string name="effort_xhigh">Very high</string>
     <string name="email_error">Enter a valid email address</string>
     <string name="end_other_sessions">Sign out other devices</string>
-    <string name="end_other_sessions_confirmation">Every device except this phone is signed out.</string>
+    <string name="end_other_sessions_confirmation">Every device except this one is signed out.</string>
     <string name="end_session">Sign out</string>
     <string name="end_session_confirmation">Sign out %1$s?</string>
     <string name="event_cover">Cover photo changed</string>
@@ -630,7 +630,7 @@
     <string name="new_password">New password</string>
     <string name="next_due">Next time</string>
     <string name="no">No</string>
-    <string name="no_authenticator">No authenticator app was found on this phone</string>
+    <string name="no_authenticator">No authenticator app was found on this device</string>
     <string name="no_description">No description</string>
     <string name="no_seller">No seller</string>
     <string name="no_value">No value</string>
@@ -772,13 +772,16 @@
     <string name="tag_states_hint">Tap once to add a tag, twice to remove it.</string>
     <string name="tags_empty">No tags yet</string>
     <string name="tags_empty_hint">Tags group items across places and types.</string>
-    <string name="this_device">This phone</string>
+    <string name="this_device">This device</string>
     <string name="to_service">Service</string>
     <string name="token_expired">Expired</string>
     <string name="token_expiry">Valid until</string>
     <string name="token_intake">Only add files to the inbox</string>
     <string name="token_name">What it is for</string>
     <string name="token_once">Copy the token now. It is not shown again.</string>
+    <string name="leave_token">Leave without copying the token?</string>
+    <string name="leave_token_hint">It is not shown again. Without a copy you need a new token.</string>
+    <string name="leave">Leave</string>
     <string name="token_read">Read only</string>
     <string name="token_scope">What it can do</string>
     <string name="token_until">Valid until %1$s</string>
@@ -859,7 +862,7 @@
     <string name="lock_use_pin">Use PIN</string>
     <string name="lock_enter">Enter PIN</string>
     <string name="lock_new">Choose a PIN</string>
-    <string name="lock_new_hint">4 to 8 digits. Do not use the PIN of the phone if others know it.</string>
+    <string name="lock_new_hint">4 to 8 digits. Do not use the PIN of the device if others know it.</string>
     <string name="lock_repeat">Repeat the PIN</string>
     <string name="lock_continue">Continue</string>
     <string name="lock_erase">Delete digit</string>
@@ -867,34 +870,34 @@
     <string name="lock_wait">Too many attempts. Try again in %s.</string>
     <string name="lock_easy">This PIN is too easy to guess</string>
     <string name="lock_differs">The PINs differ. Start again.</string>
-    <string name="lock_fingerprints_changed">Fingerprints on this phone have changed. Enter the PIN, then turn the fingerprint on again in Settings.</string>
+    <string name="lock_fingerprints_changed">Fingerprints on this device have changed. Enter the PIN, then turn the fingerprint on again in Settings.</string>
     <string name="lock_forgot">Forgot PIN?</string>
     <string name="lock_forgot_action">Sign out</string>
-    <string name="lock_forgot_text">Signing out removes the PIN, unsaved edits and downloaded files from this phone. Sign in again with your password.</string>
-    <string name="lock_about">Inventario asks for its own PIN when it starts and when you come back to it. Whoever picks up your unlocked phone cannot open it.</string>
+    <string name="lock_forgot_text">Signing out removes the PIN, unsaved edits and downloaded files from this device. Sign in again with your password.</string>
+    <string name="lock_about">Inventario asks for its own PIN when it starts and when you come back to it. Whoever picks up your unlocked device cannot open it.</string>
     <string name="lock_set">Set a PIN</string>
     <string name="lock_after">Lock after leaving the app</string>
     <string name="lock_at_once">Right away</string>
     <string name="lock_fingerprint">Unlock with fingerprint or face</string>
-    <string name="lock_fingerprint_hint">Only those saved in this phone now. A new one turns this off.</string>
+    <string name="lock_fingerprint_hint">Only those saved on this device now. A new one turns this off.</string>
     <string name="lock_change">Change PIN</string>
     <string name="lock_off">Turn off app lock</string>
     <string name="lock_is_on">App lock is on</string>
     <string name="lock_is_off">App lock is off</string>
-    <string name="lock_no_fingerprint">No fingerprint on this phone</string>
-    <string name="lock_no_fingerprint_text">Add a fingerprint in the phone settings, then turn this on.</string>
+    <string name="lock_no_fingerprint">No fingerprint on this device</string>
+    <string name="lock_no_fingerprint_text">Add a fingerprint in the device settings, then turn this on.</string>
     <string name="lock_open_settings">Open settings</string>
     <string name="lock_summary_off">Off</string>
     <string name="lock_summary_pin">PIN</string>
     <string name="lock_summary_both">PIN and fingerprint</string>
     <string name="theme">Theme</string>
-    <string name="theme_system">Same as the phone</string>
+    <string name="theme_system">Same as the device</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="language">Language</string>
     <string name="show_password">Show password</string>
     <string name="hide_password">Hide password</string>
-    <string name="save_to_phone">Save to phone</string>
+    <string name="save_to_device">Save to device</string>
     <string name="connected_accounts">Connected accounts</string>
     <string name="connected_none">None</string>
     <string name="connected_hint">These accounts open your Inventario account without its password.</string>
@@ -956,9 +959,9 @@
         <item quantity="one">On, %d backup code left</item>
         <item quantity="other">On, %d backup codes left</item>
     </plurals>
-    <string name="upload_waits">Kept on this phone until the server can be reached.</string>
-    <string name="upload_again">Kept on this phone. The app tries again soon.</string>
-    <string name="upload_offline">No connection. The files are kept on this phone.</string>
+    <string name="upload_waits">Kept on this device until the server can be reached.</string>
+    <string name="upload_again">Kept on this device. The app tries again soon.</string>
+    <string name="upload_offline">No connection. The files are kept on this device.</string>
     <string name="icon">Picture</string>
     <string name="field_default">Default value · %1$s</string>
     <plurals name="files_not_uploaded">
@@ -966,8 +969,8 @@
         <item quantity="other">%d files are not uploaded yet</item>
     </plurals>
     <plurals name="discard_files">
-        <item quantity="one">Delete %d file from this phone? The server does not have it.</item>
-        <item quantity="other">Delete %d files from this phone? The server does not have them.</item>
+        <item quantity="one">Delete %d file from this device? The server does not have it.</item>
+        <item quantity="other">Delete %d files from this device? The server does not have them.</item>
     </plurals>
     <plurals name="discard_photos">
         <item quantity="one">Leave the camera and delete %d photo?</item>
@@ -985,8 +988,8 @@
         <item quantity="other">%d files that are not on the server yet will be deleted.</item>
     </plurals>
     <plurals name="files_wait_for_sign_in">
-        <item quantity="one">%d file is waiting on this phone. It is uploaded after you sign in to the same account.</item>
-        <item quantity="other">%d files are waiting on this phone. They are uploaded after you sign in to the same account.</item>
+        <item quantity="one">%d file is waiting on this device. It is uploaded after you sign in to the same account.</item>
+        <item quantity="other">%d files are waiting on this device. They are uploaded after you sign in to the same account.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: this value is cleared on %2$d item.</item>

@@ -4,7 +4,7 @@
     <string name="connect_title">Подключение к серверу</string>
     <string name="connect_intro">Введите адрес сервера Inventario, которым вы управляете.</string>
     <string name="lock_title">Разблокировать Inventario Admin</string>
-    <string name="lock_about">Inventario Admin спрашивает свой PIN при запуске и при возвращении. Тот, кто возьмёт ваш разблокированный телефон, не откроет приложение. А ещё с PIN вы остаётесь в системе после закрытия приложения.</string>
+    <string name="lock_about">Inventario Admin спрашивает свой PIN при запуске и при возвращении. Тот, кто возьмёт ваше разблокированное устройство, не откроет приложение. А ещё с PIN вы остаётесь в системе после закрытия приложения.</string>
     <string name="sign_out_confirmation">Выйти на этом устройстве? Блокировка приложения тоже выключится.</string>
     <string name="office_sign_in_intro">Нужен аккаунт оператора. Он не связан с аккаунтами инвентарей.</string>
     <string name="switch_warning">При смене сервера вы выйдете из аккаунта.</string>

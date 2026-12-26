@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,6 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,10 +43,56 @@ private val paperlessFields = listOf(
 
 internal val tokenScopes = listOf("read_only" to R.string.token_read, "read_write" to R.string.token_write, "intake" to R.string.token_intake)
 
-/** Creates an access token. [only] fixes it to deliveries into one inventory. [done] gets the secret, which the server shows once. */
+/**
+ * A new access token, from the request for it until the person has copied it. The server shows the secret once, so it and the request that
+ * brings it stay when the system builds the screen again. It is only in memory.
+ */
+internal class NewToken : ViewModel() {
+    val mutation = Mutation(viewModelScope)
+    var id = ""
+        private set
+    var secret by mutableStateOf("")
+        private set
+    var copied by mutableStateOf(false)
+    /** Whether the page asks if it may go without a copy. */
+    var leaving by mutableStateOf(false)
+
+    /** Whether the secret would be lost with the page. */
+    val unsaved get() = secret.isNotEmpty() && !copied
+
+    fun create(api: InventoryApi, body: JSONObject) = mutation.run({}) {
+        val answer = api.call("users", "me", "api-tokens", method = "POST", body = body)
+        id = answer.getJSONObject("token").text("id")
+        secret = answer.getString("secret")
+    }
+
+    fun forget() { id = ""; secret = ""; copied = false; leaving = false }
+}
+
+/**
+ * The way [back] from a page with a new [token]. It asks first while the secret is not copied: an accidental gesture would cost a new token
+ * and leave one behind that nobody can use. [hold] takes the rail of a wide screen away until then, because it leads past the question.
+ */
 @Composable
-internal fun TokenSheet(api: InventoryApi, groups: List<Group>, only: Group?, name: String, close: () -> Unit, done: (String) -> Unit) {
-    val mutation = rememberMutation()
+internal fun wayBack(token: NewToken, hold: (Boolean) -> Unit, back: () -> Unit): () -> Unit {
+    DisposableEffect(token.unsaved) { hold(token.unsaved); onDispose { hold(false) } }
+    fun leave() { if (token.unsaved) token.leaving = true else back() }
+    BackHandler(token.unsaved, ::leave)
+    if (token.leaving) AlertDialog(
+        onDismissRequest = { token.leaving = false },
+        title = { Text(stringResource(R.string.leave_token)) },
+        text = { Text(stringResource(R.string.leave_token_hint)) },
+        confirmButton = { TextButton({ token.forget(); back() }) { Text(stringResource(R.string.leave)) } },
+        dismissButton = { TextButton({ token.leaving = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    return ::leave
+}
+
+/** Creates [token]. [only] fixes it to deliveries into one inventory. The sheet closes when the server has sent the secret. */
+@Composable
+internal fun TokenSheet(api: InventoryApi, groups: List<Group>, only: Group?, name: String, token: NewToken, close: () -> Unit) {
+    val mutation = token.mutation
+    LaunchedEffect(token.secret) { if (token.secret.isNotEmpty()) close() }
     val (me, _, reloadMe) = rememberLoaded { Record.of(api.call("auth", "me")) }
     val (mfa) = rememberLoaded { api.call("auth", "mfa", "status") }
     // The server also says that it wants a code when the app could not find out.
@@ -65,34 +115,31 @@ internal fun TokenSheet(api: InventoryApi, groups: List<Group>, only: Group?, na
             refused = setOf(Failure.WrongPassword)).takeIf { me?.hasPassword != false },
         secondStepLine().takeIf { codeWanted || mfa?.text("state") == "active" },
     ), mapOf("name" to name, "scope" to if (only == null) "read_only" else "intake", "group_id" to only?.id.orEmpty(),
-        "expires_at" to LocalDate.now().plusDays(90).toString()), mutation, close, R.string.create) { values ->
-        var secret = ""
-        mutation.run({ done(secret) }) {
-            val fields = if (values["scope"] == "intake") values else values - "group_id"
-            val body = JSONObject((fields - SECOND_STEP).filterValues(String::isNotBlank))
-            values[SECOND_STEP]?.takeIf(String::isNotBlank)?.let { code -> body.put(secondStepField(code), code) }
-            values["expires_at"]?.takeIf(String::isNotBlank)?.let { day ->
-                body.put("expires_at", LocalDate.parse(day).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toString())
-            }
-            secret = api.call("users", "me", "api-tokens", method = "POST", body = body).text("secret")
+        "expires_at" to LocalDate.now().plusDays(90).toString()), mutation, { mutation.reset(); close() }, R.string.create) { values ->
+        val fields = if (values["scope"] == "intake") values else values - "group_id"
+        val body = JSONObject((fields - SECOND_STEP).filterValues(String::isNotBlank))
+        values[SECOND_STEP]?.takeIf(String::isNotBlank)?.let { code -> body.put(secondStepField(code), code) }
+        values["expires_at"]?.takeIf(String::isNotBlank)?.let { day ->
+            body.put("expires_at", LocalDate.parse(day).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toString())
         }
+        token.create(api, body)
     }
 }
 
 /** What another program needs to send receipts and invoices to the inbox of this inventory. */
 @Composable
-internal fun DeliveryScreen(group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+internal fun DeliveryScreen(group: Group, api: InventoryApi, message: SnackbarHostState, hold: (Boolean) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     var creating by rememberSaveable { mutableStateOf(false) }
-    var secret by remember { mutableStateOf("") }
-    val (tokens, failure, reload) = rememberLoaded {
+    val new = viewModel { NewToken() }
+    val (tokens, failure, reload) = rememberLoaded(new.secret) {
         api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of)
             .filter { it.text("scope") == "intake" && it.text("group_id") == group.id }
     }
     // parity-ops: none, the address is shown for the program that delivers the documents
     val address = api.connection.endpoint.api("g", group.slug, "intake").toString()
     val title = stringResource(R.string.delivery)
-    AppScreen({ ScreenTitle(title) }, back = back, actions = {
+    AppScreen({ ScreenTitle(title) }, back = wayBack(new, hold, back), actions = {
         // Paperless is set up on a computer, so the texts have to get there.
         IconButton({
             shareText(context, (listOf("URL" to address, "Authorization" to "Bearer <token>") + paperlessFields)
@@ -103,11 +150,11 @@ internal fun DeliveryScreen(group: Group, api: InventoryApi, message: SnackbarHo
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.delivery_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (secret.isNotEmpty()) {
+                    if (new.secret.isNotEmpty()) {
                         Text(stringResource(R.string.token_once))
-                        SecretRow("Authorization", "Bearer $secret", message)
+                        SecretRow("Authorization", "Bearer ${new.secret}", message) { new.copied = true }
                     }
-                    Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.delivery_token)) }
+                    Button({ new.forget(); creating = true }, Modifier.fillMaxWidth(), enabled = !new.unsaved) { Text(stringResource(R.string.delivery_token)) }
                     SecretRow(stringResource(R.string.delivery_address), address, message)
                 }
                 FailureRow(failure, reload)
@@ -132,9 +179,5 @@ internal fun DeliveryScreen(group: Group, api: InventoryApi, message: SnackbarHo
             }
         }
     }
-    if (creating) TokenSheet(api, listOf(group), group, "Paperless-ngx, ${group.name}".takeRunes(100), { creating = false }) {
-        creating = false
-        secret = it
-        reload()
-    }
+    if (creating) TokenSheet(api, listOf(group), group, "Paperless-ngx, ${group.name}".takeRunes(100), new) { creating = false }
 }

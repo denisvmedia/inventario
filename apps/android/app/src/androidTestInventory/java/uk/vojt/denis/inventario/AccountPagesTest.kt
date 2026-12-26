@@ -268,9 +268,158 @@ class AccountPagesTest : SmokeTest() {
         assertEquals("secret", JSONObject(asked.last().second).getString("password"))
     }
 
+    private val home = Group("g1", "home", "Home", "EUR", "owner")
+
+    private fun newToken() = json("""{"token":{"id":"t1","name":"Script","scope":"read_only"},"secret":"inv_pat_NEW"}""")
+
+    private fun createToken(delivery: Boolean = false) {
+        click(text(if (delivery) R.string.delivery_token else R.string.create_token))
+        if (!delivery) fill(text(R.string.token_name), "Script")
+        fill("Current password", "secret")
+        click("Create", last = true)
+    }
+
+    @Test fun aNewTokenOutlivesTheScreenThatAskedForIt() = newTokenOutlivesTheScreen(delivery = false) {
+        ApiTokensScreen(api, listOf(home), SnackbarHostState(), {}, it)
+    }
+
+    @Test fun aNewDeliveryTokenOutlivesTheScreenThatAskedForIt() = newTokenOutlivesTheScreen(delivery = true) {
+        DeliveryScreen(home, api, SnackbarHostState(), {}, it)
+    }
+
+    private fun newTokenOutlivesTheScreen(delivery: Boolean, page: @Composable (back: () -> Unit) -> Unit) {
+        val release = CountDownLatch(1)
+        answers["POST /users/me/api-tokens"] = {
+            release.await(30, TimeUnit.SECONDS)
+            newToken()
+        }
+        var left = false
+        val shown = @Composable { page { left = true } }
+        show(shown)
+        createToken(delivery)
+        ui.waitUntil(20_000) { asked.isNotEmpty() }
+
+        ui.activityRule.scenario.recreate()
+        show(shown)
+        release.countDown()
+        waitForTextPart("inv_pat_NEW")
+        gone("Create")
+        ui.activityRule.scenario.recreate()
+        show(shown)
+        waitForTextPart("inv_pat_NEW")
+        assertEquals("one token", 1, asked.size)
+
+        Espresso.pressBack()
+        waitFor(text(R.string.leave_token))
+        click("Cancel")
+        click("Back")
+        waitFor(text(R.string.leave_token))
+        click("Cancel")
+        assertFalse("the token is not copied", left)
+        val another = hasLabel(text(if (delivery) R.string.delivery_token else R.string.create_token)) and hasClickAction() and isEnabled()
+        ui.onNode(another).assertDoesNotExist()
+        click("Copy")
+        ui.waitUntil(20_000) { ui.onAllNodes(another).fetchSemanticsNodes().isNotEmpty() }
+        click("Back")
+        ui.waitUntil(20_000) { left }
+        ui.onNodeWithText(text(R.string.leave_token)).assertDoesNotExist()
+    }
+
+    @Test fun aNewTokenIsNotInTheSavedState() {
+        answers["POST /users/me/api-tokens"] = ::newToken
+        val restart = showForRestart { DeliveryScreen(home, api, SnackbarHostState(), {}) {} }
+        createToken(delivery = true)
+        waitForTextPart("inv_pat_NEW")
+        restart()
+        waitFor(text(R.string.delivery_token))
+        ui.onNode(hasText("inv_pat_NEW", substring = true)).assertDoesNotExist()
+        gone("Create")
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aWideScreenOffersNoWayPastANewToken() {
+        answers["POST /users/me/api-tokens"] = ::newToken
+        show {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(1000.dp, 700.dp))) {
+                SignedIn(Active(connection, Account("u1", "Member", EMAIL), "scope"), {}, {})
+            }
+        }
+        click("Settings")
+        click(text(R.string.account_hint))
+        click(text(R.string.api_tokens))
+        waitFor("Places")
+        createToken()
+        waitForTextPart("inv_pat_NEW")
+        gone("Places")
+        gone("Create token")
+        click("Back")
+        waitFor(text(R.string.leave_token))
+        click("Leave")
+        waitFor("Change password")
+        waitFor("Places")
+    }
+
+    @Test fun aDeletedTokenIsNotAskedAbout() {
+        answers["POST /users/me/api-tokens"] = ::newToken
+        answers["GET /users/me/api-tokens"] = { json("""{"tokens":[{"id":"t1","name":"Script","scope":"read_only"}]}""") }
+        var left = false
+        show { ApiTokensScreen(api, listOf(home), SnackbarHostState(), {}) { left = true } }
+        createToken()
+        waitForTextPart("inv_pat_NEW")
+        click(text(R.string.revoke_token))
+        click(text(R.string.revoke_token), last = true)
+        waitFor(text(R.string.create_token))
+        ui.onNode(hasText("inv_pat_NEW", substring = true)).assertDoesNotExist()
+        click("Back")
+        ui.waitUntil(20_000) { left }
+    }
+
+    /** The app has the new password for the first step, so only the code is left to enter. */
+    @Test fun aNewPasswordLeadsToTheCodeOfTheSecondStep() {
+        answers["GET /auth/mfa/status"] = { json("""{"state":"active","backup_codes_remaining":8}""") }
+        answers["POST /auth/login"] = { json("""{"mfa_required":true,"mfa_token":"challenge"}""") }
+        answers["POST /auth/login/mfa"] = {
+            json("""{"user":{"id":"u1","name":"Member","email":"$EMAIL"},"access_token":"next","csrf_token":"next","expires_in":900}""")
+                .addHeader("Set-Cookie", "refresh_token=next; HttpOnly; Path=/api/v1")
+        }
+        val store = object : ConnectionStore {
+            var value = SavedConnection(connection.endpoint, "scope",
+                Session(Account("u1", "Member", EMAIL), "access", "refresh", "csrf", System.currentTimeMillis() + 999_000L))
+            override fun read() = value
+            override fun write(value: SavedConnection) { this.value = value }
+        }
+        val connections = Connections(store)
+        val signIn = MobileSignIn(connections)
+        val app = @Composable {
+            ServerGate(connections, { active, change -> SignIn(active, signIn, change) }) { active, _ ->
+                AccountScreen(InventoryApi(active.connection), emptyList(), SnackbarHostState(), false, {}, {})
+            }
+        }
+        show(app)
+        waitForTextPart("8")
+        click("Change password")
+        fill("Current password", "Old-Horse-7")
+        fill("New password", "Correct-Horse-7")
+        click("Change password", last = true)
+        waitFor(text(R.string.mfa_title))
+        waitFor(text(R.string.password_changed))
+        ui.onNodeWithText(text(R.string.error_expired)).assertDoesNotExist()
+        assertEquals("nothing opens the account before the code", null, store.value.session)
+
+        ui.activityRule.scenario.recreate()
+        show(app)
+        fill(text(R.string.code), "123456")
+        waitFor("Edit profile")
+        assertEquals(listOf("POST /auth/change-password", "POST /auth/login", "POST /auth/login/mfa"), asked.map { it.first })
+        assertEquals("Correct-Horse-7", JSONObject(asked.elementAt(1).second).getString("password"))
+        assertEquals("challenge", JSONObject(asked.last().second).getString("mfa_token"))
+        assertEquals("next", store.value.session?.refresh)
+    }
+
     @Test fun aFormKeepsItsValuesButNotThePassword() {
         val groups = runBlocking { api.groups() }
-        val restart = showForRestart { TokenSheet(api, groups, null, "Script", {}) {} }
+        val token = NewToken()
+        val restart = showForRestart { TokenSheet(api, groups, null, "Script", token) {} }
         fill(text(R.string.token_name), "Printer")
         fill("Current password", "secret")
         assertEquals(6, typed("Current password").length)
@@ -282,7 +431,8 @@ class AccountPagesTest : SmokeTest() {
     @Test fun aRefusedAccessTokenSaysWhyAtTheField() {
         answers["GET /auth/mfa/status"] = { json("{}", 503) }
         val groups = runBlocking { api.groups() }
-        show { TokenSheet(api, groups, null, "Script", {}) {} }
+        val token = NewToken()
+        show { TokenSheet(api, groups, null, "Script", token) {} }
         fill("Current password", "secret")
         val path = "POST /users/me/api-tokens"
         answers[path] = { refused("api_token.invalid_password") }
@@ -310,7 +460,8 @@ class AccountPagesTest : SmokeTest() {
             answers["GET /auth/mfa/status"] = { json("{}", 503) }
             answers["POST /users/me/api-tokens"] = { refused("api_token.invalid_mfa_code") }
             val groups = runBlocking { api.groups() }
-            show { TokenSheet(api, groups, null, "Script", {}) {} }
+            val token = NewToken()
+            show { TokenSheet(api, groups, null, "Script", token) {} }
             fill("Current password", "secret")
             click("Create", last = true)
             field("Verification code")

@@ -319,7 +319,7 @@
     <string name="tracking_unavailable">Půjčky a servisní záznamy se nepodařilo načíst.</string>
     <string name="value_needed">Cena je v jiné měně. Zadejte hodnotu v %s.</string>
     <string name="wallpaper_colors">Barvy podle tapety</string>
-    <string name="wallpaper_colors_hint">Použít barevnou paletu tohoto telefonu</string>
+    <string name="wallpaper_colors_hint">Použít barevnou paletu tohoto zařízení</string>
     <string name="warranty_end">Záruka do</string>
     <string name="warranty_until">Do %1$s</string>
     <plurals name="add_all_products">
@@ -425,8 +425,8 @@
     <string name="change_currency_warning">Změnu nelze vrátit. Pokud můžete potřebovat původní ceny, nejdřív vytvořte zálohu.</string>
     <string name="change_password">Změnit heslo</string>
     <string name="change_password_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
-    <string name="change_password_code_hint">Všechna zařízení budou odhlášena, i toto, a přístupové tokeny přestanou platit. Pak se znovu přihlaste novým heslem a kódem.</string>
-    <string name="change_password_either_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Je-li zapnuté dvoufázové přihlášení, přihlaste se znovu novým heslem a kódem.</string>
+    <string name="change_password_code_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí a vyžádá si kód.</string>
+    <string name="change_password_either_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Při dvoufázovém přihlášení si vyžádá kód.</string>
     <string name="change_role">Změnit roli</string>
     <string name="change_tags">Změnit štítky</string>
     <string name="change_type">Změnit typ</string>
@@ -515,7 +515,7 @@
     <string name="effort_xhigh">Velmi vysoká</string>
     <string name="email_error">Zadejte platnou e-mailovou adresu</string>
     <string name="end_other_sessions">Odhlásit ostatní zařízení</string>
-    <string name="end_other_sessions_confirmation">Odhlásí se všechna zařízení kromě tohoto telefonu.</string>
+    <string name="end_other_sessions_confirmation">Odhlásí se všechna zařízení kromě tohoto.</string>
     <string name="end_session">Odhlásit</string>
     <string name="end_session_confirmation">Odhlásit %1$s?</string>
     <string name="event_cover">Titulní fotka změněna</string>
@@ -645,7 +645,7 @@
     <string name="new_password">Nové heslo</string>
     <string name="next_due">Příště</string>
     <string name="no">Ne</string>
-    <string name="no_authenticator">V telefonu není žádná ověřovací aplikace</string>
+    <string name="no_authenticator">V zařízení není žádná ověřovací aplikace</string>
     <string name="no_description">Bez popisu</string>
     <string name="no_seller">Bez prodejce</string>
     <string name="no_value">Bez hodnoty</string>
@@ -787,13 +787,16 @@
     <string name="tag_states_hint">Klepnutím štítek přidáte, dalším klepnutím odeberete.</string>
     <string name="tags_empty">Zatím žádné štítky</string>
     <string name="tags_empty_hint">Štítky seskupují položky napříč místy a typy.</string>
-    <string name="this_device">Tento telefon</string>
+    <string name="this_device">Toto zařízení</string>
     <string name="to_service">Servis</string>
     <string name="token_expired">Vypršel</string>
     <string name="token_expiry">Platí do</string>
     <string name="token_intake">Jen přidávat soubory do Doručených</string>
     <string name="token_name">K čemu slouží</string>
     <string name="token_once">Zkopírujte si token hned. Znovu se nezobrazí.</string>
+    <string name="leave_token">Odejít bez zkopírování tokenu?</string>
+    <string name="leave_token_hint">Znovu se nezobrazí. Bez kopie budete potřebovat nový token.</string>
+    <string name="leave">Odejít</string>
     <string name="token_read">Jen čtení</string>
     <string name="token_scope">Co smí</string>
     <string name="token_until">Platí do %1$s</string>
@@ -874,7 +877,7 @@
     <string name="lock_use_pin">Použít PIN</string>
     <string name="lock_enter">Zadejte PIN</string>
     <string name="lock_new">Zvolte PIN</string>
-    <string name="lock_new_hint">4 až 8 číslic. Nepoužívejte PIN telefonu, pokud ho znají ostatní.</string>
+    <string name="lock_new_hint">4 až 8 číslic. Nepoužívejte PIN, kterým odemykáte zařízení, pokud ho znají ostatní.</string>
     <string name="lock_repeat">Zopakujte PIN</string>
     <string name="lock_continue">Pokračovat</string>
     <string name="lock_erase">Smazat číslici</string>
@@ -882,34 +885,34 @@
     <string name="lock_wait">Příliš mnoho pokusů. Zkuste to znovu za %s.</string>
     <string name="lock_easy">Tento PIN se dá snadno uhodnout</string>
     <string name="lock_differs">PIN se liší. Začněte znovu.</string>
-    <string name="lock_fingerprints_changed">Otisky v tomto telefonu se změnily. Zadejte PIN a pak otisk znovu zapněte v nastavení.</string>
+    <string name="lock_fingerprints_changed">Otisky v tomto zařízení se změnily. Zadejte PIN a pak otisk znovu zapněte v nastavení.</string>
     <string name="lock_forgot">Zapomenutý PIN?</string>
     <string name="lock_forgot_action">Odhlásit se</string>
-    <string name="lock_forgot_text">Odhlášení odstraní z tohoto telefonu PIN, neuložené úpravy a stažené soubory. Znovu se přihlaste heslem.</string>
-    <string name="lock_about">Inventario se při spuštění a po návratu zeptá na vlastní PIN. Kdo vezme do ruky váš odemčený telefon, aplikaci neotevře.</string>
+    <string name="lock_forgot_text">Odhlášení odstraní z tohoto zařízení PIN, neuložené úpravy a stažené soubory. Znovu se přihlaste heslem.</string>
+    <string name="lock_about">Inventario se při spuštění a po návratu zeptá na vlastní PIN. Kdo vezme do ruky vaše odemčené zařízení, aplikaci neotevře.</string>
     <string name="lock_set">Nastavit PIN</string>
     <string name="lock_after">Zamknout po opuštění aplikace</string>
     <string name="lock_at_once">Ihned</string>
     <string name="lock_fingerprint">Odemykat otiskem nebo obličejem</string>
-    <string name="lock_fingerprint_hint">Jen ty, které jsou v telefonu uložené teď. Nový otisk tuto volbu vypne.</string>
+    <string name="lock_fingerprint_hint">Jen ty, které jsou v zařízení uložené teď. Nový otisk tuto volbu vypne.</string>
     <string name="lock_change">Změnit PIN</string>
     <string name="lock_off">Vypnout zámek</string>
     <string name="lock_is_on">Zámek aplikace je zapnutý</string>
     <string name="lock_is_off">Zámek aplikace je vypnutý</string>
-    <string name="lock_no_fingerprint">V telefonu není žádný otisk</string>
-    <string name="lock_no_fingerprint_text">Přidejte otisk v nastavení telefonu a pak volbu zapněte.</string>
+    <string name="lock_no_fingerprint">V zařízení není žádný otisk</string>
+    <string name="lock_no_fingerprint_text">Přidejte otisk v nastavení zařízení a pak volbu zapněte.</string>
     <string name="lock_open_settings">Otevřít nastavení</string>
     <string name="lock_summary_off">Vypnuto</string>
     <string name="lock_summary_pin">PIN</string>
     <string name="lock_summary_both">PIN a otisk</string>
     <string name="theme">Motiv</string>
-    <string name="theme_system">Podle telefonu</string>
+    <string name="theme_system">Podle zařízení</string>
     <string name="theme_light">Světlý</string>
     <string name="theme_dark">Tmavý</string>
     <string name="language">Jazyk</string>
     <string name="show_password">Zobrazit heslo</string>
     <string name="hide_password">Skrýt heslo</string>
-    <string name="save_to_phone">Uložit do telefonu</string>
+    <string name="save_to_device">Uložit do zařízení</string>
     <string name="connected_accounts">Propojené účty</string>
     <string name="connected_none">Žádné</string>
     <string name="connected_hint">Tyto účty otevřou váš účet Inventario bez jeho hesla.</string>
@@ -993,9 +996,9 @@
         <item quantity="many">Zapnuto, zbývá %d záložního kódu</item>
         <item quantity="other">Zapnuto, zbývá %d záložních kódů</item>
     </plurals>
-    <string name="upload_waits">Zůstává v tomto telefonu, dokud nebude server dostupný.</string>
-    <string name="upload_again">Zůstává v tomto telefonu. Aplikace to brzy zkusí znovu.</string>
-    <string name="upload_offline">Bez připojení. Soubory zůstávají v tomto telefonu.</string>
+    <string name="upload_waits">Zůstává v tomto zařízení, dokud nebude server dostupný.</string>
+    <string name="upload_again">Zůstává v tomto zařízení. Aplikace to brzy zkusí znovu.</string>
+    <string name="upload_offline">Bez připojení. Soubory zůstávají v tomto zařízení.</string>
     <string name="icon">Obrázek</string>
     <string name="field_default">Výchozí hodnota · %1$s</string>
     <plurals name="files_not_uploaded">
@@ -1005,10 +1008,10 @@
         <item quantity="other">%d souborů zatím není nahráno</item>
     </plurals>
     <plurals name="discard_files">
-        <item quantity="one">Smazat z tohoto telefonu %d soubor? Server ho nemá.</item>
-        <item quantity="few">Smazat z tohoto telefonu %d soubory? Server je nemá.</item>
-        <item quantity="many">Smazat z tohoto telefonu %d souboru? Server je nemá.</item>
-        <item quantity="other">Smazat z tohoto telefonu %d souborů? Server je nemá.</item>
+        <item quantity="one">Smazat z tohoto zařízení %d soubor? Server ho nemá.</item>
+        <item quantity="few">Smazat z tohoto zařízení %d soubory? Server je nemá.</item>
+        <item quantity="many">Smazat z tohoto zařízení %d souboru? Server je nemá.</item>
+        <item quantity="other">Smazat z tohoto zařízení %d souborů? Server je nemá.</item>
     </plurals>
     <plurals name="discard_photos">
         <item quantity="one">Zavřít fotoaparát a smazat %d fotku?</item>
@@ -1032,10 +1035,10 @@
         <item quantity="other">%d souborů, které ještě nejsou na serveru, bude smazáno.</item>
     </plurals>
     <plurals name="files_wait_for_sign_in">
-        <item quantity="one">V tomto telefonu čeká %d soubor. Nahraje se, až se přihlásíte ke stejnému účtu.</item>
-        <item quantity="few">V tomto telefonu čekají %d soubory. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
-        <item quantity="many">V tomto telefonu čeká %d souboru. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
-        <item quantity="other">V tomto telefonu čeká %d souborů. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="one">V tomto zařízení čeká %d soubor. Nahraje se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="few">V tomto zařízení čekají %d soubory. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="many">V tomto zařízení čeká %d souboru. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
+        <item quantity="other">V tomto zařízení čeká %d souborů. Nahrají se, až se přihlásíte ke stejnému účtu.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: hodnota se vymaže u %2$d položky.</item>

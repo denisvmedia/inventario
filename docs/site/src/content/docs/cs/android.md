@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 7ae45649d22b47154cbf4a29a68a0fd14f32abb8
+sourceHash: 5d1eedace659f702957339b4218d51b71698ac8a
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -106,7 +106,7 @@ Klepnutím na fotku nahoře na stránce položky ji otevřete přes celou obrazo
 Tažením do strany přejdete na další fotku nebo dokument, dvěma prsty nebo dvojím
 klepnutím obrázek zvětšíte a tažením dolů prohlížení zavřete. Zvětšenou fotku
 můžete prstem posouvat všemi směry. V aplikaci se otevřou i soubory PDF a textové soubory. Odtud můžete soubor sdílet, uložit do
-telefonu nebo otevřít v jiné aplikaci.
+zařízení nebo otevřít v jiné aplikaci.
 
 Účtenku, záruční list nebo návod vyfotíte tak, že u položky klepnete na
 **Přidat** a zvolíte **Vyfotit dokument**. Snímek se uloží mezi dokumenty, ne
@@ -122,7 +122,7 @@ Nový soubor přidáte volbou **Nahrát soubor**. Volba **Vyhledat položky
 skenováním** v nabídce souboru rozpozná jeho obsah. Výsledky najdete v části
 **Doručené**.
 
-Fotky a soubory můžete přidávat i bez připojení. Čekají v telefonu, i když
+Fotky a soubory můžete přidávat i bez připojení. Čekají v zařízení, i když
 aplikaci zavřete, a nahrají se, jakmile bude server zase dostupný. Do té doby
 položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit znovu**
 a **Smazat**. Když server odpoví chybou, otevřená aplikace zkusí fotku nebo soubor
@@ -131,9 +131,9 @@ neklepnete na **Zkusit znovu**, aplikaci znovu nespustíte nebo se znovu
 nepřihlásíte.
 
 Když platnost přihlášení skončí, přihlašovací stránka to oznámí a ukáže, kolik
-souborů v telefonu čeká. Nahrají se, až se přihlásíte ke stejnému účtu.
+souborů v zařízení čeká. Nahrají se, až se přihlásíte ke stejnému účtu.
 
-Pokud se v telefonu přihlásí jiný účet dřív, než se tyto soubory nahrají,
+Pokud se v zařízení přihlásí jiný účet dřív, než se tyto soubory nahrají,
 aplikace se zeptá, jestli je má smazat, a řekne, kolik jich je. Klepnutím na
 **Zrušit** je zachováte. Pak se přihlaste k účtu, kterému patří. Volba
 **Smazat a přihlásit se** pokračuje bez nich.
@@ -173,25 +173,27 @@ přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít ko
 a spravovat svůj účet.
 
 Když tu změníte heslo, všechna zařízení se odhlásí a přístupové tokeny přestanou
-platit. Telefon se znovu přihlásí sám. Při dvoufázovém přihlášení se znovu
-přihlásíte novým heslem a kódem. Vypnutí dvoufázového přihlášení má na zařízení
-a tokeny stejný účinek a telefon se znovu přihlásí sám. Server si před vypnutím
+platit. Zařízení, na kterém heslo měníte, se znovu přihlásí samo. Při
+dvoufázovém přihlášení si vyžádá kód. Vypnutí dvoufázového přihlášení má na
+zařízení a tokeny stejný účinek a toto zařízení se také znovu přihlásí samo.
+Server si před vypnutím
 vyžádá heslo, takže účet, který se přihlašuje přes jinou službu, si ho musí
 nejprve nastavit volbou **Změnit heslo**. Záložní kódy dvoufázového přihlášení
 ukáže aplikace jen jednou, proto se před odchodem ze stránky zeptá, zda je máte
-uložené.
+uložené. I nový přístupový token se ukáže jen jednou a aplikace se zeptá, než
+odejdete bez jeho zkopírování.
 
 ### Motiv a jazyk {#theme-and-language}
 
 V **Nastavení → Motiv** zvolíte světlý nebo tmavý vzhled, případně vzhled podle
-telefonu. V Androidu 12 a novějším převezme volba **Barvy podle tapety** barvy
+zařízení. V Androidu 12 a novějším převezme volba **Barvy podle tapety** barvy
 z tapety. V Androidu 13 a novějším nastavíte volbou **Jazyk** jazyk této
 aplikace: angličtinu, češtinu nebo ruštinu. Ve starších verzích se aplikace řídí
-jazykem telefonu.
+jazykem zařízení.
 
 ## Zámek aplikace {#app-lock}
 
-Zámek aplikace chrání inventář, když má váš odemčený telefon v ruce někdo jiný,
+Zámek aplikace chrání inventář, když má vaše odemčené zařízení v ruce někdo jiný,
 například dítě.
 
 1. Otevřete **Nastavení → Zámek aplikace** a klepněte na **Nastavit PIN**.
@@ -204,10 +206,10 @@ Aplikace se na PIN zeptá při spuštění a po návratu, pokud uplynula doba z 
 není inventář vidět ani v přehledu posledních aplikací. Po pěti chybných pokusech
 je nutné před dalším počkat a každá další chyba čekání prodlouží.
 
-Zapnete-li odemykání otiskem a někdo pak do telefonu přidá nový otisk, aplikace
+Zapnete-li odemykání otiskem a někdo pak do zařízení přidá nový otisk, aplikace
 bude chtít PIN, dokud otisk znovu nezapnete.
 
-Zapomenete-li PIN, klepněte na **Zapomenutý PIN?** a odhlaste se. Z telefonu se
+Zapomenete-li PIN, klepněte na **Zapomenutý PIN?** a odhlaste se. Ze zařízení se
 tím odstraní PIN, neuložené úpravy a stažené soubory. Inventář na serveru se
 nezmění. Znovu se přihlaste heslem.
 
@@ -220,7 +222,7 @@ připojte ke svému serveru a znovu se přihlaste.
 Testovací APK každého vydání jsou podepsané dočasným klíčem, takže Android
 nenainstaluje jedno přes druhé. Před instalací novějšího vydání aplikaci
 odeberte a potom se znovu přihlaste. Inventář zůstává na serveru. Fotky a
-soubory, které čekají na nahrání, jsou jen v telefonu, proto je nejdřív nechte
+soubory, které čekají na nahrání, jsou jen v zařízení, proto je nejdřív nechte
 nahrát.
 
 Klepněte na **Nastavení → Server**, nebo na přihlašovací obrazovce na
@@ -232,7 +234,7 @@ vyzve k novému přihlášení.
 - **Zadejte adresu HTTPS serveru** — zkontrolujte název hostitele, port a předponu
   `https://`.
 - **Server není dostupný** — ověřte Wi-Fi či VPN a zkuste server otevřít
-  v prohlížeči telefonu.
+  v prohlížeči zařízení.
 - **Certifikát serveru se nepodařilo ověřit** — server potřebuje certifikát
   důvěryhodný pro Android a vystavený pro správný název hostitele.
 
@@ -245,7 +247,7 @@ váš server Inventario a ten je předá poskytovateli rozpoznávání, který j
 nastavený. Klient neobsahuje analytické ani reklamní SDK. Odkaz na dokument se
 otevírá ve zvoleném prohlížeči.
 
-Relaci chrání Android Keystore. PIN zámku aplikace zůstává v telefonu a je
+Relaci chrání Android Keystore. PIN zámku aplikace zůstává v zařízení a je
 uložený tak, že ho nelze přečíst zpět. Otisk ani obličej aplikace nevidí, Android
 jí jen sdělí, zda souhlasí. Vybrané fotografie a soubory zůstávají
 v soukromém úložišti aplikace, dokud s nimi pracujete a dokud je nemá server. Odhlášení nebo změna serveru odstraní
