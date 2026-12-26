@@ -70,15 +70,24 @@ struct ItemContent: View {
         return PhotoStrip(
             photos: photos, name: summary.name,
             current: Binding { workspace.items.photos[model.id] } set: { workspace.items.photos[model.id] = $0 },
-            open: showFile
+            open: show(photos) { .strip($0) }
         )
         .frame(height: max(min(0.86 * width, 400, most), 120))
     }
 
-    /// The viewer connects here (#3487): `showFile` opens it with the photos in the order of the strip, then the
-    /// documents, and the position of the file. While the viewer is open, it keeps `workspace.items.photos` up to
-    /// date, and the strip follows. Until then a file is a picture and no button.
-    private var showFile: ((Attachment.ID) -> Void)? { nil }
+    /// Opens the viewer with the photos in the order of the strip, and then the documents. Without the files there is
+    /// nothing to open yet.
+    private func show(_ photos: [ItemPhoto], from source: @escaping (Attachment.ID) -> ViewerSource)
+        -> ((Attachment.ID) -> Void)? {
+        guard let files = model.files else { return nil }
+        let all = photos.compactMap(\.file) + files.filter { !$0.isPicture }
+        return { [memory = workspace.items, item = model.id, cover = summary.cover?.fileID] file in
+            guard let start = all.firstIndex(where: { $0.id == file }) else { return }
+            memory.covers[item] = cover
+            memory.sources.current = source(file)
+            open(.viewer(files: all, start: start, item: item))
+        }
+    }
 
     // MARK: - The sections
 
@@ -130,7 +139,8 @@ struct ItemContent: View {
         ItemFilesSection(
             files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
             uploads: files, showUploads: { showUploads(in: page) },
-            attaching: workspace.canWrite ? attaching : nil, open: showFile, retry: workspace.reload
+            attaching: workspace.canWrite ? attaching : nil, open: show(photos) { .list($0) },
+            retry: workspace.reload
         )
         LinkedDocumentsSection(
             documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,

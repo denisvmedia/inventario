@@ -49,9 +49,7 @@
   },
   "file-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3487
-    }
+    "apple": "done"
   },
   "form-rules.json": {
     "android": "done",

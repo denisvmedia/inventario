@@ -48,6 +48,8 @@ struct Target: Sendable {
     let file: URL
     /// The most bytes that it may have.
     var limit: Int?
+    /// Gets the number of bytes that have arrived, again and again, on any thread.
+    var progress: (@Sendable (Int) -> Void)?
 }
 
 /// What the server said to a request.
