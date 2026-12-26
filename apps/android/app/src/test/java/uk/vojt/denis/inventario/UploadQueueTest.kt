@@ -215,6 +215,16 @@ class UploadQueueTest {
         assertEquals(0, temporary.root.listFiles()!!.size)
     }
 
+    @Test fun aFileThatTheServerRefusesForItsTypeSaysSo() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"errors":[{"status":"Unprocessable Entity"}]}"""))
+        server.enqueue(MockResponse().setResponseCode(422))
+        val queue = open()
+        queue.add(target, listOf(photo()))
+        queue.add(target.copy(item = "", backup = true), listOf(photo()))
+        until { queue.of(target.account).all { it.failure != null } }
+        assertEquals(List(2) { R.string.upload_refused }, queue.of(target.account).map { it.note() })
+    }
+
     @Test fun aPhotoThatWaitsInAFormatOfThePhoneIsConvertedBeforeItGoes() = queues { server, target, open ->
         server.enqueue(MockResponse().setResponseCode(422))
         val old = open()
