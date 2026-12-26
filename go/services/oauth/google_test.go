@@ -94,6 +94,8 @@ type googleProviderTestDouble struct {
 
 func (*googleProviderTestDouble) Name() models.OAuthProvider { return models.OAuthProviderGoogle }
 
+func (p *googleProviderTestDouble) RedirectURL() string { return p.cfg.RedirectURL }
+
 func (p *googleProviderTestDouble) AuthCodeURL(state, codeChallenge string) string {
 	return p.cfg.AuthCodeURL(
 		state,

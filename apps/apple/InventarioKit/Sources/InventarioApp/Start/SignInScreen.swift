@@ -24,6 +24,8 @@ public struct SignInScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
     @State private var model: SignInModel
     @State private var request: Request?
     /// The answer to a request. It is shown when the sheet of the request is gone.
@@ -69,7 +71,9 @@ public struct SignInScreen: View {
             }
             // It would be empty, and the keyboard leaves little room.
             .toolbarVisibility(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
+            .navigationDestination(isPresented: needsCode) {
+                SecondStepScreen(model).environment(\.isCovered, isBehind)
+            }
         }
         .sheet(item: $request, onDismiss: showAnswer) { request in
             switch request {
@@ -91,6 +95,10 @@ public struct SignInScreen: View {
         }
         .onChange(of: isCovered, initial: true) {
             if !isCovered { type() }
+        }
+        .insists(on: $wish)
+        .onChange(of: canType) {
+            if !canType { wish = nil }
         }
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode { type() }
@@ -191,9 +199,16 @@ public struct SignInScreen: View {
         if !model.isBusy { refusals += 1 }
     }
 
+    /// Whether something is in front of both steps. A field would take the keyboard away from there.
+    private var isBehind: Bool { isCovered || request != nil || notice != nil }
+
+    private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
+
     /// Puts the cursor where the next text goes.
     private func type() {
-        focus = model.email.isBlank ? .email : .password
+        guard canType else { return }
+        let field = model.email.isBlank ? Field.email : .password
+        (focus, wish) = (field, field)
     }
 }
 

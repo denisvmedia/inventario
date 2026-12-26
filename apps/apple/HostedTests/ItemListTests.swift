@@ -11,7 +11,6 @@ import UIKit
 struct ItemListTests {
     private let device = Device()
     private let service = StubItems()
-    private let window: UIWindow
     private let workspace: Workspace
     private let home: Home
     private let cache: FileCache
@@ -27,8 +26,6 @@ struct ItemListTests {
         home = Home(active, account: try #require(active.account), service: inventories, folders: device.folders)
         // As much memory for pictures as on a device with 3 GB.
         cache = FileCache(in: folder, for: "home", from: active.connection, memory: 48 << 20)
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        window = UIWindow(windowScene: scene)
         UserDefaults.standard.removeObject(forKey: ListShape.key)
     }
 
@@ -54,6 +51,7 @@ struct ItemListTests {
     /// What is around the list.
     @Observable
     final class Surroundings {
+        @ObservationIgnored var window: UIWindow?
         var size = CGSize.zero
         /// The item next to the list.
         var item: ListedItem.ID?
@@ -89,22 +87,28 @@ struct ItemListTests {
 
     /// Waits until the first rows are there.
     private func show(_ list: ItemList, _ size: CGSize = CGSize(width: 390, height: 800)) async throws {
+        hide()
+        around.size = size
+        around.window = try HostedWindow(
+            Page(list: list, workspace: workspace, around: around).files(cache).environment(home)
+        ).window
         resize(to: size)
-        let page = Page(list: list, workspace: workspace, around: around).files(cache).environment(home)
-        window.rootViewController = UIHostingController(rootView: page)
-        window.isHidden = false
         try await wait("no items") { list.catalog.rows != nil && !list.place.sight.items.isEmpty }
         try await rest()
     }
 
     private func resize(to size: CGSize) {
         around.size = size
-        window.frame = CGRect(origin: .zero, size: size)
+        around.window?.frame = CGRect(origin: .zero, size: size)
+    }
+
+    private func hide() {
+        around.window?.isHidden = true
+        around.window?.rootViewController = nil
     }
 
     private func close() {
-        window.isHidden = true
-        window.rootViewController = nil
+        hide()
         UserDefaults.standard.removeObject(forKey: ListShape.key)
         try? FileManager.default.removeItem(at: folder)
     }
@@ -124,7 +128,7 @@ struct ItemListTests {
             if let view = view as? UIScrollView, view.contentSize.height > view.bounds.height { return view }
             return view.subviews.lazy.compactMap(search).first
         }
-        return search(window)
+        return around.window.flatMap(search)
     }
 
     /// Moves the list as a finger does, `step` points in each frame.
