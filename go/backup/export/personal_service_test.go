@@ -609,7 +609,7 @@ func TestPersonalDataExport_GroupPurgedDuringTheBuildIsLeftOut(t *testing.T) {
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
 		Slug:                "deleted-group-slug-0000000000",
 		Name:                "Old flat",
-		Status:              models.LocationGroupStatusPendingDeletion,
+		Status:              models.LocationGroupStatusActive,
 		CreatedBy:           f.alice.ID,
 		GroupCurrency:       "USD",
 	})
@@ -621,6 +621,8 @@ func TestPersonalDataExport_GroupPurgedDuringTheBuildIsLeftOut(t *testing.T) {
 		Role:                models.GroupRoleOwner,
 		JoinedAt:            time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC),
 	})
+	c.Assert(err, qt.IsNil)
+	_, _, err = f.fs.LocationGroupRegistry.MarkPendingDeletion(f.ctx, deleted.ID, time.Now())
 	c.Assert(err, qt.IsNil)
 
 	var once sync.Once

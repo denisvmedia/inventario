@@ -246,12 +246,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     val scope = rememberCoroutineScope()
     val mobileChallenge = (mobileStatus as? MobileSignInStatus.Challenge)
         ?.takeIf { it.connection === active.connection }
-    val mfaToken = mobileChallenge?.token ?: challenge
+    val begun by active.connection.begun.collectAsStateWithLifecycle()
+    val mfaToken = mobileChallenge?.token ?: challenge.ifEmpty { begun }
     val mfa = mfaToken.isNotBlank()
     val mobileFailure = (mobileStatus as? MobileSignInStatus.Failed)?.failure
     var asking by rememberSaveable { mutableStateOf("") }
     var answer by rememberSaveable { mutableStateOf<Int?>(null) }
     BackHandler(enabled = waiting) { mobileSignIn.cancel() }
+    fun forgetChallenge() { challenge = ""; active.connection.begun.value = "" }
     fun submit() {
         if (!mfa) mobileSignIn.cancel()
         failure = null
@@ -266,14 +268,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                     if (result is LoginResult.Challenge) challenge = result.token
                     else mobileSignIn.cancel()
                     // The server takes the token of the second step only once.
-                    if (result == LoginResult.Declined) challenge = ""
+                    if (result == LoginResult.Declined) forgetChallenge()
                 }
             } finally { busy = false }
         }
     }
     val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
-        SessionEnded(active)
+        if (begun.isEmpty()) SessionEnded(active) else Notice(Glyph.Check, stringResource(R.string.password_changed), modifier = Modifier)
         ServerRow(active.connection.endpoint, !busy) { mobileSignIn.cancel(); changeServer() }
         if (waiting || exchanging) {
             Text(
@@ -312,7 +314,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
         }
         if (mfa) TextButton(enabled = !busy, onClick = {
-            challenge = ""
+            forgetChallenge()
             code = ""
             failure = null
             mobileSignIn.cancel()
