@@ -131,6 +131,14 @@ var (
 	// #1652.
 	ErrLastOwner = errx.NewSentinel("cannot remove the last owner from a group")
 
+	// ErrGroupNotActive refuses a new member of a group that is being
+	// deleted: whoever joins it would lose it moments later.
+	ErrGroupNotActive = errx.NewSentinel("group is not active")
+
+	// ErrGroupHasOtherMembers signals that ClaimPrivateGroups refused to
+	// mark a group for deletion because somebody else is a member of it.
+	ErrGroupHasOtherMembers = errx.NewSentinel("group has other members")
+
 	// ErrLastMember signals that DeleteWithMemberInvariants or a user purge
 	// refused to drop the group to zero memberships. Defense-in-depth companion
 	// to ErrLastOwner: even if the role taxonomy ever drifts and the
@@ -269,8 +277,9 @@ var (
 )
 
 // RefusedGroupID returns the ID of the group that made UserPurger refuse with
-// ErrLastOwner or ErrLastMember, which is the group_id attribute of the error,
-// or "" for an error without one.
+// ErrLastOwner or ErrLastMember, or ClaimPrivateGroups with
+// ErrGroupHasOtherMembers. It is the group_id attribute of the error, or ""
+// for an error without one.
 func RefusedGroupID(err error) string {
 	for _, attr := range errx.ExtractAttrs(err) {
 		if id, ok := attr.Value.(string); ok && attr.Key == "group_id" {

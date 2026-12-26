@@ -13,11 +13,19 @@ import (
 	"go.5x5.cz/inventario/registry/registrytest"
 )
 
-// newGroupActorEnv returns a group without members in an empty store.
+// newGroupActorEnv returns a store with two groups without members.
 func newGroupActorEnv() (registrytest.GroupActorEnv, *registry.FactorySet) {
 	ctx := context.Background()
 	fs := memory.NewFactorySet()
 	users := 0
+	group := func(slug string) string {
+		return must.Must(fs.LocationGroupRegistry.Create(ctx, models.LocationGroup{
+			TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
+			Slug:                slug,
+			Status:              models.LocationGroupStatusActive,
+			CreatedBy:           "creator",
+		})).ID
+	}
 	join := func(groupID string) func(models.GroupRole) *models.GroupMembership {
 		return func(role models.GroupRole) *models.GroupMembership {
 			users++
@@ -30,7 +38,7 @@ func newGroupActorEnv() (registrytest.GroupActorEnv, *registry.FactorySet) {
 		}
 	}
 	return registrytest.GroupActorEnv{
-		Ctx: ctx, Memberships: fs.GroupMembershipRegistry, Join: join("group-a"), JoinAnother: join("group-b"),
+		Ctx: ctx, Memberships: fs.GroupMembershipRegistry, Join: join(group("group-a")), JoinAnother: join(group("group-b")),
 	}, fs
 }
 
@@ -49,6 +57,12 @@ func TestUserPurgeOwnerContract_Memory(t *testing.T) {
 
 func TestUserPurgeRefusalOrderContract_Memory(t *testing.T) {
 	registrytest.RunUserPurgeRefusalOrderContract(t, func(*testing.T) (registrytest.GroupActorEnv, *registry.FactorySet) {
+		return newGroupActorEnv()
+	})
+}
+
+func TestClaimPrivateGroupsContract_Memory(t *testing.T) {
+	registrytest.RunClaimPrivateGroupsContract(t, func(*testing.T) (registrytest.GroupActorEnv, *registry.FactorySet) {
 		return newGroupActorEnv()
 	})
 }

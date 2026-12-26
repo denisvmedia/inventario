@@ -65,6 +65,13 @@ func TestUserPurgeRefusalOrderContract_Postgres(t *testing.T) {
 	})
 }
 
+func TestClaimPrivateGroupsContract_Postgres(t *testing.T) {
+	registrytest.RunClaimPrivateGroupsContract(t, func(t *testing.T) (registrytest.GroupActorEnv, *registry.FactorySet) {
+		env, fs, _ := newGroupActorEnv(t)
+		return env, fs
+	})
+}
+
 // A role that changes while a request waits for the lock of the group counts
 // as it is when the request gets the lock, for the caller and for the member
 // the request is about. That holds whatever default_transaction_isolation

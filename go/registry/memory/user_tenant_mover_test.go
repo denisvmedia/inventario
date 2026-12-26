@@ -65,9 +65,16 @@ func TestUserTenantMover_RefusesAMember(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 	fs, user, to := newMoverFixture(c)
-	_, err := fs.GroupMembershipRegistry.Create(ctx, models.GroupMembership{
+	group, err := fs.LocationGroupRegistry.Create(ctx, models.LocationGroup{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: user.TenantID},
-		GroupID:             "some-group",
+		Slug:                "some-group",
+		Status:              models.LocationGroupStatusActive,
+		CreatedBy:           "somebody-else",
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = fs.GroupMembershipRegistry.Create(ctx, models.GroupMembership{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: user.TenantID},
+		GroupID:             group.ID,
 		MemberUserID:        user.ID,
 		Role:                models.GroupRoleUser,
 	})

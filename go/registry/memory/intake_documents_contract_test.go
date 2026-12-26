@@ -86,13 +86,20 @@ func TestIntakeDocumentPurges_Memory(t *testing.T) {
 		return true
 	}
 
+	sharedGroup, err := fs.LocationGroupRegistry.Create(t.Context(), models.LocationGroup{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
+		Slug:                "group-c",
+		Status:              models.LocationGroupStatusActive,
+		CreatedBy:           "user-3",
+	})
+	c.Assert(err, qt.IsNil)
 	for _, m := range []struct {
 		user string
 		role models.GroupRole
 	}{{"user-1", models.GroupRoleUser}, {"user-3", models.GroupRoleOwner}} {
 		_, err := fs.GroupMembershipRegistry.Create(t.Context(), models.GroupMembership{
 			TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
-			GroupID:             "group-c",
+			GroupID:             sharedGroup.ID,
 			MemberUserID:        m.user,
 			Role:                m.role,
 		})
@@ -102,7 +109,7 @@ func TestIntakeDocumentPurges_Memory(t *testing.T) {
 	leaving := seed("user-1", "group-a")
 	staying := seed("user-2", "group-a")
 	other := seed("user-2", "group-b")
-	shared := seed("user-1", "group-c")
+	shared := seed("user-1", sharedGroup.ID)
 
 	c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "user-1"), qt.IsNil)
 	c.Check(exists(leaving), qt.IsFalse)

@@ -3367,8 +3367,24 @@ type AdminGroupDetail struct {
 }
 
 // GroupMembershipRegistry manages user memberships in location groups.
+//
+// Create and CreateUnderCap add a member only to an active group. They read
+// the status of the group under the lock ClaimPrivateGroups takes, and return
+// ErrGroupNotActive for a group that is being deleted and ErrNotFound for one
+// that is gone.
 type GroupMembershipRegistry interface {
 	Registry[models.GroupMembership]
+
+	// ClaimPrivateGroups moves the groups to pending_deletion, all of them or
+	// none, before they are deleted with the account of userID. It counts
+	// their members under the lock of each group, and returns
+	// ErrGroupHasOtherMembers, with nothing changed, when a group has a member
+	// other than userID; RefusedGroupID returns that group. Nobody becomes a
+	// member of a claimed group, so what is deleted with it was the user's
+	// alone. The group purge worker deletes a claimed group the caller does
+	// not get to. A group that is already pending_deletion can be claimed
+	// again, and one that is gone is skipped.
+	ClaimPrivateGroups(ctx context.Context, tenantID, userID string, groupIDs []string) error
 
 	// GetByGroupAndUser returns a membership for a specific user in a specific group.
 	GetByGroupAndUser(ctx context.Context, groupID, userID string) (*models.GroupMembership, error)

@@ -24,8 +24,8 @@ const pgForeignKeyViolationCode = "23503"
 
 // accountDeletionAttempts is how often DeleteAccount goes through its steps
 // before it gives up with ErrAccountGroupsChanged. It starts again only when
-// a shared group became private in the middle of an attempt, and the next
-// attempt deletes that group, so a second attempt is nearly always enough.
+// somebody left or joined a group of the user in the middle of an attempt, so
+// a second attempt is nearly always enough.
 const accountDeletionAttempts = 5
 
 var (
@@ -52,7 +52,7 @@ var (
 	ErrAccountStillOwnsContent = errx.NewSentinel("cannot delete account: you still own content in a shared group that cannot be erased unilaterally")
 
 	// ErrAccountGroupsChanged is returned by DeleteAccount when in each of its
-	// attempts another shared group lost its last other member. The account
+	// attempts a shared group became private, or a private one shared. The account
 	// keeps its sign-in methods, its sessions and the memberships in the
 	// groups that remain, and the user can ask for the deletion again.
 	// Surfaces as 409 auth.delete.groups_changed.
@@ -75,8 +75,15 @@ var (
 //     a RETAINED group, or a row to hand over in a RETAINED group with no other
 //     member, abort with ErrAccountStillOwnsContent — mutating nothing. When
 //     such a group became private after step 1, start again there instead.
-//  2. For each PRIVATE group, run GroupPurgeService.purgeGroup (blobs ->
-//     GroupPurger -> invites -> location_groups row).
+//  2. Claim the PRIVATE groups (GroupMembershipRegistry.ClaimPrivateGroups):
+//     in one transaction, count their members again under the locks that
+//     joining a group takes, and mark them pending_deletion, after which nobody
+//     joins them. When somebody joined one after step 1, claim none of them
+//     and start again at step 1, which finds that group shared. Then run
+//     GroupPurgeService.purgeGroup for each (blobs -> GroupPurger -> invites
+//     -> location_groups row). A failure from here on leaves the groups to the
+//     group purge worker, and step 1 of another attempt picks up the ones that
+//     have already lost their members.
 //  3. UserPurger.PurgeUserDependents: deletes the user's auth/identity and
 //     personal rows (memberships, invites, item reminders, drafts, saved
 //     views, ...) and hands the group rows they created in retained groups
@@ -117,7 +124,7 @@ func NewAccountDeletionService(factorySet *registry.FactorySet, purger *GroupPur
 
 // DeleteAccount hard-deletes the user identified by (tenantID, userID) per the
 // sequence documented on AccountDeletionService, and starts it again when a
-// shared group became private in the middle. Re-authentication is verified by
+// group became private or shared in the middle. Re-authentication is verified by
 // the HTTP handler before this is called; this method owns only the
 // classification + purge + delete.
 func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, userID string) error {
@@ -133,23 +140,25 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 
 	for range accountDeletionAttempts {
 		err := s.deleteAccountOnce(ctx, tenantID, userID)
-		if !errors.Is(err, registry.ErrLastMember) {
+		if !errors.Is(err, registry.ErrLastMember) && !errors.Is(err, registry.ErrGroupHasOtherMembers) {
 			return err
 		}
-		slog.InfoContext(ctx, "account deletion: a shared group became private, starting again",
-			"user_id", userID, "tenant_id", tenantID, "group_id", registry.RefusedGroupID(err))
+		slog.InfoContext(ctx, "account deletion: the members of a group changed, starting again",
+			"user_id", userID, "tenant_id", tenantID, "group_id", registry.RefusedGroupID(err), "reason", err.Error())
 	}
 	return errxtrace.Classify(ErrAccountGroupsChanged)
 }
 
 // deleteAccountOnce goes through the sequence documented on
-// AccountDeletionService once. It returns registry.ErrLastMember, with the
-// user's sign-in methods and memberships untouched, when the user was left
-// alone in a group that step 1 found shared.
+// AccountDeletionService once. It returns registry.ErrLastMember when the user
+// was left alone in a group that step 1 found shared, and
+// registry.ErrGroupHasOtherMembers when somebody joined a group that step 1
+// found private. The user's sign-in methods and their memberships in shared
+// groups are untouched then.
 func (s *AccountDeletionService) deleteAccountOnce(ctx context.Context, tenantID, userID string) error {
 	// 1) Classify the user's memberships. Aborts (touching nothing) when the
 	// user is the sole owner of a still-shared group.
-	privateGroupIDs, err := s.classifyGroups(ctx, tenantID, userID)
+	privateGroupIDs, err := s.groupsToDelete(ctx, tenantID, userID)
 	if err != nil {
 		return err
 	}
@@ -185,9 +194,19 @@ func (s *AccountDeletionService) deleteAccountOnce(ctx context.Context, tenantID
 		return err
 	}
 
-	// 2) Purge each PRIVATE group via the existing per-group sequence.
+	// 2) Claim the PRIVATE groups, all at once, so that nobody joins one that
+	// is about to be deleted, and purge each via the existing per-group
+	// sequence. Until the claim nothing has changed. ErrGroupHasOtherMembers
+	// passes through to DeleteAccount, which starts again.
+	if err := s.factorySet.GroupMembershipRegistry.ClaimPrivateGroups(ctx, tenantID, userID, privateGroupIDs); err != nil {
+		return errxtrace.Wrap("failed to claim the private groups", err)
+	}
 	for _, gid := range privateGroupIDs {
 		group, err := s.factorySet.LocationGroupRegistry.Get(ctx, gid)
+		if errors.Is(err, registry.ErrNotFound) {
+			// The group purge worker deletes claimed groups, too.
+			continue
+		}
 		if err != nil {
 			return errxtrace.Wrap("failed to load private group for purge", err)
 		}
@@ -243,7 +262,7 @@ func (s *AccountDeletionService) deleteAccountOnce(ctx context.Context, tenantID
 // account, so it is no reason to refuse: the answer is registry.ErrLastMember,
 // which starts the deletion again.
 func (s *AccountDeletionService) ownsContentRefusal(ctx context.Context, tenantID, userID string, privateGroupIDs []string) error {
-	current, err := s.classifyGroups(ctx, tenantID, userID)
+	current, err := s.groupsToDelete(ctx, tenantID, userID)
 	if err != nil {
 		return err
 	}
@@ -303,6 +322,39 @@ func isForeignKeyViolation(err error) bool {
 		return sqlStater.SQLState() == pgForeignKeyViolationCode
 	}
 	return false
+}
+
+// groupsToDelete returns the IDs of the groups that go with the account: the
+// ones classifyGroups finds, and the ones an earlier attempt claimed and did
+// not finish. Such a group is pending_deletion and has lost its rows and its
+// members, and its row still names the user as its creator, which would keep
+// the users row from being deleted. One that somebody else created does not,
+// and is left to the group purge worker.
+func (s *AccountDeletionService) groupsToDelete(ctx context.Context, tenantID, userID string) ([]string, error) {
+	groupIDs, err := s.classifyGroups(ctx, tenantID, userID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := s.factorySet.LocationGroupRegistry.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to list the groups of the tenant", err)
+	}
+	var created []string
+	for _, g := range groups {
+		if g.CreatedBy == userID && g.Status == models.LocationGroupStatusPendingDeletion && !slices.Contains(groupIDs, g.ID) {
+			created = append(created, g.ID)
+		}
+	}
+	members, err := s.factorySet.GroupMembershipRegistry.CountByGroups(ctx, created)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to count the members of the groups being deleted", err)
+	}
+	for _, groupID := range created {
+		if members[groupID] == 0 {
+			groupIDs = append(groupIDs, groupID)
+		}
+	}
+	return groupIDs, nil
 }
 
 // classifyGroups walks every group the user is a member of and returns the IDs

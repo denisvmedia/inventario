@@ -151,6 +151,7 @@ func NewFactorySet() *registry.FactorySet {
 	itemTypeFactory.SetLocationGroupRegistry(groupReg)
 	membershipReg := NewGroupMembershipRegistry()
 	membershipReg.SetUserRegistry(fs.UserRegistry)
+	membershipReg.SetLocationGroupRegistry(groupReg)
 	fs.GroupMembershipRegistry = membershipReg
 	// Wire the admin-listing cross-table dependencies (#1746, #1748).
 	// Counts on the /api/v1/admin/tenants, /api/v1/admin/users and

@@ -474,6 +474,10 @@ func (m *mockGroupMembershipRegistryForAuth) CreateUnderCap(_ context.Context, _
 	return nil, false, nil
 }
 
+func (m *mockGroupMembershipRegistryForAuth) ClaimPrivateGroups(_ context.Context, _, _ string, _ []string) error {
+	return nil
+}
+
 func (m *mockGroupMembershipRegistryForAuth) DeleteWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string) error {
 	return nil
 }
@@ -562,6 +566,10 @@ func (m *erroringGroupMembershipRegistry) ListByGroupWithUsersAdmin(_ context.Co
 
 func (m *erroringGroupMembershipRegistry) CreateUnderCap(_ context.Context, _ models.GroupMembership, _ int) (*models.GroupMembership, bool, error) {
 	return nil, false, m.err
+}
+
+func (m *erroringGroupMembershipRegistry) ClaimPrivateGroups(_ context.Context, _, _ string, _ []string) error {
+	return nil
 }
 
 func (m *erroringGroupMembershipRegistry) DeleteWithMemberInvariants(_ context.Context, _ registry.GroupActor, _ string) error {
