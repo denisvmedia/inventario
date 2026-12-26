@@ -88,11 +88,10 @@ struct FileSign: View {
             if file.isPhoto {
                 PreviewImage(file, size: .row)
             } else {
-                Image(systemName: "doc.text").foregroundStyle(.tint)
+                // The size of the tile does not follow the text, so the symbol does not, either.
+                Image(systemName: "doc.text").font(.system(size: 17)).foregroundStyle(.tint)
             }
         }
-        // A larger symbol does not fit.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: 44, height: 44)
         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
         .clipShape(.rect(cornerRadius: 10))
@@ -160,7 +159,7 @@ struct LinkedDocumentsSection: View {
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "link")
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .font(.system(size: 17))
                         .foregroundStyle(.tint)
                         .frame(width: 44, height: 44)
                         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
