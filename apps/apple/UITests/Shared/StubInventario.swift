@@ -13,7 +13,7 @@ enum StubInventario {
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
     /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
-    static let passwordOfAProvider = "Password6"
+    static let passwordOfAProvider = "Password7"
     /// Is refused only after `refuse()`.
     static let heldWrongPassword = "Password5"
     /// Too easy for a new account.
