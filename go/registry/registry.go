@@ -4237,12 +4237,14 @@ type UserPurger interface {
 	// call on the same user after a partial failure must succeed and leave the
 	// database in the same state.
 	//
-	// It returns ErrLastOwner and changes nothing when the user is the only
-	// owner of a group that has other members. The owners are counted under
+	// A purge never leaves a group without an owner or without members. It
+	// returns ErrLastOwner and changes nothing when the user is the only
+	// owner of a group that has other members, and ErrLastMember when the
+	// user is the only member of a group, which the caller deletes first.
+	// When both hold, it returns ErrLastOwner. The members are counted under
 	// the locks that DeleteWithMemberInvariants and
-	// UpdateRoleWithMemberInvariants take, so an owner who leaves meanwhile
-	// counts. A group the user is alone in does not stop the purge, and stays
-	// without members.
+	// UpdateRoleWithMemberInvariants take, so a member who leaves meanwhile
+	// counts. RefusedGroupID returns the group of either error.
 	PurgeUserDependents(ctx context.Context, tenantID, userID string) error
 }
 

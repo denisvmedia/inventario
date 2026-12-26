@@ -29,6 +29,8 @@ func TestAdminDeleteUser_Postgres_RefusesAUserWhoOwnsAnItem(t *testing.T) {
 	db := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
 	fs := f.factorySet
 	owner := f.user
+	_, err = fs.GroupMembershipRegistry.Create(ctx, membershipFor(owner.TenantID, f.groupAID, owner.ID, models.GroupRoleOwner))
+	c.Assert(err, qt.IsNil)
 
 	member, err := fs.UserRegistry.Create(ctx, models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: owner.TenantID},
@@ -77,6 +79,8 @@ func TestAdminDeleteUser_Postgres_DeletesAMemberWhoOwnsNothing(t *testing.T) {
 	f := newLoanPGFixture(t)
 	ctx := context.Background()
 	fs := f.factorySet
+	_, err := fs.GroupMembershipRegistry.Create(ctx, membershipFor(f.user.TenantID, f.groupAID, f.user.ID, models.GroupRoleOwner))
+	c.Assert(err, qt.IsNil)
 
 	member, err := fs.UserRegistry.Create(ctx, models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: f.user.TenantID},

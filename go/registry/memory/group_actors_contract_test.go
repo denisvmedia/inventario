@@ -46,3 +46,9 @@ func TestUserPurgeOwnerContract_Memory(t *testing.T) {
 		return newGroupActorEnv()
 	})
 }
+
+func TestUserPurgeRefusalOrderContract_Memory(t *testing.T) {
+	registrytest.RunUserPurgeRefusalOrderContract(t, func(*testing.T) (registrytest.GroupActorEnv, *registry.FactorySet) {
+		return newGroupActorEnv()
+	})
+}

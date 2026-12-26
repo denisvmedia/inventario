@@ -122,7 +122,8 @@ var userDeleteByUserID = []func(t store.TableNames) string{
 // affects zero rows).
 //
 // It returns ErrLastOwner and changes nothing when the user is the only
-// owner of a group that has other members, see lockGroupsOfUser.
+// owner of a group that has other members, and ErrLastMember when the user is
+// the only member of a group, see lockGroupsOfUser.
 //
 // PRECONDITION (not enforced here): the user no longer has a row in a
 // deletionBlocks table, other than in groups that are deleted before the
@@ -190,13 +191,12 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 }
 
 // lockGroupsOfUser takes the membership lock of every group the user is in,
-// so that no member of them leaves or changes role until tx ends, and returns
-// ErrLastOwner when the user is the only owner of one that has other members:
-// removing the user would leave those without an owner. The groups are locked
-// in the order of their lock keys, so two purges with several groups in
-// common wait for each other in turn. The check sees what committed before
-// the locks only under READ COMMITTED, so this sets it and has to be the
-// first query of tx.
+// so that no member of them leaves or changes role until tx ends, and refuses
+// a purge that would leave one of them without an owner (ErrLastOwner) or
+// without members (ErrLastMember). The groups are locked in the order of
+// their lock keys, so two purges with several groups in common wait for each
+// other in turn. The check sees what committed before the locks only under
+// READ COMMITTED, so this sets it and has to be the first query of tx.
 func (r *UserPurger) lockGroupsOfUser(ctx context.Context, tx *sqlx.Tx, tenantID, userID string) error {
 	if err := readCommitted(ctx, tx); err != nil {
 		return err
@@ -214,18 +214,32 @@ func (r *UserPurger) lockGroupsOfUser(ctx context.Context, tx *sqlx.Tx, tenantID
 		}
 	}
 
-	var soleOwned []string
-	alone := fmt.Sprintf(`
-		SELECT own.group_id FROM %[1]s own
-		WHERE own.tenant_id = $1 AND own.member_user_id = $2 AND own.role = $3
-		  AND EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2)
-		  AND NOT EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2 AND o.role = $3)
-		LIMIT 1`, memberships)
-	if err := tx.SelectContext(ctx, &soleOwned, alone, tenantID, userID, string(models.GroupRoleOwner)); err != nil {
-		return errxtrace.Wrap("failed to count the other owners of the user's groups", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	var left []struct {
+		GroupID     string `db:"group_id"`
+		IsOwner     bool   `db:"is_owner"`
+		Others      int    `db:"others"`
+		OtherOwners int    `db:"other_owners"`
 	}
-	if len(soleOwned) > 0 {
-		return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", soleOwned[0], "user_id", userID))
+	others := fmt.Sprintf(`
+		SELECT own.group_id, own.role = $3 AS is_owner,
+			COUNT(o.id) AS others, COUNT(o.id) FILTER (WHERE o.role = $3) AS other_owners
+		FROM %[1]s own
+		LEFT JOIN %[1]s o ON o.group_id = own.group_id AND o.member_user_id <> $2
+		WHERE own.tenant_id = $1 AND own.member_user_id = $2
+		GROUP BY own.group_id, own.role
+		ORDER BY own.group_id`, memberships)
+	if err := tx.SelectContext(ctx, &left, others, tenantID, userID, string(models.GroupRoleOwner)); err != nil {
+		return errxtrace.Wrap("failed to count the other members of the user's groups", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	for _, g := range left {
+		if g.IsOwner && g.Others > 0 && g.OtherOwners == 0 {
+			return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", g.GroupID, "user_id", userID))
+		}
+	}
+	for _, g := range left {
+		if g.Others == 0 {
+			return errxtrace.Classify(registry.ErrLastMember, errx.Attrs("group_id", g.GroupID, "user_id", userID))
+		}
 	}
 	return nil
 }

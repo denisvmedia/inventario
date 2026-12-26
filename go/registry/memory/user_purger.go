@@ -172,8 +172,9 @@ func NewUserPurger(
 
 // PurgeUserDependents hard-deletes the user's auth/identity rows. Idempotent:
 // a second call after a clean purge is a no-op (every step matches zero rows).
-// It returns ErrLastOwner before it changes anything when the user is the only
-// owner of a group that has other members, as on postgres.
+// It returns ErrLastOwner or ErrLastMember before it changes anything when the
+// purge would leave a group without an owner or without members, as on
+// postgres.
 //
 // PRECONDITION (matching postgres): the user must no longer OWN shared content
 // — those rows carry NOT NULL user_id + NOT NULL created_by columns that

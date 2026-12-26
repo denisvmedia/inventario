@@ -122,8 +122,8 @@ var (
 	// expiry is in the past. Maps to 409 currency_migration.preview_expired.
 	ErrPreviewTokenExpired = errx.NewSentinel("preview token expired")
 
-	// ErrLastOwner signals that DeleteWithMemberInvariants refused to
-	// remove the only owner row in a group. Mirrors the user-facing
+	// ErrLastOwner signals that DeleteWithMemberInvariants or a user purge
+	// refused to remove the only owner row in a group. Mirrors the user-facing
 	// invariant in services.ErrLastOwner (which wraps this on its way
 	// to the handler). Living at the registry layer lets the
 	// transactional delete path return it directly from under the
@@ -131,8 +131,8 @@ var (
 	// #1652.
 	ErrLastOwner = errx.NewSentinel("cannot remove the last owner from a group")
 
-	// ErrLastMember signals that DeleteWithMemberInvariants refused to
-	// drop the group to zero memberships. Defense-in-depth companion
+	// ErrLastMember signals that DeleteWithMemberInvariants or a user purge
+	// refused to drop the group to zero memberships. Defense-in-depth companion
 	// to ErrLastOwner: even if the role taxonomy ever drifts and the
 	// owner check passes vacuously (e.g. the leaving user lands in a
 	// non-owner role on a single-member group), the member-count
@@ -267,6 +267,18 @@ var (
 	// (#2810).
 	ErrIntakeQueueFull = errx.NewSentinel("the scan queue of the group is full")
 )
+
+// RefusedGroupID returns the ID of the group that made UserPurger refuse with
+// ErrLastOwner or ErrLastMember, which is the group_id attribute of the error,
+// or "" for an error without one.
+func RefusedGroupID(err error) string {
+	for _, attr := range errx.ExtractAttrs(err) {
+		if id, ok := attr.Value.(string); ok && attr.Key == "group_id" {
+			return id
+		}
+	}
+	return ""
+}
 
 // CustomFieldValueError lists the custom field values of an item write that
 // the registries refuse, keyed by field ID: a value its field does not

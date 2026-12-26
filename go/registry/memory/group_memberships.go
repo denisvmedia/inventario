@@ -3,6 +3,8 @@ package memory
 import (
 	"context"
 
+	"github.com/go-extras/errx"
+	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/google/uuid"
 
 	"go.5x5.cz/inventario/models"
@@ -250,37 +252,40 @@ func (r *GroupMembershipRegistry) deleteWithMemberInvariants(actor registry.Grou
 	return target, nil
 }
 
-// deleteUser deletes every membership of the user in the tenant, or none of
-// them and returns ErrLastOwner when the user is the only owner of a group
-// that has other members.
+// deleteUser deletes every membership of the user in the tenant. It deletes
+// none of them and returns ErrLastOwner when the user is the only owner of a
+// group that has other members, and ErrLastMember when the user is the only
+// member of a group.
 func (r *GroupMembershipRegistry) deleteUser(tenantID, userID string) error {
 	r.lock.Lock()
 	defer r.lock.Unlock()
 
-	var ids []string
-	owned := map[string]bool{}
+	var own []*models.GroupMembership
+	others, otherOwners := map[string]int{}, map[string]int{}
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		m := pair.Value
-		if m.MemberUserID == userID && m.TenantID == tenantID {
-			ids = append(ids, m.ID)
-			owned[m.GroupID] = m.Role == models.GroupRoleOwner
+		switch {
+		case m.MemberUserID != userID:
+			others[m.GroupID]++
+			if m.Role == models.GroupRoleOwner {
+				otherOwners[m.GroupID]++
+			}
+		case m.TenantID == tenantID:
+			own = append(own, m)
 		}
 	}
-	others, otherOwners := map[string]bool{}, map[string]bool{}
-	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
-		m := pair.Value
-		if owned[m.GroupID] && m.MemberUserID != userID {
-			others[m.GroupID] = true
-			otherOwners[m.GroupID] = otherOwners[m.GroupID] || m.Role == models.GroupRoleOwner
+	for _, m := range own {
+		if m.Role == models.GroupRoleOwner && others[m.GroupID] > 0 && otherOwners[m.GroupID] == 0 {
+			return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", m.GroupID, "user_id", userID))
 		}
 	}
-	for groupID := range others {
-		if !otherOwners[groupID] {
-			return registry.ErrLastOwner
+	for _, m := range own {
+		if others[m.GroupID] == 0 {
+			return errxtrace.Classify(registry.ErrLastMember, errx.Attrs("group_id", m.GroupID, "user_id", userID))
 		}
 	}
-	for _, id := range ids {
-		r.items.Delete(id)
+	for _, m := range own {
+		r.items.Delete(m.ID)
 	}
 	return nil
 }
