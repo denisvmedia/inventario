@@ -55,9 +55,10 @@
     <string name="keep_editing">Продолжить редактирование</string>
     <string name="sign_out">Выйти</string>
     <string name="delete_account">Удалить аккаунт</string>
-    <string name="delete_intro">Запросить окончательное удаление аккаунта на этом сервере.</string>
+    <string name="delete_intro">Это безвозвратно удалит ваш аккаунт и все инвентари, в которых вы единственный участник. Это произойдёт сразу, и отменить это будет нельзя.</string>
+    <string name="delete_copy_hint">Хотите сохранить копию своих данных?</string>
+    <string name="delete_no_password">У вашего аккаунта нет пароля, поэтому вводить его не нужно.</string>
     <string name="delete_confirm">Удалить мой аккаунт</string>
-    <string name="deletion_error">Не удалось удалить аккаунт. Проверьте пароль и требования на вашем сервере.</string>
     <string name="app_version">Версия для Android %1$s</string>
     <string name="read_only">Доступ только для чтения</string>
     <string name="error_address">Введите HTTPS-адрес сервера или API Inventario.</string>
@@ -74,6 +75,8 @@
     <string name="error_password_pattern">Не повторяйте одни и те же символы и не используйте последовательность вроде abcdefgh или ряд клавиш вроде qwertyui.</string>
     <string name="error_wrong_password">Это не ваш текущий пароль.</string>
     <string name="error_registration_closed">Этот сервер не принимает новые аккаунты. Если вас пригласили, вставьте ссылку из приглашения.</string>
+    <string name="error_sole_owner">Вы единственный владелец общего инвентаря, в котором ещё есть другие участники. Передайте права владельца кому-то другому и повторите попытку.</string>
+    <string name="error_owns_content">Вам по-прежнему принадлежит содержимое, к которому есть доступ у других людей. Сначала передайте его или удалите из общего инвентаря, затем повторите попытку.</string>
     <string name="error_expired">Сеанс завершился. Войдите снова.</string>
     <string name="error_forbidden">У вас нет разрешения на это действие.</string>
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>

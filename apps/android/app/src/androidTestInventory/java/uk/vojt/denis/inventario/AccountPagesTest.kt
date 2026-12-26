@@ -74,6 +74,47 @@ class AccountPagesTest : SmokeTest() {
         click("Turn on")
     }
 
+    @Test fun aRefusedDeletionSaysWhy() {
+        var copies = 0
+        var signedOut = false
+        show { DeleteAccountSheet(api, {}, { copies++ }) { signedOut = true } }
+        waitFor(text(R.string.delete_intro))
+        click("Copy of my data")
+        assertEquals(1, copies)
+        fill("Password", "secret")
+        for ((code, message) in listOf("auth.delete.last_owner" to R.string.error_sole_owner, "auth.delete.owns_content" to R.string.error_owns_content)) {
+            answers["DELETE /auth/me"] = { refused(code) }
+            click("Delete my account")
+            waitFor(text(message))
+        }
+        answers["DELETE /auth/me"] = { json("{}", 503) }
+        click("Delete my account")
+        waitFor(text(R.string.error_server))
+        answers["DELETE /auth/me"] = { refused("auth.delete.invalid_password") }
+        click("Delete my account")
+        waitForTextPart(text(R.string.error_wrong_password))
+        field("Password").assertTextContains(text(R.string.error_wrong_password))
+        assertFalse(signedOut)
+    }
+
+    @Test fun anAccountWithoutAPasswordIsNotAskedForOne() {
+        answers["GET /auth/me"] = { json("{}", 503) }
+        var signedOut = false
+        show { DeleteAccountSheet(api, {}, {}) { signedOut = true } }
+        waitFor("Try again")
+        ui.onNode(hasSetTextAction()).assertDoesNotExist()
+        ui.onNode(hasText("Delete my account") and hasClickAction()).assertIsNotEnabled()
+
+        answers["GET /auth/me"] = { json("""{"id":"u1","email":"$EMAIL","has_password":false}""") }
+        answers["DELETE /auth/me"] = { MockResponse().setResponseCode(204) }
+        click("Try again")
+        waitFor(text(R.string.delete_no_password))
+        ui.onNode(hasSetTextAction()).assertDoesNotExist()
+        click("Delete my account")
+        ui.waitUntil(20_000) { signedOut }
+        assertEquals("DELETE /auth/me" to "{}", asked.last())
+    }
+
     @Test fun theInventoryToOpenFirstIsOneOfTheInventories() {
         show { AccountScreen(api, listOf(Group("g1", "home", "Home", "EUR", "owner")), SnackbarHostState(), false, {}, {}) }
         click("Edit profile")

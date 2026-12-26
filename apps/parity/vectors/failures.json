@@ -125,6 +125,30 @@
       "expect": "PasswordPattern"
     },
     {
+      "name": "deleting the account with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.invalid_password"}]}},
+      "expect": "WrongPassword",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "deleting the account of the only owner of a shared inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.last_owner"}]}},
+      "expect": "SoleOwner",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "deleting an account that owns something in a shared inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.owns_content"}]}},
+      "expect": "OwnsContent",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
       "name": "a request the server does not understand",
       "rule": "refusal",
       "input": {"status": 400, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
@@ -527,6 +551,22 @@
       "rule": "text",
       "input": {"failure": "RegistrationClosed"},
       "expect": "error_registration_closed"
+    },
+    {
+      "name": "the text of SoleOwner",
+      "rule": "text",
+      "input": {"failure": "SoleOwner"},
+      "expect": "error_sole_owner",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of OwnsContent",
+      "rule": "text",
+      "input": {"failure": "OwnsContent"},
+      "expect": "error_owns_content",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
     },
     {
       "name": "the text of SettingsChanged",

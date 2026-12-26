@@ -56,9 +56,10 @@
     <string name="keep_editing">Keep editing</string>
     <string name="sign_out">Sign out</string>
     <string name="delete_account">Delete account</string>
-    <string name="delete_intro">Request permanent deletion of your account on this server.</string>
+    <string name="delete_intro">This permanently erases your account and every inventory in which you are the only member. It happens at once and cannot be undone.</string>
+    <string name="delete_copy_hint">Want to keep a copy of your data?</string>
+    <string name="delete_no_password">Your account has no password, so none is needed.</string>
     <string name="delete_confirm">Delete my account</string>
-    <string name="deletion_error">Your account could not be deleted. Check the password and account requirements on your server.</string>
     <string name="app_version">Android version %1$s</string>
     <string name="read_only">Read-only access</string>
     <string name="error_address">Enter an HTTPS server address or Inventario API address.</string>
@@ -75,6 +76,8 @@
     <string name="error_password_pattern">Do not repeat the same characters, and do not use a sequence such as abcdefgh or a row of keys such as qwertyui.</string>
     <string name="error_wrong_password">This is not your current password.</string>
     <string name="error_registration_closed">This server does not accept new accounts. If someone invited you, paste the invitation link.</string>
+    <string name="error_sole_owner">You are the only owner of a shared inventory that still has other members. Transfer ownership to someone else, then try again.</string>
+    <string name="error_owns_content">You still own content shared with other people. Hand it over or remove it from the shared inventory first, then try again.</string>
     <string name="error_expired">Your session has ended. Sign in again.</string>
     <string name="error_forbidden">You do not have permission for this action.</string>
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>

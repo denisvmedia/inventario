@@ -757,6 +757,14 @@ class ConnectionTest {
         }
     }
 
+    @Test fun anAccountWithoutAPasswordIsDeletedWithoutOne() = runBlocking {
+        servers { a, _ ->
+            a.enqueue(MockResponse().setResponseCode(204))
+            InventoryApi(Connection(endpoint(a), session("A"))).deleteAccount(null)
+            assertEquals("{}", nextRequest(a).body.readUtf8())
+        }
+    }
+
     @Test fun cancelingTheCallerKeepsTheRotatedRefreshSession() = runBlocking {
         servers { a, _ ->
             val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)

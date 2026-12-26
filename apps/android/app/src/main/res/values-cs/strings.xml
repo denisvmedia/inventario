@@ -55,9 +55,10 @@
     <string name="keep_editing">Pokračovat v úpravách</string>
     <string name="sign_out">Odhlásit se</string>
     <string name="delete_account">Smazat účet</string>
-    <string name="delete_intro">Požádejte o trvalé odstranění účtu na tomto serveru.</string>
+    <string name="delete_intro">Tímto trvale smažete svůj účet i všechny inventáře, ve kterých jste jediným členem. Stane se to hned a nelze to vrátit zpět.</string>
+    <string name="delete_copy_hint">Chcete si ponechat kopii svých dat?</string>
+    <string name="delete_no_password">Váš účet nemá heslo, takže žádné není potřeba.</string>
     <string name="delete_confirm">Smazat můj účet</string>
-    <string name="deletion_error">Účet se nepodařilo smazat. Ověřte heslo a požadavky na serveru.</string>
     <string name="app_version">Verze pro Android %1$s</string>
     <string name="read_only">Přístup jen pro čtení</string>
     <string name="error_address">Zadejte adresu HTTPS serveru nebo API Inventaria.</string>
@@ -74,6 +75,8 @@
     <string name="error_password_pattern">Neopakujte stále stejné znaky a nepoužívejte posloupnost jako abcdefgh ani řadu kláves jako qwertyui.</string>
     <string name="error_wrong_password">Toto není vaše současné heslo.</string>
     <string name="error_registration_closed">Tento server nepřijímá nové účty. Pokud vás někdo pozval, vložte odkaz z pozvánky.</string>
+    <string name="error_sole_owner">Jste jediným vlastníkem sdíleného inventáře, který má stále další členy. Předejte vlastnictví někomu jinému a zkuste to znovu.</string>
+    <string name="error_owns_content">Stále vlastníte obsah sdílený s ostatními lidmi. Nejprve jej předejte nebo odeberte ze sdíleného inventáře a poté to zkuste znovu.</string>
     <string name="error_expired">Platnost přihlášení skončila. Přihlaste se znovu.</string>
     <string name="error_forbidden">K této akci nemáte oprávnění.</string>
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>

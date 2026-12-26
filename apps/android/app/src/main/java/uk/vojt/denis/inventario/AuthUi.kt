@@ -46,6 +46,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.PasswordPattern -> R.string.error_password_pattern
     Failure.WrongPassword -> R.string.error_wrong_password
     Failure.RegistrationClosed -> R.string.error_registration_closed
+    Failure.SoleOwner -> R.string.error_sole_owner
+    Failure.OwnsContent -> R.string.error_owns_content
     Failure.Expired -> R.string.error_expired
     Failure.Forbidden -> R.string.error_forbidden
     Failure.RateLimited -> R.string.error_rate
