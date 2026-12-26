@@ -10,12 +10,18 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
 
     private enum Target { case error, focus }
 
-    /// What has to stay in sight, and in how much room.
+    /// What has to stay in sight, and in how much room. The height of all rows changes when one comes or goes, and that
+    /// moves the ones below it.
     private struct Sight: Equatable {
         let focus: ID?
         let error: String?
         let isErrorCovered: Bool
         let room: CGFloat
+        let height: CGFloat
+    }
+
+    private var sight: Sight {
+        Sight(focus: focus, error: errorText, isErrorCovered: isErrorCovered, room: room, height: fieldsHeight)
     }
 
     @Environment(\.horizontalSizeClass) private var width
@@ -86,9 +92,7 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
                 .onScrollPhaseChange { _, phase in if phase == .interacting { target = nil } }
                 // A new row, the keyboard and a turn of the device get their final size only after an animation. With
                 // the keyboard, the system also moves the list to the text field, and the error behind the button.
-                .task(id: Sight(focus: focus, error: errorText, isErrorCovered: isErrorCovered, room: room)) {
-                    await settle(in: scroll)
-                }
+                .task(id: sight) { await settle(in: scroll) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             action

@@ -30,13 +30,32 @@ enum StubInventario {
     /// Lets the answer to `heldWrongPassword` go.
     static func refuse() { isRefusing.withLock { $0 = true } }
 
-    /// `delay` is the time that each answer takes.
-    static func start(delay: Duration = .zero) async throws -> StubServer {
+    /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step.
+    static func start(delay: Duration = .zero, offersProvider: Bool = false) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         let world = World()
         return try await StubServer { request in
             try? await Task.sleep(for: delay)
+            if offersProvider, let answer = providerAnswer(request) { return answer }
             return await answer(request, in: world)
+        }
+    }
+
+    private static func providerAnswer(_ request: StubServer.Request) -> Reply? {
+        let path = "/api/v1/auth/oauth/mobile"
+        switch request.target.split(separator: "?").first.map(String.init) {
+        case "\(path)/providers":
+            return .json(#"{"can_link": true, "providers": [{"name": "oidc", "display_name": "Sample ID"}]}"#)
+        case "\(path)/oidc/start":
+            // The provider and the return page of the server in one.
+            let query = URLComponents(string: request.target)?.queryItems ?? []
+            let state = query.first { $0.name == "state" }?.value ?? ""
+            let back = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&amp;grant=stub-grant"
+            let page = "<!doctype html><title>Sample ID</title><h1><a href=\"\(back)\">Open Inventario</a></h1>"
+            return .whole(200, Data(page.utf8), headers: ["Content-Type: text/html; charset=utf-8"])
+        case "\(path)/exchange":
+            return request.text.contains(#""grant":"stub-grant""#) ? secondStep : .status(401)
+        default: return nil
         }
     }
 
@@ -64,7 +83,7 @@ enum StubInventario {
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
         case passwordOfViewer: session(of: world, with: ["Library"])
-        case passwordWithSecondStep: .json(#"{"mfa_required": true, "mfa_token": "token"}"#)
+        case passwordWithSecondStep: secondStep
         default: .status(401, "Invalid credentials")
         }
     }
@@ -107,6 +126,8 @@ enum StubInventario {
         let answer = hasItems ? StubItems.answer(parts.dropFirst().joined(separator: "/"), query) : nil
         return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
+
+    private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
 
     /// The id of an inventory is its name.
     private static func group(_ name: String) -> String {
