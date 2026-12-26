@@ -389,7 +389,8 @@ internal class InventoryApi(val connection: Connection) {
         return ConnectedAccounts(linked, options.providers.filter { free -> linked.none { it.first.name == free.name } }, options.canLink)
     }
 
-    suspend fun deleteAccount(password: String) {
-        connection.api("auth", "me", method = "DELETE", body = obj("password" to password))
+    /** The server deletes the account at once. [password] is null for an account that has none. */
+    suspend fun deleteAccount(password: String?) {
+        connection.api("auth", "me", method = "DELETE", body = if (password == null) JSONObject() else obj("password" to password))
     }
 }

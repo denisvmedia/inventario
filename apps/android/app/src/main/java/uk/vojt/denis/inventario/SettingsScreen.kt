@@ -30,14 +30,11 @@ internal fun SettingsScreen(
     signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
-    val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var writing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    val mutation = rememberMutation()
     AppScreen(title = { ScreenTitle(stringResource(R.string.settings)) }, back = back, hidesOnScroll = false, fill = false) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Surface({ open("account") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large,
@@ -76,7 +73,7 @@ internal fun SettingsScreen(
             if (!current.borrowed) {
                 SectionLabel(stringResource(R.string.settings_account))
                 SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { leaving = true }
-                SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
+                SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { deleting = true }
             }
         }
     }
@@ -85,29 +82,51 @@ internal fun SettingsScreen(
         scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
     }
     if (leaving) ConfirmSignOut({ leaving = false }, signOut)
-    if (deleting) {
-        fun close() { deleting = false; password = ""; mutation.reset() }
-        AlertDialog(
-            onDismissRequest = { if (!mutation.busy) close() },
-            title = { Text(stringResource(R.string.delete_account)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.delete_intro) + unsentText(context.uploads))
-                    PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !mutation.busy)
-                    if (mutation.failure != null) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
+    if (deleting) DeleteAccountSheet(api, { deleting = false }, copy = { deleting = false; open("personal-export") }, signOut)
+}
+
+/**
+ * The last question before the server deletes the account. An account that signs in with another service can have no password, and the
+ * server asks only the others for one. Until the app knows, nothing can be deleted.
+ */
+@Composable
+internal fun DeleteAccountSheet(api: InventoryApi, close: () -> Unit, copy: () -> Unit, signOut: suspend () -> Unit) {
+    val mutation = rememberMutation()
+    val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
+    val needsPassword = me?.hasPassword
+    var password by remember { mutableStateOf("") }
+    val wrong = mutation.failure == Failure.WrongPassword
+    val asked = remember(wrong, needsPassword) { if (needsPassword == true && mutation.failure != null) Asked("password") else null }
+    AppSheet(close, stringResource(R.string.delete_account), mutation.busy) {
+        SheetForm(mutation.failure.takeUnless { wrong }, actions = {
+            Button({
+                mutation.run(close) {
+                    try { api.deleteAccount(password.takeIf { needsPassword == true }) } catch (error: AppError) {
+                        // The server wants a password that the account has got since the profile was loaded.
+                        if (needsPassword == false && error.status == 400) reload()
+                        throw error
+                    }
+                    signOut()
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = !mutation.busy && password.isNotBlank(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), onClick = {
-                        mutation.run(::close) {
-                            api.deleteAccount(password)
-                            signOut()
-                        }
-                    }) { Text(stringResource(R.string.delete_confirm)) }
-            },
-            dismissButton = { TextButton(enabled = !mutation.busy, onClick = ::close) { Text(stringResource(R.string.cancel)) } },
-        )
+            }, Modifier.weight(1f), enabled = !mutation.busy && (needsPassword == false || needsPassword == true && password.isNotBlank()),
+                colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) {
+                Text(stringResource(R.string.delete_confirm))
+            }
+        }) {
+            Text(stringResource(R.string.delete_intro) + unsentText(LocalContext.current.uploads), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column {
+                Text(stringResource(R.string.delete_copy_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(copy, enabled = !mutation.busy, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.personal_export)) }
+            }
+            FailureRow(failure, reload)
+            when (needsPassword) {
+                null -> if (failure == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                true -> PasswordField(password, { password = it; mutation.reset() }, stringResource(R.string.password),
+                    Modifier.focusWhenAsked("password", asked), enabled = !mutation.busy, isError = wrong,
+                    support = stringResource(R.string.error_wrong_password).takeIf { wrong })
+                false -> Text(stringResource(R.string.delete_no_password), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

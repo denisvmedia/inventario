@@ -9,22 +9,18 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** One change at a time, with the state its dialog shows. */
 internal class Mutation(private val scope: CoroutineScope) {
@@ -134,27 +130,9 @@ internal fun ConfirmInventoryAction(
 }
 
 @Composable
-internal fun LinkDocumentSheet(busy: Boolean, failure: Failure?, close: () -> Unit, save: (String, String) -> Unit) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var url by rememberSaveable { mutableStateOf("") }
-    val valid = url.trim().toHttpUrlOrNull() != null
-    AppSheet(close, stringResource(R.string.link_document), busy) {
-        SheetForm(failure, actions = {
-            Button(enabled = !busy && valid, onClick = { save(title, url) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(if (busy) R.string.saving else R.string.save))
-            }
-        }) {
-            OutlinedTextField(
-                url, { url = it.takeRunes(2048) }, enabled = !busy, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_url)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                shape = MaterialTheme.shapes.medium,
-            )
-            OutlinedTextField(
-                title, { title = it.takeRunes(255) }, enabled = !busy, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_title)) },
-                shape = MaterialTheme.shapes.medium,
-            )
-        }
-    }
-}
+internal fun LinkDocumentSheet(mutation: Mutation, close: () -> Unit, save: (String, String) -> Unit) = FormSheet(
+    stringResource(R.string.link_document), listOf(
+        FormLine("url", R.string.document_url, Input.Url, required = true, limit = 2048),
+        FormLine("title", R.string.document_title, limit = 255),
+    ), emptyMap(), mutation, close,
+) { values -> save(values["title"].orEmpty(), values["url"].orEmpty()) }

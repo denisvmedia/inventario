@@ -267,6 +267,10 @@ table "backoffice_refresh_tokens" {
     type = TIMESTAMP
     null = true
   }
+  column "session_ended" {
+    type = BOOLEAN
+    default = "false"
+  }
   column "id" {
     type = TEXT
   }
@@ -4016,6 +4020,10 @@ table "refresh_tokens" {
   column "revoked_at" {
     type = TIMESTAMP
     null = true
+  }
+  column "session_ended" {
+    type = BOOLEAN
+    default = "false"
   }
   column "tenant_id" {
     type = TEXT
