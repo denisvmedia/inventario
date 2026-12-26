@@ -133,6 +133,12 @@ issue = 3497
 expires = 2027-12-01
 
 [[apple_only]]
+key = "turn_off_needs_password"
+reason = "The Android app asks an account without a password for one when the second step has to go."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
 key = "unknown_device"
 reason = "The Android app shows nothing in the place of the name."
 issue = 3497

@@ -67,7 +67,13 @@ struct DeleteAccountSheet: View {
         .task(load)
         .onChange(of: password, submission.reset)
         .onChange(of: submission.failure) {
-            if submission.failure == .wrongPassword, loader.value?.hasPassword == true { focus = .password }
+            guard submission.failure != nil, let profile = loader.value else { return }
+            if !profile.hasPassword {
+                // The account can have got a password on another device since the sheet was opened.
+                Task { await load() }
+            } else if submission.failure == .wrongPassword {
+                focus = .password
+            }
         }
     }
 

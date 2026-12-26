@@ -191,19 +191,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo. Při dvoufázovém přihlášení si vyžádá kód."
+            "value" : "Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Při dvoufázovém přihlášení si vyžádá kód."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every device is signed out and API tokens stop working. This device signs in again by itself. With two-step sign-in, it asks for a code."
+            "value" : "Every device is signed out and access tokens stop working. This device signs in again by itself. With two-step sign-in, it asks for a code."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само. При двухэтапном входе оно попросит код."
+            "value" : "На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само. При двухэтапном входе оно попросит код."
           }
         }
       }
@@ -1746,19 +1746,42 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo."
+            "value" : "Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every device is signed out and API tokens stop working. This device signs in again by itself."
+            "value" : "Every device is signed out and access tokens stop working. This device signs in again by itself."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само."
+            "value" : "На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само."
+          }
+        }
+      }
+    },
+    "turn_off_needs_password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejprve si nastavte heslo. Server ho vyžaduje před vypnutím dvoufázového přihlášení."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a password first. The server asks for it before it turns two-step sign-in off."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала задайте пароль: сервер спрашивает его, прежде чем отключить двухэтапный вход."
           }
         }
       }

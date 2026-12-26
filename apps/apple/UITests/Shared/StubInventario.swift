@@ -12,6 +12,8 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
+    static let passwordOfAProvider = "Password6"
     /// Is refused only after `refuse()`.
     static let heldWrongPassword = "Password5"
     /// Too easy for a new account.
@@ -44,7 +46,9 @@ enum StubInventario {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
-        case "/api/v1/auth/login": return await signIn(body["password"] as? String, to: world)
+        case "/api/v1/auth/login":
+            if body["password"] as? String == passwordOfAProvider { account.loseThePassword() }
+            return await signIn(body["password"] as? String, to: world)
         case "/api/v1/auth/login/mfa":
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
             return isRight ? session(of: world, with: ["Home"]) : .status(401, "Invalid code")
@@ -60,7 +64,7 @@ enum StubInventario {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return switch secret {
-        case password: session(of: world, with: ["Home"])
+        case password, passwordOfAProvider: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
         case passwordWithSecondStep: .json(#"{"mfa_required": true, "mfa_token": "token"}"#)

@@ -9,11 +9,15 @@ final class AccountTests: AppTestCase {
         server = try startServer()
         launch()
         connect(to: server.address)
-        signIn()
+    }
+
+    private func openTheSettings(with password: String = StubInventario.password) {
+        signIn(with: password)
         openSettings()
     }
 
     func testTheNameChangesEverywhereAndTheDevicesBeginWithThisOne() {
+        openTheSettings()
         press(button("open-account"))
         press(button("edit-profile"))
         replaceText(of: field("name"), with: "Another Name")
@@ -35,6 +39,7 @@ final class AccountTests: AppTestCase {
     }
 
     func testTheSecondStepIsSetUpAndIsAskedForAfterANewPassword() {
+        openTheSettings()
         press(button("open-account"))
         scroll(to: button("two-step"))
         press(button("two-step"))
@@ -69,7 +74,23 @@ final class AccountTests: AppTestCase {
         seeInventory()
     }
 
+    /// The server asks for the password before it turns the second step off.
+    func testAnAccountWithoutAPasswordGetsOneBeforeTheSecondStepGoes() {
+        openTheSettings(with: StubInventario.passwordOfAProvider)
+        press(button("open-account"))
+        scroll(to: button("two-step"))
+        press(button("two-step"))
+        see(button("new-codes"))
+        XCTAssertFalse(button("turn-off").exists)
+        press(button("change-password"))
+        type(StubInventario.password, into: app.secureTextFields["new-password"])
+        press(button("main-action"))
+        see(button("turn-off"))
+        XCTAssertFalse(button("change-password").exists)
+    }
+
     func testATokenIsShownOnceAndACopyArrives() {
+        openTheSettings()
         press(button("open-account"))
         scroll(to: button("access-tokens"))
         press(button("access-tokens"))
@@ -95,6 +116,7 @@ final class AccountTests: AppTestCase {
     }
 
     func testTheAccountIsDeletedWithItsPassword() {
+        openTheSettings()
         scroll(to: button("delete-account"))
         press(button("delete-account"))
         press(button("copy-first"))
@@ -111,6 +133,20 @@ final class AccountTests: AppTestCase {
         replaceText(of: password, with: StubInventario.password)
         press(button("main-action"))
 
+        see(field("email"))
+    }
+
+    func testADeletionAsksForAPasswordThatTheAccountHasGotMeanwhile() {
+        openTheSettings(with: StubInventario.passwordOfAProvider)
+        scroll(to: button("delete-account"))
+        press(button("delete-account"))
+        wait("The account needs no password") { self.button("main-action").isEnabled }
+        XCTAssertFalse(password.exists)
+
+        press(button("main-action"))
+        seeFocus(password)
+        type(StubInventario.password, into: password)
+        press(button("main-action"))
         see(field("email"))
     }
 

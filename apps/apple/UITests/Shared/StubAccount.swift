@@ -9,6 +9,7 @@ final class StubAccount: Sendable {
         var inventory: String?
         var photo: Data?
         var hasSecondStep = false
+        var hasPassword = true
         /// Their numbers. The app is signed in on the first one.
         var devices = [1, 2, 3]
         var tokens: [String] = []
@@ -28,12 +29,17 @@ final class StubAccount: Sendable {
 
     private let state = Mutex(State())
 
+    /// Makes it the account of a person who signs in with a provider. The second step is on.
+    func loseThePassword() {
+        state.withLock { ($0.hasPassword, $0.hasSecondStep) = (false, true) }
+    }
+
     /// Nil for a request about something else.
     func answer(_ request: StubServer.Request, _ body: [String: Any]) -> Reply? {
         let path = String(request.target.prefix { $0 != "?" }.dropFirst("/api/v1".count))
         return state.withLock { state in
             switch path.split(separator: "/").first {
-            case "auth" where path == "/auth/change-password": Self.newPassword(body)
+            case "auth" where path == "/auth/change-password": Self.newPassword(body, &state)
             case "auth" where path.hasPrefix("/auth/mfa/"): Self.secondStep(path, body, &state)
             case "auth" where path == "/auth/me/avatar": Self.photo(request, &state)
             case "auth" where path == "/auth/me": Self.person(request.method, body, &state)
@@ -46,6 +52,11 @@ final class StubAccount: Sendable {
     }
 
     private static func person(_ method: String, _ body: [String: Any], _ state: inout State) -> Reply {
+        if method == "DELETE", !state.hasPassword {
+            // As if another device had set one a moment ago.
+            state.hasPassword = true
+            return .status(400, "Password is required")
+        }
         if method == "DELETE" {
             return body["password"] as? String == StubInventario.password
                 ? .status(204) : .status(422, #"{"errors": [{"code": "auth.delete.invalid_password"}]}"#)
@@ -55,8 +66,9 @@ final class StubAccount: Sendable {
         let inventory = state.inventory.map { "\"\($0)\"" } ?? "null"
         return .json(
             """
-            {"id": "user", "name": "\(state.name)", "email": "\(StubInventario.email)", "has_password": true,
-             "default_group_id": \(inventory), "avatar_path": "\(state.photo == nil ? "" : "photo")"}
+            {"id": "user", "name": "\(state.name)", "email": "\(StubInventario.email)",
+             "has_password": \(state.hasPassword), "default_group_id": \(inventory),
+             "avatar_path": "\(state.photo == nil ? "" : "photo")"}
             """
         )
     }
@@ -70,13 +82,14 @@ final class StubAccount: Sendable {
         return .status(204)
     }
 
-    private static func newPassword(_ body: [String: Any]) -> Reply {
-        guard body["current_password"] as? String == StubInventario.password else {
+    private static func newPassword(_ body: [String: Any], _ state: inout State) -> Reply {
+        guard !state.hasPassword || body["current_password"] as? String == StubInventario.password else {
             return .status(422, "Invalid current password")
         }
         guard body["new_password"] as? String != StubInventario.commonPassword else {
             return .status(400, #"{"errors": [{"code": "validation_password_common"}]}"#)
         }
+        state.hasPassword = true
         return .json(#"{"message": "Changed"}"#)
     }
 

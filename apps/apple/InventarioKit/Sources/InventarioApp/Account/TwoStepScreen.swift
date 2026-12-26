@@ -7,10 +7,11 @@ import SwiftUI
 /// again.
 struct TwoStepScreen: View {
     private enum Sheet: Identifiable {
-        case setup(TwoStepSetup), newCodes, off
+        case setup(TwoStepSetup), newCodes, off, password(AccountProfile)
 
         var id: String {
             switch self {
+            case .password: "password"
             case .setup: "setup"
             case .newCodes: "codes"
             case .off: "off"
@@ -18,6 +19,8 @@ struct TwoStepScreen: View {
         }
     }
 
+    @Environment(Person.self) private var person
+    @Environment(Banners.self) private var banners: Banners?
     @State private var loader: PageLoader<TwoStepStatus>
     /// The request for a setup. The sheets have their own.
     @State private var submission = Submission()
@@ -49,18 +52,31 @@ struct TwoStepScreen: View {
             Section {
                 actions(status)
                 if let failure = submission.failure { ErrorText(failure.text) }
+            } footer: {
+                if status != .off, withoutPassword != nil {
+                    Text(.Account.turnOffNeedsPassword).foregroundStyle(.brandMuted)
+                }
             }
         }
         .sheet(item: $sheet) {
-            Task { await loader.load() }
+            Task {
+                async let status: Void = loader.load()
+                await person.load()
+                await status
+            }
         } content: { sheet in
             switch sheet {
             case .setup(let setup): SetupSheet(service, setup: setup)
             case .newCodes: NewCodesSheet(service: service)
             case .off: TurnOffSheet(service: service)
+            case .password(let profile):
+                PasswordSheet(workspace.connection, profile: profile) { banners?.show(.Account.passwordChanged) }
             }
         }
     }
+
+    /// The person, if the account has no password. The server does not turn the second step off without one.
+    private var withoutPassword: AccountProfile? { person.profile.flatMap { $0.hasPassword ? nil : $0 } }
 
     @ViewBuilder private func actions(_ status: TwoStepStatus) -> some View {
         switch status {
@@ -78,8 +94,13 @@ struct TwoStepScreen: View {
         case .active:
             Button(.Account.newBackupCodes) { sheet = .newCodes }
                 .accessibilityIdentifier("new-codes")
-            Button(.Account.turnOff, role: .destructive) { sheet = .off }
-                .accessibilityIdentifier("turn-off")
+            if let withoutPassword {
+                Button(.Account.changePassword) { sheet = .password(withoutPassword) }
+                    .accessibilityIdentifier("change-password")
+            } else {
+                Button(.Account.turnOff, role: .destructive) { sheet = .off }
+                    .accessibilityIdentifier("turn-off")
+            }
         }
     }
 }

@@ -191,19 +191,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chcete si ponechat kopii svých dat?"
+            "value" : "Chcete si ponechat kopii svých dat? Nejprve si ji uložte: server ji smaže spolu s účtem."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Want to keep a copy of your data?"
+            "value" : "Want to keep a copy of your data? Save it first: the server deletes it with the account."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Хотите сохранить копию своих данных?"
+            "value" : "Хотите сохранить копию своих данных? Сначала скачайте её: сервер удалит её вместе с аккаунтом."
           }
         }
       }
