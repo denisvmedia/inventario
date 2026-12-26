@@ -1256,7 +1256,7 @@ func (api *groupsAPI) getInviteInfo(w http.ResponseWriter, r *http.Request) {
 // @Success 201 {object} jsonapi.GroupMembershipResponse "Created"
 // @Failure 401 {string} string "Unauthorized"
 // @Failure 404 {object} jsonapi.Errors "Invite not found"
-// @Failure 422 {object} jsonapi.Errors "Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role"
+// @Failure 422 {object} jsonapi.Errors "Invite expired, already used, user already a member, user email (trim + case-insensitive) is not the invitee email, the invite has the owner role, or its group is being deleted (group.not_active)"
 // @Router /invites/{token}/accept [post].
 func (api *groupsAPI) acceptInvite(w http.ResponseWriter, r *http.Request) {
 	token := chi.URLParam(r, "token")

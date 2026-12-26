@@ -85,8 +85,10 @@ A couple of things to know:
   of a group that still has other members, hand ownership to someone else first;
   and if you created items, files, places or exports inside a group someone
   else owns, they need to be removed first. Both checks run before anything is
-  deleted, so a blocked deletion leaves your account, your groups and your
-  sessions as they were.
+  deleted, so a deletion that they block leaves your account, your groups and
+  your sessions as they were. If the deletion fails later with an error, your
+  account stays, but the groups in which you are the only member can be gone
+  already. Try again then.
   A shared group you created doesn't block deletion once someone else owns
   it: the group stays with its members and passes to its owner.
   [Tags](../tags/), [sellers](../sellers/) and [item types](../item-types/)

@@ -139,6 +139,34 @@ describe("<InviteAcceptPage />", () => {
     await waitFor(() => expect(screen.getByTestId("loc").getAttribute("data-pathname")).toBe("/"))
   })
 
+  it("says that the group is being deleted when the server refuses the new member", async () => {
+    server.use(
+      msw.get(api("/auth/me"), () =>
+        HttpResponse.json({ id: "u1", email: "alex@example.com", name: "Alex" })
+      ),
+      msw.get(api("/invites/inv-tok"), () =>
+        HttpResponse.json({
+          data: {
+            type: "invite_info",
+            attributes: { group_name: "Household", expired: false, used: false },
+          },
+        })
+      ),
+      msw.post(api("/invites/inv-tok/accept"), () =>
+        HttpResponse.json(
+          { errors: [{ status: "Unprocessable Entity", code: "group.not_active" }] },
+          { status: 422 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderInvite("/invite/inv-tok", { authenticated: true })
+    await user.click(await screen.findByTestId("invite-accept-btn"))
+    expect(await screen.findByTestId("server-error")).toHaveTextContent(
+      "This group is being deleted"
+    )
+  })
+
   it("clears any sessionStorage handoff after a successful accept", async () => {
     // Regression: a stale entry from an earlier aborted flow could otherwise
     // sit in sessionStorage and feed /login's auto-accept on the next sign-in.

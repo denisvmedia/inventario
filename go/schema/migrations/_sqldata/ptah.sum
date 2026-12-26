@@ -1,4 +1,4 @@
-h1:FcahBeCfEsrIbrDd/L9F4BCoxbnRn+6S7ZP0AGD+zeM=
+h1:U96x+/1RZHa8IKDz3o8HGznUE0LAgJNwDTYbiWpbd7I=
 1789480900_initial_schema.down.sql h1:1b5WJAVMPaNbRsvj+nzs1R6KLQEEm8xv7OkV0gANX8w=
 1789480900_initial_schema.up.sql h1:isJ61I94xBD3lTD8QEQyAyDKIg4ld2KQSYG8JLxvQJ4=
 1789504168_enable_rls_on_operation_slots.down.sql h1:fZyTow/In0YkYczSN7gM6igXsUSxyJgRjo4QOLf1pWI=
@@ -85,3 +85,5 @@ h1:FcahBeCfEsrIbrDd/L9F4BCoxbnRn+6S7ZP0AGD+zeM=
 1797765734_add_delivered_document_scans.up.sql h1:Rh730jmM8vOu6t5huyJo1pOaTAlTdV3AZS+T4atLXQw=
 1797766230_add_delivery_reference_provenance.down.sql h1:kupgKR1pLo++P++CO5AsZzxhALtWnxXdpMyFc+QjU4U=
 1797766230_add_delivery_reference_provenance.up.sql h1:zDw5dGZgcLLA1v84mg7k67c5trNl5tq8wYC6GamMnTM=
+1798239192_add_refresh_token_session_ended.down.sql h1:iHUyTOZ2xOWTSqWqF7QL3EVQ0snMvu/pUNEiuzzgg88=
+1798239192_add_refresh_token_session_ended.up.sql h1:b5KBwiKQbKJcks4qSQZcpotUi4zTJorI7PNzkvakavg=

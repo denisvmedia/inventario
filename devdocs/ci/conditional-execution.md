@@ -177,14 +177,15 @@ under `dorny/paths-filter`'s default semantics.
   only with the commit before it, so no newer push may cancel its run.
 - At 02:00 UTC, and when somebody starts the workflow by hand, `device` runs with
   the server of `master` and with the other releases in `fixture.txt`, and `ios26`
-  runs both devices on iOS 26. No image has that runtime next to Xcode 27, so the
-  job deletes what it does not need from the runner and downloads the build in
-  `apps/apple/tools/ios26-runtime.txt`. On a pull request it runs only when the job
+  runs each device on iOS 26 in a job of its own. No image has that runtime next to
+  Xcode 27, so the job deletes what it does not need from the runner and downloads the
+  build in `apps/apple/tools/ios26-runtime.txt`. On a pull request it runs only when the job
   itself, the Xcode of the workflow, that file or `ios26-simulators.sh` changes. The
   step that deletes stops on any machine that is not a runner of GitHub.
 - The screenshots of the scenario tests are the artifact
   `inventario-apple-screenshots`, with a folder for each device and server. The
-  ones of iOS 26 are `inventario-apple-screenshots-ios26`. The artifacts of the single
+  ones of iOS 26 are `inventario-apple-screenshots-ios26-iphone` and
+  `inventario-apple-screenshots-ios26-ipad`. The artifacts of the single
   devices stay for a week, so that a rerun of one device can be merged with the others.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
