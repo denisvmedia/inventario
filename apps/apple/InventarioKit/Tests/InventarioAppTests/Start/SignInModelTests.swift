@@ -17,7 +17,7 @@ struct SignInModelTests {
     /// The app has signed in by itself with a new password, and the server wants the code.
     @Test
     func aTokenFromElsewhereBeginsWithTheCode() async {
-        let server = Server(.success(signedIn))
+        let server = TestSignInServer(.success(.sample))
         let model = SignInModel(server, token: Secret("token"))
         #expect(model.needsCode)
 
