@@ -149,7 +149,9 @@
         "state": "current",
         "server": "https://inventario.example.test."
       },
-      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"},
+      "platforms": ["android"],
+      "reason": "The Apple app refuses an address with a dot at the end."
     },
     {
       "name": "a server with letters outside ASCII",
