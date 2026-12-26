@@ -214,19 +214,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tímto trvale smažete svůj účet i všechny inventáře, které nikdo jiný nepoužívá. Tuto akci nelze vrátit zpět."
+            "value" : "Tímto trvale smažete svůj účet i všechny inventáře, ve kterých jste jediným členem. Stane se to hned a nelze to vrátit zpět."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This permanently erases your account and every inventory that nobody else uses. It cannot be undone."
+            "value" : "This permanently erases your account and every inventory in which you are the only member. It happens at once and cannot be undone."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Это безвозвратно удалит ваш аккаунт и все инвентари, которыми больше никто не пользуется. Отменить это нельзя."
+            "value" : "Это безвозвратно удалит ваш аккаунт и все инвентари, в которых вы единственный участник. Это произойдёт сразу, и отменить это будет нельзя."
           }
         }
       }

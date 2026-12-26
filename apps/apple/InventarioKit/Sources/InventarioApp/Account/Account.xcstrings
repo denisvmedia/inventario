@@ -185,7 +185,7 @@
         }
       }
     },
-    "change_password_hint" : {
+    "change_password_either_hint" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -1280,48 +1280,94 @@
         }
       }
     },
+    "sign_in_blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnuto: účet není aktivní"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refused: the account is not active"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отказано: аккаунт не активен"
+          }
+        }
+      }
+    },
     "sign_in_code_asked" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Správné heslo, vyžádán kód"
+            "value" : "Vyžádán kód"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Password correct, code requested"
+            "value" : "Code requested"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пароль верный, запрошен код"
+            "value" : "Запрошен код"
           }
         }
       }
     },
-    "sign_in_failed" : {
+    "sign_in_email_unconfirmed" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neúspěšné přihlášení"
+            "value" : "Odmítnuto: e-mailová adresa není potvrzená"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Failed sign-in"
+            "value" : "Refused: the email address is not confirmed"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Неудачный вход"
+            "value" : "Отказано: адрес электронной почты не подтверждён"
+          }
+        }
+      }
+    },
+    "sign_in_locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnuto: příliš mnoho pokusů"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refused: too many attempts"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отказано: слишком много попыток"
           }
         }
       }
@@ -1345,6 +1391,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вход выполнен"
+          }
+        }
+      }
+    },
+    "sign_in_unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jiná událost"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another event"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другое событие"
+          }
+        }
+      }
+    },
+    "sign_in_wrong_code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neúspěšné přihlášení: chybný kód"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed sign-in: wrong code"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неудачный вход: неверный код"
+          }
+        }
+      }
+    },
+    "sign_in_wrong_password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neúspěšné přihlášení: chybné heslo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed sign-in: wrong password"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неудачный вход: неверный пароль"
+          }
+        }
+      }
+    },
+    "sign_in_wrong_tenant" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmítnuto: účet patří jiné organizaci"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refused: the account belongs to another organization"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отказано: аккаунт относится к другой организации"
           }
         }
       }

@@ -175,14 +175,18 @@ struct AccountCallsTests {
 
     @Test
     func anEventIsNamedAfterItsOutcome() async throws {
-        let outcomes = ["ok", "bad_password", "bad_mfa", "mfa_required", "mfa_admin_reset", "identity_linked", "new"]
+        let outcomes = [
+            "ok", "bad_password", "bad_mfa", "mfa_required", "account_locked", "account_disabled", "email_not_verified",
+            "tenant_mismatch", "mfa_admin_reset", "identity_linked", "new"
+        ]
         let rows = outcomes.map { #"{"id": "\#($0)", "outcome": "\#($0)"}"# }.joined(separator: ",")
         let server = try await StubServer { _ in .json(#"{"events": [\#(rows)]}"#) }
 
         let events = try await Connection.sample(server).signInHistory()
 
         #expect(events.map(\.kind) == [
-            .signedIn, .failed, .failed, .codeAsked, .twoStepReset, .accountConnected, .failed
+            .signedIn, .wrongPassword, .wrongCode, .codeAsked, .locked, .notActive, .emailUnconfirmed,
+            .otherOrganization, .twoStepReset, .accountConnected, .unknown
         ])
     }
 }

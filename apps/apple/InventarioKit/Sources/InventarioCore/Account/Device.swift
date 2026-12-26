@@ -75,13 +75,22 @@ public enum DeviceName {
 /// Something that happened to the ways into the account.
 public struct SignInEvent: Sendable, Equatable, Identifiable, Confidential {
     public enum Kind: Sendable, Equatable, CaseIterable {
-        case signedIn, failed
-        /// The password was right, and the server has asked for the code.
+        case signedIn, wrongPassword, wrongCode
+        /// The server has asked for the code of the second step.
         case codeAsked
+        /// There were too many attempts.
+        case locked
+        /// The account is blocked, or waits for an administrator.
+        case notActive
+        case emailUnconfirmed
+        /// The server of another organization was asked.
+        case otherOrganization
         /// An administrator of the server has turned the second step off.
         case twoStepReset
         /// An account of a provider was connected.
         case accountConnected
+        /// A newer server has more events.
+        case unknown
     }
 
     public let id: String
@@ -119,10 +128,16 @@ extension SignInEvent: WireModel {
     init(_ row: JSONValue) throws(Failure) {
         let kind: Kind = switch row[Field.outcome].text {
         case "ok": .signedIn
+        case "bad_password": .wrongPassword
+        case "bad_mfa": .wrongCode
         case "mfa_required": .codeAsked
+        case "account_locked": .locked
+        case "account_disabled": .notActive
+        case "email_not_verified": .emailUnconfirmed
+        case "tenant_mismatch": .otherOrganization
         case "mfa_admin_reset": .twoStepReset
         case "identity_linked": .accountConnected
-        default: .failed
+        default: .unknown
         }
         self.init(
             id: try row.needed(Field.id), kind: kind, time: row[Field.time].moment,

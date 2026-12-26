@@ -63,7 +63,7 @@ struct PasswordSheet: View {
             title: .Account.changePassword, isBusy: submission.isBusy, isEdited: form.isEdited, error: error,
             focus: focus
         ) {
-            Section { NoticeRow(.Account.changePasswordHint) }
+            Section { NoticeRow(.Account.changePasswordEitherHint) }
             Section {
                 if form.hasOld { old }
                 new

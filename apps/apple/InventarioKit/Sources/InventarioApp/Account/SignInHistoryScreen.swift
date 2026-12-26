@@ -24,7 +24,7 @@ struct SignInHistoryScreen: View {
                     }
                 } icon: {
                     Image(systemName: event.kind.symbol)
-                        .foregroundStyle(event.kind == .failed ? AnyShapeStyle(.brandDanger) : AnyShapeStyle(.tint))
+                        .foregroundStyle(event.kind.isRefusal ? AnyShapeStyle(.brandDanger) : AnyShapeStyle(.tint))
                 }
                 .labelStyle(.row)
                 .accessibilityElement(children: .combine)
@@ -38,20 +38,39 @@ extension SignInEvent.Kind {
     var title: LocalizedStringResource {
         switch self {
         case .signedIn: .Account.signInOk
-        case .failed: .Account.signInFailed
+        case .wrongPassword: .Account.signInWrongPassword
+        case .wrongCode: .Account.signInWrongCode
         case .codeAsked: .Account.signInCodeAsked
+        case .locked: .Account.signInLocked
+        case .notActive: .Account.signInBlocked
+        case .emailUnconfirmed: .Account.signInEmailUnconfirmed
+        case .otherOrganization: .Account.signInWrongTenant
         case .twoStepReset: .Account.twoStepReset
         case .accountConnected: .Account.accountConnected
+        case .unknown: .Account.signInUnknown
+        }
+    }
+
+    fileprivate var isRefusal: Bool {
+        switch self {
+        case .wrongPassword, .wrongCode, .locked, .notActive, .emailUnconfirmed, .otherOrganization: true
+        case .signedIn, .codeAsked, .twoStepReset, .accountConnected, .unknown: false
         }
     }
 
     fileprivate var symbol: String {
         switch self {
         case .signedIn: "checkmark.circle"
-        case .failed: "exclamationmark.triangle"
+        case .wrongPassword: "exclamationmark.circle"
+        case .wrongCode: "exclamationmark.triangle"
         case .codeAsked: "ellipsis.rectangle"
+        case .locked: "hourglass"
+        case .notActive: "lock"
+        case .emailUnconfirmed: "envelope"
+        case .otherOrganization: "building.2"
         case .twoStepReset: "lock.open"
         case .accountConnected: "link"
+        case .unknown: "questionmark.circle"
         }
     }
 }
