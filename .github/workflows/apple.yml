@@ -335,13 +335,17 @@ jobs:
 
   # This job has to be the last one of the file: `changes` compares everything from here to the end.
   ios26:
-    name: Test on iOS 26
+    name: Test on iOS 26 (${{ matrix.device }})
     needs: changes
     if: needs.changes.outputs.ios26 == 'true'
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    timeout-minutes: 210
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install XcodeGen and SwiftLint
@@ -375,41 +379,39 @@ jobs:
       - name: Install iOS 26 and create the simulators
         timeout-minutes: 40
         run: apps/apple/tools/ios26-simulators.sh
-      - name: Test both apps on both devices
+      - name: Test both apps
         id: tests
-        timeout-minutes: 150
+        timeout-minutes: 180
+        env:
+          DEVICE: ${{ matrix.device }}
+          INVENTARIO_TEST_SILENCE: 900
         run: |
           # macOS can mount a new runtime once more, up to 20 minutes after its installation. That shuts down the
-          # simulator that runs on it, so the tests of this device start again.
+          # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
-          result=0
-          for device in iphone ipad; do
-            for try in 1 2; do
-              before="$(losses)"
-              if apps/apple/tools/test.sh --unit --ui --only "$device" --iphone ios26-iphone --ipad ios26-ipad; then
-                break
-              fi
-              after="$(losses)"
-              if [[ "$try" == 2 || "${after:-0}" -le "${before:-0}" ]]; then
-                result=1
-                break
-              fi
-              echo "::warning::The simulator of the $device has lost its runtime. Its tests start again."
-              echo "repeated=true" >> "$GITHUB_OUTPUT"
-              mkdir -p apps/apple/build/results/first
-              mv apps/apple/build/results/*-"$device"-* apps/apple/build/results/first/ || true
-              for _ in {1..30}; do
-                if xcrun simctl list devices available | grep -q "ios26-$device "; then break; fi
-                sleep 10
-              done
-            done
+          tests() {
+            apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
+          }
+          before="$(losses)"
+          status=0
+          tests || status=$?
+          if ((status == 0)); then exit 0; fi
+          after="$(losses)"
+          if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
+          echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
+          echo "repeated=true" >> "$GITHUB_OUTPUT"
+          mkdir -p apps/apple/build/results/first
+          mv apps/apple/build/results/*-"$DEVICE"-* apps/apple/build/results/first/ || true
+          for _ in {1..30}; do
+            if xcrun simctl list devices available | grep -q "ios26-$DEVICE "; then break; fi
+            sleep 10
           done
-          exit "$result"
+          tests
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: inventario-apple-screenshots-ios26
+          name: inventario-apple-screenshots-ios26-${{ matrix.device }}
           path: apps/apple/build/results/screenshots/
           if-no-files-found: ignore
       - name: Collect the state of the simulators
@@ -425,6 +427,6 @@ jobs:
         if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: apple-ios26-results
+          name: apple-ios26-results-${{ matrix.device }}
           path: apps/apple/build/results/
           if-no-files-found: ignore

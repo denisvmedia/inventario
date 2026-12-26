@@ -136,9 +136,9 @@ under a fixed name.
 Pro 11-inch (M5) with iOS 27.2, in a job for each app and device. The server is the first release in
 `tools/fixture.txt`, or one built from the change when it touches a part of the server
 that the apps use. Every night the same tests run against the server of `master` and
-the other releases in `tools/fixture.txt`, and a job of its own runs them on iOS 26.
-That job downloads the runtime that `tools/ios26-runtime.txt` names, so it is not part
-of the pull request checks, except for a pull request that changes the job, the Xcode of
+the other releases in `tools/fixture.txt`, and a job for each device runs them on iOS 26.
+These jobs download the runtime that `tools/ios26-runtime.txt` names, so they are not
+part of the pull request checks, except for a pull request that changes them, the Xcode of
 the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
 workflow by hand on GitHub.
 
