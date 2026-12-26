@@ -125,11 +125,12 @@ under `dorny/paths-filter`'s default semantics.
   skips the backend and web workflows through `paths-ignore`. On a pull
   request the `ci` filter leaves `mobile-parity.yml` out.
 - The unit tests of both apps read `apps/parity/vectors/**`, so a change there
-  also runs `android.yml` with the published backend, and `apple.yml`. A Go test
-  reads `oauth-return.json` too, so a pull request that changes that file runs
-  `go-test.yml`. When only the Apple values in `manifest.json` change, the
-  router skips the Android jobs.
-  `apple.yml` has no router and starts for every change of the folder.
+  also runs `android.yml` and `apple.yml` with the published backend. So does a
+  change of `apps/parity/tools/oracle.py`, which checks the server after the UI
+  tests of both apps. A Go test reads `oauth-return.json` too, so a pull request
+  that changes that file runs `go-test.yml`. When only the values of one app
+  change in `vectors/manifest.json` or `scenarios.toml`, the router skips the
+  jobs of the other one.
 
 ## Android build and release
 
@@ -149,14 +150,43 @@ under `dorny/paths-filter`'s default semantics.
 
 ## Apple build
 
-- `apple.yml` runs on pull requests and pushes to `master` that change
-  `apps/apple/**`, `apps/parity/vectors/**` or the workflow itself. Its jobs
-  run on GitHub's `xcode-27` image and select Xcode 27.2, because the default
-  Xcode of the image is another version. `checks` runs SwiftLint and the core
-  tests. `device` runs the unit and UI tests of both apps, once on an iPhone
-  and once on an iPad simulator, each on a runner of its own: two simulators
-  on one runner slow each other down until a UI test gives up. All jobs call
-  `apps/apple/tools/test.sh`, which runs the same checks on a developer's Mac.
+- `apple.yml` starts on pull requests and pushes to `master` that match its path
+  prefilter. As for Android, the job `changes` then asks
+  `apps/parity/tools/route_ci.py` whether the change concerns the apps and
+  whether it changes the server they use. The other jobs are skipped when it does
+  not, for example for a change of `apps/apple/README.md`.
+- The jobs with tests run on GitHub's `xcode-27` image and select Xcode 27.2,
+  because the default Xcode of the image is another version. `checks` runs
+  SwiftLint and the core tests. `device` runs the unit and UI tests of each app,
+  once on an iPhone and once on an iPad simulator. Each of the four has a runner
+  of its own: two simulators on one runner slow each other down until a UI test
+  gives up, and the UI tests of both apps take too long for one job. All
+  jobs call `apps/apple/tools/test.sh`, which runs the same checks on a
+  developer's Mac.
+- `device` tests with the latest released server, which is the first version in
+  `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
+  `server` builds it once for macOS on an Ubuntu runner, and all four jobs use that
+  one. The prefilter names the Go files behind the few operations that the Apple
+  apps call, and grows with them; `test_route_ci.py` fails when a handler is
+  missing. A pull request for another part of the backend starts no macOS runner.
+- A run that tested nothing fails: `test.sh` wants a test that passed in each
+  target and for each scenario that is done on Apple, and `apps/parity/tools/oracle.py`
+  looks at the state that the scenarios leave on the server. Every start is a new
+  server, so nothing is left from another run.
+- Each push to `master` has a concurrency group of its own. A push is compared
+  only with the commit before it, so no newer push may cancel its run.
+- At 02:00 UTC, and when somebody starts the workflow by hand, `device` runs with
+  the server of `master` and with the other releases in `fixture.txt`, and `ios26`
+  runs each device on iOS 26 in a job of its own. No image has that runtime next to
+  Xcode 27, so the job deletes what it does not need from the runner and downloads the
+  build in `apps/apple/tools/ios26-runtime.txt`. On a pull request it runs only when the job
+  itself, the Xcode of the workflow, that file or `ios26-simulators.sh` changes. The
+  step that deletes stops on any machine that is not a runner of GitHub.
+- The screenshots of the scenario tests are the artifact
+  `inventario-apple-screenshots`, with a folder for each device and server. The
+  ones of iOS 26 are `inventario-apple-screenshots-ios26-iphone` and
+  `inventario-apple-screenshots-ios26-ipad`. The artifacts of the single
+  devices stay for a week, so that a rerun of one device can be merged with the others.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
   `apple.yml` out. A push to `master` with only such changes skips their

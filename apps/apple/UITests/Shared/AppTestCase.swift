@@ -80,10 +80,13 @@ class AppTestCase: XCTestCase {
     }
 
     /// An expectation with a predicate would take a second also when `isMet` is true at once.
-    func wait(_ message: String, file: StaticString = #filePath, line: UInt = #line, until isMet: () -> Bool) {
+    func wait(
+        _ message: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line,
+        until isMet: () -> Bool
+    ) {
         let end = Date(timeIntervalSinceNow: Self.patience)
         while !isMet() {
-            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            guard Date() < end else { return XCTFail(message(), file: file, line: line) }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
     }
@@ -93,16 +96,37 @@ class AppTestCase: XCTestCase {
         element.tap()
     }
 
-    /// Waits until a tap gets to the element. Some time after a sign-in, iOS may offer to save the password. That
-    /// question covers the app, so the test says no to it. It is an alert on some devices and a sheet on others.
+    /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
+    /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
+    /// to it. It is an alert on some devices and a sheet on others.
     private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
+        waitForTheKeyboard()
+        var place = CGRect.null
         wait("\(element) cannot be pressed", file: file, line: line) {
-            if element.isEnabled && element.isHittable { return true }
+            let old = place
+            place = element.exists ? element.frame : .null
+            if element.isEnabled && element.isHittable { return place == old }
             let notNow = self.app.buttons["Not Now"].firstMatch
             if notNow.exists { notNow.tap() }
             return false
         }
+    }
+
+    /// A real device hides its keyboard while a test types, because the test works like a keyboard on a cable. About
+    /// two seconds later the keyboard comes back and moves the form, and a tap at that moment gets lost. A simulator
+    /// keeps it on the screen. The panel for a strong password takes its place for good, so this has an end.
+    private func waitForTheKeyboard() {
+        #if !targetEnvironment(simulator)
+        let focused = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        let keyboard = app.keyboards.firstMatch
+        let end = Date(timeIntervalSinceNow: 4)
+        // Only the bar above the keys stays.
+        while Date() < end, focused.exists, (try? keyboard.snapshot())?.frame.height ?? 0 < 150 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        #endif
     }
 
     /// A field that has the focus gets no tap. The tap would open the menu of iOS, which covers other fields.
@@ -121,31 +145,55 @@ class AppTestCase: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
     }
 
+    /// Opens About and licenses from the first screen, and reads both documents.
+    func readAbout() {
+        press(button("about"))
+        press(button("LICENSE"))
+        see(app.staticTexts["legal-text"])
+        XCTAssertTrue(app.staticTexts["legal-text"].label.contains("PolyForm"))
+        app.navigationBars.buttons.firstMatch.tap()
+        press(button("THIRD_PARTY_NOTICES"))
+        see(app.staticTexts["legal-text"])
+    }
+
     /// Types the password in the form for a new account, which has to have the focus. iOS may offer a strong password
     /// at that moment. Its panel takes the place of the keyboard, and the letters get lost until somebody closes it.
     func typeNewPassword(_ text: String) {
         seeFocus(newPassword)
         app.typeText(text)
-        wait("The password is not complete") {
+        wait("The password is not complete. \(buttonsInSight)") {
             if (self.newPassword.value as? String)?.count == text.count { return true }
-            let close = self.app.buttons["xmark"].firstMatch
-            if close.exists { close.tap() }
+            // The panel is not the same in each version of iOS.
+            let ways = ["xmark", "Choose My Own Password", "Close"].map { self.app.buttons[$0].firstMatch }
+            ways.first { $0.exists && $0.isHittable }?.tap()
             self.replaceText(of: self.newPassword, with: text)
             return false
         }
     }
 
+    /// Tells in the log of a run what iOS has put in front of the app.
+    private var buttonsInSight: String {
+        let names = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+            .map { $0.identifier.isEmpty ? $0.label : $0.identifier }
+        return "Buttons: \(names.joined(separator: ", "))"
+    }
+
     /// Goes from the first screen to the sign-in.
     func connect(to address: String) {
         type(address, into: field("address"))
-        press(button("main-action"))
+        // A busy simulator sometimes loses a key.
+        wait("The address is not complete") { self.field("address").value as? String == address }
+        field("address").typeText("\n")
         seeFocus(field("email"))
     }
 
-    func signIn(with secret: String = StubInventario.password) {
-        type(StubInventario.email + "\n", into: field("email"))
+    func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {
+        type(email + "\n", into: field("email"))
         seeFocus(password)
+        XCTAssertEqual(field("email").value as? String, email)
         type(secret, into: password)
-        press(button("main-action"))
+        // The field shows a dot for each character.
+        wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
+        password.typeText("\n")
     }
 }

@@ -24,6 +24,7 @@ The server and web app use the repository's [MIT License](../../LICENSE).
 - XcodeGen and SwiftLint in the versions of [`mise.toml`](mise.toml). With
   [mise](https://mise.jdx.dev) run `mise install` in this folder. The scripts stop
   when they find another version.
+- Python 3.11 or newer for the UI tests.
 
 ## Generate, build and test
 
@@ -47,10 +48,12 @@ tools/test.sh
 tools/test.sh --lint --core
 tools/test.sh --ui --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
 tools/test.sh --unit --only ipad
+tools/test.sh --unit --ui --app admin
 ```
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
-your own when tests run in two worktrees at once.
+your own when tests run in two worktrees at once, and give one of them another
+`--port` for its [server](#scenario-tests).
 
 A UI test that fails runs one more time, because a busy simulator sometimes does not
 start an app. A test that passes the second time does not fail the run, but the script
@@ -74,6 +77,74 @@ for macOS, which has no UIKit.
 
 The core tests also run the test vectors that both mobile apps share.
 [`apps/parity`](../parity/README.md#shared-vectors) explains how to add a runner.
+
+### Scenario tests
+
+Most UI tests use a small server inside the test. The scenario tests, such as
+`UITests/Inventory/InventoryScenarioTests.swift`, use a real one and go through
+the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
+has their list.
+
+`tools/test.sh --ui` does all of this for each simulator: it starts a new
+Inventario server with the seeded data in memory, runs the tests, and lets
+`apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
+scenario that is done on Apple has no test that passed, or when there is no picture.
+With `--app admin` it wants no picture, and it checks nothing on the server until a
+scenario of that app is done.
+The server is the first release in [`tools/fixture.txt`](tools/fixture.txt). It is
+downloaded once, into `build/servers/`, and compared with the checksums of the
+release. `--server` takes another release or a program that you built:
+
+```bash
+tools/test.sh --ui --only iphone --server v0.10.0
+(cd ../../go && go build -o /tmp/inventario ./cmd/inventario)
+tools/test.sh --ui --only iphone --server /tmp/inventario
+```
+
+The pictures that the tests take are in `build/results/screenshots/`, and the log of
+the server is next to them.
+
+To run one scenario, start the server yourself. It runs until you stop it:
+
+```bash
+tools/smoke-server.sh "$(tools/released-server.sh v0.11.0 build/servers)"
+```
+
+Then, in another terminal:
+
+```bash
+tools/generate.sh
+TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 xcodebuild test \
+  -project Inventario.xcodeproj -scheme Inventario \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn
+python3 ../parity/tools/oracle.py check S02 --server http://127.0.0.1:33460
+```
+
+Without `INVENTARIO_SERVER`, as in Xcode, the scenario tests are skipped and say why.
+
+A new scenario test is a method of a subclass of `ScenarioTestCase` whose name ends with
+`ScenarioTests`. The name of the method starts with `test<id>`, such as
+`testS02ThePasswordSignsIn`: this is how `tools/test.sh` finds out that the scenario ran.
+The comment `// parity:<id>` above it is for `parity.py check`. All tests of a run share one server, so a test must
+also pass after the others and after its own first try. `keepPicture` takes a picture
+under a fixed name.
+
+### CI
+
+`.github/workflows/apple.yml` runs `tools/test.sh` on an iPhone 18 Pro and an iPad
+Pro 11-inch (M5) with iOS 27.2, in a job for each app and device. The server is the first release in
+`tools/fixture.txt`, or one built from the change when it touches a part of the server
+that the apps use. Every night the same tests run against the server of `master` and
+the other releases in `tools/fixture.txt`, and a job for each device runs them on iOS 26.
+These jobs download the runtime that `tools/ios26-runtime.txt` names, so they are not
+part of the pull request checks, except for a pull request that changes them, the Xcode of
+the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
+workflow by hand on GitHub. Their simulators do not offer to fill in passwords, because the
+simulator of iOS 26.0 then keeps only the first letter of a new password.
+
+CI has simulators only. Test on a device what a simulator does not have: the question
+of iOS about access to the local network, the camera, and the speed of an old iPad.
 
 ### Signing
 
@@ -103,7 +174,7 @@ DEVELOPMENT_TEAM = YOUR_TEAM_ID
 | `InventarioKit/Tests/` | Unit tests of the three modules |
 | `HostedTests/` | Unit tests that run inside the app `Inventario`, such as those of the Keychain |
 | `UITests/Inventory/`, `UITests/Admin/` | UI tests of the two apps |
-| `UITests/Shared/` | The base class of the UI tests and the server that answers the app in them |
+| `UITests/Shared/` | The base classes of the UI tests and the small server that answers the app in most of them |
 | `tools/` | Scripts for generating, testing and CI |
 
 The app `Inventario` links `InventarioApp` only, so it contains no administration
@@ -241,6 +312,11 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
+- **First focus.** While a page takes the place of another one, SwiftUI can drop a new
+  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  the keyboard itself, as a tap does, until it keeps it. A field of the page that the
+  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
+  `focusMark`, which `FieldRow` and `PasswordRow` have.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
@@ -248,7 +324,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
-and `PasswordRow` have the name above the text. `FailureRow` offers to try again,
+and `PasswordRow` have the name above the text. Both give each key to the owner of the
+text at once, through `Entry`. A row that copies its text in `onChange` loses keys that
+come quickly. `FailureRow` offers to try again,
 `EmptyState` stands in for an empty list, and `Failure.text` is the text of a
 failure. `Brand.swift` has the colors.
 
@@ -260,9 +338,11 @@ A UI test starts a Debug build with the argument `-inventario-reset` to get the 
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. Elements are
 found by accessibility identifiers, which are the same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
-field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
-would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
+sign-in, iOS sometimes offers to save the password. That question covers the app, and
+`AppTestCase.press` says no to it. On a real device, `press` also waits for the keyboard,
+which iOS hides while a test types. Text goes into a field through `AppTestCase.type`,
+which does not tap a field that has the focus. The tap would open the menu of iOS, which
+covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab

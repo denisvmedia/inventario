@@ -167,6 +167,26 @@ struct InventoryFrameTests {
         }
     }
 
+    /// iOS 26.0 crashes when the tabs are gone before the animation of their sidebar has ended.
+    @Test
+    func anotherInventoryOpensWhileTheSidebarMoves() async throws {
+        defer { window.isHidden = true }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        try await wait { sidebar != nil }
+
+        for pause in [0, 50, 150, 300] {
+            let old = try #require(sidebar)
+            old.isHidden.toggle()
+            try await Task.sleep(for: .milliseconds(pause))
+            let next = desk.workspace.inventory.id + "+"
+            desk.workspace = try Self.workspace(next, of: active)
+            desk.navigator = Navigator(nil, in: next)
+            try await wait { sidebar != nil && sidebar !== old }
+            #expect(sidebar !== old)
+        }
+        try await Task.sleep(for: .seconds(1))
+    }
+
     private var sidebar: UITabBarController.Sidebar? { controllers(UITabBarController.self).first?.sidebar }
 
     /// Opens a route from the last page of the items.

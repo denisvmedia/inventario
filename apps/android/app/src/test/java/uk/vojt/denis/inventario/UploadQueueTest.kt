@@ -213,6 +213,7 @@ class UploadQueueTest {
     }
 
     /** The session of A ends while the file is on its way, and B signs in on the same connection before the next call. */
+    // parity:S13
     @Test fun anUploadGoesOnOnlyInTheSignInItStartedWith() = runBlocking {
         MockWebServer().use { server ->
             val connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", session("A"))))
