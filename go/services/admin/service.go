@@ -766,6 +766,12 @@ func (s *Service) moveUserToTenant(ctx context.Context, user *models.User, tenan
 // places, exports, or a group they created. The delete changes nothing.
 var ErrUserOwnsContent = errx.NewSentinel("the user still owns content")
 
+// ErrUserOnlyMemberOfGroup is returned by DeleteUser for a user who is the
+// only member of a group: the delete would leave that group without members,
+// and an operator's delete of a user deletes no group. The delete changes
+// nothing.
+var ErrUserOnlyMemberOfGroup = errx.NewSentinel("the user is the only member of a group")
+
 // ErrUserSoleOwnerOfSharedGroup is returned by DeleteUser for a user who is
 // the only owner of a group that has other members: the delete would leave
 // that group with members and no owner. It is the rule of self-service
@@ -779,16 +785,17 @@ var ErrUserSoleOwnerOfSharedGroup = errx.NewSentinel("the user is the only owner
 //
 //	a) refuse, before anything is changed, a user who is the only owner of a
 //	   group that has other members (as self-service account deletion
-//	   does), and a user who still authored content (items, files, places,
-//	   exports, groups they created) in any group: those rows carry a NOT
-//	   NULL created_by_user_id (or created_by) and cannot be orphaned. Unlike
-//	   self-service account deletion, an operator's delete purges no group,
-//	   so content in the user's private groups counts too;
+//	   does), a user who is the only member of a group, and a user who still
+//	   authored content (items, files, places, exports, groups they created)
+//	   in any group: those rows carry a NOT NULL created_by_user_id (or
+//	   created_by) and cannot be orphaned. Unlike self-service account
+//	   deletion, an operator's delete purges no group, so a private group of
+//	   the user stops it;
 //	b) purge the user's auth/identity dependent rows (UserPurger): refresh
 //	   tokens, login events, MFA secret, OAuth identities, memberships, …,
 //	   and hand the group rows they created to another member. This counts
-//	   the owners again under the locks of the groups and refuses, changing
-//	   nothing, when another owner left after (a);
+//	   the owners and the members again under the locks of the groups and
+//	   refuses, changing nothing, when another one left after (a);
 //	c) drop the users row itself.
 func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	// Validate the user exists (and resolve email -> id + tenant).
@@ -798,22 +805,29 @@ func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	}
 
 	// (a) Removing the memberships in (b) would leave a group the user
-	// alone owns with members and no owner, and the final delete would fail
-	// on owned content after (b) had removed the user from every group. Ask
-	// first, so a refused delete leaves the user as they were.
-	soleOwnedGroupID, err := services.SoleOwnedSharedGroup(ctx, s.factorySet.GroupMembershipRegistry, user.TenantID, user.ID)
-	if err != nil {
-		return errxtrace.Wrap("failed to check the user's groups", err)
-	}
-	if soleOwnedGroupID != "" {
-		return s.soleOwnerError(ctx, user, soleOwnedGroupID)
-	}
+	// alone owns with members and no owner, and one they are alone in without
+	// members, and the final delete would fail on owned content after (b) had
+	// removed the user from every group. Ask first, so a refused delete
+	// leaves the user as they were. The content is read before the groups:
+	// a group the user created counts as content once nobody else is in it,
+	// and whoever leaves before the second read is seen there, so that the
+	// refusal names the group.
 	if s.factorySet.UserContentOwnershipChecker == nil {
 		return errxtrace.Wrap("the content ownership check is not configured", registry.ErrFieldRequired)
 	}
 	owns, err := s.factorySet.UserContentOwnershipChecker.HasRetainedOwnedContent(ctx, user.TenantID, user.ID, nil)
 	if err != nil {
 		return errxtrace.Wrap("failed to check the user's content", err)
+	}
+	privateGroupIDs, soleOwnedGroupID, err := services.ClassifyMemberships(ctx, s.factorySet.GroupMembershipRegistry, user.TenantID, user.ID)
+	if err != nil {
+		return errxtrace.Wrap("failed to check the user's groups", err)
+	}
+	if soleOwnedGroupID != "" {
+		return s.soleOwnerError(ctx, user, soleOwnedGroupID)
+	}
+	if len(privateGroupIDs) > 0 {
+		return s.onlyMemberError(ctx, user, privateGroupIDs[0])
 	}
 	if owns {
 		return userOwnsContentError(user)
@@ -822,8 +836,11 @@ func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	// (b) Purge the user's auth / identity dependent rows so the parent
 	// users row has no remaining NO ACTION children from those tables.
 	if err := s.factorySet.UserPurger.PurgeUserDependents(ctx, user.TenantID, user.ID); err != nil {
-		if errors.Is(err, registry.ErrLastOwner) {
-			return s.lateSoleOwnerError(ctx, user)
+		switch {
+		case errors.Is(err, registry.ErrLastOwner):
+			return s.soleOwnerError(ctx, user, registry.RefusedGroupID(err))
+		case errors.Is(err, registry.ErrLastMember):
+			return s.onlyMemberError(ctx, user, registry.RefusedGroupID(err))
 		}
 		return errxtrace.Wrap("failed to purge user dependents", err)
 	}
@@ -856,31 +873,37 @@ func userOwnsContentError(user *models.User) error {
 }
 
 // soleOwnerError names the group the user alone owns, so the operator knows
-// whom to make an owner. The name is best effort: a group that cannot be read
-// is named by its ID only.
+// whom to make an owner.
 func (s *Service) soleOwnerError(ctx context.Context, user *models.User, groupID string) error {
-	group := groupID
-	if g, err := s.factorySet.LocationGroupRegistry.Get(ctx, groupID); err == nil {
-		group = fmt.Sprintf("%q (%s)", g.Name, g.ID)
-	}
 	return errxtrace.Wrap(
 		fmt.Sprintf(
 			"cannot delete user %s (%s): they are the only owner of the group %s, which has other members — make another member an owner first",
-			user.ID, user.Email, group,
+			user.ID, user.Email, s.groupLabel(ctx, groupID),
 		),
 		ErrUserSoleOwnerOfSharedGroup,
 	)
 }
 
-// lateSoleOwnerError is soleOwnerError for a user who became the only owner
-// of a group while they were being deleted. The group is looked up again, best
-// effort too.
-func (s *Service) lateSoleOwnerError(ctx context.Context, user *models.User) error {
-	groupID, err := services.SoleOwnedSharedGroup(ctx, s.factorySet.GroupMembershipRegistry, user.TenantID, user.ID)
-	if err != nil || groupID == "" {
-		return errxtrace.Classify(ErrUserSoleOwnerOfSharedGroup)
+// onlyMemberError names the group the user is alone in, so the operator knows
+// which one to delete or to give another owner.
+func (s *Service) onlyMemberError(ctx context.Context, user *models.User, groupID string) error {
+	return errxtrace.Wrap(
+		fmt.Sprintf(
+			"cannot delete user %s (%s): they are the only member of the group %s — delete the group or add another owner to it first",
+			user.ID, user.Email, s.groupLabel(ctx, groupID),
+		),
+		ErrUserOnlyMemberOfGroup,
+	)
+}
+
+// groupLabel is the name and the ID of a group for an error message. The name
+// is best effort: a group that cannot be read is named by its ID only.
+func (s *Service) groupLabel(ctx context.Context, groupID string) string {
+	g, err := s.factorySet.LocationGroupRegistry.Get(ctx, groupID)
+	if err != nil {
+		return groupID
 	}
-	return s.soleOwnerError(ctx, user, groupID)
+	return fmt.Sprintf("%q (%s)", g.Name, g.ID)
 }
 
 // ResetUserMFA removes the user's `user_mfa_secrets` row (if any), ends

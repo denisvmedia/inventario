@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -20,6 +21,12 @@ import (
 // below matches it via the shared SQLState() interface rather than importing a
 // driver-specific concrete type.
 const pgForeignKeyViolationCode = "23503"
+
+// accountDeletionAttempts is how often DeleteAccount goes through its steps
+// before it gives up with ErrAccountGroupsChanged. It starts again only when
+// a shared group became private in the middle of an attempt, and the next
+// attempt deletes that group, so a second attempt is nearly always enough.
+const accountDeletionAttempts = 5
 
 var (
 	// ErrAccountSoleOwnerOfSharedGroup is returned by DeleteAccount when the
@@ -43,6 +50,13 @@ var (
 	// body, so it must never carry the raw DB error text (which would leak the
 	// schema / constraint name). The raw cause is logged, never wrapped in.
 	ErrAccountStillOwnsContent = errx.NewSentinel("cannot delete account: you still own content in a shared group that cannot be erased unilaterally")
+
+	// ErrAccountGroupsChanged is returned by DeleteAccount when in each of its
+	// attempts another shared group lost its last other member. The account
+	// keeps its sign-in methods, its sessions and the memberships in the
+	// groups that remain, and the user can ask for the deletion again.
+	// Surfaces as 409 auth.delete.groups_changed.
+	ErrAccountGroupsChanged = errx.NewSentinel("cannot delete account: your groups changed while it was being deleted, try again")
 )
 
 // AccountDeletionService orchestrates the immediate, self-service hard-deletion
@@ -59,7 +73,8 @@ var (
 //     the membership row is removed by UserPurger in step 3.
 //     1.5. PRE-CHECK content ownership (read-only). If the user authored content in
 //     a RETAINED group, or a row to hand over in a RETAINED group with no other
-//     member, abort with ErrAccountStillOwnsContent — mutating nothing.
+//     member, abort with ErrAccountStillOwnsContent — mutating nothing. When
+//     such a group became private after step 1, start again there instead.
 //  2. For each PRIVATE group, run GroupPurgeService.purgeGroup (blobs ->
 //     GroupPurger -> invites -> location_groups row).
 //  3. UserPurger.PurgeUserDependents: deletes the user's auth/identity and
@@ -68,14 +83,20 @@ var (
 //     (the groups themselves, item history, loans, service records,
 //     maintenance, item types, ...) to another member. Every other row that
 //     references the user is one the pre-check in step 1.5 refused on. It
-//     counts the owners of the user's groups again under their locks: when
-//     another owner left after step 1, it deletes nothing and the result is
-//     ErrAccountSoleOwnerOfSharedGroup.
+//     counts the members of the user's groups again under their locks, and
+//     deletes nothing when another member left after step 1: the result is
+//     ErrAccountSoleOwnerOfSharedGroup when the user is now the only owner of
+//     a group with other members. When the user is now alone in a group, start
+//     again at step 1, which finds that group private, so that step 2 deletes
+//     it.
 //  4. UserRegistry.Delete. A foreign-key violation here (SQLSTATE 23503) means a
 //     concurrent request re-created user-owned content after the pre-check (a
 //     TOCTOU race) -> ErrAccountStillOwnsContent. Any other error -> 500.
 //  5. Delete the stored profile photo, which is not a file row and so is not
 //     covered by the group purge.
+//
+// A deletion that has to start again accountDeletionAttempts times gives up
+// with ErrAccountGroupsChanged.
 //
 // The classify-first / pre-check-first / abort-before-mutating ordering is the
 // safety contract: the sole-owner-of-shared and the still-owns-content
@@ -95,8 +116,9 @@ func NewAccountDeletionService(factorySet *registry.FactorySet, purger *GroupPur
 }
 
 // DeleteAccount hard-deletes the user identified by (tenantID, userID) per the
-// sequence documented on AccountDeletionService. Re-authentication is verified
-// by the HTTP handler before this is called; this method owns only the
+// sequence documented on AccountDeletionService, and starts it again when a
+// shared group became private in the middle. Re-authentication is verified by
+// the HTTP handler before this is called; this method owns only the
 // classification + purge + delete.
 func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, userID string) error {
 	if s.factorySet == nil || s.purger == nil || s.factorySet.UserContentOwnershipChecker == nil {
@@ -109,6 +131,22 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 		return errxtrace.Wrap("userID required", registry.ErrFieldRequired)
 	}
 
+	for range accountDeletionAttempts {
+		err := s.deleteAccountOnce(ctx, tenantID, userID)
+		if !errors.Is(err, registry.ErrLastMember) {
+			return err
+		}
+		slog.InfoContext(ctx, "account deletion: a shared group became private, starting again",
+			"user_id", userID, "tenant_id", tenantID, "group_id", registry.RefusedGroupID(err))
+	}
+	return errxtrace.Classify(ErrAccountGroupsChanged)
+}
+
+// deleteAccountOnce goes through the sequence documented on
+// AccountDeletionService once. It returns registry.ErrLastMember, with the
+// user's sign-in methods and memberships untouched, when the user was left
+// alone in a group that step 1 found shared.
+func (s *AccountDeletionService) deleteAccountOnce(ctx context.Context, tenantID, userID string) error {
 	// 1) Classify the user's memberships. Aborts (touching nothing) when the
 	// user is the sole owner of a still-shared group.
 	privateGroupIDs, err := s.classifyGroups(ctx, tenantID, userID)
@@ -131,7 +169,7 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 		return errxtrace.Wrap("failed to pre-check retained owned content", err)
 	}
 	if owns {
-		return errxtrace.Classify(ErrAccountStillOwnsContent)
+		return s.ownsContentRefusal(ctx, tenantID, userID, privateGroupIDs)
 	}
 
 	// The photo's key lives on the users row, so it is read now, before
@@ -159,7 +197,8 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 	}
 
 	// 3) Purge the user's auth/identity dependent rows (and any remaining
-	// membership rows in groups left untouched in step 1).
+	// membership rows in groups left untouched in step 1). ErrLastMember
+	// passes through to DeleteAccount, which starts again.
 	if err := s.factorySet.UserPurger.PurgeUserDependents(ctx, tenantID, userID); err != nil {
 		if errors.Is(err, registry.ErrLastOwner) {
 			return errxtrace.Classify(ErrAccountSoleOwnerOfSharedGroup)
@@ -196,6 +235,24 @@ func (s *AccountDeletionService) DeleteAccount(ctx context.Context, tenantID, us
 	s.deletePersonalDataExportArchives(ctx, userID, exportKeys)
 
 	return nil
+}
+
+// ownsContentRefusal is the answer to a pre-check that found content of the
+// user outside of privateGroupIDs. A group that the last other member left
+// after the user's groups were classified is private and goes with the
+// account, so it is no reason to refuse: the answer is registry.ErrLastMember,
+// which starts the deletion again.
+func (s *AccountDeletionService) ownsContentRefusal(ctx context.Context, tenantID, userID string, privateGroupIDs []string) error {
+	current, err := s.classifyGroups(ctx, tenantID, userID)
+	if err != nil {
+		return err
+	}
+	for _, groupID := range current {
+		if !slices.Contains(privateGroupIDs, groupID) {
+			return errxtrace.Classify(registry.ErrLastMember, errx.Attrs("group_id", groupID, "user_id", userID))
+		}
+	}
+	return errxtrace.Classify(ErrAccountStillOwnsContent)
 }
 
 // deletePersonalDataExportArchives deletes the archives of a deleted
@@ -250,10 +307,10 @@ func isForeignKeyViolation(err error) bool {
 
 // classifyGroups walks every group the user is a member of and returns the IDs
 // of the PRIVATE groups (user is the only member) that must be purged. It
-// returns ErrAccountSoleOwnerOfSharedGroup — before collecting anything — when
-// the user is the only owner of a group that still has other members.
+// returns ErrAccountSoleOwnerOfSharedGroup, and no IDs, when the user is the
+// only owner of a group that still has other members.
 func (s *AccountDeletionService) classifyGroups(ctx context.Context, tenantID, userID string) ([]string, error) {
-	privateGroupIDs, soleOwnedGroupID, err := classifyMemberships(ctx, s.factorySet.GroupMembershipRegistry, tenantID, userID)
+	privateGroupIDs, soleOwnedGroupID, err := ClassifyMemberships(ctx, s.factorySet.GroupMembershipRegistry, tenantID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -263,21 +320,14 @@ func (s *AccountDeletionService) classifyGroups(ctx context.Context, tenantID, u
 	return privateGroupIDs, nil
 }
 
-// SoleOwnedSharedGroup returns the ID of a group in which userID is the only
-// owner while other members remain, or "" when there is none. Deleting such a
-// user would leave the group with members and no owner, so self-service
-// account deletion (ErrAccountSoleOwnerOfSharedGroup) and an operator's user
-// delete both refuse it. The rule is the one classifyGroups applies.
-func SoleOwnedSharedGroup(ctx context.Context, memberships registry.GroupMembershipRegistry, tenantID, userID string) (string, error) {
-	_, soleOwnedGroupID, err := classifyMemberships(ctx, memberships, tenantID, userID)
-	return soleOwnedGroupID, err
-}
-
-// classifyMemberships walks every group userID is a member of. It returns the
-// groups where the user is the only member, and stops at the first group
-// where the user is the only owner while other members remain, returning its
-// ID as soleOwnedGroupID.
-func classifyMemberships(ctx context.Context, memberships registry.GroupMembershipRegistry, tenantID, userID string) (privateGroupIDs []string, soleOwnedGroupID string, err error) {
+// ClassifyMemberships walks every group userID is a member of and finds the
+// ones that keep the user from being deleted. It returns the groups where the
+// user is the only member: self-service account deletion deletes them first,
+// and an operator's delete refuses. It stops at the first group where the user
+// is the only owner while other members remain, returning its ID as
+// soleOwnedGroupID and no private groups: deleting the user would leave that
+// group with members and no owner, so both refuse.
+func ClassifyMemberships(ctx context.Context, memberships registry.GroupMembershipRegistry, tenantID, userID string) (privateGroupIDs []string, soleOwnedGroupID string, err error) {
 	userMemberships, err := memberships.ListByUser(ctx, tenantID, userID)
 	if err != nil {
 		return nil, "", errxtrace.Wrap("failed to list user memberships", err)
