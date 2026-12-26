@@ -208,7 +208,7 @@ func (api *adminGroupMembersAPI) listMembers(w http.ResponseWriter, r *http.Requ
 // @Failure 401 {object} jsonapi.Errors "Unauthorized - back-office authentication required"
 // @Failure 403 {object} jsonapi.Errors "Account disabled"
 // @Failure 404 {object} jsonapi.Errors "Not Found - unknown group or user"
-// @Failure 422 {object} jsonapi.Errors "Unprocessable Entity - tenant mismatch, cap reached, duplicate, or invalid role"
+// @Failure 422 {object} jsonapi.Errors "Unprocessable Entity - tenant mismatch, cap reached, duplicate, invalid role, or the group is being deleted (group.not_active)"
 // @Router /admin/groups/{groupID}/members [post]
 func (api *adminGroupMembersAPI) addMember(w http.ResponseWriter, r *http.Request) {
 	if appctx.AdminActorFromContext(r.Context()) == nil {

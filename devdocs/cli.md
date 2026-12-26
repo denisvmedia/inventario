@@ -142,8 +142,10 @@ pass, so a change made to another field in the meantime stays. The rules are in
 ./inventario users mfa-reset admin@acme.com
 
 # Delete user with confirmation (refused, changing nothing, while they own
-# items, files, places or exports, created a group nobody else is in, or are
-# the only owner of a group that has other members)
+# items, files, places or exports, are the only member of a group, or are the
+# only owner of a group that has other members; the error names the group: add
+# another owner to it, or, if nobody else is in it, delete it in the back
+# office and wait until the group purge worker has removed it)
 ./inventario users delete admin@acme.com
 
 # Preview operations without making changes

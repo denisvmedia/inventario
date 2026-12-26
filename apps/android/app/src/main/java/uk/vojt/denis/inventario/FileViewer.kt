@@ -165,7 +165,7 @@ internal fun FileViewer(
                                     DropdownMenuItem({ Text(stringResource(R.string.open_named, owner.name)) },
                                         leadingIcon = { GlyphIcon(owner.glyph) }, onClick = { menu = false; openOwner(owner) })
                                 }
-                                DropdownMenuItem({ Text(stringResource(R.string.save_to_phone)) }, leadingIcon = { GlyphIcon(Glyph.Download) },
+                                DropdownMenuItem({ Text(stringResource(R.string.save_to_device)) }, leadingIcon = { GlyphIcon(Glyph.Download) },
                                     onClick = {
                                         menu = false
                                         saving.save(current.fileName(), current.mime.ifBlank { "application/octet-stream" }) { output ->
