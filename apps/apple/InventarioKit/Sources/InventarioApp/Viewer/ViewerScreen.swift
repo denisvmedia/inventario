@@ -26,10 +26,8 @@ struct ViewerScreen: View {
 
     var body: some View {
         let model = first.value {
-            let store = ViewerStore(workspace)
-            Task { await store.clean() }
-            return ViewerModel(
-                files, start: start, item: item, in: workspace, banners: banners, store: store,
+            ViewerModel(
+                files, start: start, item: item, in: workspace, banners: banners, store: ViewerStore(workspace),
                 service: workspace.connection
             )
         }

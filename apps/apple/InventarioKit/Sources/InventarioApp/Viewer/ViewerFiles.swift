@@ -27,11 +27,13 @@ final class ViewerStore: ViewerFiles {
 
     private let cache: FileCache
     private let folder: @Sendable () throws -> URL
+    private let cleaning: Task<Void, Never>
 
     /// `folder` makes the folder for the copies, and ends with an error when the account is gone.
     init(_ cache: FileCache, folder: @escaping @Sendable () throws -> URL) {
         self.cache = cache
         self.folder = folder
+        cleaning = Task { await Self.clean(folder) }
     }
 
     convenience init(_ workspace: Workspace) {
@@ -51,7 +53,11 @@ final class ViewerStore: ViewerFiles {
         try await cache.picture(ofOriginal: file, longerSide: Self.sharpness)
     }
 
-    func copy(of file: Attachment) async throws -> URL { try await cache.copy(of: file, in: folder()) }
+    func copy(of file: Attachment) async throws -> URL {
+        // It would delete a copy that comes too early.
+        await cleaning.value
+        return try await cache.copy(of: file, in: folder())
+    }
 
     func arrivedBytes(of file: Attachment) -> Int? { cache.arrivedBytes(of: file) }
 
@@ -59,7 +65,7 @@ final class ViewerStore: ViewerFiles {
 
     /// Deletes the copies of a viewer that the end of the app has cut off.
     @concurrent
-    func clean() async {
+    private static func clean(_ folder: @Sendable () throws -> URL) async {
         guard let folder = try? folder() else { return }
         for copy in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
             try? FileManager.default.removeItem(at: copy)

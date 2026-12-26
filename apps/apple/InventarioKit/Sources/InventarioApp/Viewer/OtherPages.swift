@@ -56,11 +56,29 @@ struct SystemPreview: UIViewControllerRepresentable {
     func makeCoordinator() -> Source { Source(file) }
 
     func makeUIViewController(context: Context) -> QLPreviewController {
-        let preview = QLPreviewController()
+        let preview = PreviewController()
         preview.dataSource = context.coordinator
-        preview.view.backgroundColor = .clear
         return preview
     }
 
     func updateUIViewController(_ preview: QLPreviewController, context: Context) {}
+}
+
+/// The system draws a preview in another process. This one tells that something is on its way until that process has
+/// started.
+private final class PreviewController: QLPreviewController {
+    private let sign = UIActivityIndicatorView(style: .large)
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        sign.color = .white
+        sign.startAnimating()
+        view.addSubview(sign)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        sign.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        sign.isHidden = view.subviews.contains { $0 !== sign }
+    }
 }
