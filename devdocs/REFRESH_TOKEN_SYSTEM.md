@@ -154,16 +154,24 @@ back-office plane (#1785):
   audit row (`Action="refresh_token_reuse_detected"`), and returns a `401` byte-identical to
   the plain refusal (opaque to the attacker). A token that *expired*, or whose session was
   *ended*, is **not** treated as theft: it gets the plain `401` with a cleared cookie, and
-  no other session ends.
+  no other session ends. The log line names the user, the truncated IP and the reason. An
+  ended session also leaves a failed `refresh` audit row (`backoffice.refresh` for an
+  operator) with the message `session ended`; an expired token leaves none.
   - Why a row is revoked is in `session_ended`. Every end of a session (`RevokeByID`,
     `RevokeByUserID`, `RevokeAllExceptID`; `Revoke` and `RevokeByBackofficeUserID` in the
     back office) sets it together with `revoked_at`: a sign-out here or from another device,
     a new password, a block, an administrator, reuse detection itself. The exchange
     (`ConsumeByID`, `Consume`) leaves it `false`. `IsExchanged()` is "revoked and not
     `session_ended`".
-  - Each of these writes touches only a row that is not revoked yet, so the first one
-    decides. A sign-out that meets a running rotation leaves the consumed row exchanged, and
-    a rotation that meets a sign-out hands out no session.
+  - The first write to a row decides, since the others touch only a row that is not
+    revoked yet. A sign-out that meets a running rotation leaves the consumed row
+    exchanged, and a rotation that meets a sign-out hands out no session.
+  - `RevokeByUserID` and `RevokeByBackofficeUserID` are the exception. They end every
+    session of the user, so they also set `session_ended` on the rows that were exchanged
+    before and keep their `revoked_at`. The newer token of an exchanged one cannot outlive
+    this: a rotation stores it before it consumes the old token, so the revocation either
+    finds it or makes the consume fail, and the rotation is refused. `RevokeAllExceptID`
+    leaves exchanged rows alone, because the row it keeps can be the newer token of one.
   - `false` is the default, so a row revoked by a server that does not know the column
     counts as exchanged. During a rolling upgrade a device that was signed out can therefore
     still end every session when it comes back, if an old pod handled the sign-out or handles
@@ -264,6 +272,9 @@ After logout:
   remainder of its TTL. Any in-flight request using the old token will be rejected.
 - The **refresh token** record in the database has its `revoked_at` timestamp and
   `session_ended` set. A refresh with that cookie gets a `401` and ends no other session.
+- A logout with a token that was exchanged before answers as usual, logs a warning and
+  writes a failed audit row under an action of its own, `logout_exchanged_token`
+  (`backoffice.logout_exchanged_token` for an operator).
 - The browser cookie is deleted by sending a `Set-Cookie` with `MaxAge=-1`.
 
 > **Logout during an impersonation session.** While impersonating, the `refresh_token`
@@ -339,8 +350,9 @@ refresh_tokens table
 ├── ip_address   (VARCHAR 45)  — client IP at creation
 ├── user_agent   (TEXT)        — browser UA at creation
 ├── revoked_at   (TIMESTAMP)   — set when the session ends or the token is exchanged; NULL = active
-└── session_ended (BOOLEAN)    — true: revoked because the session ended; false on a revoked
-                                  row: exchanged for a newer token
+└── session_ended (BOOLEAN)    — true: revoked because the session ended, or exchanged and all
+                                  sessions of the user ended since; false on a revoked row:
+                                  exchanged for a newer token
 ```
 
 Row-Level Security policies ensure that application-role queries are automatically

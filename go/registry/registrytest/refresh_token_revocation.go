@@ -16,7 +16,8 @@ const raceRounds = 10
 // whether it was exchanged for a newer one (IsExchanged) or its session was
 // ended (SessionEnded), on the tenant plane and in the back office. Whichever
 // comes first decides, and the later call changes neither the answer nor the
-// time of the revocation.
+// time of the revocation. Only the calls that end every session of the user
+// mark an exchanged token as ended, and they keep the time of its exchange.
 func RunRefreshTokenRevocationContract(t *testing.T, newEnv func(t *testing.T) RefreshTokenConsumeEnv) {
 	t.Helper()
 	t.Run("tenant", func(t *testing.T) {
@@ -48,6 +49,9 @@ type revocations struct {
 type sessionEnd struct {
 	name string
 	end  func(c *qt.C, id string) error
+	// all is true for a call that ends every session of the user and so
+	// marks the exchanged tokens as ended, too.
+	all bool
 }
 
 func tenantRevocations(env RefreshTokenConsumeEnv) revocations {
@@ -66,7 +70,7 @@ func tenantRevocations(env RefreshTokenConsumeEnv) revocations {
 			{name: "RevokeByID", end: func(_ *qt.C, id string) error {
 				return env.Tokens.RevokeByID(env.Ctx, env.UserID, id)
 			}},
-			{name: "RevokeByUserID", end: func(*qt.C, string) error {
+			{name: "RevokeByUserID", all: true, end: func(*qt.C, string) error {
 				return env.Tokens.RevokeByUserID(env.Ctx, env.UserID)
 			}},
 			{name: "RevokeAllExceptID", end: func(c *qt.C, _ string) error {
@@ -96,7 +100,7 @@ func backofficeRevocations(env RefreshTokenConsumeEnv) revocations {
 			{name: "Revoke", end: func(_ *qt.C, id string) error {
 				return env.BackofficeTokens.Revoke(env.Ctx, env.OperatorID, id)
 			}},
-			{name: "RevokeByBackofficeUserID", end: func(*qt.C, string) error {
+			{name: "RevokeByBackofficeUserID", all: true, end: func(*qt.C, string) error {
 				return env.BackofficeTokens.RevokeByBackofficeUserID(env.Ctx, env.OperatorID)
 			}},
 		},
@@ -130,7 +134,7 @@ func runRevocationContract(t *testing.T, r revocations) {
 			c.Assert(r.read(c, hash), qt.DeepEquals, ended)
 		})
 
-		t.Run(way.name+" leaves an exchanged token exchanged", func(t *testing.T) {
+		t.Run(way.name+" after an exchange", func(t *testing.T) {
 			c := qt.New(t)
 			id, hash := r.create(c)
 
@@ -143,7 +147,11 @@ func runRevocationContract(t *testing.T, r revocations) {
 			c.Assert(before.Exchanged, qt.IsTrue)
 
 			c.Assert(way.end(c, id), qt.IsNil)
-			c.Assert(r.read(c, hash), qt.DeepEquals, before)
+			c.Assert(r.read(c, hash), qt.DeepEquals, tokenState{
+				RevokedAt:    before.RevokedAt,
+				SessionEnded: way.all,
+				Exchanged:    !way.all,
+			})
 		})
 
 		t.Run(way.name+" and an exchange at the same moment agree", func(t *testing.T) {
@@ -171,8 +179,8 @@ func runRevocationContract(t *testing.T, r revocations) {
 				c.Assert(endErr, qt.IsNil)
 				state := r.read(c, hash)
 				c.Assert(state.RevokedAt, qt.IsNotNil)
-				c.Assert(state.Exchanged, qt.Equals, exchanged)
-				c.Assert(state.SessionEnded, qt.Equals, !exchanged)
+				c.Assert(state.Exchanged, qt.Equals, exchanged && !way.all)
+				c.Assert(state.SessionEnded, qt.Equals, !exchanged || way.all)
 			}
 		})
 	}

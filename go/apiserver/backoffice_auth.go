@@ -96,11 +96,14 @@ const (
 	backofficeActionLogout      = "backoffice.logout"
 	backofficeActionRefresh     = "backoffice.refresh"
 	// backofficeActionRefreshReuse marks a replayed refresh cookie: the
-	// presented value hashes to a row this plane already revoked, which
-	// only a rotated-away copy can do. Distinct from a plain failed
-	// refresh so an operator can alert on it (#2168).
+	// presented value hashes to a row that was exchanged for a newer one,
+	// so the presenter holds a rotated-away copy. Distinct from a plain
+	// failed refresh so an operator can alert on it (#2168).
 	backofficeActionRefreshReuse = "backoffice.refresh_token_reuse_detected"
-	backofficeActionMFARequired  = "backoffice.login_mfa_required"
+	// backofficeActionLogoutExchangedToken marks a logout with such a row.
+	// It ends no session (revokeRefreshTokenByRaw).
+	backofficeActionLogoutExchangedToken = "backoffice.logout_exchanged_token" // #nosec G101 -- an audit action, not a credential
+	backofficeActionMFARequired          = "backoffice.login_mfa_required"
 	// backofficeActionLoginMFACompleted is the audit action stamped on a
 	// successful step-2 MFA login. Lets ops correlate the step-1 challenge
 	// (`backoffice.login_mfa_required`) with the step-2 outcome on the
@@ -666,6 +669,19 @@ func (api *BackofficeAuthAPI) endSessionsOnReuse(ctx context.Context, adminID st
 	}
 }
 
+// recordDeadRefreshToken logs a refresh with a token that expired or whose
+// session was ended, and audits the ended one, as
+// AuthAPI.recordDeadRefreshToken does.
+func (api *BackofficeAuthAPI) recordDeadRefreshToken(r *http.Request, token *models.BackofficeRefreshToken) {
+	reason := tokenExpiredReason
+	if token.SessionEnded {
+		reason = sessionEndedReason
+		api.logAuth(r.Context(), backofficeActionRefresh, token.BackofficeUserID, false, r, &reason)
+	}
+	slog.WarnContext(r.Context(), "Backoffice refresh refused",
+		"admin_id", token.BackofficeUserID, "token_id", token.ID, "ip", clientIPTruncated(r), "reason", reason)
+}
+
 // confirmOperatorRotation confirms the operator account (confirmOperator,
 // with the password hash the refresh read when it started) and revokes the
 // refresh token the refresh rotates from, consumedID, once the refresh has
@@ -801,7 +817,7 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	if !refreshToken.IsValid() {
 		// Expired, or revoked because its session was ended: no theft
 		// signal, no cascade — just clear the cookie.
-		slog.WarnContext(r.Context(), "Backoffice refresh: token expired or its session ended", "token_id", refreshToken.ID)
+		api.recordDeadRefreshToken(r, refreshToken)
 		clearBackofficeRefreshCookie(w, r)
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 		return
@@ -887,7 +903,7 @@ func (api *BackofficeAuthAPI) logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if cookie, err := r.Cookie(backofficeRefreshTokenCookieName); err == nil {
-		api.revokeRefreshTokenByRaw(r.Context(), cookie.Value)
+		api.revokeRefreshTokenByRaw(r, cookie.Value)
 	}
 
 	if adminID != "" {
@@ -1004,14 +1020,23 @@ func (api *BackofficeAuthAPI) rollbackRefreshToken(ctx context.Context, userID, 
 	}
 }
 
-// revokeRefreshTokenByRaw looks up a row by raw cookie value and revokes it.
-func (api *BackofficeAuthAPI) revokeRefreshTokenByRaw(ctx context.Context, rawToken string) {
+// revokeRefreshTokenByRaw looks up a row by raw cookie value and revokes it
+// for the logout r. A row that was exchanged for a newer one is only
+// recorded, as on the tenant plane (AuthAPI.revokeRefreshToken).
+func (api *BackofficeAuthAPI) revokeRefreshTokenByRaw(r *http.Request, rawToken string) {
 	if api.refreshTokenRegistry == nil || rawToken == "" {
 		return
 	}
+	ctx := r.Context()
 	tokenHash := hashBackofficeRefreshToken(rawToken)
 	rt, err := api.refreshTokenRegistry.GetByHash(ctx, tokenHash)
 	if err != nil {
+		return
+	}
+	if rt.IsExchanged() {
+		slog.WarnContext(ctx, "Backoffice logout with an exchanged refresh token",
+			"admin_id", rt.BackofficeUserID, "token_id", rt.ID, "ip", clientIPTruncated(r))
+		api.logAuth(ctx, backofficeActionLogoutExchangedToken, rt.BackofficeUserID, false, r, nil)
 		return
 	}
 	if err := api.refreshTokenRegistry.Revoke(ctx, rt.BackofficeUserID, rt.ID); err != nil {

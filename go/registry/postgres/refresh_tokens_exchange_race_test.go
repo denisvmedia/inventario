@@ -15,12 +15,15 @@ import (
 )
 
 // An end of a session that waits for a running exchange of its token finds
-// the token exchanged and leaves it so. The exchange is an UPDATE that sets
-// revoked_at alone: a server that does not know session_ended writes the
-// same, and its row counts as exchanged too.
-func TestRefreshTokenRevocation_LeavesATokenExchangedWhileItWaited(t *testing.T) {
+// the token exchanged and leaves it so. Only a call that ends every session
+// of the user marks it as ended. Both keep the time of the exchange. The
+// exchange is an UPDATE that sets revoked_at alone: a server that does not
+// know session_ended writes the same, and its row counts as exchanged too.
+func TestRefreshTokenRevocation_FindsATokenExchangedWhileItWaited(t *testing.T) {
 	testCases := []struct {
 		name string
+		// all is true for a call that ends every session of the user.
+		all bool
 		// setup stores a live token.
 		setup func(t *testing.T, set *registry.Set, fs *registry.FactorySet) exchangedToken
 	}{
@@ -34,6 +37,7 @@ func TestRefreshTokenRevocation_LeavesATokenExchangedWhileItWaited(t *testing.T)
 		},
 		{
 			name: "RevokeByUserID",
+			all:  true,
 			setup: func(t *testing.T, set *registry.Set, fs *registry.FactorySet) exchangedToken {
 				return tenantExchangedToken(t, set, fs, func(ctx context.Context, r registry.RefreshTokenRegistry, token *models.RefreshToken) error {
 					return r.RevokeByUserID(ctx, token.UserID)
@@ -58,6 +62,7 @@ func TestRefreshTokenRevocation_LeavesATokenExchangedWhileItWaited(t *testing.T)
 		},
 		{
 			name: "RevokeByBackofficeUserID",
+			all:  true,
 			setup: func(t *testing.T, set *registry.Set, fs *registry.FactorySet) exchangedToken {
 				return backofficeExchangedToken(t, set, fs, func(ctx context.Context, r registry.BackofficeRefreshTokenRegistry, token *models.BackofficeRefreshToken) error {
 					return r.RevokeByBackofficeUserID(ctx, token.BackofficeUserID)
@@ -77,7 +82,9 @@ func TestRefreshTokenRevocation_LeavesATokenExchangedWhileItWaited(t *testing.T)
 			tx, err := dbx.BeginTxx(context.Background(), nil)
 			c.Assert(err, qt.IsNil)
 			c.Cleanup(func() { _ = tx.Rollback() })
-			_, err = tx.ExecContext(context.Background(), `UPDATE `+token.table+` SET revoked_at = now() WHERE id = $1`, token.id)
+			var exchangedAt time.Time
+			err = tx.GetContext(context.Background(), &exchangedAt,
+				`UPDATE `+token.table+` SET revoked_at = now() - interval '1 hour' WHERE id = $1 RETURNING revoked_at`, token.id)
 			c.Assert(err, qt.IsNil)
 			ended := make(chan error, 1)
 			go func() { ended <- token.end(context.Background()) }()
@@ -85,17 +92,19 @@ func TestRefreshTokenRevocation_LeavesATokenExchangedWhileItWaited(t *testing.T)
 			c.Assert(tx.Commit(), qt.IsNil)
 
 			c.Assert(<-ended, qt.IsNil)
-			exchanged, err := token.isExchanged(context.Background())
+			revokedAt, sessionEnded, err := token.read(context.Background())
 			c.Assert(err, qt.IsNil)
-			c.Assert(exchanged, qt.IsTrue)
+			c.Assert(revokedAt, qt.IsNotNil)
+			c.Assert(*revokedAt, qt.Equals, exchangedAt)
+			c.Assert(sessionEnded, qt.Equals, tc.all)
 		})
 	}
 }
 
 type exchangedToken struct {
-	table, id   string
-	end         func(ctx context.Context) error
-	isExchanged func(ctx context.Context) (bool, error)
+	table, id string
+	end       func(ctx context.Context) error
+	read      func(ctx context.Context) (revokedAt *time.Time, sessionEnded bool, err error)
 }
 
 func tenantExchangedToken(
@@ -114,12 +123,12 @@ func tenantExchangedToken(
 		table: "refresh_tokens",
 		id:    token.ID,
 		end:   func(ctx context.Context) error { return end(ctx, r, token) },
-		isExchanged: func(ctx context.Context) (bool, error) {
+		read: func(ctx context.Context) (*time.Time, bool, error) {
 			got, err := r.GetByTokenHash(ctx, hash)
 			if err != nil {
-				return false, err
+				return nil, false, err
 			}
-			return got.IsExchanged(), nil
+			return got.RevokedAt, got.SessionEnded, nil
 		},
 	}
 }
@@ -140,12 +149,12 @@ func backofficeExchangedToken(
 		table: "backoffice_refresh_tokens",
 		id:    token.ID,
 		end:   func(ctx context.Context) error { return end(ctx, r, token) },
-		isExchanged: func(ctx context.Context) (bool, error) {
+		read: func(ctx context.Context) (*time.Time, bool, error) {
 			got, err := r.GetByHash(ctx, hash)
 			if err != nil {
-				return false, err
+				return nil, false, err
 			}
-			return got.IsExchanged(), nil
+			return got.RevokedAt, got.SessionEnded, nil
 		},
 	}
 }

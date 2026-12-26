@@ -251,9 +251,28 @@ func lockUserTokens(ctx context.Context, tx *sqlx.Tx, table store.TableName, use
 	return nil
 }
 
+// endAllTokens revokes every token of the user in table, owned through
+// userColumn, and marks it as ended, also one that was exchanged before,
+// which keeps the time of its exchange. The caller holds the lock of
+// lockUserTokens to revoke.
+//
+// An exchange does not take that lock. One that runs alongside has stored the
+// newer token before, so this statement sees that token and revokes it. It
+// waits for the exchange to commit, reads the row again under READ COMMITTED
+// and marks it as well.
+func endAllTokens(ctx context.Context, tx *sqlx.Tx, table store.TableName, userColumn, userID string) error {
+	query := fmt.Sprintf(
+		`UPDATE %s SET revoked_at = COALESCE(revoked_at, $1), session_ended = TRUE `+
+			`WHERE %s = $2 AND (revoked_at IS NULL OR NOT session_ended)`,
+		table, userColumn,
+	)
+	_, err := tx.ExecContext(ctx, query, time.Now(), userID)
+	return err
+}
+
 // RevokeByUserID marks all refresh tokens for a user as revoked, with their
-// sessions ended. It does not overlap a Create of a token for the user
-// (lockUserTokens).
+// sessions ended, the exchanged ones too (endAllTokens). It does not overlap
+// a Create of a token for the user (lockUserTokens).
 func (r *RefreshTokenRegistry) RevokeByUserID(ctx context.Context, userID string) error {
 	if userID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
@@ -264,13 +283,7 @@ func (r *RefreshTokenRegistry) RevokeByUserID(ctx context.Context, userID string
 		if err := lockUserTokens(ctx, tx, r.tableNames.RefreshTokens(), userID, sessionRevokeLock); err != nil {
 			return err
 		}
-		now := time.Now()
-		query := fmt.Sprintf(
-			`UPDATE %s SET revoked_at = $1, session_ended = TRUE WHERE user_id = $2 AND revoked_at IS NULL`,
-			r.tableNames.RefreshTokens(),
-		)
-		_, err := tx.ExecContext(ctx, query, now, userID)
-		if err != nil {
+		if err := endAllTokens(ctx, tx, r.tableNames.RefreshTokens(), "user_id", userID); err != nil {
 			return errxtrace.Wrap("failed to revoke refresh tokens by user", err)
 		}
 		return nil
@@ -395,8 +408,8 @@ func (r *RefreshTokenRegistry) ConsumeByID(ctx context.Context, userID, id strin
 
 // RevokeAllExceptID revokes every refresh token for the user except
 // the row whose id matches keepID. Pass an empty keepID to revoke
-// every token (equivalent to RevokeByUserID). Like RevokeByUserID it does
-// not overlap a Create of a token for the user.
+// every token. Like RevokeByUserID it does not overlap a Create of a token
+// for the user, but it leaves a token that was exchanged before as it is.
 func (r *RefreshTokenRegistry) RevokeAllExceptID(ctx context.Context, userID, keepID string) error {
 	if userID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))

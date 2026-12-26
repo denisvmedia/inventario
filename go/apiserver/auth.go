@@ -44,6 +44,17 @@ const (
 	// with the same secret — notably the step-1 mfa_token (mfaTokenType) —
 	// cannot be replayed on the authenticated access path (#1778).
 	accessTokenType = "access"
+	// authActionLogoutExchangedToken is the audit action of a logout whose
+	// refresh token was exchanged for a newer one before. It ends no session
+	// (revokeRefreshToken), unlike a refresh with such a token, which is
+	// audited as refresh_token_reuse_detected.
+	authActionLogoutExchangedToken = "logout_exchanged_token" // #nosec G101 -- an audit action, not a credential
+	// sessionEndedReason is the audit message of a refresh that was refused
+	// because its session was ended.
+	sessionEndedReason = "session ended"
+	// tokenExpiredReason is the log reason of a refresh with an expired
+	// token.
+	tokenExpiredReason = "token expired"
 	// refreshTokenExpiration defines how long refresh tokens remain valid.
 	refreshTokenExpiration = 30 * 24 * time.Hour
 	// refreshTokenCookieName is the name of the httpOnly cookie carrying the
@@ -502,7 +513,7 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 		// Expired, or revoked because its session was ended: a device that
 		// was signed out from another one presents its token once more. That
 		// is no theft, so there is no cascade, only a cleared cookie.
-		slog.WarnContext(r.Context(), "Expired or revoked refresh token", "token_id", refreshToken.ID)
+		api.recordDeadRefreshToken(r, refreshToken)
 		clearRefreshCookie(w, r)
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 		return
@@ -784,14 +795,27 @@ func (api *AuthAPI) blacklistAccessToken(ctx context.Context, authHeader string)
 	}
 }
 
-// revokeRefreshToken looks up a refresh token by raw value and marks it revoked.
-func (api *AuthAPI) revokeRefreshToken(ctx context.Context, rawToken string) {
+// revokeRefreshToken looks up a refresh token by raw value and marks it
+// revoked for the logout r.
+//
+// A token that was exchanged for a newer one has no session left to end: that
+// one belongs to the newer token. The logout records it under an audit action
+// of its own and leaves every session alone, since a client whose refresh
+// lost its answer still holds the old token when its user signs out.
+func (api *AuthAPI) revokeRefreshToken(r *http.Request, rawToken string) {
 	if api.refreshTokenRegistry == nil {
 		return
 	}
+	ctx := r.Context()
 	tokenHash := models.HashRefreshToken(rawToken)
 	rt, err := api.refreshTokenRegistry.GetByTokenHash(ctx, tokenHash)
 	if err != nil {
+		return
+	}
+	if rt.IsExchanged() {
+		slog.WarnContext(ctx, "Logout with an exchanged refresh token",
+			"user_id", rt.UserID, "token_id", rt.ID, "ip", clientIPTruncated(r))
+		api.logAuth(ctx, authActionLogoutExchangedToken, &rt.UserID, &rt.TenantID, false, r, nil)
 		return
 	}
 	// RevokeByID and not Update: a refresh can exchange the token after the
@@ -857,7 +881,7 @@ func (api *AuthAPI) logout(w http.ResponseWriter, r *http.Request) {
 	// not a real token and would never resolve to a row.
 	if cookie, err := r.Cookie(refreshTokenCookieName); err == nil {
 		if !api.revokeImpersonationRefreshTokenIfMarker(r.Context(), cookie.Value) {
-			api.revokeRefreshToken(r.Context(), cookie.Value)
+			api.revokeRefreshToken(r, cookie.Value)
 		}
 	}
 
@@ -2098,6 +2122,21 @@ func (api *AuthAPI) endSessionsOnReuse(ctx context.Context, userID string) {
 	}
 }
 
+// recordDeadRefreshToken logs a refresh with a token that is not valid any
+// more and was not exchanged, and says whether it expired or its session was
+// ended. Only the ended session gets an auth audit entry, as a refresh does
+// that meets the end of its session on the way (auditRefusedSignIn). An
+// expired token says nothing but that its device was away for long.
+func (api *AuthAPI) recordDeadRefreshToken(r *http.Request, token *models.RefreshToken) {
+	reason := tokenExpiredReason
+	if token.SessionEnded {
+		reason = sessionEndedReason
+		api.logAuth(r.Context(), "refresh", &token.UserID, &token.TenantID, false, r, &reason)
+	}
+	slog.WarnContext(r.Context(), "Refresh refused",
+		"user_id", token.UserID, "token_id", token.ID, "ip", clientIPTruncated(r), "reason", reason)
+}
+
 // persistRotatedRefreshToken stores the refresh token a refresh rotates to
 // and confirms with confirmRotation that the session still stands, which
 // revokes the consumed token consumedID. On a failure it revokes the stored
@@ -2238,7 +2277,7 @@ func sessionRefusal(err error) (reason string, outcome models.LoginOutcome) {
 	case errors.Is(err, errSignInTenantInactive):
 		return "tenant not active", ""
 	case errors.Is(err, errSessionEnded):
-		return "session ended", ""
+		return sessionEndedReason, ""
 	}
 	return "", ""
 }

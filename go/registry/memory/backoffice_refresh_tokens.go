@@ -213,11 +213,14 @@ func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(_ context.Cont
 	defer r.lock.Unlock()
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		t := pair.Value
-		if t.BackofficeUserID == backofficeUserID && t.RevokedAt == nil {
-			t.RevokedAt = &now
-			t.SessionEnded = true
-			r.items.Set(t.ID, t)
+		if t.BackofficeUserID != backofficeUserID || (t.RevokedAt != nil && t.SessionEnded) {
+			continue
 		}
+		if t.RevokedAt == nil {
+			t.RevokedAt = &now
+		}
+		t.SessionEnded = true
+		r.items.Set(t.ID, t)
 	}
 	return nil
 }

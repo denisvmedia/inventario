@@ -114,10 +114,13 @@ func (m *mockRefreshTokenRegistryForAuth) RevokeByUserID(_ context.Context, user
 	m.revokeByUserIDArg = userID
 	now := time.Now()
 	for _, rt := range m.tokensByHash {
-		if rt.UserID == userID && rt.RevokedAt == nil {
-			rt.RevokedAt = &now
-			rt.SessionEnded = true
+		if rt.UserID != userID {
+			continue
 		}
+		if rt.RevokedAt == nil {
+			rt.RevokedAt = &now
+		}
+		rt.SessionEnded = true
 	}
 	return nil
 }

@@ -121,7 +121,7 @@ func (r *RefreshTokenRegistry) ListActiveByUserID(ctx context.Context, userID st
 }
 
 // RevokeByUserID marks all refresh tokens for a user as revoked, with their
-// sessions ended.
+// sessions ended, the exchanged ones too (see registry.RefreshTokenRegistry).
 // A single write lock is held for the entire operation to avoid a TOCTOU
 // race between listing tokens and updating them individually.
 func (r *RefreshTokenRegistry) RevokeByUserID(_ context.Context, userID string) error {
@@ -130,11 +130,14 @@ func (r *RefreshTokenRegistry) RevokeByUserID(_ context.Context, userID string) 
 	defer r.lock.Unlock()
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		t := pair.Value
-		if t.UserID == userID && t.RevokedAt == nil {
-			t.RevokedAt = &now
-			t.SessionEnded = true
-			r.items.Set(t.ID, t)
+		if t.UserID != userID || (t.RevokedAt != nil && t.SessionEnded) {
+			continue
 		}
+		if t.RevokedAt == nil {
+			t.RevokedAt = &now
+		}
+		t.SessionEnded = true
+		r.items.Set(t.ID, t)
 	}
 	return nil
 }

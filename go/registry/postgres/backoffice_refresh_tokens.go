@@ -313,8 +313,9 @@ func (r *BackofficeRefreshTokenRegistry) ListActiveByBackofficeUserID(ctx contex
 	return tokens, nil
 }
 
-// RevokeByBackofficeUserID marks every active row for the user as revoked.
-// It does not overlap a Create of a token for the user (lockUserTokens).
+// RevokeByBackofficeUserID marks every active row for the user as revoked and
+// every row as ended, the exchanged ones too (endAllTokens). It does not
+// overlap a Create of a token for the user (lockUserTokens).
 func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(ctx context.Context, backofficeUserID string) error {
 	if backofficeUserID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
@@ -325,12 +326,7 @@ func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(ctx context.Co
 		if err := lockUserTokens(ctx, tx, r.tableNames.BackofficeRefreshTokens(), backofficeUserID, sessionRevokeLock); err != nil {
 			return err
 		}
-		now := time.Now()
-		query := fmt.Sprintf(
-			`UPDATE %s SET revoked_at = $1, session_ended = TRUE WHERE backoffice_user_id = $2 AND revoked_at IS NULL`,
-			r.tableNames.BackofficeRefreshTokens(),
-		)
-		if _, err := tx.ExecContext(ctx, query, now, backofficeUserID); err != nil {
+		if err := endAllTokens(ctx, tx, r.tableNames.BackofficeRefreshTokens(), "backoffice_user_id", backofficeUserID); err != nil {
 			return errxtrace.Wrap("failed to revoke backoffice refresh tokens by user", err)
 		}
 		return nil

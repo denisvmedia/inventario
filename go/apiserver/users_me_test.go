@@ -1,6 +1,7 @@
 package apiserver_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry/memory"
+	"go.5x5.cz/inventario/services"
 )
 
 // TestUsersMeAPI exercises the four /users/me handlers shipped with
@@ -409,4 +411,100 @@ func TestUsersMeAPI(t *testing.T) {
 		c.Assert(resp.Events[1].Outcome, qt.Equals, models.LoginOutcomeOK)
 		c.Assert(resp.FailedLast7d, qt.Equals, 1)
 	})
+}
+
+// A user who ends sessions leaves an audit row that names the session: the
+// one that was ended, or the one that was kept when all others were ended.
+func TestUsersMe_EndingSessionsWritesAnAuditRow(t *testing.T) {
+	testCases := []struct {
+		name string
+		// path is what follows /sessions for the session with the given id.
+		path       func(id string) string
+		wantAction string
+	}{
+		{
+			name:       "one session",
+			path:       func(id string) string { return "/" + id },
+			wantAction: "session_revoke",
+		},
+		{
+			name:       "all other sessions",
+			path:       func(id string) string { return "?keep_id=" + id },
+			wantAction: "session_revoke_others",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			env := newSessionAuditEnv(c)
+
+			c.Assert(env.delete(tc.path(env.sessionID)).Code, qt.Equals, http.StatusNoContent)
+
+			rows, err := env.audit.List(context.Background())
+			c.Assert(err, qt.IsNil)
+			c.Assert(rows, qt.HasLen, 1)
+			c.Assert(rows[0].Action, qt.Equals, tc.wantAction)
+			c.Assert(rows[0].Success, qt.IsTrue)
+			c.Assert(rows[0].UserID, qt.DeepEquals, &env.user.ID)
+			c.Assert(rows[0].TenantID, qt.DeepEquals, &env.user.TenantID)
+			c.Assert(rows[0].EntityType, qt.DeepEquals, new("session"))
+			c.Assert(rows[0].EntityID, qt.DeepEquals, &env.sessionID)
+		})
+	}
+}
+
+func TestUsersMe_UnknownSessionWritesNoAuditRow(t *testing.T) {
+	c := qt.New(t)
+	env := newSessionAuditEnv(c)
+
+	c.Assert(env.delete("/someone-elses").Code, qt.Equals, http.StatusNotFound)
+
+	rows, err := env.audit.List(context.Background())
+	c.Assert(err, qt.IsNil)
+	c.Assert(rows, qt.HasLen, 0)
+}
+
+// sessionAuditEnv is /users/me with an audit log, for a user with one session.
+type sessionAuditEnv struct {
+	audit     *memory.AuditLogRegistry
+	user      *models.User
+	sessionID string
+	router    http.Handler
+}
+
+func newSessionAuditEnv(c *qt.C) sessionAuditEnv {
+	c.Helper()
+	env := sessionAuditEnv{
+		audit: memory.NewAuditLogRegistry(),
+		user: &models.User{TenantAwareEntityID: models.TenantAwareEntityID{
+			EntityID: models.EntityID{ID: "user-1"}, TenantID: "tenant-1",
+		}},
+	}
+	tokens := memory.NewRefreshTokenRegistry()
+	token, err := tokens.Create(context.Background(), models.RefreshToken{
+		TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: env.user.TenantID, UserID: env.user.ID},
+		TokenHash:               "hash-1",
+		ExpiresAt:               time.Now().Add(time.Hour),
+	})
+	c.Assert(err, qt.IsNil)
+	env.sessionID = token.ID
+	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			next.ServeHTTP(w, req.WithContext(appctx.WithUser(req.Context(), env.user)))
+		})
+	})
+	apiserver.UsersMe(apiserver.UsersMeParams{
+		RefreshTokenRegistry: tokens,
+		LoginEventRegistry:   memory.NewLoginEventRegistry(),
+		AuditService:         services.NewAuditService(env.audit),
+	})(r)
+	env.router = r
+	return env
+}
+
+func (e sessionAuditEnv) delete(path string) *httptest.ResponseRecorder {
+	rr := httptest.NewRecorder()
+	e.router.ServeHTTP(rr, httptest.NewRequest(http.MethodDelete, "/sessions"+path, nil))
+	return rr
 }
