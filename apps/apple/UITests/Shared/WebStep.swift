@@ -52,6 +52,13 @@ struct WebStep {
         return (attributes(area.row)["name"] as? String ?? "", title)
     }
 
+    /// The slug of the inventory of the owner and the id of its Bicycle.
+    static func s13(_ server: String) async throws -> (slug: String, bicycle: String) {
+        let web = try await WebStep(server)
+        let place = try await web.inventory().place
+        return (String(place.dropFirst(3)), try await web.item("Bicycle", in: place).id)
+    }
+
     /// Makes the teammate a viewer of the inventory of the owner. Returns its name.
     static func s06(_ server: String) async throws -> String {
         let web = try await WebStep(server)

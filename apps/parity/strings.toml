@@ -31,6 +31,12 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
+key = "upload_refused"
+reason = "The Android app shows the text for wrong values in a form when the server refuses a file."
+issue = 3488
+expires = 2027-12-01
+
+[[apple_only]]
 key = "unsent_files_lost"
 reason = "The Android app deletes the files that wait for an account that is gone without a message."
 issue = 3483
@@ -67,3 +73,38 @@ reason = "The Apple text is that of the Android inventory app. The Android admin
 issue = 3483
 expires = 2027-12-01
 android_sha = "516d1d0d"
+
+[[wording]]
+key = "discard_files"
+reason = "The Android text says phone. The Apple app runs on an iPad, too."
+issue = 3488
+expires = 2027-12-01
+android_sha = "2d778868"
+
+[[wording]]
+key = "files_wait_for_sign_in"
+reason = "The Android text says phone. The Apple app runs on an iPad, too."
+issue = 3488
+expires = 2027-12-01
+android_sha = "d251c2fe"
+
+[[wording]]
+key = "upload_again"
+reason = "The Android text says phone. The Apple app runs on an iPad, too."
+issue = 3488
+expires = 2027-12-01
+android_sha = "62a220b1"
+
+[[wording]]
+key = "upload_offline"
+reason = "The Android text says phone. The Apple app runs on an iPad, too."
+issue = 3488
+expires = 2027-12-01
+android_sha = "adc224ac"
+
+[[wording]]
+key = "upload_waits"
+reason = "The Android text says phone. The Apple app runs on an iPad, too."
+issue = 3488
+expires = 2027-12-01
+android_sha = "260b20b6"

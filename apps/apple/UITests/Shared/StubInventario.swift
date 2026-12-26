@@ -30,13 +30,35 @@ enum StubInventario {
     /// Lets the answer to `heldWrongPassword` go.
     static func refuse() { isRefusing.withLock { $0 = true } }
 
-    /// `delay` is the time that each answer takes.
-    static func start(delay: Duration = .zero) async throws -> StubServer {
+    /// `delay` is the time that each answer takes. A server that has stopped can start again with its `world` and on
+    /// its `port`.
+    static func start(
+        delay: Duration = .zero, in world: World = World(), port: Int = 0
+    ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
-        let world = World()
-        return try await StubServer { request in
+        return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
             return await answer(request, in: world)
+        }
+    }
+
+    /// Starts a server whose inventory "Home" and item "Bicycle" have the slug and the id that they have on another
+    /// server. It takes each upload and never answers.
+    static func startTwin(slug: String, bicycle: String) async throws -> StubServer {
+        let world = World()
+        return try await StubServer { request in
+            guard !request.target.hasSuffix("/uploads/file") else { return .silence }
+            let target = request.target.replacing("/g/\(slug)", with: "/g/home").replacing(bicycle, with: "2")
+            let answer = await answer(
+                StubServer.Request(
+                    method: request.method, target: target, headers: request.headers, body: request.body,
+                    connection: request.connection
+                ), in: world
+            )
+            return answer.replacing([
+                "\"slug\": \"home\"": "\"slug\": \"\(slug)\"", "\"id\":\"2\"": "\"id\":\"\(bicycle)\"",
+                "\"2\": {\"file_id\"": "\"\(bicycle)\": {\"file_id\""
+            ])
         }
     }
 
@@ -91,7 +113,8 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        case (let method, let path): return itemAnswer(method, path, request.target)
+        case (let method, let path):
+            return world.files.answer(request, path) ?? itemAnswer(method, path, request.target)
         }
     }
 
@@ -150,17 +173,18 @@ enum StubInventario {
         )
     }
 
-    private enum Request {
+    fileprivate enum Request {
         case list, invitation
     }
 
     /// What the server knows.
-    private final class World: Sendable {
+    final class World: Sendable {
         /// The names of the inventories of the person.
-        let inventories = Mutex<[String]>([])
+        fileprivate let inventories = Mutex<[String]>([])
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
-        let failures = Mutex<Set<Request>>([.invitation])
+        fileprivate let failures = Mutex<Set<Request>>([.invitation])
+        let files = StubFiles()
 
-        func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
+        fileprivate func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }
 }

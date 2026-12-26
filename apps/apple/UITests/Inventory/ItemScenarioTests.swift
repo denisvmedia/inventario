@@ -78,12 +78,14 @@ final class ItemScenarioTests: ScenarioTestCase {
     // MARK: - Steps
 
     /// The same steps for a person who can write and for one who may only look, so a name that is wrong here fails for
-    /// the first one. Edit (#3489) and the buttons that add a photo or a file (#3488) belong here, too.
+    /// the first one. Edit (#3489) belongs here, too.
     private func checkActions(canWrite: Bool) {
         // It is the last part of the page, so everything above it is there.
         for _ in 0..<6 where !button("history").exists { page.swipeUp() }
         see(button("history"))
         XCTAssertEqual(button("link-document").exists, canWrite)
+        XCTAssertEqual(button("add-files").exists, canWrite)
+        XCTAssertEqual(button("add-photo").exists, canWrite)
         press(button("item-actions"))
         see(app.buttons["Share link"].firstMatch)
         for entry in ["Change status", "Move to Trash"] {
