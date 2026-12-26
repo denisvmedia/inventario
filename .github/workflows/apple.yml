@@ -376,9 +376,11 @@ jobs:
             done
           xcrun simctl runtime list
           df -h /
-      - name: Install iOS 26 and create the simulators
+      - name: Install iOS 26 and create the simulator
         timeout-minutes: 40
-        run: apps/apple/tools/ios26-simulators.sh
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: apps/apple/tools/ios26-simulators.sh "$DEVICE"
       - name: Test both apps
         id: tests
         timeout-minutes: 180

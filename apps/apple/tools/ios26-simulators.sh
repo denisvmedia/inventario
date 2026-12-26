@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Installs the simulator runtime of tools/ios26-runtime.txt, a download of several gigabytes, and creates the
-# simulators ios26-iphone and ios26-ipad on it.
+# simulators ios26-iphone and ios26-ipad on it, or only the one that is named: ios26-simulators.sh [iphone|ipad]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+only="${1:-}"
 build="$(grep -v '^#' tools/ios26-runtime.txt)"
 iphone="iPhone 17"
 # The smallest screen of an iPad with iOS 26.
@@ -23,6 +24,31 @@ installed() {
     jq -er --arg build "$build" '.runtimes[] | select(.isAvailable and .buildversion == $build).identifier'
 }
 
+# Turns off that iOS fills in passwords. While it does, a new password that is typed on the simulator of iOS 26.0 keeps
+# only its first letter, also in a form that has nothing but the fields. An iPad with iOS 26.7 does not have this fault.
+turn_password_autofill_off() {
+  local setting=restrictedBool.allowPasswordAutoFill.value file changed=0
+  # The first start writes the files with the settings.
+  xcrun simctl boot "$1"
+  xcrun simctl bootstatus "$1" -b >/dev/null
+  xcrun simctl shutdown "$1"
+  while read -r file; do
+    if plutil -extract "$setting" raw "$file" &>/dev/null; then
+      plutil -replace "$setting" -bool NO "$file"
+      changed=$((changed + 1))
+    fi
+  done < <(find "$HOME/Library/Developer/CoreSimulator/Devices/$1/data" -name '*UserSettings.plist')
+  ((changed > 0)) || give_up "The simulator $1 has no setting for filling in passwords."
+}
+
+# Creates a simulator: name, device.
+create() {
+  if [[ -n "$only" && "ios26-$only" != "$1" ]]; then return; fi
+  echo "== Create $1"
+  turn_password_autofill_off "$(xcrun simctl create "$1" "$2" "$runtime")"
+  echo "Runtime ${runtime##*.} ($build) on: $2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+}
+
 echo "== Install the iOS runtime $build"
 # The variant for Apple silicon is smaller than the universal one.
 download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64)
@@ -36,6 +62,5 @@ for ((second = 0; ; second += 5)); do
   sleep 5
 done
 
-xcrun simctl create ios26-iphone "$iphone" "$runtime"
-xcrun simctl create ios26-ipad "$ipad" "$runtime"
-echo "Runtime ${runtime##*.} ($build) on: $iphone, $ipad" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+create ios26-iphone "$iphone"
+create ios26-ipad "$ipad"
