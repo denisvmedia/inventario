@@ -755,9 +755,9 @@
     <string name="sign_in_code_asked">Code requested</string>
     <string name="sign_in_wrong_code">Failed sign-in: wrong code</string>
     <string name="sign_in_locked">Refused: too many attempts</string>
-    <string name="sign_in_blocked">Refused: the account is blocked</string>
+    <string name="sign_in_blocked">Refused: the account is not active</string>
     <string name="sign_in_email_unconfirmed">Refused: the email address is not confirmed</string>
-    <string name="sign_in_wrong_tenant">Refused: the account belongs to another tenant</string>
+    <string name="sign_in_wrong_tenant">Refused: the account belongs to another organization</string>
     <string name="sign_in_unknown">Another event</string>
     <string name="account_connected">Account connected</string>
     <string name="start">Start</string>
