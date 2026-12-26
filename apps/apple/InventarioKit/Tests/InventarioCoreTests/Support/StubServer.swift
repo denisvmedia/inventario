@@ -33,10 +33,15 @@ final class StubServer: Sendable {
     private let state = Watched(State())
     private let queue = DispatchQueue(label: "stub-server")
 
-    /// `tls` is the identity of an HTTPS server.
-    init(tls: NWProtocolTLS.Options? = nil, _ handler: @escaping Handler = { _ in .json("{}") }) async throws {
+    /// `tls` is the identity of an HTTPS server. `port` is the one of a server that has stopped, for its next start.
+    init(
+        tls: NWProtocolTLS.Options? = nil, port: Int = 0, _ handler: @escaping Handler = { _ in .json("{}") }
+    ) async throws {
         let parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
-        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        parameters.allowLocalEndpointReuse = port != 0
+        parameters.requiredLocalEndpoint = .hostPort(
+            host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port)) ?? .any
+        )
         listener = try NWListener(using: parameters)
         self.handler = handler
         listener.newConnectionHandler = { [weak self] in self?.accept($0) }

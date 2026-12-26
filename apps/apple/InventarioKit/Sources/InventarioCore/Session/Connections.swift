@@ -65,6 +65,8 @@ public actor Connections {
     /// The last change of the server or sign-out. The next one waits for it.
     private var change: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
+    /// Asked before an account signs in.
+    private var admits: @Sendable (DataOwner) async -> Bool = { _ in true }
 
     /// The connections of this app, with the session in the Keychain. There is one for each plane, and later calls
     /// return it, too: two of them would renew one session with the same token, and the server ends every session of an
@@ -73,7 +75,7 @@ public actor Connections {
         stored.withLock { stored in
             if let connections = stored[plane] { return connections }
             // Nothing can be on its way before there are connections.
-            if stored.isEmpty { MultipartForm.removeLeftovers() }
+            if stored.isEmpty { TemporaryFile.removeLeftovers() }
             let connections = Connections(plane: plane, client: client, store: KeychainSessionStore(plane: plane))
             stored[plane] = connections
             return connections
@@ -124,6 +126,13 @@ public actor Connections {
 
     private func forget(_ id: UUID) {
         listeners[id] = nil
+    }
+
+    /// `admits` is asked before an account signs in, and can take as long as a person thinks about it. Its task is
+    /// canceled when the sign-in or its server has gone. When the answer is no, the new session ends on the server, and
+    /// the sign-in with `SignInResult.declined`.
+    public func askBeforeSignIn(_ admits: @escaping @Sendable (DataOwner) async -> Bool) {
+        self.admits = admits
     }
 
     private func open(_ saved: SavedConnection) -> Active {
@@ -224,7 +233,7 @@ extension Connections {
 
 // MARK: - The session of the active connection
 
-extension Connections: SessionKeeper {
+extension Connections: SignInKeeper {
     func refreshStarts(of connection: Connection) throws {
         // When the app ends before the new session is stored, the next start asks for the password.
         try save(nil, of: connection)
@@ -238,6 +247,11 @@ extension Connections: SessionKeeper {
         if session == nil { state = next }
         try save(session, of: connection)
         state = next
+    }
+
+    func admits(_ account: Account, to connection: Connection) async -> Bool {
+        guard let scope = try? scope(of: connection) else { return false }
+        return await admits(DataOwner(scope: scope, account: account.id))
     }
 
     private func save(_ session: Session?, of connection: Connection) throws {

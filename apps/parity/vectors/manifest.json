@@ -89,15 +89,11 @@
   },
   "staged-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3488
-    }
+    "apple": "done"
   },
   "upload-match.json": {
     "android": "done",
-    "apple": {
-      "pending": 3488
-    }
+    "apple": "done"
   },
   "warranty.json": {
     "android": "done",

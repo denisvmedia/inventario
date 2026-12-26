@@ -17,6 +17,8 @@ public enum SignInResult: Sendable, Equatable {
     case signedIn(Account)
     /// The account has a second step. The secret goes to `Connection.verify` together with the code.
     case needsCode(Secret)
+    /// The app has not let the account in, for a reason that the person knows. Nobody is signed in.
+    case declined
 }
 
 extension Session: WireModel {

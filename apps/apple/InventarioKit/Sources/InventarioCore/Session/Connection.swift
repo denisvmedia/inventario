@@ -38,16 +38,21 @@ public actor Connection {
 
     public nonisolated let endpoint: Endpoint
     public nonisolated let plane: Plane
-    private let transport: Transport
+    let transport: Transport
     private let now: @Sendable () -> Date
     /// Strong until `close`: a renewal whose result nobody stores would leave a used token in the store.
-    private var keeper: (any SessionKeeper)?
+    private(set) var keeper: (any SessionKeeper)?
     private var signedIn: SignedIn?
     private var signIns = 0
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
+    var isOpen: Bool { phase == .open }
     var calls = CallsUnderWay()
+    /// Asks whether the account of a new session may sign in.
+    var admission: Task<Bool, Never>?
+    /// Ends a new session that was not admitted.
+    var refusal: Task<Void, Never>?
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?
     /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
@@ -71,6 +76,7 @@ public actor Connection {
     /// Forgets the session and cancels everything that is under way.
     func close() async {
         phase = .closed
+        admission?.cancel()
         signedIn = nil
         keeper = nil
         await transport.close()
@@ -114,6 +120,7 @@ extension Connection {
             return .needsCode(Secret(try value.needed(Session.StepField.token)))
         }
         let session = try Session(value, response, on: plane, of: endpoint, now: now())
+        guard await admits(session) else { return .declined }
         guard phase == .open else { throw CancellationError() }
         signIns += 1
         let (old, new) = (signedIn, SignedIn(session: session, signIn: signIns))
@@ -315,6 +322,7 @@ extension Connection {
     /// Refuses new calls from now on. A renewal that is under way goes on.
     func beginSignOut() {
         if phase == .open { phase = .signingOut }
+        admission?.cancel()
     }
 
     func cancelSignOut() {
@@ -323,12 +331,9 @@ extension Connection {
 
     /// Ends the session on the server. A renewal has to finish first, because only its token is good after it.
     func revokeSession() async throws {
+        await refusalEnds()
         await renewalEnds()
-        guard let session = signedIn?.session else { return }
-        var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
-        call.headers = headers(for: call.method, as: session)
-        // Nobody would notice that it was lost on a dead connection.
-        _ = try await transport.sendAlone(call)
+        if let session = signedIn?.session { try await revoke(session) }
     }
 }
 
@@ -372,7 +377,7 @@ extension Connection {
     }
 
     /// The cookie goes with reads, too: the server binds the links to files that it gives out to the refresh token.
-    private func headers(for method: HTTPMethod, as session: Session?, bearer: Bool = true) -> [String: String] {
+    func headers(for method: HTTPMethod, as session: Session?, bearer: Bool = true) -> [String: String] {
         var headers = ["Accept": "application/json"]
         guard let session else { return headers }
         if bearer { headers["Authorization"] = "Bearer \(session.access.value)" }
