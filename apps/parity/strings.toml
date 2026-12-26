@@ -111,36 +111,15 @@ expires = 2027-12-01
 android_sha = "516d1d0d"
 
 [[wording]]
-key = "discard_files"
-reason = "The Android text says phone. The Apple app runs on an iPad, too."
-issue = 3488
-expires = 2027-12-01
-android_sha = "2d778868"
-
-[[wording]]
-key = "files_wait_for_sign_in"
-reason = "The Android text says phone. The Apple app runs on an iPad, too."
-issue = 3488
-expires = 2027-12-01
-android_sha = "d251c2fe"
-
-[[wording]]
 key = "upload_again"
-reason = "The Android text says phone, and its Czech and Russian verbs fit one file only."
+reason = "The Czech and Russian verbs of the Android text fit one file only."
 issue = 3488
 expires = 2027-12-01
-android_sha = "62a220b1"
-
-[[wording]]
-key = "upload_offline"
-reason = "The Android text says phone. The Apple app runs on an iPad, too."
-issue = 3488
-expires = 2027-12-01
-android_sha = "adc224ac"
+android_sha = "186acb48"
 
 [[wording]]
 key = "upload_waits"
-reason = "The Android text says phone, and its Czech and Russian verbs fit one file only."
+reason = "The Czech and Russian verbs of the Android text fit one file only."
 issue = 3488
 expires = 2027-12-01
-android_sha = "260b20b6"
+android_sha = "b1147401"

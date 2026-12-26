@@ -159,6 +159,7 @@ class ChangedFiles(unittest.TestCase):
             "go/services/token_blacklist.go",
         ], (True, True), "apple")
         self.expect([
+            "go/apiserver/commodities.go",
             "go/apiserver/commodity_drafts.go",
             "go/apiserver/files.go",
             "go/apiserver/signed_url_middleware.go",

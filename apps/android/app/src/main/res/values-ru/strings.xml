@@ -319,7 +319,7 @@
     <string name="tracking_unavailable">Не удалось загрузить займы и записи о ремонте.</string>
     <string name="value_needed">Цена в другой валюте. Укажите стоимость в %s.</string>
     <string name="wallpaper_colors">Цвета обоев</string>
-    <string name="wallpaper_colors_hint">Использовать палитру этого телефона</string>
+    <string name="wallpaper_colors_hint">Использовать палитру этого устройства</string>
     <string name="warranty_end">Гарантия до</string>
     <string name="warranty_until">До %1$s</string>
     <plurals name="add_all_products">
@@ -425,8 +425,8 @@
     <string name="change_currency_warning">Это нельзя отменить. Если старые цены могут понадобиться, сначала сделайте копию.</string>
     <string name="change_password">Сменить пароль</string>
     <string name="change_password_hint">На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само.</string>
-    <string name="change_password_code_hint">На всех устройствах, и на этом тоже, будет выполнен выход, токены доступа перестанут работать. Затем войдите снова с новым паролем и кодом.</string>
-    <string name="change_password_either_hint">На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само. Если двухэтапный вход включён, войдите снова с новым паролем и кодом.</string>
+    <string name="change_password_code_hint">На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова и попросит код.</string>
+    <string name="change_password_either_hint">На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само. При двухэтапном входе оно попросит код.</string>
     <string name="change_role">Изменить роль</string>
     <string name="change_tags">Изменить теги</string>
     <string name="change_type">Изменить тип</string>
@@ -515,7 +515,7 @@
     <string name="effort_xhigh">Очень высокая</string>
     <string name="email_error">Введите правильный адрес почты</string>
     <string name="end_other_sessions">Выйти на других устройствах</string>
-    <string name="end_other_sessions_confirmation">Выход будет выполнен на всех устройствах, кроме этого телефона.</string>
+    <string name="end_other_sessions_confirmation">Выход будет выполнен на всех устройствах, кроме этого.</string>
     <string name="end_session">Выйти</string>
     <string name="end_session_confirmation">Выйти на устройстве «%1$s»?</string>
     <string name="event_cover">Обложка изменена</string>
@@ -645,7 +645,7 @@
     <string name="new_password">Новый пароль</string>
     <string name="next_due">В следующий раз</string>
     <string name="no">Нет</string>
-    <string name="no_authenticator">На телефоне нет приложения для кодов</string>
+    <string name="no_authenticator">На устройстве нет приложения для кодов</string>
     <string name="no_description">Без описания</string>
     <string name="no_seller">Без продавца</string>
     <string name="no_value">Без значения</string>
@@ -787,13 +787,16 @@
     <string name="tag_states_hint">Коснитесь один раз, чтобы добавить тег, два раза — чтобы снять.</string>
     <string name="tags_empty">Тегов пока нет</string>
     <string name="tags_empty_hint">Теги объединяют предметы из разных мест и типов.</string>
-    <string name="this_device">Этот телефон</string>
+    <string name="this_device">Это устройство</string>
     <string name="to_service">В ремонт</string>
     <string name="token_expired">Истёк</string>
     <string name="token_expiry">Действует до</string>
     <string name="token_intake">Только добавлять файлы во входящие</string>
     <string name="token_name">Для чего он</string>
     <string name="token_once">Скопируйте токен сейчас. Больше он не будет показан.</string>
+    <string name="leave_token">Уйти, не скопировав токен?</string>
+    <string name="leave_token_hint">Больше он не будет показан. Без копии понадобится новый токен.</string>
+    <string name="leave">Уйти</string>
     <string name="token_read">Только чтение</string>
     <string name="token_scope">Что ему разрешено</string>
     <string name="token_until">Действует до %1$s</string>
@@ -874,7 +877,7 @@
     <string name="lock_use_pin">Ввести PIN</string>
     <string name="lock_enter">Введите PIN</string>
     <string name="lock_new">Придумайте PIN</string>
-    <string name="lock_new_hint">От 4 до 8 цифр. Не берите PIN телефона, если его знает кто-то ещё.</string>
+    <string name="lock_new_hint">От 4 до 8 цифр. Не берите PIN, которым разблокируете устройство, если его знает кто-то ещё.</string>
     <string name="lock_repeat">Повторите PIN</string>
     <string name="lock_continue">Продолжить</string>
     <string name="lock_erase">Стереть цифру</string>
@@ -882,34 +885,34 @@
     <string name="lock_wait">Слишком много попыток. Повторите через %s.</string>
     <string name="lock_easy">Такой PIN легко угадать</string>
     <string name="lock_differs">PIN не совпал. Начните заново.</string>
-    <string name="lock_fingerprints_changed">Отпечатки на этом телефоне изменились. Введите PIN, затем снова включите отпечаток в настройках.</string>
+    <string name="lock_fingerprints_changed">Отпечатки на этом устройстве изменились. Введите PIN, затем снова включите отпечаток в настройках.</string>
     <string name="lock_forgot">Забыли PIN?</string>
     <string name="lock_forgot_action">Выйти</string>
-    <string name="lock_forgot_text">Выход удалит с этого телефона PIN, несохранённые правки и скачанные файлы. Затем войдите с паролем.</string>
-    <string name="lock_about">При запуске и возвращении Inventario спрашивает собственный PIN. Тот, кто взял ваш разблокированный телефон, приложение не откроет.</string>
+    <string name="lock_forgot_text">Выход удалит с этого устройства PIN, несохранённые правки и скачанные файлы. Затем войдите с паролем.</string>
+    <string name="lock_about">При запуске и возвращении Inventario спрашивает собственный PIN. Тот, кто взял ваше разблокированное устройство, приложение не откроет.</string>
     <string name="lock_set">Задать PIN</string>
     <string name="lock_after">Блокировать после выхода из приложения</string>
     <string name="lock_at_once">Сразу</string>
     <string name="lock_fingerprint">Открывать по отпечатку или лицу</string>
-    <string name="lock_fingerprint_hint">Только те, что сохранены в телефоне сейчас. Новый отпечаток выключит эту настройку.</string>
+    <string name="lock_fingerprint_hint">Только те, что сохранены на устройстве сейчас. Новый отпечаток выключит эту настройку.</string>
     <string name="lock_change">Сменить PIN</string>
     <string name="lock_off">Выключить блокировку</string>
     <string name="lock_is_on">Блокировка включена</string>
     <string name="lock_is_off">Блокировка выключена</string>
-    <string name="lock_no_fingerprint">На телефоне нет отпечатка</string>
-    <string name="lock_no_fingerprint_text">Добавьте отпечаток в настройках телефона, затем включите эту настройку.</string>
+    <string name="lock_no_fingerprint">На устройстве нет отпечатка</string>
+    <string name="lock_no_fingerprint_text">Добавьте отпечаток в настройках устройства, затем включите эту настройку.</string>
     <string name="lock_open_settings">Открыть настройки</string>
     <string name="lock_summary_off">Выключена</string>
     <string name="lock_summary_pin">PIN</string>
     <string name="lock_summary_both">PIN и отпечаток</string>
     <string name="theme">Тема</string>
-    <string name="theme_system">Как в телефоне</string>
+    <string name="theme_system">Как на устройстве</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
     <string name="language">Язык</string>
     <string name="show_password">Показать пароль</string>
     <string name="hide_password">Скрыть пароль</string>
-    <string name="save_to_phone">Сохранить на телефон</string>
+    <string name="save_to_device">Сохранить на устройство</string>
     <string name="connected_accounts">Связанные аккаунты</string>
     <string name="connected_none">Нет</string>
     <string name="connected_hint">Эти аккаунты открывают ваш аккаунт Inventario без пароля.</string>
@@ -993,9 +996,9 @@
         <item quantity="many">Включён, осталось %d резервных кодов</item>
         <item quantity="other">Включён, осталось %d резервного кода</item>
     </plurals>
-    <string name="upload_waits">Хранится на этом телефоне, пока сервер недоступен.</string>
-    <string name="upload_again">Хранится на этом телефоне. Приложение скоро попробует снова.</string>
-    <string name="upload_offline">Нет связи. Файлы хранятся на этом телефоне.</string>
+    <string name="upload_waits">Хранится на этом устройстве, пока сервер недоступен.</string>
+    <string name="upload_again">Хранится на этом устройстве. Приложение скоро попробует снова.</string>
+    <string name="upload_offline">Нет связи. Файлы хранятся на этом устройстве.</string>
     <string name="icon">Картинка</string>
     <string name="field_default">Значение по умолчанию · %1$s</string>
     <plurals name="files_not_uploaded">
@@ -1005,10 +1008,10 @@
         <item quantity="other">%d файла ещё не загружены</item>
     </plurals>
     <plurals name="discard_files">
-        <item quantity="one">Удалить с этого телефона %d файл? На сервере его нет.</item>
-        <item quantity="few">Удалить с этого телефона %d файла? На сервере их нет.</item>
-        <item quantity="many">Удалить с этого телефона %d файлов? На сервере их нет.</item>
-        <item quantity="other">Удалить с этого телефона %d файла? На сервере их нет.</item>
+        <item quantity="one">Удалить с этого устройства %d файл? На сервере его нет.</item>
+        <item quantity="few">Удалить с этого устройства %d файла? На сервере их нет.</item>
+        <item quantity="many">Удалить с этого устройства %d файлов? На сервере их нет.</item>
+        <item quantity="other">Удалить с этого устройства %d файла? На сервере их нет.</item>
     </plurals>
     <plurals name="discard_photos">
         <item quantity="one">Закрыть камеру и удалить %d фото?</item>
@@ -1032,10 +1035,10 @@
         <item quantity="other">%d файла, которых ещё нет на сервере, будут удалены.</item>
     </plurals>
     <plurals name="files_wait_for_sign_in">
-        <item quantity="one">На этом телефоне ждёт %d файл. Он загрузится после входа в тот же аккаунт.</item>
-        <item quantity="few">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
-        <item quantity="many">На этом телефоне ждёт %d файлов. Они загрузятся после входа в тот же аккаунт.</item>
-        <item quantity="other">На этом телефоне ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="one">На этом устройстве ждёт %d файл. Он загрузится после входа в тот же аккаунт.</item>
+        <item quantity="few">На этом устройстве ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="many">На этом устройстве ждёт %d файлов. Они загрузятся после входа в тот же аккаунт.</item>
+        <item quantity="other">На этом устройстве ждут %d файла. Они загрузятся после входа в тот же аккаунт.</item>
     </plurals>
     <plurals name="removed_options">
         <item quantity="one">%1$s: значение сотрётся у %2$d предмета.</item>

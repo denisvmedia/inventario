@@ -307,14 +307,15 @@ func adminMemberTenantMismatchError(err error) jsonapi.Error {
 	}
 }
 
-// accountDeletionSentinelJSONAPIError maps the two self-service account-
-// deletion sentinels (#2147) to their 422 + code wire shape. Extracted as a
+// accountDeletionSentinelJSONAPIError maps the self-service account-deletion
+// sentinels (#2147) to their status + code wire shape: 422 when the user has
+// to change something first, 409 when trying again is enough. Extracted as a
 // single early-return helper called before the toJSONAPIError switch — like
 // adminSentinelJSONAPIError — so the switch stays under the gocyclo budget;
 // ok=false when err is not an account-deletion sentinel, leaving the switch to
 // handle it. The dotted codes let the Settings FE render targeted copy
 // ("transfer ownership first" / "you still own shared content") instead of a
-// generic 422 toast. (The third account-deletion code,
+// generic 422 toast. (Another account-deletion code,
 // auth.delete.invalid_password, is raised directly by the handler from a
 // re-auth failure — not a service sentinel — so it has no case here.)
 func accountDeletionSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
@@ -324,6 +325,14 @@ func accountDeletionSentinelJSONAPIError(err error) (jsonapi.Error, bool) {
 		code = "auth.delete.last_owner"
 	case errors.Is(err, services.ErrAccountStillOwnsContent):
 		code = "auth.delete.owns_content"
+	case errors.Is(err, services.ErrAccountGroupsChanged):
+		return jsonapi.Error{
+			Err:            err,
+			UserError:      errormarshal.Marshal(err),
+			HTTPStatusCode: http.StatusConflict,
+			StatusText:     "Conflict",
+			Code:           "auth.delete.groups_changed",
+		}, true
 	default:
 		return jsonapi.Error{}, false
 	}
