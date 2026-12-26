@@ -2922,12 +2922,15 @@ type BackofficeRefreshTokenRegistry interface {
 	// Revoke marks a single token row as revoked by id, gated on the
 	// supplied backofficeUserID so a stolen id can't be used to revoke
 	// a session that belongs to a different back-office user. Idempotent:
-	// re-revoking an already-revoked row is a no-op success.
+	// re-revoking an already-revoked row is a no-op success. It sets
+	// SessionEnded on the token it revokes and leaves a revoked one as it
+	// is.
 	Revoke(ctx context.Context, backofficeUserID, id string) error
 
 	// Consume revokes the token id of backofficeUserID when it is not
 	// revoked yet, in one step, and reports whether this call revoked it,
-	// as RefreshTokenRegistry.ConsumeByID does for a tenant user's token.
+	// as RefreshTokenRegistry.ConsumeByID does for a tenant user's token. It
+	// leaves SessionEnded false, too.
 	Consume(ctx context.Context, backofficeUserID, id string) (bool, error)
 
 	// BumpLastUsedAt sets the last_used_at column on a single token row
@@ -2954,7 +2957,9 @@ type BackofficeRefreshTokenRegistry interface {
 	// logout-all scenarios. It does not overlap a Create of a token for the
 	// user: a token stored meanwhile is either revoked, or stored after the
 	// revocation, so a read of another of the user's tokens made after the
-	// Create returned sees the revocation.
+	// Create returned sees the revocation. It sets SessionEnded on all of
+	// them, the exchanged ones too, as RefreshTokenRegistry.RevokeByUserID
+	// does.
 	RevokeByBackofficeUserID(ctx context.Context, backofficeUserID string) error
 
 	// DeleteExpired removes all rows whose expires_at is in the past.
@@ -3792,6 +3797,17 @@ type AdminUserListItem struct {
 	GroupMembershipCount int
 }
 
+// RefreshTokenRegistry stores the refresh tokens of tenant users.
+//
+// A token is revoked once, for one of two reasons. RevokeByUserID, RevokeByID
+// and RevokeAllExceptID end its session and set SessionEnded. ConsumeByID
+// exchanges it for a newer token and leaves SessionEnded false. The refresh
+// handler tells the two apart: only an exchanged token that comes back ends
+// every session of the user.
+//
+// The first of the two decides, with one exception: RevokeByUserID ends every
+// session of the user, so the newer tokens of an exchanged one are revoked as
+// well, and it marks the exchanged one as ended.
 type RefreshTokenRegistry interface {
 	Registry[models.RefreshToken]
 
@@ -3815,6 +3831,10 @@ type RefreshTokenRegistry interface {
 	// meanwhile is either revoked, or stored after the revocation, so a read
 	// of another of the user's tokens made after the Create returned sees
 	// the revocation. RevokeAllExceptID gives the same guarantee.
+	//
+	// It sets SessionEnded on a token that was exchanged before, too, and
+	// keeps the time of the exchange. RevokeAllExceptID does not: the token
+	// it keeps can be the newer one of an exchanged token.
 	RevokeByUserID(ctx context.Context, userID string) error
 
 	// RevokeByID atomically revokes a single refresh token by id but
@@ -3827,9 +3847,9 @@ type RefreshTokenRegistry interface {
 	// revoked yet, in one step, and reports whether this call revoked it.
 	// Of several calls for one token at the same moment exactly one reports
 	// true. A token that is revoked already, does not exist or belongs to
-	// another user reports false. A refresh revokes the token it rotates
-	// from this way before it hands out the new session, so one token
-	// rotates once.
+	// another user reports false and stays as it is. A refresh revokes the
+	// token it rotates from this way before it hands out the new session, so
+	// one token rotates once.
 	ConsumeByID(ctx context.Context, userID, id string) (bool, error)
 
 	// RevokeAllExceptID marks every refresh token for a user as revoked

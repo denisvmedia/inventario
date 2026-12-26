@@ -9,14 +9,41 @@ import (
 	"go.5x5.cz/inventario/models"
 )
 
-// RunCoverPhotoContract checks the two batched reads the item list uses to
-// resolve covers: FileRegistry.GetMany for the covers items name, and
-// FileRegistry.FirstPhotos for the oldest photo of the rest. Both must skip
+// RunCoverPhotoContract checks how an item stores its cover and the two
+// batched reads the item list uses to resolve covers: FileRegistry.GetMany
+// for the covers items name, and FileRegistry.FirstPhotos for the oldest
+// photo of the rest. An empty cover is stored as none. Both reads must skip
 // files in Trash, and FirstPhotos must skip items in Trash. newEnv is called
 // once per subtest and must return an empty group.
 func RunCoverPhotoContract(t *testing.T, newEnv func(t *testing.T) TrashEnv) {
 	base := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	at := func(minutes int) time.Time { return base.Add(time.Duration(minutes) * time.Minute) }
+
+	t.Run("an empty cover is no cover", func(t *testing.T) {
+		c := qt.New(t)
+		env := newEnv(t)
+		ctx := env.Ctx
+
+		lamp := trashContractItem(c, env, "Lamp")
+		photo := coverContractFile(c, env, "lamp.jpg", models.FileTypeImage, models.FileCategoryImages, models.FileLinkMetaImages, at(0), lamp.ID)
+		lamp.CoverFileID = new(photo.ID)
+		lamp, err := env.Commodities.Update(ctx, *lamp)
+		c.Assert(err, qt.IsNil)
+		c.Assert(lamp.CoverFileID, qt.DeepEquals, new(photo.ID))
+
+		lamp.CoverFileID = new("")
+		_, err = env.Commodities.Update(ctx, *lamp)
+		c.Assert(err, qt.IsNil)
+		stored, err := env.Commodities.Get(ctx, lamp.ID)
+		c.Assert(err, qt.IsNil)
+		c.Check(stored.CoverFileID, qt.IsNil)
+
+		copied := *stored
+		copied.CoverFileID = new("")
+		created, err := env.Commodities.Create(ctx, copied)
+		c.Assert(err, qt.IsNil)
+		c.Check(created.CoverFileID, qt.IsNil)
+	})
 
 	t.Run("first photos", func(t *testing.T) {
 		c := qt.New(t)

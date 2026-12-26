@@ -4431,7 +4431,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Add a new commodity",
+                "description": "Add a new commodity. It has no photos yet, so attributes.cover_file_id must be\nleft out or empty: any file is refused with 422 on that field. Attach a photo to\nthe item, then set it with PATCH /g/{groupSlug}/commodities/{commodityID}/cover.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -5167,7 +5167,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replace the item with the values sent. attributes.revision is the revision\nthe values were based on, as the client read it: when the item has been written\nsince (an edit, a bulk change, a tag rename), the save is refused with 409\ncommodity.revision_conflict and nothing is written, so it cannot undo that\nwrite. Without it, or with 0, the save is not checked. The response carries\nthe item's new revision.",
+                "description": "Replace the item with the values sent. attributes.revision is the revision\nthe values were based on, as the client read it: when the item has been written\nsince (an edit, a bulk change, a tag rename), the save is refused with 409\ncommodity.revision_conflict and nothing is written, so it cannot undo that\nwrite. Without it, or with 0, the save is not checked. The response carries\nthe item's new revision. attributes.cover_file_id clears the cover when it is left\nout or empty; another file than the item has must be one of the item's photos, or\nthe save is refused with 422 on that field.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -7521,7 +7521,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/drafts/{draftID}/promote": {
             "post": {
-                "description": "Create the item from the finished form and move the draft's files to it, in one\nstep. The body is the item as for POST /g/{groupSlug}/commodities, validated the\nsame way, and meta.revision is the draft revision it was based on (409\ndraft.revision_conflict when it is stale). meta.promotion_key is required: a key\nthe client makes for this promotion (a UUID) and sends again on every retry until\none succeeds. A repeat with the key of the promotion that happened creates nothing\nand returns the item with 200, so a retry after a lost response is safe; any other\nkey, or the same key once that item no longer exists, answers 409 draft.promoted\nwith meta.commodity_id. A draft being discarded answers 409 draft.discarded.",
+                "description": "Create the item from the finished form and move the draft's files to it, in one\nstep. The body is the item as for POST /g/{groupSlug}/commodities, validated the\nsame way, and meta.revision is the draft revision it was based on (409\ndraft.revision_conflict when it is stale). meta.promotion_key is required: a key\nthe client makes for this promotion (a UUID) and sends again on every retry until\none succeeds. A repeat with the key of the promotion that happened creates nothing\nand returns the item with 200, so a retry after a lost response is safe; any other\nkey, or the same key once that item no longer exists, answers 409 draft.promoted\nwith meta.commodity_id. A draft being discarded answers 409 draft.discarded.\nattributes.cover_file_id may name one of the draft's photos; an empty one means no\ncover, and any other file is refused with 422 on that field.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],

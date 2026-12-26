@@ -167,6 +167,7 @@ func prepareNewCommodity(ctx context.Context, commodity *models.Commodity) int {
 	// filter and match no real area.
 	commodity.NormalizeAreaID()
 	commodity.NormalizeSellerID()
+	commodity.NormalizeCoverFileID()
 
 	// Every row written now tells an unknown price from a zero one.
 	registry.NormalizeCommodityPrices(ctx, commodity)
@@ -1028,6 +1029,7 @@ func (r *CommodityRegistry) Update(ctx context.Context, commodity models.Commodi
 	// empty string persists as NULL, consistent with the IS NULL filter.
 	commodity.NormalizeAreaID()
 	commodity.NormalizeSellerID()
+	commodity.NormalizeCoverFileID()
 
 	// The caller's prices tell unknown from zero, whatever the row held.
 	registry.NormalizeCommodityPrices(ctx, &commodity)

@@ -34,7 +34,8 @@ type UsersMeParams struct {
 	// APITokenService backs /users/me/api-tokens (#2808). Nil leaves those
 	// routes unmounted.
 	APITokenService *services.APITokenService
-	// AuditService records token creation and revocation.
+	// AuditService records token creation and revocation, and the sessions a
+	// user ends.
 	AuditService services.AuditLogger
 	// MFAService and MFARegistry verify the second factor token creation
 	// asks for. Nil skips that step, which only tests do.
@@ -57,7 +58,17 @@ type UsersMeParams struct {
 type usersMeAPI struct {
 	refreshTokenRegistry registry.RefreshTokenRegistry
 	loginEventRegistry   registry.LoginEventRegistry
+	audit                services.AuditLogger
 }
+
+// The audit actions of a user who ends sessions of the account. The entity of
+// the row is the session that was ended, or for the others the one that was
+// kept.
+const (
+	auditActionSessionRevoke       = "session_revoke"
+	auditActionSessionRevokeOthers = "session_revoke_others"
+	sessionAuditEntityType         = "session"
+)
 
 // SessionView is the FE-facing shape returned by GET /users/me/sessions.
 // It deliberately omits TokenHash and any other column the FE has no use
@@ -104,6 +115,7 @@ func UsersMe(params UsersMeParams) func(r chi.Router) {
 	api := &usersMeAPI{
 		refreshTokenRegistry: params.RefreshTokenRegistry,
 		loginEventRegistry:   params.LoginEventRegistry,
+		audit:                params.AuditService,
 	}
 	return func(r chi.Router) {
 		r.Get("/sessions", api.listSessions)
@@ -236,7 +248,24 @@ func (api *usersMeAPI) revokeSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to revoke session", http.StatusInternalServerError)
 		return
 	}
+	api.logSessionEvent(r, auditActionSessionRevoke, user, id)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// logSessionEvent writes the audit row of the sessions user has ended.
+func (api *usersMeAPI) logSessionEvent(r *http.Request, action string, user *models.User, sessionID string) {
+	if api.audit == nil {
+		return
+	}
+	api.audit.LogAuth(r.Context(), services.AuthEvent{
+		Action:     action,
+		UserID:     new(user.ID),
+		TenantID:   new(user.TenantID),
+		Success:    true,
+		Request:    r,
+		EntityType: new(sessionAuditEntityType),
+		EntityID:   new(sessionID),
+	})
 }
 
 // revokeAllOtherSessions revokes every refresh token for the user
@@ -334,6 +363,7 @@ func (api *usersMeAPI) revokeAllOtherSessions(w http.ResponseWriter, r *http.Req
 		http.Error(w, "Failed to revoke sessions", http.StatusInternalServerError)
 		return
 	}
+	api.logSessionEvent(r, auditActionSessionRevokeOthers, user, keepID)
 	w.WriteHeader(http.StatusNoContent)
 }
 

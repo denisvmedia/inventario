@@ -412,6 +412,54 @@ class ConnectionTest {
         }
     }
 
+    /** The server ends every session of the account together with the second step. */
+    @Test fun turningTwoStepOffEndsWithASignIn() = runBlocking {
+        for ((code, field) in listOf("123 456" to "totp_code", "123-456" to "totp_code", "abcde-fghij" to "backup_code", "ABC234" to "backup_code")) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connection = Connections(store).active.value!!.connection
+            a.enqueue(response("{}"))
+            a.enqueue(loginReply("New"))
+            turnTwoStepOff(InventoryApi(connection), "member@example.org", "old password ", code)
+
+            val off = nextRequest(a)
+            assertEquals("/api/v1/auth/mfa/disable", off.path)
+            JSONObject(off.body.readUtf8()).let {
+                assertEquals(setOf("password", field), it.keys().asSequence().toSet())
+                assertEquals("old password ", it.getString("password"))
+                assertEquals(code, it.getString(field))
+            }
+            val login = nextRequest(a)
+            assertEquals("/api/v1/auth/login", login.path)
+            JSONObject(login.body.readUtf8()).let {
+                assertEquals("member@example.org", it.getString("email"))
+                assertEquals("old password ", it.getString("password"))
+            }
+            assertEquals("refresh-New", store.read()?.session?.refresh)
+        }
+    }
+
+    @Test fun twoStepThatStaysOnSaysWhyAndKeepsTheSession() = runBlocking {
+        for ((body, expected) in listOf("Invalid credentials\n" to Failure.WrongPassword, "Invalid code\n" to Failure.WrongCode)) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connection = Connections(store).active.value!!.connection
+            a.enqueue(MockResponse().setResponseCode(422).setBody(body))
+            assertEquals(expected, failure { turnTwoStepOff(InventoryApi(connection), "member@example.org", "password", "123456") })
+            assertEquals("no sign-in follows", 1, a.requestCount)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+        }
+    }
+
+    @Test fun aProfileWithoutAnInventoryToOpenFirstDoesNotMentionIt() = runBlocking {
+        servers { a, _ ->
+            val api = InventoryApi(Connection(endpoint(a), session("A")))
+            for ((chosen, expected) in listOf("" to setOf("name"), "home" to setOf("name", "default_group_id"))) {
+                a.enqueue(response("{}"))
+                saveProfile(api, mapOf("name" to "Member", "default_group_id" to chosen))
+                assertEquals(expected, JSONObject(nextRequest(a).body.readUtf8()).keys().asSequence().toSet())
+            }
+        }
+    }
+
     @Test fun aRefusedAccountSaysWhy() = runBlocking {
         servers { a, _ ->
             val connection = Connection(endpoint(a), session("A"))
@@ -743,6 +791,14 @@ class ConnectionTest {
             assertEquals("/api/v1/auth/me", request.path)
             assertEquals("fixture-password", JSONObject(request.body.readUtf8()).getString("password"))
             assertEquals("csrf-A", request.getHeader("X-CSRF-Token"))
+        }
+    }
+
+    @Test fun anAccountWithoutAPasswordIsDeletedWithoutOne() = runBlocking {
+        servers { a, _ ->
+            a.enqueue(MockResponse().setResponseCode(204))
+            InventoryApi(Connection(endpoint(a), session("A"))).deleteAccount(null)
+            assertEquals("{}", nextRequest(a).body.readUtf8())
         }
     }
 
