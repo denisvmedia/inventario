@@ -3,12 +3,6 @@ import Foundation
 /// The answers about one of the items of `StubItems`: what is recorded about it, its files, its linked documents and
 /// its history. "Bicycle" has something of everything, "Fridge" needs a review, and "Old phone" is sold.
 enum StubItemPage {
-    /// The photos of the bicycle, its cover first. The numbers choose the pictures in `StubCovers`.
-    private static let photos = [
-        (id: 2, title: "Bicycle"), (id: 14, title: "Frame number"), (id: 27, title: "Front lamp"),
-        (id: 40, title: "Saddle"), (id: 53, title: "Receipt of the shop, photographed")
-    ]
-
     /// Nil for a request that is not about one item. `path` is the part after the inventory.
     static func answer(_ path: String, _ query: [URLQueryItem]) -> String? {
         let parts = path.split(separator: "/")
@@ -71,19 +65,11 @@ enum StubItemPage {
     private static let deposit: [String: any Sendable] = ["amount": 50, "currency": "EUR"]
 
     private static func files(of item: StubItems.Item) -> String {
-        let photos = item.name == "Bicycle" ? photos : item.hasCover ? [(id: item.id, title: item.name)] : []
-        var rows = photos.map { file("\($0.id)", $0.title, "image/jpeg", "images") }
-        var linked = photos.map(\.id)
-        if item.name == "Bicycle" {
-            let manual = "Manual of the bicycle with everything about its gears"
-            // The scan is an image and no photo of the bicycle.
-            rows.append(file("66", "Warranty card, scanned", "image/jpeg", "documents"))
-            linked.append(66)
-            rows.append(file("901", manual, "application/pdf", "documents"))
-            rows.append(file("902", "Insurance.docx", "application/msword", "documents"))
-        }
-        let links = linked.map { id in
-            #""\#(id)": {"url": "/api/v1/files/download/files/\#(id)", "thumbnails": \#(thumbnails(id))}"#
+        let files = StubFiles.of(item)
+        let rows = files.map { file($0, of: item) }
+        let links = files.map { file in
+            let thumbnails = file.type == "image/jpeg" ? thumbnails(file.id) : "{}"
+            return #""\#(file.id)": {"url": "/api/v1/files/download/files/\#(file.id)", "thumbnails": \#(thumbnails)}"#
         }
         return """
             {"data": [\(rows.joined(separator: ","))],
@@ -95,9 +81,17 @@ enum StubItemPage {
         #"{"medium": "/api/v1/files/download/thumbnails/\#(file)/medium"}"#
     }
 
-    private static func file(_ id: String, _ title: String, _ type: String, _ category: String) -> String {
+    private static func file(_ file: StubFiles.File, of item: StubItems.Item) -> String {
         json([
-            "id": id, "attributes": ["title": title, "mime_type": type, "category": category, "size_bytes": 482_133]
+            "id": "\(file.id)",
+            "attributes": [
+                "title": file.title, "mime_type": file.type, "category": file.category,
+                "size_bytes": file.content.count,
+                "links": [[
+                    "id": "link-\(file.id)", "entity_type": "commodity", "entity_id": "\(item.id)",
+                    "entity_name": item.name, "meta": file.category == "images" ? "images" : "documents"
+                ]]
+            ] as [String: Any]
         ])
     }
 
