@@ -35,8 +35,8 @@ class AppTestCase: XCTestCase {
         return try XCTUnwrap(result).get()
     }
 
-    func startServer(delay: Duration = .zero) throws -> StubServer {
-        try finish { try await StubInventario.start(delay: delay) }
+    func startServer(delay: Duration = .zero, offersProvider: Bool = false) throws -> StubServer {
+        try finish { try await StubInventario.start(delay: delay, offersProvider: offersProvider) }
     }
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
@@ -80,13 +80,17 @@ class AppTestCase: XCTestCase {
     }
 
     /// An expectation with a predicate would take a second also when `isMet` is true at once.
+    ///
+    /// It looks at least three times. After a web page has closed, one look can take a minute and find nothing.
     func wait(
         _ message: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line,
         until isMet: () -> Bool
     ) {
         let end = Date(timeIntervalSinceNow: Self.patience)
+        var looks = 1
         while !isMet() {
-            guard Date() < end else { return XCTFail(message(), file: file, line: line) }
+            guard Date() < end || looks < 3 else { return XCTFail(message(), file: file, line: line) }
+            looks += 1
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
     }
