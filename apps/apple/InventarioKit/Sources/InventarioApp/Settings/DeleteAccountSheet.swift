@@ -8,6 +8,7 @@ struct DeleteAccountSheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Exit.self) private var exit
     @Environment(Uploads.self) private var uploads
     @FocusState private var focus: Field?
@@ -74,7 +75,8 @@ struct DeleteAccountSheet: View {
 
     private func load() async {
         await loader.load()
-        if loader.value?.hasPassword == true { focus = .password }
+        // With text this large the field is far below, and the keyboard would hide what the deletion does.
+        if loader.value?.hasPassword == true, !typeSize.isAccessibilitySize { focus = .password }
     }
 
     private func delete() {
