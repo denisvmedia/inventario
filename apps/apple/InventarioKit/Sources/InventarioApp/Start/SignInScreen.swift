@@ -270,8 +270,7 @@ public struct SignInScreen: View {
     /// Opens the keyboard when no provider is known, or an email is there already. Otherwise it could hide the buttons
     /// of the providers. A request for the providers that has failed counts as none.
     private func begin() {
-        guard let providers = offer.providers else { return }
-        if providers.isEmpty || !model.email.isBlank { type() }
+        if !model.email.isBlank || offer.providers?.isEmpty == true { type() }
     }
 
     /// Whether something is in front of both steps. A field would take the keyboard away from there.

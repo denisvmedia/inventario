@@ -94,6 +94,8 @@ struct ProviderOfferTests {
         #expect(server.count == 2)
         following.cancel()
         await following.value
+        // A canceled pause ends a moment later, in a task of its own.
+        await wait { clock.underWay == 0 }
         #expect(clock.underWay == 0)
     }
 
@@ -155,12 +157,14 @@ struct ProviderOfferTests {
 
     @Test
     func nothingIsKnownAfterACanceledRequest() async {
+        var hasBegun = false
         let offer = ProviderOffer(networkReturns: { AsyncStream { _ in } }, request: {
+            hasBegun = true
             try await Task.sleep(for: .seconds(3600))
             return []
         })
         let following = Task { await offer.follow() }
-        await Task.yield()
+        await wait { hasBegun }
         following.cancel()
         await following.value
 
