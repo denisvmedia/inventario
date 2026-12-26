@@ -64,6 +64,7 @@ struct NewItemTests {
         let id = try await user.restarted().save()
 
         #expect(bench.world.items == [id])
+        #expect(bench.world.drafts.isEmpty)
         #expect(bench.world.files.map(\.links) == [["commodity \(id)": "images"]])
     }
 
