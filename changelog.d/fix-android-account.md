@@ -25,6 +25,9 @@
   you say that you saved them. Going back, another tab on a tablet, and a new
   text size or language no longer take them away
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
+- In the Android app, an account that has no password yet sees that it needs one
+  before it can turn two-step sign-in off, with a button that sets it
+  ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
 - The Android app no longer closes when the text size or the language changes
   while **Edit profile** is open
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).

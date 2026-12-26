@@ -137,19 +137,38 @@ internal fun AccountScreen(
             "default_group_id" to groups.firstOrNull { it.id == me.text("default_group_id") }?.id.orEmpty()), mutation, ::close) { values ->
             mutation.run({ finish(R.string.changes_saved) }) { saveProfile(api, values) }
         }
-        "password" -> FormSheet(stringResource(R.string.change_password), listOfNotNull(
-            // An account that signs in with another service can have no password yet.
-            FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword))
-                .takeIf { me?.values?.optBoolean("has_password", true) != false },
-            newPasswordLine("new_password", R.string.new_password),
-        ), emptyMap(), mutation, ::close, R.string.change_password,
-            stringResource(if (mfa?.text("state") == "active") R.string.change_password_code_hint else R.string.change_password_hint)) { values ->
-            mutation.run({ finish(R.string.password_changed) }) {
-                changePassword(api, me?.text("email").orEmpty(), values)
+        "password" -> if (me != null) PasswordSheet(api, me, mfa, mutation, reload, ::close) { finish(R.string.password_changed) }
+    }
+}
+
+/** Sets a new password for the account in [me]. [mfa] is null while the app does not know whether two-step sign-in is on. */
+@Composable
+private fun PasswordSheet(
+    api: InventoryApi, me: Record, mfa: org.json.JSONObject?, mutation: Mutation, reload: () -> Unit, close: () -> Unit, done: () -> Unit,
+) {
+    val present = me.hasPassword
+    FormSheet(stringResource(R.string.change_password), listOfNotNull(
+        // An account that signs in with another service can have no password yet.
+        FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword))
+            .takeIf { present },
+        newPasswordLine("new_password", R.string.new_password),
+    ), emptyMap(), mutation, close, R.string.change_password, stringResource(when (mfa?.text("state")) {
+        null -> R.string.change_password_either_hint
+        "active" -> R.string.change_password_code_hint
+        else -> R.string.change_password_hint
+    })) { values ->
+        mutation.run(done) {
+            try { changePassword(api, me.text("email"), values) } catch (error: AppError) {
+                // The server wants the present password, which the account has got since the profile was loaded.
+                if (!present && error.failure == Failure.InvalidFields) reload()
+                throw error
             }
         }
     }
 }
+
+/** An account that signs in with another service can have no password. */
+internal val Record.hasPassword get() = values.optBoolean("has_password", true)
 
 /** Saves the profile. The server refuses to forget the inventory to open first, so a choice that was never made is left out. */
 internal suspend fun saveProfile(api: InventoryApi, values: Map<String, String>) {
@@ -254,6 +273,8 @@ internal class TwoStep : ViewModel() {
     var code by mutableStateOf("")
     var codes by mutableStateOf(emptyList<String>())
     var step by mutableStateOf("")
+    /** Whether the page asks if the codes are saved. */
+    var leaving by mutableStateOf(false)
     /** Counts the changes on the server. */
     var changes by mutableIntStateOf(0)
 
@@ -277,19 +298,19 @@ internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHo
     val page = viewModel { TwoStep() }
     val mutation = page.mutation
     val (status, failure, reload) = rememberLoaded(page.changes) { api.call("auth", "mfa", "status") }
+    val (me, meFailure, reloadMe) = rememberLoaded(page.changes) { Record.of(api.call("auth", "me")) }
     val codes = page.codes
     val on = status?.text("state") == "active"
-    var leaving by rememberSaveable { mutableStateOf(false) }
     val turningOn = page.setup != null && mutation.busy
-    fun saved() { page.codes = emptyList(); page.changes++ }
-    fun leave() { if (codes.isNotEmpty()) leaving = true else if (!turningOn) back() }
+    fun saved() { page.leaving = false; page.codes = emptyList(); page.changes++ }
+    fun leave() { if (codes.isNotEmpty()) page.leaving = true else if (!turningOn) back() }
     val holding = page.setup != null || codes.isNotEmpty()
     DisposableEffect(holding) { hold(holding); onDispose { hold(false) } }
     BackHandler(enabled = turningOn || codes.isNotEmpty(), onBack = ::leave)
     AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = ::leave) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FailureRow(failure, reload)
+            FailureRow(failure ?: meFailure, { reload(); reloadMe() })
             val prepared = page.setup
             when {
                 codes.isNotEmpty() -> {
@@ -324,6 +345,7 @@ internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHo
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
                     ErrorText(mutation.failure.takeUnless { wrong })
+                    if (mutation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Button({ page.turnOn(api) }, Modifier.fillMaxWidth(), enabled = !mutation.busy && page.code.length == CODE_LENGTH) {
                         Text(stringResource(R.string.turn_on))
                     }
@@ -334,7 +356,10 @@ internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHo
                     if (page.step.isEmpty()) ErrorText(mutation.failure)
                     if (on) {
                         OutlinedButton({ page.step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
-                        OutlinedButton({ page.step = "off" }, Modifier.fillMaxWidth(),
+                        if (me?.hasPassword == false) {
+                            Text(stringResource(R.string.turn_off_needs_password), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton({ page.step = "password" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.change_password)) }
+                        } else OutlinedButton({ page.step = "off" }, Modifier.fillMaxWidth(), enabled = me != null || meFailure != null,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                             Text(stringResource(R.string.turn_off))
                         }
@@ -345,12 +370,12 @@ internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHo
             }
         }
     }
-    if (leaving) AlertDialog(
-        onDismissRequest = { leaving = false },
+    if (page.leaving) AlertDialog(
+        onDismissRequest = { page.leaving = false },
         title = { Text(stringResource(R.string.leave_codes)) },
         text = { Text(stringResource(R.string.leave_codes_hint)) },
-        confirmButton = { TextButton({ leaving = false; saved(); back() }) { Text(stringResource(R.string.codes_saved)) } },
-        dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton({ saved(); back() }) { Text(stringResource(R.string.codes_saved)) } },
+        dismissButton = { TextButton({ page.leaving = false }) { Text(stringResource(R.string.cancel)) } },
     )
     when (page.step) {
         "codes" -> FormSheet(stringResource(R.string.new_backup_codes), listOf(
@@ -364,6 +389,11 @@ internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHo
             mutation.run({ page.close(); page.changes++ }) {
                 turnTwoStepOff(api, email, values["password"].orEmpty(), values[SECOND_STEP].orEmpty())
             }
+        }
+        "password" -> if (me != null) PasswordSheet(api, me, status, mutation, reloadMe, page::close) {
+            page.close()
+            page.changes++
+            scope.launch { message.showSnackbar(resources.getString(R.string.password_changed)) }
         }
     }
 }

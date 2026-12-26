@@ -170,6 +170,8 @@ When you change your password there, every device is signed out and your access
 tokens stop working. The phone signs in again by itself. With two-step sign-in,
 you sign in again with the new password and a code. Turning two-step sign-in off
 does the same to your devices and tokens, and the phone signs in again by itself.
+The server asks for your password first, so an account that signs in through
+another service has to set one with **Change password** before that.
 The app shows the backup codes of two-step sign-in once, so it asks whether you
 saved them before you leave the page.
 

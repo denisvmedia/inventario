@@ -424,8 +424,9 @@
     <string name="change_currency_intro">Všechny ceny tohoto inventáře jsou teď v %1$s. Přepočtou se podle zadaného kurzu.</string>
     <string name="change_currency_warning">Změnu nelze vrátit. Pokud můžete potřebovat původní ceny, nejdřív vytvořte zálohu.</string>
     <string name="change_password">Změnit heslo</string>
-    <string name="change_password_hint">Všechna zařízení budou odhlášena a tokeny API přestanou platit. Tento telefon se znovu přihlásí sám.</string>
-    <string name="change_password_code_hint">Všechna zařízení budou odhlášena, i toto, a tokeny API přestanou platit. Pak se znovu přihlaste novým heslem a kódem.</string>
+    <string name="change_password_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
+    <string name="change_password_code_hint">Všechna zařízení budou odhlášena, i toto, a přístupové tokeny přestanou platit. Pak se znovu přihlaste novým heslem a kódem.</string>
+    <string name="change_password_either_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo. Je-li zapnuté dvoufázové přihlášení, přihlaste se znovu novým heslem a kódem.</string>
     <string name="change_role">Změnit roli</string>
     <string name="change_tags">Změnit štítky</string>
     <string name="change_type">Změnit typ</string>
@@ -803,7 +804,8 @@
     <string name="tokens_empty_hint">Token umožní skriptu nebo jiné aplikaci pracovat s inventářem.</string>
     <string name="trash_items_confirmation">Přesunout do koše: %1$s. Později je můžete obnovit.</string>
     <string name="turn_off">Vypnout</string>
-    <string name="turn_off_hint">Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
+    <string name="turn_off_hint">Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
+    <string name="turn_off_needs_password">Nejprve si nastavte heslo. Server ho vyžaduje před vypnutím dvoufázového přihlášení.</string>
     <string name="turn_on">Zapnout</string>
     <string name="two_step">Dvoufázové přihlášení</string>
     <string name="two_step_intro">Po hesle zadáte kód z ověřovací aplikace. Samotné ukradené heslo účet neotevře.</string>

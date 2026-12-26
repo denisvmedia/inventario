@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: fdf4ffe564cd05abcf48664ab750b5d201c3d88f
+sourceHash: 7ae45649d22b47154cbf4a29a68a0fd14f32abb8
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -175,9 +175,11 @@ a spravovat svůj účet.
 Když tu změníte heslo, všechna zařízení se odhlásí a přístupové tokeny přestanou
 platit. Telefon se znovu přihlásí sám. Při dvoufázovém přihlášení se znovu
 přihlásíte novým heslem a kódem. Vypnutí dvoufázového přihlášení má na zařízení
-a tokeny stejný účinek a telefon se znovu přihlásí sám. Záložní kódy dvoufázového
-přihlášení ukáže aplikace jen jednou, proto se před odchodem ze stránky zeptá,
-zda je máte uložené.
+a tokeny stejný účinek a telefon se znovu přihlásí sám. Server si před vypnutím
+vyžádá heslo, takže účet, který se přihlašuje přes jinou službu, si ho musí
+nejprve nastavit volbou **Změnit heslo**. Záložní kódy dvoufázového přihlášení
+ukáže aplikace jen jednou, proto se před odchodem ze stránky zeptá, zda je máte
+uložené.
 
 ### Motiv a jazyk {#theme-and-language}
 

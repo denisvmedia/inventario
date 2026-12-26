@@ -3,10 +3,20 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.setContent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -71,6 +81,21 @@ class AccountPagesTest : SmokeTest() {
 
     private fun typed(label: String) = field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
+    /** Shows [content]. The result ends the app and brings it back as the system does: with nothing but the saved state. */
+    private fun showForRestart(content: @Composable () -> Unit): () -> Unit {
+        class Process(val state: SaveableStateRegistry) : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        var process by mutableStateOf<Process?>(Process(SaveableStateRegistry(null) { true }))
+        show {
+            process?.let {
+                CompositionLocalProvider(LocalSaveableStateRegistry provides it.state, LocalViewModelStoreOwner provides it, content = content)
+            }
+        }
+        return {
+            val saved = ui.runOnIdle { process!!.state.performSave().also { process = null } }
+            ui.runOnIdle { process = Process(SaveableStateRegistry(saved) { true }) }
+        }
+    }
+
     private fun turnOn() {
         click("Set up")
         fill("Verification code", "123456")
@@ -115,6 +140,7 @@ class AccountPagesTest : SmokeTest() {
         show(page)
         turnOn()
         ui.waitUntil(20_000) { asked.any { it.first == "POST /auth/mfa/verify" } }
+        ui.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
         Espresso.pressBackUnconditionally()
         ui.waitForIdle()
         assertFalse("the page waits for the codes", left)
@@ -128,6 +154,33 @@ class AccountPagesTest : SmokeTest() {
         waitForTextPart("ABCDE-FGHIJ")
         click("I saved them")
         waitFor("Set up")
+    }
+
+    @Test fun theQuestionAboutTheBackupCodesGoesWithTheCodes() {
+        val restart = showForRestart { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) {} }
+        turnOn()
+        waitForTextPart("ABCDE-FGHIJ")
+        click("Back")
+        waitFor(text(R.string.leave_codes))
+        restart()
+        waitFor("Set up")
+        ui.onNodeWithText(text(R.string.leave_codes)).assertDoesNotExist()
+    }
+
+    @Test fun turningTwoStepOffNeedsAPasswordFirst() {
+        var password = false
+        answers["GET /auth/me"] = { json("""{"id":"u1","name":"Member","email":"$EMAIL","has_password":$password}""") }
+        answers["GET /auth/mfa/status"] = { json("""{"state":"active","backup_codes_remaining":8}""") }
+        answers["POST /auth/change-password"] = { password = true; json("{}") }
+        show { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) {} }
+        waitFor(text(R.string.turn_off_needs_password))
+        ui.onNodeWithText("Turn off").assertDoesNotExist()
+        click("Change password")
+        fill("New password", "Correct-Horse-7")
+        ui.onNode(hasSetTextAction() and hasText("Current password", substring = true)).assertDoesNotExist()
+        click("Change password", last = true)
+        waitFor("Turn off")
+        ui.onNodeWithText(text(R.string.turn_off_needs_password)).assertDoesNotExist()
     }
 
     @Test fun aWrongCodeStandsUnderItsField() {
@@ -247,6 +300,13 @@ class AccountPagesTest : SmokeTest() {
         waitForTextPart("8")
         click("Change password")
         waitFor(text(R.string.change_password_code_hint))
+    }
+
+    @Test fun theHintAboutANewPasswordAllowsForAnUnknownTwoStepSignIn() {
+        answers["GET /auth/mfa/status"] = { json("{}", 503) }
+        show { AccountScreen(api, emptyList(), SnackbarHostState(), false, {}, {}) }
+        click("Change password")
+        waitFor(text(R.string.change_password_either_hint))
     }
 
     @Test fun aFirstPasswordNeedsNoPresentOne() {
