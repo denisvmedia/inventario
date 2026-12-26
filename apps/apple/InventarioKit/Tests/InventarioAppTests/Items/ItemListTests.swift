@@ -209,6 +209,7 @@ struct ItemListTests {
         let sight = ListSight()
         for item in ["40", "41"] { sight.enter(item) }
         first.place.settle(sight, at: .top)
+        while sight.items.isEmpty { await Task.yield() }
 
         let second = list(kept: ItemList.kept(first.kept))
         await load(second)

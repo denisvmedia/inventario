@@ -28,11 +28,15 @@ nonisolated struct ListForm: Hashable {
 /// What is in sight in one form of a list. No view reads it while the list scrolls, so nothing changes in each frame.
 final class ListSight {
     var form: ListForm?
-    /// The items of which at least a part is in sight. All of them leave at once when another page or tab covers the
-    /// list, or when it gets another form. Then they stay here, so the list still knows its place.
+    /// The items of which at least a part is in sight at this moment.
+    private var current: Set<ListedItem.ID> = []
+    /// The items that the list takes its place from. They follow the ones in sight at the end of each turn of the run
+    /// loop, so a width that has just changed does not count yet. When all leave at once, because another page or tab
+    /// covers the list or because it gets another form, they stay here, and the list still knows its place.
     private(set) var items: Set<ListedItem.ID> = []
-    /// The items that are leaving at this moment.
-    private var leaving: Set<ListedItem.ID> = []
+    private var isCounting = false
+    /// The item that the list is moving to. Until it is in sight, nothing else counts.
+    var target: ListedItem.ID? { didSet { count() } }
     /// Finds the first row below the bar. Only the `List` of iOS 26 needs it. There, `onScrollVisibilityChange` counts
     /// a row under the bar as in sight.
     var firstRow: (() -> Int?)?
@@ -47,22 +51,30 @@ final class ListSight {
         self.form = form
     }
 
+    /// The items in sight, or the last ones while something covers the list.
+    var shown: Set<ListedItem.ID> { current.isEmpty ? items : current }
+
     func enter(_ item: ListedItem.ID) {
-        items.subtract(leaving)
-        leaving = []
-        items.insert(item)
+        current.insert(item)
+        count()
     }
 
     func leave(_ item: ListedItem.ID) {
-        guard items.contains(item) else { return }
-        if leaving.isEmpty { Task { finishLeaving() } }
-        leaving.insert(item)
+        if current.remove(item) != nil { count() }
     }
 
-    private func finishLeaving() {
-        guard leaving != items else { return }
-        items.subtract(leaving)
-        leaving = []
+    private func count() {
+        guard !isCounting else { return }
+        isCounting = true
+        Task {
+            isCounting = false
+            guard !current.isEmpty else { return }
+            if let target {
+                guard current.contains(target) else { return }
+                self.target = nil
+            }
+            items = current
+        }
     }
 }
 
@@ -87,7 +99,7 @@ final class ListPlace {
     var awaited: ListedItem.ID?
     /// The item that the list was moved to. It counts as the first one until the person scrolls, so a list that changes
     /// its form or its width again and again does not move a bit further each time.
-    var held: ListedItem.ID?
+    private(set) var held: ListedItem.ID?
 
     /// A form is on the screen now, and it has begun there.
     func settle(_ next: ListSight, at beginning: Beginning) {
@@ -95,7 +107,8 @@ final class ListPlace {
         if next.form?.isNarrowed == true, sight.form?.isNarrowed == false { left = sight }
         if next.form?.isNarrowed == false { left = nil }
         sight = next
-        held = if case .item(let item) = beginning { item } else { nil }
+        let item: ListedItem.ID? = if case .item(let item) = beginning { item } else { nil }
+        hold(item)
     }
 
     /// The first of `rows` that is in sight. Nil at the top of the list.
@@ -107,12 +120,19 @@ final class ListPlace {
 
     /// The first of `rows` that is in sight, and the list has to stay there.
     func hold(in rows: [ListedItem]) -> ListedItem.ID? {
-        held = firstIndex(in: rows).flatMap { $0 == 0 ? nil : rows[$0].id }
+        hold(firstIndex(in: rows).flatMap { $0 == 0 ? nil : rows[$0].id })
         return held
     }
 
+    /// The list moves to this item. Without one, for example when the person scrolls, it is free.
+    func hold(_ item: ListedItem.ID?) {
+        held = item
+        sight.target = item
+    }
+
     private func firstIndex(in rows: [ListedItem]) -> Int? {
-        if let held, sight.items.contains(held), let index = rows.firstIndex(where: { $0.id == held }) { return index }
+        let stays = held.map { sight.target == $0 || sight.items.contains($0) } ?? false
+        if stays, let index = rows.firstIndex(where: { $0.id == held }) { return index }
         if let row = sight.firstRow?(), rows.indices.contains(row) { return row }
         return rows.firstIndex { sight.items.contains($0.id) }
     }

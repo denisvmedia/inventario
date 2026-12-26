@@ -69,7 +69,7 @@ final class ItemList {
         guard limited != query else { return }
         query = limited
         place.awaited = nil
-        place.held = nil
+        place.hold(nil)
         beginnings += 1
     }
 
@@ -105,13 +105,13 @@ final class ItemList {
     func takeAwaited() -> ListedItem.ID? {
         defer { place.awaited = nil }
         guard let item = place.awaited, catalog.rows?.contains(where: { $0.id == item }) == true else { return nil }
-        place.held = item
+        place.hold(item)
         return item
     }
 
     /// Loads more pages until none of the rows in sight is near the end.
     func loadMore() async {
-        while !place.sight.items.isDisjoint(with: catalog.tail) {
+        while !place.sight.shown.isDisjoint(with: catalog.tail) {
             guard await catalog.loadMore() else { return }
         }
     }

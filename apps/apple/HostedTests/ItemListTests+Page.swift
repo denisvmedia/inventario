@@ -15,6 +15,8 @@ extension ItemListTests {
         @ObservationIgnored var window: UIWindow?
         /// The item next to the list.
         var item: ListedItem.ID?
+        /// How much later than the width the form for it comes.
+        @ObservationIgnored var delay: Duration?
         /// What the list lies under.
         var cover: Cover?
     }
@@ -32,7 +34,13 @@ extension ItemListTests {
                 Tab(value: true) { Color.blue } label: { Text(verbatim: "Other") }
             }
             .toolbarVisibility(.hidden, for: .tabBar)
-            .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+            .onGeometryChange(for: CGSize.self, of: \.size) { next in
+                guard let delay = around.delay else { return size = next }
+                Task {
+                    try? await Task.sleep(for: delay)
+                    size = next
+                }
+            }
         }
 
         private var stack: some View {

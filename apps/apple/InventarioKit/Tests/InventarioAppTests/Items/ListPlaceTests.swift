@@ -16,38 +16,42 @@ struct ListPlaceTests {
     private func show(
         _ form: ListForm, _ items: Range<Int>, offset: CGFloat = 0, pressed: (Int, CGFloat)? = nil,
         at beginning: ListPlace.Beginning = .top
-    ) {
+    ) async throws {
         let sight = ListSight(form)
         for item in items { sight.enter(String(item)) }
         sight.offset = offset
         sight.pressed = pressed.map { (item: String($0), distance: $1) }
         place.settle(sight, at: beginning)
+        try await turn()
     }
 
+    /// What is in sight counts from the next turn of the run loop on.
+    private func turn() async throws { try await Task.sleep(for: .milliseconds(50)) }
+
     @Test
-    func theFirstItemStaysTheFirst() {
-        show(list, 40..<50)
+    func theFirstItemStaysTheFirst() async throws {
+        try await show(list, 40..<50)
         #expect(place.beginning(of: tiles, in: rows, opened: nil) == .item("40"))
         #expect(place.first(of: rows) == "40")
     }
 
     /// The first line of tiles has the item 39, too.
     @Test
-    func aListThatChangesItsFormAgainAndAgainStaysThere() {
-        show(list, 40..<50)
-        show(tiles, 39..<51, at: .item("40"))
+    func aListThatChangesItsFormAgainAndAgainStaysThere() async throws {
+        try await show(list, 40..<50)
+        try await show(tiles, 39..<51, at: .item("40"))
         #expect(place.beginning(of: list, in: rows, opened: nil) == .item("40"))
         #expect(place.first(of: rows) == "40")
 
         // The person scrolls, and then the first one in sight counts.
-        place.held = nil
+        place.hold(nil)
         #expect(place.beginning(of: list, in: rows, opened: nil) == .item("39"))
     }
 
     /// The rows of iOS 26 are in sight there.
     @Test
-    func anItemUnderTheBarIsNotTheFirst() {
-        show(list, 40..<50)
+    func anItemUnderTheBarIsNotTheFirst() async throws {
+        try await show(list, 40..<50)
         place.sight.firstRow = { 42 }
         #expect(place.first(of: rows) == "42")
         #expect(place.beginning(of: tiles, in: rows, opened: nil) == .item("42"))
@@ -59,63 +63,90 @@ struct ListPlaceTests {
 
     @Test
     func aCoveredListKnowsItsPlace() async throws {
-        show(list, 40..<50)
+        try await show(list, 40..<50)
         place.sight.leave("40")
-        try await Task.sleep(for: .milliseconds(50))
+        try await turn()
         #expect(place.first(of: rows) == "41")
 
         for item in 41..<50 { place.sight.leave(String(item)) }
-        try await Task.sleep(for: .milliseconds(50))
+        try await turn()
         #expect(place.first(of: rows) == "41")
 
         // It comes back a bit further down.
         place.sight.enter("45")
+        try await turn()
         #expect(place.sight.items == ["45"])
     }
 
+    /// Until the form for a new width is there, the old one shows other items.
     @Test
-    func aListAtItsTopStaysThere() {
-        show(list, 0..<10)
+    func theItemsOfALayoutInBetweenDoNotCount() async throws {
+        try await show(tiles, 40..<52)
+        for item in 40..<52 { place.sight.leave(String(item)) }
+        for item in 30..<36 { place.sight.enter(String(item)) }
+        #expect(place.hold(in: rows) == "40")
+        try await turn()
+        #expect(place.beginning(of: cards, in: rows, opened: nil) == .item("40"))
+
+        // The list has come to its item, and another item is the first one after that.
+        for item in 38..<46 { place.sight.enter(String(item)) }
+        try await turn()
+        for item in 30..<41 { place.sight.leave(String(item)) }
+        try await turn()
+        #expect(place.first(of: rows) == "41")
+    }
+
+    /// A window can change its form again before the first items of the last form are in sight.
+    @Test
+    func aFormWithoutItemsStaysWhereItBegins() async throws {
+        try await show(list, 40..<50)
+        try await show(tiles, 0..<0, at: .item("40"))
+        #expect(place.beginning(of: cards, in: rows, opened: nil) == .item("40"))
+    }
+
+    @Test
+    func aListAtItsTopStaysThere() async throws {
+        try await show(list, 0..<10)
         #expect(place.beginning(of: tiles, in: rows, opened: nil) == .top)
         #expect(place.first(of: rows) == nil)
     }
 
     @Test
-    func anOpenedItemStaysWhereItIs() {
+    func anOpenedItemStaysWhereItIs() async throws {
         // The item is in the third line of cards, so two rows are above it.
-        show(cards, 20..<30, offset: 1420, pressed: (25, 300))
+        try await show(cards, 20..<30, offset: 1420, pressed: (25, 300))
         #expect(place.beginning(of: narrow, in: rows, opened: "25") == .item("21"))
     }
 
     @Test
-    func anItemNearTheStartLeavesTheListAtItsTop() {
-        show(cards, 0..<10, pressed: (1, 48))
+    func anItemNearTheStartLeavesTheListAtItsTop() async throws {
+        try await show(cards, 0..<10, pressed: (1, 48))
         #expect(place.beginning(of: narrow, in: rows, opened: "1") == .top)
-        show(cards, 0..<10, pressed: (5, 332))
+        try await show(cards, 0..<10, pressed: (5, 332))
         #expect(place.beginning(of: narrow, in: rows, opened: "5") == .top)
     }
 
     @Test
-    func theWideListComesBackToItsPlace() {
-        show(cards, 20..<30, offset: 1420, pressed: (25, 300))
+    func theWideListComesBackToItsPlace() async throws {
+        try await show(cards, 20..<30, offset: 1420, pressed: (25, 300))
         #expect(place.beginning(of: narrow, in: rows, opened: "25") == .item("21"))
         let wide = place.sight
-        show(narrow, 21..<32)
+        try await show(narrow, 21..<32)
         // The cards have left the screen.
         for item in 20..<30 { wide.leave(String(item)) }
         #expect(place.beginning(of: cards, in: rows, opened: nil) == .offset(1420))
     }
 
     @Test
-    func anotherItemMovesTheWideList() {
-        show(cards, 20..<30, offset: 1420, pressed: (25, 300))
-        show(narrow, 60..<72, pressed: (65, 360))
+    func anotherItemMovesTheWideList() async throws {
+        try await show(cards, 20..<30, offset: 1420, pressed: (25, 300))
+        try await show(narrow, 60..<72, pressed: (65, 360))
         // Five rows are above it, which are two lines of cards.
         #expect(place.beginning(of: cards, in: rows, opened: nil) == .item("61"))
     }
 
     @Test
-    func theItemOfAnEarlierStartComesFirst() {
+    func theItemOfAnEarlierStartComesFirst() async throws {
         place.awaited = "70"
         #expect(place.beginning(of: list, in: rows, opened: nil) == .item("70"))
         #expect(place.first(of: rows) == "70")

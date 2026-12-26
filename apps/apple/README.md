@@ -483,6 +483,10 @@ saved view or a report opens as `Route.items(query:)`.
   looks there which cell is the first one below it. A `ScrollPosition` of iOS 26 does
   nothing when it goes to the item that it has already, so the grid needs the anchor of
   `scrollPosition(_:anchor:)` to keep that item at the top.
+- **Width.** A window gets a new width, and the list gets the form for it, one after the
+  other and in either order. In between, tiles of the wrong size are on the screen. So the
+  grid goes back to its item at both, and `ListSight` counts nothing until the item is in
+  sight.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.
