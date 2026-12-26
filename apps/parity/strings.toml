@@ -68,9 +68,3 @@ issue = 3483
 expires = 2027-12-01
 android_sha = "516d1d0d"
 
-[[wording]]
-key = "save_to_phone"
-reason = "The app also runs on an iPad, and the system saves to a folder or to a cloud drive that the person chooses."
-issue = 3487
-expires = 2027-12-01
-android_sha = "c1fec475"

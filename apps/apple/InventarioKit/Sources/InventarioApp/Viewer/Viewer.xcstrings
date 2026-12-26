@@ -185,7 +185,7 @@
         }
       }
     },
-    "save_to_phone" : {
+    "save_to_device" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {

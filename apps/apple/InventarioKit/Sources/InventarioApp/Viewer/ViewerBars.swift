@@ -116,7 +116,7 @@ private struct ViewerMenu: View {
                 Button(.Viewer.openNamed(owner.entityName), systemImage: owner.symbol) { open(route) }
             }
         case .save:
-            Button(.Viewer.saveToPhone, systemImage: "square.and.arrow.down", action: model.save)
+            Button(.Viewer.saveToDevice, systemImage: "square.and.arrow.down", action: model.save)
                 .disabled(model.isPreparing)
         case .openElsewhere:
             Button(.Viewer.openElsewhere, systemImage: "arrow.up.forward.app", action: model.share)
