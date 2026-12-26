@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -414,9 +415,9 @@ internal fun QrPicture(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A value to copy to another program. */
+/** A value to copy to another program. [copied] runs when it is in the clipboard. */
 @Composable
-internal fun SecretRow(label: String, value: String, message: SnackbarHostState) {
+internal fun SecretRow(label: String, value: String, message: SnackbarHostState, copied: () -> Unit = {}) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -432,6 +433,7 @@ internal fun SecretRow(label: String, value: String, message: SnackbarHostState)
                     val clip = ClipData.newPlainText(label, value)
                     clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                     clipboard.setClipEntry(ClipEntry(clip))
+                    copied()
                     message.showSnackbar(resources.getString(R.string.copied))
                 }
             }) { GlyphIcon(Glyph.Copy, description = stringResource(R.string.copy)) }
@@ -537,22 +539,27 @@ internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
 }
 
 @Composable
-internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit) {
+internal fun ApiTokensScreen(
+    api: InventoryApi, groups: List<Group>, message: SnackbarHostState, hold: (Boolean) -> Unit, back: () -> Unit,
+) {
     val mutation = rememberMutation()
-    val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
+    val new = viewModel { NewToken() }
+    val list = rememberLazyListState()
+    // The list starts with the secret.
+    LaunchedEffect(new.secret) { if (new.secret.isNotEmpty()) list.scrollToItem(0) }
+    val (rows, failure, reload) = rememberLoaded(new.secret) { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Record?>(null) }
-    var secret by remember { mutableStateOf("") }
-    fun close() { creating = false; removing = null; mutation.reset() }
-    AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = back, fab = {
-        ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
+    fun close() { removing = null; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = wayBack(new, hold, back), fab = {
+        if (!new.unsaved) ExtendedFloatingActionButton(onClick = { new.forget(); creating = true }, text = { Text(stringResource(R.string.create_token)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.create_token)) })
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding.withButton()) {
             item {
-                if (secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (new.secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.token_once))
-                    SecretRow(stringResource(R.string.api_token), secret, message)
+                    SecretRow(stringResource(R.string.api_token), new.secret, message) { new.copied = true }
                 }
                 FailureRow(failure, reload)
                 when {
@@ -583,15 +590,11 @@ internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: Sn
             }
         }
     }
-    if (creating) TokenSheet(api, groups, null, "", ::close) {
-        close()
-        secret = it
-        reload()
-    }
+    if (creating) TokenSheet(api, groups, null, "", new) { creating = false }
     val token = removing
     if (token != null) ConfirmInventoryAction(R.string.revoke_token, stringResource(R.string.revoke_token_confirmation, token.text("name")),
         mutation.busy, mutation.failure, ::close) {
-        mutation.run({ close(); reload() }) { api.remove("users", "me", "api-tokens", token.id) }
+        mutation.run({ close(); if (token.id == new.id) new.forget() else reload() }) { api.remove("users", "me", "api-tokens", token.id) }
     }
 }
 

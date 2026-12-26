@@ -674,7 +674,7 @@ private fun InventoryWorkspace(
                     composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
                     composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
                     composable("app-lock") { Pane { AppLockScreen(context.appLock, message) { nav.popBackStack() } } }
-                    composable("delivery") { Pane { DeliveryScreen(group, api, message) { nav.popBackStack() } } }
+                    composable("delivery") { Pane { DeliveryScreen(group, api, message, { held = it }) { nav.popBackStack() } } }
                     composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
                     composable("backups") {
                         Pane {
@@ -688,7 +688,7 @@ private fun InventoryWorkspace(
                     composable("two-step") { Pane { TwoStepScreen(api, active.account?.email.orEmpty(), message, { held = it }) { nav.popBackStack() } } }
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
-                    composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }
+                    composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message, { held = it }) { nav.popBackStack() } } }
                     composable("connected") { Pane { ConnectedScreen(api, context.mobileLink, message, active.borrowed) { nav.popBackStack() } } }
                     composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
                     composable("about") { Pane { AboutScreen { nav.popBackStack() } } }

@@ -794,6 +794,9 @@
     <string name="token_intake">Только добавлять файлы во входящие</string>
     <string name="token_name">Для чего он</string>
     <string name="token_once">Скопируйте токен сейчас. Больше он не будет показан.</string>
+    <string name="leave_token">Уйти, не скопировав токен?</string>
+    <string name="leave_token_hint">Больше он не будет показан. Без копии понадобится новый токен.</string>
+    <string name="leave">Уйти</string>
     <string name="token_read">Только чтение</string>
     <string name="token_scope">Что ему разрешено</string>
     <string name="token_until">Действует до %1$s</string>

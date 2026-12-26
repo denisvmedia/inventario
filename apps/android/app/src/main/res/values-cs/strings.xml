@@ -794,6 +794,9 @@
     <string name="token_intake">Jen přidávat soubory do Doručených</string>
     <string name="token_name">K čemu slouží</string>
     <string name="token_once">Zkopírujte si token hned. Znovu se nezobrazí.</string>
+    <string name="leave_token">Odejít bez zkopírování tokenu?</string>
+    <string name="leave_token_hint">Znovu se nezobrazí. Bez kopie budete potřebovat nový token.</string>
+    <string name="leave">Odejít</string>
     <string name="token_read">Jen čtení</string>
     <string name="token_scope">Co smí</string>
     <string name="token_until">Platí do %1$s</string>

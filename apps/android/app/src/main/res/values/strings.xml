@@ -779,6 +779,9 @@
     <string name="token_intake">Only add files to the inbox</string>
     <string name="token_name">What it is for</string>
     <string name="token_once">Copy the token now. It is not shown again.</string>
+    <string name="leave_token">Leave without copying the token?</string>
+    <string name="leave_token_hint">It is not shown again. Without a copy you need a new token.</string>
+    <string name="leave">Leave</string>
     <string name="token_read">Read only</string>
     <string name="token_scope">What it can do</string>
     <string name="token_until">Valid until %1$s</string>
