@@ -1634,29 +1634,6 @@
         }
       }
     },
-    "sso_browser" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chcete-li se přihlásit přes tohoto poskytovatele, nainstalujte nebo povolte prohlížeč."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Install or enable a browser to sign in with this provider."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Установите или включите браузер, чтобы войти через этот сервис."
-          }
-        }
-      }
-    },
     "sso_canceled" : {
       "extractionState" : "manual",
       "localizations" : {
