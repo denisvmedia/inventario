@@ -29,6 +29,12 @@ public struct PickedFile: Sendable {
             self.name = name
             self.mimeType = mimeType
         }
+
+        /// The one of the same picture as a JPEG.
+        fileprivate var ofJPEG: Label {
+            let name = URL(filePath: name).deletingPathExtension().lastPathComponent
+            return Label(name: self.name.isBlank ? "" : name + ".jpg", mimeType: "image/jpeg")
+        }
     }
 
     /// Whether it comes from the photo library. Everything else is a document, also when it is an image.
@@ -67,10 +73,11 @@ public struct PickedFile: Sendable {
     /// Copies the file to `target`. There is nothing at this address after a failure.
     public func stage(at target: URL, _ names: FileName.Defaults) async throws -> StagedFile {
         do {
-            let label = try await copy(target)
+            var label = try await copy(target)
             guard try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 > 0 else {
                 throw Failure.invalidFields
             }
+            if try await UploadPicture.convert(target) { label = label.ofJPEG }
             // The original can have a rule under which a locked device could not read the copy.
             #if os(iOS)
             try FileManager.default.setAttributes(

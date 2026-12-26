@@ -44,11 +44,11 @@ struct FilePiecesTests {
         let folder = try Folder()
         let file = folder.file("file")
         try Data("0123456789".utf8).write(to: file)
-        var pieces: [String] = []
+        var pieces: [Data] = []
 
-        try FileHandle(forReadingFrom: file).readPieces(of: 4) { pieces.append(String(decoding: $0, as: UTF8.self)) }
+        try FileHandle(forReadingFrom: file).readPieces(of: 4) { pieces.append($0) }
 
-        #expect(pieces == ["0123", "4567", "89"])
+        #expect(pieces == ["0123", "4567", "89"].map { Data($0.utf8) })
     }
 
     @Test
