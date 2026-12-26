@@ -218,6 +218,6 @@ struct FilterSheet: View {
     }
 
     private var count: LocalizedStringResource {
-        list.catalog.total.map { .Items.showItemCount($0) } ?? .Items.applyFilters
+        list.total.map { .Items.showItemCount($0) } ?? .Items.applyFilters
     }
 }

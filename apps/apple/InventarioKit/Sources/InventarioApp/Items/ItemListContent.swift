@@ -25,17 +25,14 @@ struct ItemListContent<Header: View>: View {
                 ItemGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
             }
         }
-        .id(form)
+        .id(form.arrangement)
         .scrollContentBackground(.hidden)
         .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
         .refreshable {
             workspace.reload()
             await list.finish(workspace.version)
         }
-        .task(id: ItemList.Request(query: list.query, version: workspace.version)) {
-            await list.load(ItemList.Request(query: list.query, version: workspace.version))
-            if let failure = list.catalog.failure { workspace.missed(failure) }
-        }
+        .modifier(ItemListLoading(list: list, workspace: workspace))
         // The rows in sight can be near the end already, for example after a reload.
         .task(id: list.catalog.isLoading ? 0 : list.catalog.rows?.count ?? 0) { await list.loadMore() }
     }
@@ -100,6 +97,28 @@ struct ItemListContent<Header: View>: View {
     }
 }
 
+/// Loads a list, and loads it again when its query changes or the server may have something new. What fails without a
+/// network comes back with it.
+struct ItemListLoading: ViewModifier {
+    let list: ItemList
+    let workspace: Workspace
+
+    func body(content: Content) -> some View {
+        let request = ItemList.Request(query: list.query, version: workspace.version)
+        content
+            .task(id: request) {
+                await list.load(request)
+                // Without a network this can be so fast that no view sees the failure change.
+                missed(list.catalog.failure)
+            }
+            .onChange(of: list.catalog.nextFailure) { missed($1) }
+    }
+
+    private func missed(_ failure: Failure?) {
+        if let failure { workspace.missed(failure) }
+    }
+}
+
 @MainActor
 extension ListForm {
     init(_ shape: ListShape, in layout: FrameLayout, scale: CGFloat) {
@@ -151,13 +170,13 @@ struct ItemCell: View {
         .accessibilityIdentifier("item")
         .onScrollVisibilityChange(threshold: 0.3) { isVisible in
             if isVisible {
-                sight.items.insert(look.id)
+                sight.enter(look.id)
                 nearEnd()
             } else {
-                sight.items.remove(look.id)
+                sight.leave(look.id)
             }
         }
-        .onDisappear { sight.items.remove(look.id) }
+        .onDisappear { sight.leave(look.id) }
         .counted(look.id)
     }
 }

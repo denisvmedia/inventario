@@ -79,6 +79,22 @@ struct CatalogTests {
     }
 
     @Test
+    func onlyTheListOfEarlierComesBackWithItsPages() async {
+        let catalog = catalog(pages: 3)
+        service.change { $0.failure = .network }
+        await catalog.load(query)
+        // It is still the list of earlier when it loads again.
+        await catalog.load(query)
+        #expect(service.now.requests.map(\.size) == [90, 90])
+
+        // Another query has no pages of earlier, neither at first nor after a failure.
+        let other = CatalogQuery { $0.search = "a" }
+        await catalog.load(other)
+        await catalog.load(other)
+        #expect(service.now.requests.map(\.size) == [90, 90, 30, 30])
+    }
+
+    @Test
     func aCanceledLoadLeavesTheNextOneAlone() async throws {
         let catalog = catalog()
         let (first, second) = (Gate(), Gate())
@@ -171,6 +187,29 @@ struct CatalogTests {
 
         #expect(service.now.activityRequests.map(\.count) == [30, 30, 30])
         #expect(catalog.activity == ["5": .init(isLent: true, isInService: false)])
+    }
+
+    @Test
+    func aPageKeepsItsLoansWhenThoseOfAReloadComeLater() async throws {
+        let lent = ItemActivity(isLent: true)
+        service.change { $0.activity = .success(["5": lent]) }
+        let catalog = catalog()
+        await catalog.load(query)
+        #expect(catalog.activity == ["5": lent])
+
+        let gate = Gate()
+        service.change {
+            $0.activity = .success(["5": ItemActivity(), "35": lent])
+            $0.beforeActivity = { await gate.wait() }
+        }
+        let reload = Task { await catalog.load(query) }
+        try await wait { service.now.activityRequests.count == 2 }
+        #expect(await catalog.loadMore())
+        try await wait { catalog.activity["35"] == lent }
+        gate.open()
+        await reload.value
+
+        #expect(catalog.activity == ["5": ItemActivity(), "35": lent])
     }
 
     @Test

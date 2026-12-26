@@ -38,6 +38,36 @@ struct ItemListTests {
         #expect(service.now.requests.count == 2)
     }
 
+    /// Before the first answer, and after one that has failed.
+    @Test(.timeLimit(.minutes(1)), arguments: [Failure.network, nil])
+    func typingWaitsAlsoWithoutAnAnswer(failure: Failure?) async {
+        let list = list(clock: PatientClock())
+        service.change {
+            $0.failure = failure
+            $0.before = { if failure == nil { try await Task.sleep(for: .seconds(600)) } }
+        }
+        let first = Task { await load(list) }
+        while service.now.requests.isEmpty { await Task.yield() }
+        first.cancel()
+        await first.value
+        #expect(list.catalog.query == nil)
+
+        list.change { $0.search = "b" }
+        let typing = Task { await load(list) }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(service.now.requests.count == 1)
+        typing.cancel()
+        await typing.value
+    }
+
+    /// The network can come back while the list loads after a pull, and then the version goes up again.
+    @Test(.timeLimit(.minutes(1)))
+    func theSignOfAPullGoesAwayWithALaterVersion() async {
+        let list = list()
+        await load(list, version: 2)
+        await list.finish(1)
+    }
+
     @Test
     func aListThatComesBackIntoSightDoesNotLoadAgain() async {
         let list = list()
@@ -65,6 +95,19 @@ struct ItemListTests {
     }
 
     @Test
+    func afterAFailedFilterNobodyKnowsTheNumberOfItems() async {
+        let list = list()
+        await load(list)
+        #expect(list.total == 100)
+
+        service.change { $0.failure = .network }
+        list.change { $0.isLent = true }
+        await load(list)
+        #expect(list.catalog.rows?.count == 30)
+        #expect(list.total == nil)
+    }
+
+    @Test
     func anotherQueryBeginsAtTheTop() {
         let list = list()
         list.change { $0.search = "a" }
@@ -83,8 +126,8 @@ struct ItemListTests {
         #expect(list.catalog.rows?.count == 30)
 
         let sight = ListSight()
-        sight.items = ["25"]
-        list.place.settle(sight)
+        sight.enter("25")
+        list.place.settle(sight, at: .top)
         await list.loadMore()
 
         #expect(list.catalog.rows?.count == 60)
@@ -128,6 +171,24 @@ struct ItemListTests {
     }
 
     @Test
+    func aSecondPlaceOrTagIsAFilter() {
+        let place = list(CatalogQuery { $0.location = "flat" })
+        #expect(place.filterCount == 0)
+        place.change { $0.area = "kitchen" }
+        #expect(place.filterCount == 1)
+
+        let tag = list(CatalogQuery { $0.tags = ["work"] })
+        #expect(tag.filterCount == 0)
+        tag.change { $0 = $0.tagged(["work", "old"]) }
+        #expect(tag.filterCount == 1)
+
+        let archive = list(CatalogQuery { $0.isArchive = true })
+        #expect(archive.filterCount == 0)
+        archive.change { $0.sort = ItemOrder.nameDescending.rawValue }
+        #expect(archive.filterCount == 1)
+    }
+
+    @Test
     func severalConditionsAreFilters() {
         let list = list(CatalogQuery {
             $0.type = "music"
@@ -146,8 +207,8 @@ struct ItemListTests {
         await load(first)
         #expect(await first.catalog.loadMore())
         let sight = ListSight()
-        sight.items = ["40", "41"]
-        first.place.settle(sight)
+        for item in ["40", "41"] { sight.enter(item) }
+        first.place.settle(sight, at: .top)
 
         let second = list(kept: ItemList.kept(first.kept))
         await load(second)
@@ -156,6 +217,17 @@ struct ItemListTests {
         #expect(second.catalog.rows?.count == 90)
         #expect(second.takeAwaited() == "40")
         #expect(second.takeAwaited() == nil)
+    }
+
+    @Test
+    func aNewSearchComesBackWithOnePage() async throws {
+        let first = list()
+        await load(first)
+        #expect(await first.catalog.loadMore())
+        // The app ends before the server has answered.
+        first.change { $0.search = "bi" }
+        let kept = try #require(ItemList.kept(first.kept))
+        #expect(kept.pages == 1)
     }
 
     @Test
@@ -170,9 +242,11 @@ struct ItemListTests {
     func anythingElseIsNoList(text: String?) {
         #expect(ItemList.kept(text) == nil)
     }
+}
 
-    // MARK: - The filters above the items
+// MARK: - The filters above the items
 
+extension ItemListTests {
     private func workspace() async throws -> Workspace {
         let inventories = StubInventories()
         inventories.change {

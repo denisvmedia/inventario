@@ -14,13 +14,14 @@ struct ListPlaceTests {
 
     /// The form is on the screen and shows these items.
     private func show(
-        _ form: ListForm, _ items: Range<Int>, offset: CGFloat = 0, pressed: (Int, CGFloat)? = nil
+        _ form: ListForm, _ items: Range<Int>, offset: CGFloat = 0, pressed: (Int, CGFloat)? = nil,
+        at beginning: ListPlace.Beginning = .top
     ) {
         let sight = ListSight(form)
-        sight.items = Set(items.map(String.init))
+        for item in items { sight.enter(String(item)) }
         sight.offset = offset
         sight.pressed = pressed.map { (item: String($0), distance: $1) }
-        place.settle(sight)
+        place.settle(sight, at: beginning)
     }
 
     @Test
@@ -28,6 +29,48 @@ struct ListPlaceTests {
         show(list, 40..<50)
         #expect(place.beginning(of: tiles, in: rows, opened: nil) == .item("40"))
         #expect(place.first(of: rows) == "40")
+    }
+
+    /// The first line of tiles has the item 39, too.
+    @Test
+    func aListThatChangesItsFormAgainAndAgainStaysThere() {
+        show(list, 40..<50)
+        show(tiles, 39..<51, at: .item("40"))
+        #expect(place.beginning(of: list, in: rows, opened: nil) == .item("40"))
+        #expect(place.first(of: rows) == "40")
+
+        // The person scrolls, and then the first one in sight counts.
+        place.held = nil
+        #expect(place.beginning(of: list, in: rows, opened: nil) == .item("39"))
+    }
+
+    /// The rows of iOS 26 are in sight there.
+    @Test
+    func anItemUnderTheBarIsNotTheFirst() {
+        show(list, 40..<50)
+        place.sight.firstRow = { 42 }
+        #expect(place.first(of: rows) == "42")
+        #expect(place.beginning(of: tiles, in: rows, opened: nil) == .item("42"))
+
+        // The list has no cells at this moment.
+        place.sight.firstRow = { nil }
+        #expect(place.first(of: rows) == "40")
+    }
+
+    @Test
+    func aCoveredListKnowsItsPlace() async throws {
+        show(list, 40..<50)
+        place.sight.leave("40")
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(place.first(of: rows) == "41")
+
+        for item in 41..<50 { place.sight.leave(String(item)) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(place.first(of: rows) == "41")
+
+        // It comes back a bit further down.
+        place.sight.enter("45")
+        #expect(place.sight.items == ["45"])
     }
 
     @Test
@@ -59,7 +102,7 @@ struct ListPlaceTests {
         let wide = place.sight
         show(narrow, 21..<32)
         // The cards have left the screen.
-        wide.items = []
+        for item in 20..<30 { wide.leave(String(item)) }
         #expect(place.beginning(of: cards, in: rows, opened: nil) == .offset(1420))
     }
 

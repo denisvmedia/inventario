@@ -12,15 +12,30 @@ nonisolated struct ListForm: Hashable {
     let columns: Int
     /// Whether an item stands next to the list.
     let isNarrowed: Bool
-    /// About how much the list moves from one line of items to the next one.
+    /// About how much the list moves from one line of items to the next one. It changes with each point of width.
     let step: CGFloat
+
+    /// While this stays the same, a list keeps its views and only gives them another size.
+    var arrangement: Arrangement { Arrangement(kind: kind, columns: columns, isNarrowed: isNarrowed) }
+
+    struct Arrangement: Hashable {
+        let kind: Kind
+        let columns: Int
+        let isNarrowed: Bool
+    }
 }
 
 /// What is in sight in one form of a list. No view reads it while the list scrolls, so nothing changes in each frame.
 final class ListSight {
-    let form: ListForm?
-    /// The items of which at least a part is in sight.
-    var items: Set<ListedItem.ID> = []
+    var form: ListForm?
+    /// The items of which at least a part is in sight. All of them leave at once when another page or tab covers the
+    /// list, or when it gets another form. Then they stay here, so the list still knows its place.
+    private(set) var items: Set<ListedItem.ID> = []
+    /// The items that are leaving at this moment.
+    private var leaving: Set<ListedItem.ID> = []
+    /// Finds the first row below the bar. Only the `List` of iOS 26 needs it. There, `onScrollVisibilityChange` counts
+    /// a row under the bar as in sight.
+    var firstRow: (() -> Int?)?
     /// The height of what is above the items and moves with them.
     var head: CGFloat = 0
     /// How far the list has moved past the start of its items. A scroll position counts from there, too.
@@ -30,6 +45,24 @@ final class ListSight {
 
     init(_ form: ListForm? = nil) {
         self.form = form
+    }
+
+    func enter(_ item: ListedItem.ID) {
+        items.subtract(leaving)
+        leaving = []
+        items.insert(item)
+    }
+
+    func leave(_ item: ListedItem.ID) {
+        guard items.contains(item) else { return }
+        if leaving.isEmpty { Task { finishLeaving() } }
+        leaving.insert(item)
+    }
+
+    private func finishLeaving() {
+        guard leaving != items else { return }
+        items.subtract(leaving)
+        leaving = []
     }
 }
 
@@ -44,35 +77,44 @@ final class ListPlace {
         case offset(CGFloat)
     }
 
-    /// A copy of a sight, because the items of a form leave its sight when the form goes away.
-    private struct Left {
-        let form: ListForm
-        let items: Set<ListedItem.ID>
-        let offset: CGFloat
-    }
-
     /// The form that is on the screen.
     private(set) var sight = ListSight()
     /// The list as it was before an item opened next to it.
-    private var left: Left?
+    private var left: ListSight?
     /// The item that the narrow list began with. When the item closes, nobody names it any more.
     private var beside: ListedItem.ID?
     /// An item of an earlier start of the app. It has to come into sight when the rows are there.
     var awaited: ListedItem.ID?
+    /// The item that the list was moved to. It counts as the first one until the person scrolls, so a list that changes
+    /// its form or its width again and again does not move a bit further each time.
+    var held: ListedItem.ID?
 
-    /// A form is on the screen now.
-    func settle(_ next: ListSight) {
+    /// A form is on the screen now, and it has begun there.
+    func settle(_ next: ListSight, at beginning: Beginning) {
         guard next !== sight else { return }
-        if next.form?.isNarrowed == true, let form = sight.form, !form.isNarrowed {
-            left = Left(form: form, items: sight.items, offset: sight.offset)
-        }
+        if next.form?.isNarrowed == true, sight.form?.isNarrowed == false { left = sight }
         if next.form?.isNarrowed == false { left = nil }
         sight = next
+        held = if case .item(let item) = beginning { item } else { nil }
     }
 
     /// The first of `rows` that is in sight. Nil at the top of the list.
     func first(of rows: [ListedItem]) -> ListedItem.ID? {
-        awaited ?? rows.first { sight.items.contains($0.id) }.flatMap { $0.id == rows.first?.id ? nil : $0.id }
+        if let awaited { return awaited }
+        guard let index = firstIndex(in: rows), index > 0 else { return nil }
+        return rows[index].id
+    }
+
+    /// The first of `rows` that is in sight, and the list has to stay there.
+    func hold(in rows: [ListedItem]) -> ListedItem.ID? {
+        held = firstIndex(in: rows).flatMap { $0 == 0 ? nil : rows[$0].id }
+        return held
+    }
+
+    private func firstIndex(in rows: [ListedItem]) -> Int? {
+        if let held, sight.items.contains(held), let index = rows.firstIndex(where: { $0.id == held }) { return index }
+        if let row = sight.firstRow?(), rows.indices.contains(row) { return row }
+        return rows.firstIndex { sight.items.contains($0.id) }
     }
 
     /// Where a new form begins. An opened item stays about where it is on the screen, and the wide list comes back to
@@ -94,7 +136,7 @@ final class ListPlace {
                 // Close to the start of the list, its first line and what is above it stay in sight.
                 return first <= form.columns ? 0 : first
             }
-            return rows.firstIndex { sight.items.contains($0.id) }
+            return firstIndex(in: rows)
         }
     }
 }

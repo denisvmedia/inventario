@@ -315,6 +315,11 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   `Connections.settled()` returns, so that a renewal of the session can end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account, which operators do not have.
+- **First focus.** While a page takes the place of another one, SwiftUI can drop a new
+  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  the keyboard itself, as a tap does, until it keeps it. A field of the page that the
+  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
+  `focusMark`, which `FieldRow` and `PasswordRow` have.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
@@ -322,7 +327,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
-and `PasswordRow` have the name above the text. `FailureRow` offers to try again,
+and `PasswordRow` have the name above the text. Both give each key to the owner of the
+text at once, through `Entry`. A row that copies its text in `onChange` loses keys that
+come quickly. `FailureRow` offers to try again,
 `EmptyState` stands in for an empty list, and `Failure.text` is the text of a
 failure. `Brand.swift` has the colors.
 
@@ -335,9 +342,11 @@ as it is after its installation. `UITests/Shared/StubInventario.swift` is a serv
 with one made-up account, and the password says which inventories it has. "Home" and
 "Library" have the items of `UITests/Shared/StubItems.swift`. Elements are
 found by accessibility identifiers, which are the same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and `AppTestCase.press` says no to it. Text goes into a
-field through `AppTestCase.type`, which does not tap a field that has the focus. The tap
-would open the menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
+sign-in, iOS sometimes offers to save the password. That question covers the app, and
+`AppTestCase.press` says no to it. On a real device, `press` also waits for the keyboard,
+which iOS hides while a test types. Text goes into a field through `AppTestCase.type`,
+which does not tap a field that has the focus. The tap would open the menu of iOS, which
+covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
@@ -470,6 +479,14 @@ saved view or a report opens as `Route.items(query:)`.
   rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
   of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
   first.
+- **Place.** `ListSight` knows the items in sight without telling a view. All cells
+  disappear when another page or tab covers the list, so the last ones in sight stay
+  there. `ListPlace.held` is the item that the list was moved to. It counts as the first
+  one until the person scrolls, or the list would move a bit further with each new form
+  or width. The `List` of iOS 26 counts rows under the bar as in sight, so `RowScroll`
+  looks there which cell is the first one below it. A `ScrollPosition` of iOS 26 does
+  nothing when it goes to the item that it has already, so the grid needs the anchor of
+  `scrollPosition(_:anchor:)` to keep that item at the top.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.

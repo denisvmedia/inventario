@@ -50,6 +50,8 @@ nonisolated final class StubItems: ItemService {
         var activityRequests: [[ListedItem.ID]] = []
         /// Runs before the next answer with items.
         var before: (@Sendable () async throws -> Void)?
+        /// Runs before the next answer with loans and services.
+        var beforeActivity: (@Sendable () async -> Void)?
     }
 
     private let answers: Mutex<Answers>
@@ -81,15 +83,20 @@ nonisolated final class StubItems: ItemService {
     }
 
     func activity(of items: [ListedItem.ID], in inventory: Inventory) async throws -> [ListedItem.ID: ItemActivity] {
-        answers.withLock { $0.activityRequests.append(items) }
+        let before = answers.withLock { answers in
+            answers.activityRequests.append(items)
+            defer { answers.beforeActivity = nil }
+            return answers.beforeActivity
+        }
+        await before?()
         return try now.activity.get().filter { items.contains($0.key) }
     }
 }
 
-/// Holds back an answer until it opens.
+/// Holds back an answer until it opens, also in a task that is canceled.
 nonisolated final class Gate: Sendable {
     private let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
 
     func open() { continuation.finish() }
-    func wait() async { for await _ in stream {} }
+    func wait() async { await Task { for await _ in stream {} }.value }
 }

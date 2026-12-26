@@ -33,11 +33,7 @@ struct ItemPicker: View {
                     }
                 }
         }
-        .task(id: request(list)) { await list.load(request(list)) }
-    }
-
-    private func request(_ list: ItemList) -> ItemList.Request {
-        ItemList.Request(query: list.query, version: workspace.version)
+        .modifier(ItemListLoading(list: list, workspace: workspace))
     }
 
     private func rows(of list: ItemList) -> some View {

@@ -203,6 +203,9 @@ func (p *OIDCProvider) serverURL(u string) string {
 // Name implements Provider.
 func (*OIDCProvider) Name() models.OAuthProvider { return models.OAuthProviderOIDC }
 
+// RedirectURL implements Provider.
+func (p *OIDCProvider) RedirectURL() string { return p.redirectURL }
+
 // DisplayName implements DisplayNamer.
 func (p *OIDCProvider) DisplayName() string { return p.displayName }
 

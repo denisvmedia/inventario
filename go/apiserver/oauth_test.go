@@ -42,9 +42,18 @@ type stubProvider struct {
 	profile  oauthsvc.Profile
 	exchErr  error
 	authBase string
+	// redirectURL is empty for a callback at the host that httptest requests have.
+	redirectURL string
 }
 
 func (s *stubProvider) Name() models.OAuthProvider { return s.name }
+
+func (s *stubProvider) RedirectURL() string {
+	if s.redirectURL != "" {
+		return s.redirectURL
+	}
+	return "https://example.com/api/v1/auth/oauth/" + string(s.name) + "/callback"
+}
 
 func (s *stubProvider) AuthCodeURL(state, codeChallenge string) string {
 	base := s.authBase
