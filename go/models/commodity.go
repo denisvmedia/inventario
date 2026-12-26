@@ -684,6 +684,20 @@ func (a *Commodity) NormalizeSellerID() {
 	}
 }
 
+// NormalizeCoverFileID trims the ID of the cover and collapses an empty one
+// to nil, which means "no cover". The column is a foreign key to files, so a
+// stored "" would be refused.
+func (a *Commodity) NormalizeCoverFileID() {
+	if a.CoverFileID == nil {
+		return
+	}
+	id := strings.TrimSpace(*a.CoverFileID)
+	a.CoverFileID = nil
+	if id != "" {
+		a.CoverFileID = new(id)
+	}
+}
+
 // NormalizeAreaID collapses an explicit empty area to nil so "" and a nil
 // pointer both mean "unassigned" (issue #1986). Without it, a payload with
 // `"area_id": ""` would persist as an empty string that the `area_id IS NULL`
