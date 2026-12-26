@@ -1022,4 +1022,11 @@
     <string name="error_user_blocked">The account is blocked. Unblock it first.</string>
     <string name="error_tenant_stopped">The tenant of this user is not active.</string>
     <string name="error_settings_changed">Somebody else has just changed these settings. Look at them and try again.</string>
+    <string name="error_inventory_deleted">This inventory is being deleted, so nobody can join or change it.</string>
+    <string name="error_inventories_changed">Your inventories changed while the account was being deleted. Try again.</string>
+    <string name="error_invited_address">This invitation is for another email address. Sign in with the account that has it.</string>
+    <string name="error_currency_preview">The prices have changed, or the result was shown too long ago. Show it again.</string>
+    <string name="error_currency_limit">The currency can change twice a day. Try again tomorrow.</string>
+    <string name="error_currency_fixed">On this server the currency of an inventory cannot be changed.</string>
+    <string name="error_restore_running">A backup is being restored in this inventory. Try again after that.</string>
 </resources>

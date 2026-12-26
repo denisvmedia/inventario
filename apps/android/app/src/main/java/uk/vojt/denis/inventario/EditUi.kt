@@ -369,7 +369,7 @@ internal fun ItemEditor(
                         .also { promotionPending = false }
                 } catch (rejected: AppError) {
                     if (rejected.failure in setOf(Failure.InvalidFields, Failure.Forbidden, Failure.Conflict, Failure.RateLimited,
-                            Failure.Missing)) promotionPending = false
+                            Failure.Missing, Failure.InventoryDeleted, Failure.CurrencyChanging)) promotionPending = false
                     throw rejected
                 }
             } else api.update(group.slug, savedItemId, revision.takeIf { it > 0 }, fields())

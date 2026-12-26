@@ -52,6 +52,8 @@ internal enum class Failure {
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
     LastOwner, LastMember, OwnerRole, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
+    InventoryDeleted, InventoriesChanged, InvitedAddress,
+    CurrencyChanging, CurrencyPreview, CurrencyLimit, CurrencyFixed, RestoreRunning,
 }
 /** [status] is the HTTP status of the answer, or 0 when there is none to tell. */
 internal class AppError(val failure: Failure, val status: Int = 0) : IOException()
@@ -59,12 +61,13 @@ internal class AppError(val failure: Failure, val status: Int = 0) : IOException
 /** The reasons a server names itself. For the others the HTTP status has to do. */
 private val refusals = mapOf(
     "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
-    "group.owner_required" to Failure.OwnerRole,
+    "group.owner_required" to Failure.OwnerRole, "group.not_active" to Failure.InventoryDeleted,
+    "invite.email_mismatch" to Failure.InvitedAddress,
     "validation_password_too_short" to Failure.PasswordShort, "validation_password_too_long" to Failure.PasswordLong,
     "validation_password_common" to Failure.PasswordCommon, "validation_password_personal" to Failure.PasswordPersonal,
     "validation_password_pattern" to Failure.PasswordPattern,
     "auth.delete.invalid_password" to Failure.WrongPassword, "auth.delete.last_owner" to Failure.SoleOwner,
-    "auth.delete.owns_content" to Failure.OwnsContent,
+    "auth.delete.owns_content" to Failure.OwnsContent, "auth.delete.groups_changed" to Failure.InventoriesChanged,
     "api_token.invalid_password" to Failure.WrongPassword, "api_token.invalid_mfa_code" to Failure.WrongCode,
     "api_token.limit_reached" to Failure.TokenLimit, "api_token.group_not_allowed" to Failure.TokenInventory,
     "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
@@ -73,6 +76,10 @@ private val refusals = mapOf(
     "admin.block.self_blocked" to Failure.OwnAccount, "admin.block.admin_requires_force" to Failure.OperatorAccount,
     "admin.impersonate.target_is_admin" to Failure.OperatorAccount, "admin.impersonate.target_blocked" to Failure.UserBlocked,
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
+    "currency_migration.migration_in_progress" to Failure.CurrencyChanging, "currency_migration.locked" to Failure.CurrencyChanging,
+    "currency_migration.preview_expired" to Failure.CurrencyPreview, "currency_migration.state_changed" to Failure.CurrencyPreview,
+    "currency_migration.daily_cap_reached" to Failure.CurrencyLimit, "currency_migration.feature_disabled" to Failure.CurrencyFixed,
+    "currency_migration.restore_in_progress" to Failure.RestoreRunning,
 )
 
 /** What the server says without a code about the two-step sign-in of an account. With 401 the same texts are about a sign-in. */

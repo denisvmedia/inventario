@@ -1075,4 +1075,11 @@
     <string name="error_user_blocked">Účet je zablokovaný. Nejprve ho odblokujte.</string>
     <string name="error_tenant_stopped">Tenant tohoto uživatele není aktivní.</string>
     <string name="error_settings_changed">Někdo jiný tato nastavení právě změnil. Zkontrolujte je a zkuste to znovu.</string>
+    <string name="error_inventory_deleted">Tento inventář se právě maže, takže se k němu nejde připojit ani ho měnit.</string>
+    <string name="error_inventories_changed">Vaše inventáře se během mazání účtu změnily. Zkuste to znovu.</string>
+    <string name="error_invited_address">Tato pozvánka je pro jinou e-mailovou adresu. Přihlaste se k účtu, který ji má.</string>
+    <string name="error_currency_preview">Ceny se změnily, nebo se výsledek ukázal už příliš dávno. Nechte si ho ukázat znovu.</string>
+    <string name="error_currency_limit">Měnu lze změnit dvakrát za den. Zkuste to znovu zítra.</string>
+    <string name="error_currency_fixed">Na tomto serveru nelze měnu inventáře změnit.</string>
+    <string name="error_restore_running">V tomto inventáři se právě obnovuje záloha. Zkuste to znovu potom.</string>
 </resources>
