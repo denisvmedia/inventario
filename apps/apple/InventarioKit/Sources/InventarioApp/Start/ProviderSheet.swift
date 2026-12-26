@@ -7,11 +7,13 @@ import Synchronization
 struct ProviderSheet: WebSession {
     func open(_ address: URL, until scheme: String) async throws -> URL {
         let visit = try await ProviderVisit(to: address, until: scheme)
-        return try await withTaskCancellationHandler {
+        let address = try await withTaskCancellationHandler {
             try await visit.end.value
         } onCancel: {
             Task { await visit.cancel() }
         }
+        await visit.sheetIsGone()
+        return address
     }
 }
 
@@ -20,12 +22,15 @@ struct ProviderSheet: WebSession {
 private final class ProviderVisit: NSObject, ASWebAuthenticationPresentationContextProviding {
     let end = VisitEnd()
     private let window: UIWindow
+    /// What was in front before the sheet came.
+    private let front: UIViewController?
     private let session: ASWebAuthenticationSession
 
     init(to address: URL, until scheme: String) throws {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let window = scenes.compactMap(\.keyWindow).first else { throw Failure.unexpected }
         self.window = window
+        front = window.front
         session = ASWebAuthenticationSession(url: address, callback: .customScheme(scheme)) { @Sendable [end] in
             end.set(Self.result(address: $0, error: $1))
         }
@@ -40,12 +45,27 @@ private final class ProviderVisit: NSObject, ASWebAuthenticationPresentationCont
         session.cancel()
     }
 
+    /// Waits until the sheet has left the screen, for two seconds at most. A field that gets the focus before that
+    /// keeps it, but iOS does not open the keyboard for it.
+    func sheetIsGone() async {
+        for _ in 0..<40 where window.front !== front {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
 
     private nonisolated static func result(address: URL?, error: (any Error)?) -> Result<URL, any Error> {
         if let address { return .success(address) }
         let isCanceled = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
         return .failure(isCanceled ? Failure.ssoCanceled : .unexpected)
+    }
+}
+
+extension UIWindow {
+    /// The page that covers the others.
+    fileprivate var front: UIViewController? {
+        sequence(first: rootViewController) { $0?.presentedViewController }.prefix { $0 != nil }.compactMap(\.self).last
     }
 }
 
