@@ -70,14 +70,6 @@ final class FormTests: AppTestCase {
         XCTAssertFalse(server.targets.contains { $0.hasPrefix("POST /api/v1/g/home/drafts") })
     }
 
-    private func openForm() {
-        let scan = button("scan")
-        reach(scan)
-        scan.press(forDuration: 1.2)
-        press(button("add-by-hand"))
-        see(field("form-name"))
-    }
-
     private func seeNotice(_ text: String) {
         let notice = app.descendants(matching: .any)["notice"].firstMatch
         wait("There is no notice “\(text)”") { notice.exists && notice.label.contains(text) }

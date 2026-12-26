@@ -74,14 +74,6 @@ final class FormScenarioTests: ScenarioTestCase {
         see(search)
     }
 
-    private func openForm() {
-        let scan = button("scan")
-        reach(scan)
-        scan.press(forDuration: 1.2)
-        press(button("add-by-hand"))
-        see(field("form-name"))
-    }
-
     private func seeItem(_ name: String) {
         wait("The page of the item does not open") { self.app.staticTexts["item-name"].firstMatch.exists }
         XCTAssertEqual(app.staticTexts["item-name"].firstMatch.label, name)

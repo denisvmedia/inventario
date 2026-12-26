@@ -45,6 +45,8 @@ struct FormPage: View {
                 }
             }
             .interactiveDismissDisabled(model.isBusy || model.asksBeforeLeaving)
+            // The usual sheet of an iPad shows a third of the form.
+            .presentationSizing(.page)
             .task { await model.run() }
             .task {
                 for await end in Observations({ model.end }) {
