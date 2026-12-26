@@ -140,8 +140,12 @@ the other releases in `tools/fixture.txt`, and a job for each device runs them o
 These jobs download the runtime that `tools/ios26-runtime.txt` names, so they are not
 part of the pull request checks, except for a pull request that changes them, the Xcode of
 the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
-workflow by hand on GitHub. Their simulators do not offer to fill in passwords, because the
-simulator of iOS 26.0 then keeps only the first letter of a new password.
+workflow by hand on GitHub.
+
+`tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
+simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
+test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
+offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.

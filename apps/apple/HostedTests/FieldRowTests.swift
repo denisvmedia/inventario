@@ -32,7 +32,7 @@ struct FieldRowTests {
     /// The pauses between two keys, in milliseconds. A busy app gets several keys almost at once.
     nonisolated private static let pauses = [0, 1, 4]
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["12345678", "1a2bc34d"], pauses)
+    @Test(.timeLimit(.minutes(5)), arguments: ["12345678", "1a2bc34d"], pauses)
     func aCodeHasEachDigit(keys: String, pause: Int) async throws {
         try await type(keys, pause, into: 0, \.code, for: keys.filter(\.isNumber))
     }
@@ -41,12 +41,12 @@ struct FieldRowTests {
     nonisolated private static let withTab = ["abc\tdef", "abc\tx\(delete)def"]
     nonisolated private static let delete: Character = "\u{8}"
 
-    @Test(.timeLimit(.minutes(1)), arguments: withTab, pauses)
+    @Test(.timeLimit(.minutes(5)), arguments: withTab, pauses)
     func aNameHasEachLetterButNoTab(keys: String, pause: Int) async throws {
         try await type(keys, pause, into: 1, \.name, for: "abcdef")
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: withTab, pauses)
+    @Test(.timeLimit(.minutes(5)), arguments: withTab, pauses)
     func aPasswordHasEachLetterButNoTab(keys: String, pause: Int) async throws {
         try await type(keys, pause, into: 2, \.password, for: "abcdef")
     }

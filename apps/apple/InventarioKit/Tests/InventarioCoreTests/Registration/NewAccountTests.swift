@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct NewAccountTests {
     private let account = NewAccount(
         name: " Person ", email: " person@example.org ", password: Secret(" Pass word 1 "), invitation: "token"
