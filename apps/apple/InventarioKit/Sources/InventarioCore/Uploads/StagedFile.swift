@@ -50,6 +50,20 @@ public struct PickedFile: Sendable {
         }
     }
 
+    /// A photo of the library. `fetch` gets it when its turn comes: it puts a copy into a temporary file of the app and
+    /// tells the name that the photo has in the library.
+    public static func photo(_ fetch: @escaping @Sendable () async throws -> (file: URL, name: String)) -> PickedFile {
+        PickedFile(isPhoto: true) { target in
+            let (file, name) = try await fetch()
+            defer { try? FileManager.default.removeItem(at: file) }
+            try FileManager.default.moveItem(at: file, to: target)
+            let named = URL(filePath: name)
+            // The library makes one up for a photo without a name.
+            let isMadeUp = UUID(uuidString: named.deletingPathExtension().lastPathComponent) != nil
+            return Label(name: isMadeUp ? "" : name, mimeType: FileName.mimeType(of: named))
+        }
+    }
+
     /// Copies the file to `target`. There is nothing at this address after a failure.
     public func stage(at target: URL, _ names: FileName.Defaults) async throws -> StagedFile {
         do {

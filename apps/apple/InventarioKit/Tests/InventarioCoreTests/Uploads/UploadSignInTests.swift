@@ -188,7 +188,8 @@ struct UploadSignInTests {
         try await bench.server.request(0)
 
         #expect(await queue.keepOnly([.scope("next")]) == 1)
-        await queue.settled()
+        let wait = await ContinuousClock().measure { await queue.settled() }
+        #expect(wait < .seconds(20), "The request goes on until nobody answers")
 
         #expect(bench.server.requests.count == 1)
         #expect(try bench.stored.isEmpty)

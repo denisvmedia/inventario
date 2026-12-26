@@ -52,7 +52,6 @@ struct UploadStore: Sendable {
         } catch {
             content.isComplete = false
         }
-        content.records.sort { $0.number < $1.number }
         return content
     }
 
@@ -64,6 +63,7 @@ struct UploadStore: Sendable {
         }
         for id in ids {
             let record = Self.file(.record, id, in: folder)
+            // parity-ops: none, it reads a file that the app has written
             guard let data = try? Data(contentsOf: record) else {
                 content.isComplete = false
                 continue

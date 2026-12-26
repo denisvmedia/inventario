@@ -127,7 +127,8 @@ struct StagingTests {
         try await bench.server.request(0)
 
         await queue.discard(Set(await queue.uploads.map(\.id)))
-        await queue.settled()
+        let wait = await ContinuousClock().measure { await queue.settled() }
+        #expect(wait < .seconds(20), "The request goes on until nobody answers")
 
         #expect(bench.server.requests.count == 1)
         #expect(try bench.stored.isEmpty)
@@ -160,5 +161,35 @@ struct StagingTests {
         await queue.retryAll()
 
         #expect(bench.paths(from: 2) == ["1/links"])
+    }
+
+    /// The library calls a photo without a name by a UUID.
+    @Test(arguments: [
+        ("IMG_0042.HEIC", "IMG_0042.HEIC", "image/heic"), ("\(UUID().uuidString).jpeg", "Photo.jpeg", "image/jpeg")
+    ])
+    func aPhotoOfTheLibraryLeavesNoTemporaryFile(name: String, title: String, type: String) async throws {
+        let folder = try Folder()
+        let (fetched, target) = (folder.file("fetched"), folder.file("target"))
+        try Data("photo".utf8).write(to: fetched)
+
+        let staged = try await PickedFile.photo { (fetched, name) }.stage(at: target, names)
+
+        #expect(staged.title == title)
+        #expect(staged.mimeType == type)
+        #expect(!staged.isDocument)
+        #expect(try String(contentsOf: target, encoding: .utf8) == "photo")
+        #expect(!FileManager.default.fileExists(atPath: fetched.path(percentEncoded: false)))
+    }
+
+    @Test
+    func aPhotoThatCannotBeKeptLeavesNoTemporaryFile() async throws {
+        let folder = try Folder()
+        let fetched = folder.file("fetched")
+        try Data("photo".utf8).write(to: fetched)
+
+        await #expect(throws: Failure.storage) {
+            try await PickedFile.photo { (fetched, "a.jpg") }.stage(at: folder.file("missing/target"), names)
+        }
+        #expect(!FileManager.default.fileExists(atPath: fetched.path(percentEncoded: false)))
     }
 }

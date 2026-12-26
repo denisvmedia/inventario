@@ -100,25 +100,14 @@ extension Connection {
     /// The server takes the same attachment twice without an error.
     private func attach(_ file: String, of upload: UploadRecord, as start: SignedIn) async throws {
         let target = upload.target
-        guard let entity = target.entity else { return }
+        guard let link = target.link(isPicture: upload.isPhoto && !upload.isDocument) else { return }
         do {
-            _ = try await step(
-                UploadCalls.attach, [target.inventory, file], as: start,
-                body: .json([
-                    "data": [
-                        "type": "file-links",
-                        "attributes": [
-                            "entity_type": .text(target.kind.rawValue), "entity_id": .text(entity),
-                            "meta": .text(upload.group.rawValue)
-                        ]
-                    ]
-                ])
-            )
+            _ = try await step(UploadCalls.attach, [target.inventory, file], as: start, body: .json(link))
         } catch let problem as UploadProblem where problem.failure == .invalidFields {
             // The item or the place is gone. There is nothing that a person could correct.
             throw UploadProblem(failure: .missing, status: problem.status)
         }
-        guard upload.group == .files, upload.isPhoto, upload.isDocument else { return }
+        guard target.kind != .commodity, upload.isPhoto, upload.isDocument else { return }
         do {
             _ = try await step(
                 UploadCalls.change, [target.inventory, file], as: start,
@@ -161,17 +150,5 @@ extension Connection {
 }
 
 extension UploadRecord {
-    /// The group in which the page of an item or a place shows the file.
-    fileprivate enum Group: String {
-        case images, documents, files
-    }
-
     fileprivate var isPhoto: Bool { mimeType.hasPrefix("image/") }
-
-    /// An item keeps its documents apart, so the server files a photo of one there by itself. A place has one set of
-    /// files next to its pictures.
-    fileprivate var group: Group {
-        if isPhoto, !isDocument { return .images }
-        return target.kind == .commodity ? .documents : .files
-    }
 }
