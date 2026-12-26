@@ -565,8 +565,8 @@ server has said so far.
   `draftKey` and one item for `itemKey`, however often it gets them. Each step is on the disk
   before the next request. Without room for that, nothing is sent.
 - **An answer that got lost.** The item may be there, so the values are locked, and "Try
-  again" sends the same request. Only a refusal unlocks them. After a second try, the rate
-  limit is none, because it says nothing about the first one.
+  again" sends the same request. Only a refusal unlocks them. The rate limit is no refusal
+  then, because it says nothing about the request before.
 - **A change** goes the way of a new status: `Connection.rewrite` reads the record, compares
   the revision, and sends all of it back, also fields that this version does not know.
 - **Somebody else** has changed the item or the draft: nothing is written. The form takes
@@ -582,7 +582,10 @@ server has said so far.
   the buttons above the keyboard take. A field below the screen has no view, so
   `insists(on:)` waits until the form has scrolled there.
 - **Problems.** `ItemForm.firstProblem` has their order. A text that typing on can still make
-  valid is no mistake while the person is in the field.
+  valid is no mistake while the person is in the field. The message is a part of the row of
+  its field, because the list keeps one row in sight and not two.
+- **The buttons above the keyboard** are a bar of the form. A toolbar of the system for the
+  keyboard floats over the list and hides the field that has the focus.
 - **Recognition** from photos (#3490) belongs between the files and the name: it fills
   fields through `FormModel.change`, and its message is a row in `FormNotices`.
 
