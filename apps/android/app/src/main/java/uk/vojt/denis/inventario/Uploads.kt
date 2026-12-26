@@ -96,7 +96,7 @@ internal class UploadQueue(
             runCatching { read(record) }.getOrNull()?.let(entries::add) ?: record.delete()
         }
         val known = entries.map(Upload::id).toSet()
-        stored.filter { it.extension != "json" && it.nameWithoutExtension !in known }.forEach(File::delete)
+        stored.filter { it.extension == "draft" || it.extension != "json" && it.nameWithoutExtension !in known }.forEach(File::delete)
     }
 
     fun of(account: String): List<Upload> = entries.filter { it.target.account == account }
@@ -177,10 +177,16 @@ internal class UploadQueue(
         upload.queued = true
     }
 
-    private fun write(upload: Upload, staged: StagedFile) = record(upload).writeText(obj(
-        "account" to upload.target.account, "group" to upload.target.group, "item" to upload.target.item, "backup" to upload.target.backup,
-        "kind" to upload.target.kind, "document" to staged.document,
-        "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent, "tried" to upload.tried).toString())
+    /** Replaces the record at once. The next start takes a file with half a record for a leftover and deletes it. */
+    private fun write(upload: Upload, staged: StagedFile) {
+        val values = obj(
+            "account" to upload.target.account, "group" to upload.target.group, "item" to upload.target.item, "backup" to upload.target.backup,
+            "kind" to upload.target.kind, "document" to staged.document,
+            "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent, "tried" to upload.tried)
+        val draft = File(folder, "${upload.id}.draft")
+        val written = runCatching { draft.writeText(values.toString()) }.isSuccess && draft.renameTo(record(upload))
+        if (!written) throw AppError(Failure.Storage)
+    }
 
     private fun read(record: File): Upload? {
         val file = File(folder, "${record.nameWithoutExtension}.asset").takeIf(File::isFile) ?: return null

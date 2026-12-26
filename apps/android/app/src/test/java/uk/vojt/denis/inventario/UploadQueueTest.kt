@@ -249,6 +249,25 @@ class UploadQueueTest {
         assertEquals(2, temporary.root.listFiles()!!.size)
     }
 
+    /** The storage can be full when the record changes. The photo and what is known about it have to stay as they were. */
+    @Test fun aRecordThatCannotBeWrittenLeavesTheOldOne() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(422))
+        val old = open()
+        old.add(target, listOf(photo().copy(title = "Bike.heic", mime = "image/heic")))
+        until { old.of(target.account).single().failure != null }
+
+        ready = { StagedFile(temporary.newFile("converted"), "Bike.jpg", "image/jpeg") }
+        val queue = open()
+        // A folder in the place of the new record makes the writing fail.
+        assertTrue(java.io.File(temporary.root, "${queue.of(target.account).single().id}.draft").mkdir())
+        queue.resume()
+        until { queue.of(target.account).single().failure == Failure.Storage }
+        assertEquals("nothing was sent after the first try", 1, server.requestCount)
+
+        val kept = open().of(target.account).single().file!!
+        assertEquals(listOf("Bike.heic", "image/heic", "picture"), listOf(kept.title, kept.mime, kept.file.readText()))
+    }
+
     @Test fun aPhotoThatThePhoneCannotConvertIsNotSent() = queues { server, target, open ->
         ready = { throw AppError(Failure.PhotoUnreadable) }
         val queue = open()

@@ -22,6 +22,8 @@ class PhotoFormatsTest {
 
     @Test fun whatIsNoPictureStaysAsItIs() {
         assertEquals(false, refused("%PDF-1.7", "application/pdf"))
+        assertEquals("another app calls it a photo", false, refused("%PDF-1.7", "image/jpeg"))
+        assertEquals("another app calls it a photo", false, refused("PK\u0003\u0004", "image/jpeg"))
         assertEquals(false, refused("\u0000\u0000\u0000\u0018ftypmp42", "video/mp4"))
         assertEquals(false, refused("BMW manual", "text/plain"))
         assertEquals(false, refused("", "application/octet-stream"))
