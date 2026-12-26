@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: cda00f493108cda5fed11006ecdd7db65b042714
+sourceHash: 32e9d3fc35b445b92046c088c0e77eefc92ba032
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -144,6 +144,19 @@ rovnou připojené. Soubory nahrané na globální stránce Soubory (viz níže)
 připojené k ničemu konkrétnímu, dokud je nepřipojíte pomocí **Připojit
 existující soubor**.
 :::
+
+### Jaké typy souborů můžete nahrát {#file-types-you-can-upload}
+
+- Fotky a obrázky: JPEG, PNG, GIF a WebP
+- Dokumenty: PDF, Word, Excel, PowerPoint, prostý text, CSV a JSON
+- Videa: MP4, AVI a QuickTime
+- Zvuk: MP3 a WAV
+- Archivy ZIP
+
+Server se řídí obsahem souboru, ne jeho názvem, a všechny ostatní typy odmítne.
+Patří k nim i HEIC, formát, ve kterém ukládá fotky mnoho telefonů. [Aplikace pro
+Android](../android/#view-photos-and-documents) takovou fotku převede na JPEG
+sama. V prohlížeči fotku nejdřív uložte jako JPEG a nahrajte ten.
 
 ## Odkaz na externí dokument {#link-an-external-document}
 
