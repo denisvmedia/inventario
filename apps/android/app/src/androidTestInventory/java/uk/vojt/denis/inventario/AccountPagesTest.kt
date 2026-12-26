@@ -244,5 +244,17 @@ class AccountPagesTest : SmokeTest() {
         ui.onNode(hasSetTextAction() and hasText("Current password", substring = true)).assertDoesNotExist()
     }
 
+    @Test fun aDocumentNeedsAWebAddressWithAHost() {
+        val saved = mutableListOf<String>()
+        show { LinkDocumentSheet(rememberMutation(), {}) { _, url -> saved += url } }
+        fill("Document URL", "https:/shop.example")
+        click("Save")
+        waitForTextPart(text(R.string.web_address_error))
+        assertTrue(saved.isEmpty())
+        fill("Document URL", "https://shop.example")
+        click("Save")
+        assertEquals(listOf("https://shop.example"), saved)
+    }
+
     private companion object { const val EMAIL = "member@example.org" }
 }
