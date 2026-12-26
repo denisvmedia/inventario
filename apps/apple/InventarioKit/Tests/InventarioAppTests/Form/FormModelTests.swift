@@ -97,6 +97,23 @@ struct FormModelTests {
         #expect(device.service.now.saved.isEmpty)
     }
 
+    /// A person can look at a form at each start and do nothing else. The network is gone, too.
+    @Test(.timeLimit(.minutes(1)))
+    func aFormThatStaysOnTheScreenComesBackEachTime() async throws {
+        let device = try await FormDevice(types: [])
+        device.service.change { $0.delay = .seconds(600) }
+        device.open(subject).change { $0.name = "Drill" }
+        for _ in 1...3 { #expect(device.store.reopened(in: "home") == subject) }
+
+        let model = device.open(subject)
+        #expect(model.copy.read()?.returns == 3)
+        let page = Task { await model.run() }
+        try await wait { model.copy.read()?.returns == 0 }
+        page.cancel()
+
+        #expect(device.store.reopened(in: "home") == subject)
+    }
+
     /// Only the same request again tells whether the item is there.
     @Test
     func anInterruptedSaveLocksTheValues() async throws {

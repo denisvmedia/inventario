@@ -557,8 +557,9 @@ server has said so far.
 - **On the device.** Every change goes into `FormStore`, one folder for each open form with
   its values, its files, the open sections and the open sheet. It is deleted when the form
   is saved or discarded, and in no other case. So a form comes back after a restart, after
-  the end of a session, and with its inventory after another one was open. One that comes
-  back three times without being used stays closed, because it could end the app each time.
+  the end of a session, and with its inventory after another one was open. When the
+  app ends within two seconds after the form came back, three times in a row, the form stays
+  closed, because it could be the reason. Its values stay on the device.
 - **An update of the app** finds the forms of the version before. A new property of
   `ItemForm`, `FormValues` or `FormView` has to be optional.
 - **A new item** is a draft first and an item then. The server makes one draft for

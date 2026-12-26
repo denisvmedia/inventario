@@ -10,6 +10,8 @@ nonisolated final class StubForm: ItemFormService {
         var form: Result<ItemForm, Failure> = .failure(.missing)
         var draftFiles: [Attachment] = []
         var types: Result<[ItemType], Failure> = .success([])
+        /// How long the types take.
+        var delay = Duration.zero
         /// Runs for each save, and can keep the form as a step of a real one does.
         var save: @Sendable (ItemForm, FormErrand) async throws -> Item.ID = { _, _ in "item-1" }
         /// The forms that somebody wanted to save.
@@ -24,7 +26,10 @@ nonisolated final class StubForm: ItemFormService {
 
     func form(for subject: ItemForm.Subject, in inventory: Inventory) async throws -> ItemForm { try now.form.get() }
     func files(ofDraft id: ItemDraft.ID, in inventory: Inventory) async throws -> [Attachment] { now.draftFiles }
-    func itemTypes(of inventory: Inventory) async throws -> [ItemType] { try now.types.get() }
+    func itemTypes(of inventory: Inventory) async throws -> [ItemType] {
+        try await Task.sleep(for: now.delay)
+        return try now.types.get()
+    }
 
     func save(_ form: ItemForm, _ errand: FormErrand) async throws -> Item.ID {
         let save = answers.withLock { answers in
@@ -61,9 +66,11 @@ struct FormDevice {
     let workspace: Workspace
     let store: FormStore
 
-    init(_ inventories: StubInventories = StubInventories()) async throws {
+    init(
+        _ inventories: StubInventories = StubInventories(), types: [ItemType] = ItemType.samples
+    ) async throws {
         self.inventories = inventories
-        inventories.change { $0.itemTypes = .success(ItemType.samples) }
+        inventories.change { $0.itemTypes = .success(types) }
         workspace = try await .sample(inventories)
         await workspace.loadLists()
         let folder = URL.temporaryDirectory.appending(path: "form-tests-\(UUID().uuidString)")

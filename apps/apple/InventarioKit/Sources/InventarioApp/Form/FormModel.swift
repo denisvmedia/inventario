@@ -114,8 +114,9 @@ final class FormModel {
             // The app has ended after the save and before the page of the item. Nothing is sent now.
             if let id = try? await service.save(form, errand) { return finish(.item(id)) }
         }
-        await load()
+        // Without a network, the load can take longer than the person looks at the form.
         async let settled: Void = settle()
+        await load()
         async let files: Void = loadDraftFiles()
         for await _ in Observations({ [workspace] in (workspace.itemTypes, workspace.customFields) }) { fill() }
         _ = await (settled, files)
@@ -159,7 +160,9 @@ final class FormModel {
 
     /// The device counts how often a form comes back, because one could end the app each time. This one does not.
     private func settle() async {
-        if (try? await Task.sleep(for: .seconds(2))) != nil { keep() }
+        guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+        copy.hasStayed()
+        keep()
     }
 
     private func fill() {

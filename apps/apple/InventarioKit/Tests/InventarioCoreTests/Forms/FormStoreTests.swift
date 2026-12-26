@@ -88,10 +88,13 @@ struct FormStoreTests {
         _ = try await open(form)
 
         #expect((1...5).map { _ in store.reopened(in: "home") != nil } == [true, true, true, false, false])
-        // What was typed is still there, and a use of the form begins to count anew.
+        // What was typed is still there. A write alone tells nothing, because the app writes the form at its start.
         let copy = store.copy(of: form.subject, in: "home")
         #expect(copy.read()?.form == form)
         try await copy.store(form, FormView())
+        #expect(store.reopened(in: "home") == nil)
+        copy.hasStayed()
+        copy.keep(form, FormView())
         #expect(store.reopened(in: "home") == form.subject)
     }
 

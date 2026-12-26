@@ -8,7 +8,7 @@ public struct StoredForm: Sendable, Equatable, Codable {
     let subject: ItemForm.Subject
     let inventory: Inventory.ID
     var opened: Date
-    /// How often it has come back by itself since it was in use last.
+    /// How often it has come back by itself since it was in sight for a while.
     var returns = 0
     public var form: ItemForm
     public var view: FormView
@@ -76,6 +76,8 @@ public final class FormCopy: Sendable {
         /// What is to be written next.
         var next: StoredForm?
         var isGone = false
+        /// How often the form has come back. Every write has the number, until the form is in sight for a while.
+        var returns = 0
     }
 
     /// Which copy may write in each folder.
@@ -104,13 +106,18 @@ public final class FormCopy: Sendable {
 
     /// What was in the form when the app or its page went away.
     public func read() -> StoredForm? {
-        Self.queue.sync { (try? place()).flatMap(Self.read) }
+        let form = Self.queue.sync { (try? place()).flatMap(Self.read) }
+        state.withLock { $0.returns = form?.returns ?? 0 }
+        return form
     }
+
+    /// The form is in sight, and the app has not ended. The next write says so.
+    public func hasStayed() { state.withLock { $0.returns = 0 } }
 
     /// Keeps the form as soon as there is time for it. A form that is newer takes the place of one that waits.
     public func keep(_ form: ItemForm, _ view: FormView) {
         let isFirst = state.withLock { state in
-            defer { state.next = stored(form, view) }
+            defer { state.next = stored(form, view, returns: state.returns) }
             return state.next == nil
         }
         guard isFirst else { return }
@@ -127,8 +134,11 @@ public final class FormCopy: Sendable {
     @concurrent
     public func store(_ form: ItemForm, _ view: FormView) async throws {
         try Self.queue.sync {
-            state.withLock { $0.next = nil }
-            try write(stored(form, view))
+            let returns = state.withLock { state in
+                state.next = nil
+                return state.returns
+            }
+            try write(stored(form, view, returns: returns))
         }
     }
 
@@ -182,8 +192,8 @@ public final class FormCopy: Sendable {
 
     // MARK: - The disk
 
-    private func stored(_ form: ItemForm, _ view: FormView) -> StoredForm {
-        StoredForm(subject: subject, inventory: inventory, opened: opened, form: form, view: view)
+    private func stored(_ form: ItemForm, _ view: FormView, returns: Int) -> StoredForm {
+        StoredForm(subject: subject, inventory: inventory, opened: opened, returns: returns, form: form, view: view)
     }
 
     private func owns(_ folder: URL) -> Bool {
