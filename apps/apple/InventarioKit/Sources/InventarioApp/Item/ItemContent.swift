@@ -25,15 +25,15 @@ struct ItemContent: View {
             ScrollView {
                 if isWide {
                     HStack(alignment: .top, spacing: 24) {
-                        column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, in: page)) }
-                        column { photos.isEmpty ? AnyView(papers(photos, in: page)) : AnyView(facts) }
+                        PageColumn { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, in: page)) }
+                        PageColumn { photos.isEmpty ? AnyView(papers(photos, in: page)) : AnyView(facts) }
                     }
                     .padding(.top, insets.top + 8)
                     .modifier(PageMargins(insets: insets))
                 } else {
                     VStack(spacing: 0) {
                         if !photos.isEmpty { strip(photos) }
-                        column {
+                        PageColumn {
                             facts
                             papers(photos, in: page)
                         }
@@ -52,10 +52,6 @@ struct ItemContent: View {
     /// In large text two columns leave no room for words.
     private var isWide: Bool {
         size.width - insets.leading - insets.trailing >= (typeSize.isAccessibilitySize ? 1000 : 700)
-    }
-
-    private func column(@ViewBuilder _ sections: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 24) { sections() }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - The photos

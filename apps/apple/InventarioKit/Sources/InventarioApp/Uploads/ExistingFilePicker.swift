@@ -63,7 +63,7 @@ struct ExistingFilePicker: View {
             HStack(spacing: 14) {
                 FileSign(file: file)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: file.title).lineLimit(2).foregroundStyle(isAttached ? .brandMuted : Color.primary)
+                    FileTitle(file.title).foregroundStyle(isAttached ? .brandMuted : Color.primary)
                     Text(verbatim: isAttached ? String(localized: .Uploads.alreadyAttached) : file.details)
                         .font(.subheadline)
                         .foregroundStyle(.brandMuted)

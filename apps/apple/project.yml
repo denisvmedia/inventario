@@ -141,6 +141,7 @@ targets:
     sources:
       - HostedTests
       # The made-up inventories, items and uploads of the app tests.
+      - InventarioKit/Tests/InventarioAppTests/Item/ItemPageSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Shell/Samples.swift
       - InventarioKit/Tests/InventarioAppTests/Items/ItemSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Uploads/UploadSamples.swift

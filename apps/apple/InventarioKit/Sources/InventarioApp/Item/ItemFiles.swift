@@ -68,7 +68,7 @@ struct ItemFilesSection: View {
             HStack(spacing: 14) {
                 FileSign(file: file)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: file.title).lineLimit(2)
+                    FileTitle(file.title)
                     Text(verbatim: file.details).font(.subheadline).foregroundStyle(.brandMuted)
                 }
             }
@@ -91,10 +91,26 @@ struct FileSign: View {
                 Image(systemName: "doc.text").foregroundStyle(.tint)
             }
         }
+        // A larger symbol does not fit.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: 44, height: 44)
         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
         .clipShape(.rect(cornerRadius: 10))
         .accessibilityHidden(true)
+    }
+}
+
+/// The name of a file in a row. Large text gets more lines, or many names would look the same.
+struct FileTitle: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(verbatim: title).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
     }
 }
 
@@ -144,12 +160,13 @@ struct LinkedDocumentsSection: View {
             } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "link")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(.tint)
                         .frame(width: 44, height: 44)
                         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: document.title).lineLimit(2)
+                        FileTitle(document.title)
                         if let host = document.host {
                             Text(verbatim: host).font(.subheadline).foregroundStyle(.brandMuted)
                         }

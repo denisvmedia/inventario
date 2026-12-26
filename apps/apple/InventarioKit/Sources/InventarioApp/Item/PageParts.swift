@@ -53,6 +53,18 @@ extension PageSection where Accessory == EmptyView {
     }
 }
 
+/// Sections below each other.
+struct PageColumn<Sections: View>: View {
+    @ViewBuilder let sections: Sections
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) { sections }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Beside another column, a row that appears would take its height from the texts below it.
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The sizes of a row in a `PageSection`.
 enum PageCard {
     static let margin: CGFloat = 16
