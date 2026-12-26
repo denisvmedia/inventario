@@ -12,6 +12,7 @@ final class ItemActionTests: AppTestCase {
         press(status("sold"))
         press(button("main-action"))
         see(error)
+        reach(field("sale-price"))
         XCTAssertFalse(server.targets.contains("PUT /api/v1/g/home/commodities/2"))
         // The price and its error go away together, while the form still wants to show them.
         press(status("stolen"))

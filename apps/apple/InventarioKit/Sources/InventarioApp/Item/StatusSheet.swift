@@ -64,13 +64,19 @@ struct StatusSheet: View {
                 .accessibilityIdentifier("status-date")
             if change.hasPrice {
                 FieldRow(.Item.salePriceLabel(currency), text: $change.price, focus: $focus, .price)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(digits)
                     .accessibilityIdentifier("sale-price")
                 if let problem { ErrorRow(problem) }
             }
             LongFieldRow(.Item.notes, text: $change.note, focus: $focus, .note)
                 .accessibilityIdentifier("status-note")
         }
+    }
+
+    /// On an iPad the decimal pad floats above the form. It stays in its place when the form scrolls to an error, and
+    /// covers the price.
+    private var digits: UIKeyboardType {
+        UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .decimalPad
     }
 
     private var date: Binding<Date> {
