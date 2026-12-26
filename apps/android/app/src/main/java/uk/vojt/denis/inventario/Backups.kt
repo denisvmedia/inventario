@@ -159,13 +159,13 @@ internal fun BackupScreen(
         "delete" -> ConfirmInventoryAction(R.string.delete_backup, stringResource(R.string.delete_backup_confirmation), mutation.busy, mutation.failure, ::close) {
             mutation.run(back) { api.remove("g", group.slug, "exports", id) }
         }
-        "restore" -> FormSheet(stringResource(R.string.restore), listOf(
+        "restore" -> if (backup != null) FormSheet(stringResource(R.string.restore), listOf(
             FormLine("strategy", R.string.restore_way, Input.Choice, required = true, glyph = Glyph.Backup, choices = restoreWays.map { (key, name, hint) ->
                 Choice(key, stringResource(name), description = stringResource(hint)) }),
             FormLine("dry_run", R.string.restore_check, Input.Switch, hint = R.string.restore_check_hint),
         ), mapOf("strategy" to "merge_add", "dry_run" to "true"), mutation, ::close, R.string.start) { values ->
             mutation.run({ close(); reloadRestores() }) {
-                api.act("restores", obj("description" to backup!!.text("description").ifBlank { "Restore" },
+                api.act("restores", obj("description" to backup.text("description").ifBlank { "Restore" },
                     "options" to obj("strategy" to values["strategy"], "dry_run" to (values["dry_run"] == "true"))),
                     "g", group.slug, "exports", id, "restores")
             }

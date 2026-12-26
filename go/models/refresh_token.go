@@ -30,6 +30,14 @@ type RefreshToken struct {
 	UserAgent string `json:"user_agent,omitempty" db:"user_agent"`
 	//ptah:schema:field name="revoked_at" type="TIMESTAMP"
 	RevokedAt *time.Time `json:"revoked_at,omitempty" db:"revoked_at"`
+	// SessionEnded says why the token is revoked: true when its session was
+	// ended (a sign-out, a new password, an administrator, and so on), false
+	// when it was exchanged for a newer token. Ending every session of the
+	// user sets it on the exchanged tokens too. It never goes back to false. A
+	// server that does not know the column leaves it false, so what that
+	// server revokes counts as exchanged.
+	//ptah:schema:field name="session_ended" type="BOOLEAN" not_null="true" default="false"
+	SessionEnded bool `json:"-" db:"session_ended"`
 }
 
 // PostgreSQL-specific indexes for refresh_tokens
@@ -76,4 +84,12 @@ func (rt *RefreshToken) IsValid() bool {
 		return false
 	}
 	return time.Now().Before(rt.ExpiresAt)
+}
+
+// IsExchanged reports whether the token was exchanged for a newer one and the
+// sessions of the user have not all been ended since. A client drops a token
+// it exchanged, so one that comes back is taken for a stolen copy and ends
+// every session of the user. A token whose session was ended is only refused.
+func (rt *RefreshToken) IsExchanged() bool {
+	return rt.RevokedAt != nil && !rt.SessionEnded
 }

@@ -32,6 +32,7 @@ struct FocusCourseTests {
     @Test
     func thePersonCanGoBackToTheFieldBefore() {
         #expect(steps(from: 2, [2, 1, 2]) == [.wait, .wait, .end])
+        #expect(steps(from: 2, [2, nil, 2]) == [.wait, .take, .end])
     }
 
     @Test(arguments: [nil, 2])

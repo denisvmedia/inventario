@@ -39,9 +39,9 @@ import (
 //
 // Create persists a fresh row (generated id, keyed by hash) so rotation's
 // persist-then-revoke ordering exercises real lookups; RevokeByID /
-// RevokeByUserID set RevokedAt on the stored rows so a subsequent
-// GetByTokenHash sees the revoked row UNFILTERED — the exact property
-// reuse detection depends on.
+// RevokeByUserID set RevokedAt and SessionEnded on the stored rows and
+// ConsumeByID sets RevokedAt alone, so a subsequent GetByTokenHash sees the
+// revoked row UNFILTERED — the exact property reuse detection depends on.
 type mockRefreshTokenRegistryForAuth struct {
 	revokeByUserIDCalled bool
 	revokeByUserIDArg    string
@@ -114,9 +114,13 @@ func (m *mockRefreshTokenRegistryForAuth) RevokeByUserID(_ context.Context, user
 	m.revokeByUserIDArg = userID
 	now := time.Now()
 	for _, rt := range m.tokensByHash {
-		if rt.UserID == userID && rt.RevokedAt == nil {
+		if rt.UserID != userID {
+			continue
+		}
+		if rt.RevokedAt == nil {
 			rt.RevokedAt = &now
 		}
+		rt.SessionEnded = true
 	}
 	return nil
 }
@@ -130,6 +134,7 @@ func (m *mockRefreshTokenRegistryForAuth) RevokeByID(_ context.Context, userID, 
 			if rt.RevokedAt == nil {
 				now := time.Now()
 				rt.RevokedAt = &now
+				rt.SessionEnded = true
 			}
 			return nil
 		}
@@ -1368,7 +1373,7 @@ func TestAuthAPI_Refresh_ReuseDetectionRevokesAllSessions(t *testing.T) {
 	c.Assert(rotated, qt.Not(qt.Equals), "")
 
 	// Replay the now-revoked original: theft detected. Body must be
-	// byte-identical to the plain-expired branch (opaque to the attacker).
+	// byte-identical to the plain refusal (opaque to the attacker).
 	theft := postRefresh(params, original)
 	c.Assert(theft.Code, qt.Equals, http.StatusUnauthorized)
 	c.Assert(strings.TrimSpace(theft.Body.String()), qt.Equals, "Refresh token expired or revoked")
