@@ -3,19 +3,19 @@ import Testing
 
 @testable import InventarioCore
 
-final class FileNameVectors: VectorRunner {
+final class SavedNameVectors: VectorRunner {
     override static var file: String { "file-names.json" }
 
     override static func answer(_ vector: VectorCase) throws -> VectorValue {
         .text(
-            FileName.of(
+            SavedName.of(
                 title: try vector.text("title"), id: try vector.text("id"), extension: try vector.textOrNil("extension")
             )
         )
     }
 }
 
-struct FileNameTests {
+struct SavedNameTests {
     private func name(_ title: String, _ type: String) throws -> String {
         try Attachment(["id": "f1", "attributes": ["title": .text(title), "mime_type": .text(type)]]).fileName
     }
@@ -45,6 +45,6 @@ struct FileNameTests {
     /// These names mean a folder.
     @Test(arguments: [".", "..", "/", ""])
     func aNameThatIsNoneBecomesTheID(title: String) throws {
-        #expect(FileName.of(title: title, id: "f1", extension: nil) == "f1")
+        #expect(SavedName.of(title: title, id: "f1", extension: nil) == "f1")
     }
 }

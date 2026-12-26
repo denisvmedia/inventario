@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// The name under which a file of the server is saved and shared.
-public enum FileName {
+public enum SavedName {
     /// The most bytes of a name before its extension. A file system takes 255 with it.
     private static let longest = 200
     private static let forbidden: Set<Unicode.Scalar> = ["\\", "/", ":", "*", "?", "\"", "<", ">", "|"]
@@ -44,6 +44,6 @@ extension Attachment {
         let own = title.split(separator: ".").last?.lowercased() ?? ""
         // The system prefers "jpeg", and nearly everybody else "jpg".
         let usual = known.contains("jpg") ? "jpg" : type?.preferredFilenameExtension
-        return FileName.of(title: title, id: id, extension: known.contains(own) ? own : usual)
+        return SavedName.of(title: title, id: id, extension: known.contains(own) ? own : usual)
     }
 }
