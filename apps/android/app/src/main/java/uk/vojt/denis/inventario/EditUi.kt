@@ -934,10 +934,10 @@ private fun FormField(
 private fun SuggestionMark() = GlyphIcon(Glyph.Sparkle, Modifier.size(18.dp), stringResource(R.string.suggested),
     MaterialTheme.colorScheme.primary)
 
-/** Fields side by side, or below each other when the text is large. */
+/** Fields or buttons side by side, or below each other when the text is large. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FieldRow(content: @Composable RowScope.() -> Unit) {
+internal fun FieldRow(content: @Composable RowScope.() -> Unit) {
     val gap = Arrangement.spacedBy(12.dp)
     if (LocalDensity.current.largeText) FlowRow(verticalArrangement = gap, maxItemsInEachRow = 1) { content() }
     else Row(horizontalArrangement = gap, content = content)
