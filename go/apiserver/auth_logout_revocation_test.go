@@ -79,8 +79,7 @@ func TestLogout_RevokesTheRefreshTokenRow(t *testing.T) {
 	c.Assert(rr.Code, qt.Equals, http.StatusOK)
 
 	c.Assert(stored.RevokedAt, qt.IsNotNil)
-	c.Assert(refreshMock.updates, qt.HasLen, 1)
-	c.Assert(refreshMock.updates[0].ID, qt.Equals, "rt-1")
+	c.Assert(stored.SessionEnded, qt.IsTrue)
 }
 
 // Logout is deliberately unauthenticated so an expired access token can

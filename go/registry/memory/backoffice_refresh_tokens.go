@@ -110,7 +110,8 @@ func (r *BackofficeRefreshTokenRegistry) BumpLastUsedAt(_ context.Context, backo
 
 // Consume revokes the token when it is not revoked yet, under the registry
 // lock, and reports whether this call revoked it (see
-// registry.BackofficeRefreshTokenRegistry).
+// registry.BackofficeRefreshTokenRegistry). It leaves SessionEnded false,
+// which marks the token as exchanged.
 func (r *BackofficeRefreshTokenRegistry) Consume(_ context.Context, backofficeUserID, id string) (bool, error) {
 	if backofficeUserID == "" {
 		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
@@ -150,6 +151,7 @@ func (r *BackofficeRefreshTokenRegistry) Revoke(_ context.Context, backofficeUse
 	}
 	if t.RevokedAt == nil {
 		t.RevokedAt = &now
+		t.SessionEnded = true
 		r.items.Set(t.ID, t)
 	}
 	return nil
@@ -211,10 +213,14 @@ func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(_ context.Cont
 	defer r.lock.Unlock()
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		t := pair.Value
-		if t.BackofficeUserID == backofficeUserID && t.RevokedAt == nil {
-			t.RevokedAt = &now
-			r.items.Set(t.ID, t)
+		if t.BackofficeUserID != backofficeUserID || (t.RevokedAt != nil && t.SessionEnded) {
+			continue
 		}
+		if t.RevokedAt == nil {
+			t.RevokedAt = &now
+		}
+		t.SessionEnded = true
+		r.items.Set(t.ID, t)
 	}
 	return nil
 }

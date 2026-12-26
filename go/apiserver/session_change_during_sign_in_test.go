@@ -118,7 +118,12 @@ func (e selfServiceEnv) passwordStep(c *qt.C) string {
 // signIn signs in with the password and returns the refresh cookie.
 func (e selfServiceEnv) signIn(c *qt.C) *http.Cookie {
 	c.Helper()
-	rr := e.post(c, "/login", map[string]string{"email": e.user.Email, "password": selfServicePassword})
+	return e.signInWith(c, selfServicePassword)
+}
+
+func (e selfServiceEnv) signInWith(c *qt.C, password string) *http.Cookie {
+	c.Helper()
+	rr := e.post(c, "/login", map[string]string{"email": e.user.Email, "password": password})
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
 	for _, cookie := range rr.Result().Cookies() {
 		if cookie.Name == "refresh_token" && cookie.Value != "" {
