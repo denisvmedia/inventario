@@ -155,12 +155,14 @@ struct ProviderOfferTests {
 
     @Test
     func nothingIsKnownAfterACanceledRequest() async {
+        var hasBegun = false
         let offer = ProviderOffer(networkReturns: { AsyncStream { _ in } }, request: {
+            hasBegun = true
             try await Task.sleep(for: .seconds(3600))
             return []
         })
         let following = Task { await offer.follow() }
-        await Task.yield()
+        await wait { hasBegun }
         following.cancel()
         await following.value
 

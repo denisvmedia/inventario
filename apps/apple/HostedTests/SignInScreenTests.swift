@@ -122,6 +122,20 @@ extension FocusWishTests {
         /// A moment in which something wrong would happen.
         private func pause() async throws { try await Task.sleep(for: .milliseconds(700)) }
 
+        /// The form for a new account hands over the email. The server may not have named its providers by then.
+        @Test
+        func anEmailOpensTheKeyboardForThePasswordBeforeTheProvidersAreKnown() async throws {
+            page.isCovered = true
+            let window = try await show()
+            defer { window.close() }
+            try await wait { window.fields.count == 2 && server.questions.underWay == 1 }
+
+            page.model?.email = "person@example.org"
+            page.isCovered = false
+            try await wait { window.fields.last?.isFirstResponder == true }
+            #expect(offer.providers == nil)
+        }
+
         /// If nothing is `typed`, the tap comes right after the answer, before the screen has heard of either.
         @Test(arguments: [(SignInField.email, ""), (.email, "person"), (.password, "")], [false, true])
         func aLateAnswerLeavesTheKeyboardWhereItIs(
