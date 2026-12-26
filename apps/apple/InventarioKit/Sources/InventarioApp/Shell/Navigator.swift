@@ -225,6 +225,13 @@ struct CloseAction {
     func callAsFunction() {
         withAnimation { if let way { way.navigator.close(way.page) } }
     }
+
+    /// Leaves at once, when the page has made its own way out.
+    func withoutAnimation() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { if let way { way.navigator.close(way.page) } }
+    }
 }
 
 extension EnvironmentValues {

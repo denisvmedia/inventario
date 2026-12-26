@@ -40,6 +40,7 @@ struct ItemFilesSection: View {
                     CoverImage(photo.cover, size: .tile, symbol: "photo")
                         .aspectRatio(1, contentMode: .fit)
                         .clipShape(.rect(cornerRadius: 14))
+                        .viewerSource(.list(photo.id), corner: 14)
                 }
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
@@ -64,6 +65,7 @@ struct ItemFilesSection: View {
                 }
             }
             .pageRow()
+            .viewerSource(.list(file.id))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("document")
