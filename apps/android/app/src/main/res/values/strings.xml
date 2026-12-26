@@ -57,7 +57,7 @@
     <string name="sign_out">Sign out</string>
     <string name="delete_account">Delete account</string>
     <string name="delete_intro">This permanently erases your account and every inventory in which you are the only member. It happens at once and cannot be undone.</string>
-    <string name="delete_copy_hint">Want to keep a copy of your data?</string>
+    <string name="delete_copy_hint">Want to keep a copy of your data? Save it first: the server deletes it with the account.</string>
     <string name="delete_no_password">Your account has no password, so none is needed.</string>
     <string name="delete_confirm">Delete my account</string>
     <string name="app_version">Android version %1$s</string>

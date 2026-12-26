@@ -92,16 +92,20 @@ internal fun SettingsScreen(
 @Composable
 internal fun DeleteAccountSheet(api: InventoryApi, close: () -> Unit, copy: () -> Unit, signOut: suspend () -> Unit) {
     val mutation = rememberMutation()
-    val (me, failure, reload) = rememberLoaded { api.call("auth", "me") }
-    val needsPassword = me?.optBoolean("has_password", true)
+    val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
+    val needsPassword = me?.hasPassword
     var password by remember { mutableStateOf("") }
     val wrong = mutation.failure == Failure.WrongPassword
-    val asked = remember(wrong) { if (wrong) Asked("password") else null }
+    val asked = remember(wrong, needsPassword) { if (needsPassword == true && mutation.failure != null) Asked("password") else null }
     AppSheet(close, stringResource(R.string.delete_account), mutation.busy) {
         SheetForm(mutation.failure.takeUnless { wrong }, actions = {
             Button({
                 mutation.run(close) {
-                    api.deleteAccount(password.takeIf { needsPassword == true })
+                    try { api.deleteAccount(password.takeIf { needsPassword == true }) } catch (error: AppError) {
+                        // The server wants a password that the account has got since the profile was loaded.
+                        if (needsPassword == false && error.status == 400) reload()
+                        throw error
+                    }
                     signOut()
                 }
             }, Modifier.weight(1f), enabled = !mutation.busy && (needsPassword == false || needsPassword == true && password.isNotBlank()),

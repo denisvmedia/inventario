@@ -56,7 +56,7 @@
     <string name="sign_out">Odhlásit se</string>
     <string name="delete_account">Smazat účet</string>
     <string name="delete_intro">Tímto trvale smažete svůj účet i všechny inventáře, ve kterých jste jediným členem. Stane se to hned a nelze to vrátit zpět.</string>
-    <string name="delete_copy_hint">Chcete si ponechat kopii svých dat?</string>
+    <string name="delete_copy_hint">Chcete si ponechat kopii svých dat? Nejprve si ji uložte: server ji smaže spolu s účtem.</string>
     <string name="delete_no_password">Váš účet nemá heslo, takže žádné není potřeba.</string>
     <string name="delete_confirm">Smazat můj účet</string>
     <string name="app_version">Verze pro Android %1$s</string>

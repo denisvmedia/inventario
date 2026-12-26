@@ -12,9 +12,10 @@
 
 - The Android app says that deleting an account happens at once, together with
   every inventory in which you are the only member, and that it cannot be
-  undone. The page leads to **Copy of my data**, and a refusal names its
-  reason: a wrong password, a shared inventory without another owner, or content
-  that you still own in one
+  undone. The page leads to **Copy of my data**, which the server deletes with
+  the account, so it has to be saved first. A refusal names its reason: a wrong
+  password, a shared inventory without another owner, or content that you still
+  own in one
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
 - The Android app says before it turns two-step sign-in off that every device is
   signed out and that access tokens stop working. The phone then signs in again

@@ -56,7 +56,7 @@
     <string name="sign_out">Выйти</string>
     <string name="delete_account">Удалить аккаунт</string>
     <string name="delete_intro">Это безвозвратно удалит ваш аккаунт и все инвентари, в которых вы единственный участник. Это произойдёт сразу, и отменить это будет нельзя.</string>
-    <string name="delete_copy_hint">Хотите сохранить копию своих данных?</string>
+    <string name="delete_copy_hint">Хотите сохранить копию своих данных? Сначала скачайте её: сервер удалит её вместе с аккаунтом.</string>
     <string name="delete_no_password">У вашего аккаунта нет пароля, поэтому вводить его не нужно.</string>
     <string name="delete_confirm">Удалить мой аккаунт</string>
     <string name="app_version">Версия для Android %1$s</string>

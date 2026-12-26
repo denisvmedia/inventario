@@ -251,6 +251,22 @@ class AccountPagesTest : SmokeTest() {
         assertEquals("DELETE /auth/me" to "{}", asked.last())
     }
 
+    @Test fun anAccountThatHasGotAPasswordIsAskedForIt() {
+        var password = false
+        answers["GET /auth/me"] = { json("""{"id":"u1","email":"$EMAIL","has_password":$password}""") }
+        answers["DELETE /auth/me"] = { password = true; MockResponse().setResponseCode(400).setBody("Password is required\n") }
+        var signedOut = false
+        show { DeleteAccountSheet(api, {}, {}) { signedOut = true } }
+        waitFor(text(R.string.delete_no_password))
+        click("Delete my account")
+        fill("Password", "secret")
+        assertFalse(signedOut)
+        answers["DELETE /auth/me"] = { MockResponse().setResponseCode(204) }
+        click("Delete my account")
+        ui.waitUntil(20_000) { signedOut }
+        assertEquals("secret", JSONObject(asked.last().second).getString("password"))
+    }
+
     @Test fun aRefusedAccessTokenSaysWhyAtTheField() {
         answers["GET /auth/mfa/status"] = { json("{}", 503) }
         val groups = runBlocking { api.groups() }
