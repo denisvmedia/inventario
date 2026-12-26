@@ -74,9 +74,10 @@ struct FocusCourse<ID: Equatable> {
         successes = holder == field ? successes + 1 : 0
         // The page that goes can still take the keyboard away. A field that never comes does not keep the app busy.
         if successes == 2 || looks == 50 { return .end }
-        guard let holder else { return .take }
-        if holder == old { return .wait }
+        if let holder, holder == old { return .wait }
+        // The field before has lost the keyboard. If it gets it once more, the person has gone back to it.
         old = nil
+        guard let holder else { return .take }
         // Any other field is the choice of the person.
         return holder == field ? .wait : .end
     }
