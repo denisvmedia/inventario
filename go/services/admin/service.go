@@ -889,7 +889,7 @@ func (s *Service) soleOwnerError(ctx context.Context, user *models.User, groupID
 func (s *Service) onlyMemberError(ctx context.Context, user *models.User, groupID string) error {
 	return errxtrace.Wrap(
 		fmt.Sprintf(
-			"cannot delete user %s (%s): they are the only member of the group %s — delete the group or add another owner to it first",
+			"cannot delete user %s (%s): they are the only member of the group %s — add another owner to it, or delete it in the back office and wait until the purge worker has removed it",
 			user.ID, user.Email, s.groupLabel(ctx, groupID),
 		),
 		ErrUserOnlyMemberOfGroup,
