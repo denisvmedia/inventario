@@ -75,7 +75,7 @@ struct FocusCourse<ID: Equatable> {
         successes = holder == field ? successes + 1 : 0
         // The page that goes can still take the keyboard away. A field that never comes does not keep the app busy.
         if successes == 2 || looks == 50 { return .end }
-        // SwiftUI drops a focus for a field that the list has to scroll to first, and the one before keeps the keyboard.
+        // SwiftUI drops a focus for a field that the list has to scroll to first, and the old one keeps the keyboard.
         if let holder, holder == old { return looks > 5 ? .take : .wait }
         // The field before has lost the keyboard. If it gets it once more, the person has gone back to it.
         old = nil

@@ -59,8 +59,8 @@ class AppTestCase: XCTestCase {
         }
     }
 
-    /// Opens the form for a new item without the camera. The question about the password can come during the long press,
-    /// and then there is no menu. A busy simulator can take the long press for a tap, which opens the camera.
+    /// Opens the form for a new item without the camera. The question about the password can come during the long
+    /// press, and then there is no menu. A busy simulator can take the long press for a tap, which opens the camera.
     func openForm() {
         let (scan, byHand, close) = (button("scan"), button("add-by-hand"), button("close"))
         for _ in 0..<3 where !byHand.exists {
