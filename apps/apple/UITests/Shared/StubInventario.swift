@@ -11,7 +11,7 @@ enum StubInventario {
     /// Signs in a person who has no inventory.
     static let passwordWithoutInventory = "Password4"
     /// Signs in a person who may only look at their inventory, "Library".
-    static let passwordOfViewer = "Password5"
+    static let passwordOfViewer = "Password6"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
     /// Is refused only after `refuse()`.
