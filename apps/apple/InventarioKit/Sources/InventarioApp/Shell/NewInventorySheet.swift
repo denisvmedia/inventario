@@ -94,14 +94,16 @@ struct NewInventorySheet: View {
     }
 }
 
-/// The pictures that the server takes. A tap on the chosen one takes it away.
-private struct IconGrid: View {
+/// Pictures to choose from, at first those that the server takes for an inventory. A tap on the chosen one takes it
+/// away.
+struct IconGrid: View {
     @ScaledMetric private var size: CGFloat = 44
+    var icons = NewInventory.icons
     @Binding var icon: String
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: size), spacing: 4)], spacing: 4) {
-            ForEach(NewInventory.icons, id: \.self) { icon in
+            ForEach(icons, id: \.self) { icon in
                 let isChosen = icon == self.icon
                 Button {
                     self.icon = isChosen ? "" : icon

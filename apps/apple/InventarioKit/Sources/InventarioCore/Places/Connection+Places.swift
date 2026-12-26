@@ -32,7 +32,7 @@ extension Connection {
         return ["data": .object(data)]
     }
 
-    /// Deletes a place, with its areas and the files that are attached to nothing else. Its items stay, without an area.
+    /// Deletes a place with its areas, and the files that are attached to nothing else. The items stay without an area.
     public func delete(_ kind: PlaceKind, _ id: String, in inventory: Inventory) async throws {
         let operation = kind == .area ? Places.deleteArea : Places.deleteLocation
         do {
