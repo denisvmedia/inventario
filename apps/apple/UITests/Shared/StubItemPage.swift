@@ -65,7 +65,7 @@ enum StubItemPage {
     private static let deposit: [String: any Sendable] = ["amount": 50, "currency": "EUR"]
 
     private static func files(of item: StubItems.Item) -> String {
-        let files = StubFiles.of(item)
+        let files = StubContents.of(item)
         let rows = files.map { file($0, of: item) }
         let links = files.map { file in
             let thumbnails = file.type == "image/jpeg" ? thumbnails(file.id) : "{}"
@@ -81,7 +81,7 @@ enum StubItemPage {
         #"{"medium": "/api/v1/files/download/thumbnails/\#(file)/medium"}"#
     }
 
-    private static func file(_ file: StubFiles.File, of item: StubItems.Item) -> String {
+    private static func file(_ file: StubContents.File, of item: StubItems.Item) -> String {
         json([
             "id": "\(file.id)",
             "attributes": [

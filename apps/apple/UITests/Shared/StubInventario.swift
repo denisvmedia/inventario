@@ -98,7 +98,7 @@ enum StubInventario {
     private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
         switch method {
         case "GET" where path.hasPrefix("/api/v1/files/download/"):
-            return StubFiles.answer(path) ?? .status(404)
+            return StubContents.answer(path) ?? .status(404)
         case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
         // A write about an item or a file is taken and changes nothing.
         case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")

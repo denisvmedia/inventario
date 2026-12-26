@@ -1,7 +1,7 @@
 import UIKit
 
 /// The made-up files of the items of `StubItems`, with what is in them.
-enum StubFiles {
+enum StubContents {
     struct File: Sendable {
         let id: Int
         let title: String
