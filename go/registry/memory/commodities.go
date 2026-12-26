@@ -171,6 +171,7 @@ func (r *CommodityRegistry) Create(ctx context.Context, commodity models.Commodi
 	// mean unassigned, matching the postgres registry and the IS NULL filter.
 	commodity.NormalizeAreaID()
 	commodity.NormalizeSellerID()
+	commodity.NormalizeCoverFileID()
 	if err := r.checkSeller(ctx, commodity.SellerID); err != nil {
 		return nil, err
 	}
@@ -466,6 +467,7 @@ func (r *CommodityRegistry) Update(ctx context.Context, commodity models.Commodi
 	// stored as nil and the area-tracking below sees a single canonical form.
 	commodity.NormalizeAreaID()
 	commodity.NormalizeSellerID()
+	commodity.NormalizeCoverFileID()
 	if err := r.checkSeller(ctx, commodity.SellerID); err != nil {
 		return nil, err
 	}

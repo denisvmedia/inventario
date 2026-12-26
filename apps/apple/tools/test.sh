@@ -37,7 +37,8 @@ Without a part it runs all of them:
             the port of this server, 33460 without this option. The port after it is used, too.
 
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
-apps/apple/build.
+apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which tests that write
+nothing are ended, and then this script ends, too, with the status 124. Without it there is no limit.
 EOF
 }
 
@@ -152,10 +153,26 @@ is_without_crash() {
     "$files/manifest.json" >/dev/null
 }
 
+# Runs a command, and ends it with the status 124 when it writes nothing for the time of INVENTARIO_TEST_SILENCE. When
+# a simulator is lost, xcodebuild can wait for it for good.
+unless_silent() {
+  # shellcheck disable=SC2016 # The variables are those of Perl.
+  perl -e '
+    my $limit = shift;
+    my $pid = open(my $output, "-|", @ARGV) or exit 127;
+    $SIG{ALRM} = sub { kill "KILL", $pid; exit 124 };
+    $| = 1;
+    while (alarm($limit), defined($_ = <$output>)) { print }
+    alarm 0;
+    close $output;
+    exit($? & 127 ? 1 : $? >> 8);
+  ' "${INVENTARIO_TEST_SILENCE:-0}" "$@"
+}
+
 # Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
 # "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
 run_tests() {
-  local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle log options=()
+  local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle log status options=()
   shift 4
   for target in "$@"; do options+=("-only-testing:$target"); done
   if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
@@ -165,10 +182,17 @@ run_tests() {
   rm -rf "$bundle"
   echo "== $* on $device"
   # Each UI test gets a line as soon as it ends, so that a run which is cut off shows how far it came.
-  xcodebuild test-without-building -project Inventario.xcodeproj -scheme "$scheme" \
+  unless_silent xcodebuild test-without-building -project Inventario.xcodeproj -scheme "$scheme" \
     -destination "id=$udid" -derivedDataPath "$derived" -resultBundlePath "$bundle" "${options[@]}" 2>&1 |
     tee "$log" | sed -lnE "s/^Test Case '-\\[[^ ]+ (.*)\\]' (passed|failed|skipped) \\((.*) seconds\\)\\.\$/\\2 \\1 \\3 s/p" || {
-    [[ -e "$bundle" ]] || tail -n 30 "$log" >&2
+    status=$?
+    # An xcodebuild that was ended leaves a bundle without this file.
+    [[ -e "$bundle/Info.plist" ]] || tail -n 30 "$log" >&2
+    if ((status == 124)); then
+      echo "$scheme on $device: xcodebuild wrote nothing for $INVENTARIO_TEST_SILENCE seconds, so the tests end." >&2
+      xcrun simctl shutdown "$udid" || true
+      exit 124
+    fi
     print_unstable "$bundle" >&2
     xcrun xcresulttool get test-results summary --path "$bundle" --compact |
       jq -r '.testFailures[]? | "\(.targetName) \(.testName): \(.failureText)"' >&2

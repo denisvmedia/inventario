@@ -1,7 +1,7 @@
 ---
 title: Skupiny a sdílení
 description: Veďte oddělené inventáře ve skupinách, nastavte každé z nich měnu a pozvěte další lidi se správnou rolí.
-sourceHash: "7d3868d3b974c30912fa56405c715b5266cf1e73"
+sourceHash: "7483c91f9fe346666d1f35e82eb0d787b3531bcc"
 ---
 
 Inventario uspořádává vše, co evidujete, do **skupin**. Skupina je úplný, samostatný inventář: má vlastní [umístění a oblasti](../locations-and-areas/), [položky](../items/), [soubory](../files-and-photos/), [štítky](../tags/), [prodejce](../sellers/), [typy položek](../item-types/) a [zálohy](../backup-and-restore/). Můžete patřit do několika skupin najednou (domácnost, rekreační byt, malá firma), kdykoli mezi nimi přepínat a do kterékoli skupiny pozvat další lidi s rolí, která určuje, co mohou dělat.
@@ -299,7 +299,7 @@ Smazání skupiny je trvalé a odstraní **všechna** její umístění, položk
 
 Název skupiny chrání před nechtěným kliknutím; heslo chrání před tím, aby skupinu smazal někdo, kdo zneužil vaši relaci.
 
-Mazání začne, jakmile ho potvrdíte. Pokud jiný člen ve stejném okamžiku uloží nastavení skupiny, jeho změna se odmítne a mazání proběhne.
+Mazání začne, jakmile ho potvrdíte. Pokud jiný člen ve stejném okamžiku uloží nastavení skupiny, jeho změna se odmítne a mazání proběhne. Od té chvíle se ke skupině nikdo nepřipojí, ani s pozvánkou, kterou jste poslali dříve.
 
 :::caution[Nelze vrátit zpět]
 Smazanou skupinu nelze nijak obnovit. Pokud byste data mohli později potřebovat, nejprve vytvořte [zálohu](../backup-and-restore/). Smazaná skupina nebude v [exportu osobních dat](../settings-and-account/#download-my-data) žádného člena, takže členové, kteří chtějí vlastní kopii, by ji měli mít připravenou dřív, než skupinu smažete.

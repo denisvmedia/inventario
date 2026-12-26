@@ -362,27 +362,38 @@ func (s staleDiscards) finish(r *http.Request) {
 	}
 }
 
-// validateDraftSeller refuses, on the seller_id field, a seller the group
-// does not have, as POST /commodities does. The seller may have been deleted
-// while the draft was open: the draft's values keep its ID, since they have
-// no foreign key. A draft that is already promoted creates nothing, so the
-// retry of a promotion is not checked.
-func validateDraftSeller(r *http.Request, sellerID *string) error {
-	if sellerID == nil || *sellerID == "" {
-		return nil
-	}
-	regSet := RegistrySetFromContext(r.Context())
+// validateDraftReferences refuses, each on its field, a seller the group does
+// not have and a cover that is no photo of the draft. Both may have been
+// deleted while the draft was open: the draft's values keep their IDs, since
+// they have no foreign key.
+//
+// The refusal holds only for an open draft at the given revision or an older
+// one. The promotion answers for the others itself: with the item for a retry,
+// with a conflict for the rest. The draft is read after the checks because a
+// promotion that finishes meanwhile moves the photos from the draft to the
+// item, and its retry must get that item.
+func validateDraftReferences(r *http.Request, revision int, item *models.Commodity) error {
+	ctx := r.Context()
+	regSet := RegistrySetFromContext(ctx)
 	if regSet == nil {
 		return errors.New("registry set not found in context")
 	}
-	draft, err := regSet.CommodityDraftRegistry.Get(r.Context(), chi.URLParam(r, "draftID"))
+	draftID := chi.URLParam(r, "draftID")
+	refusal := validateCommoditySeller(ctx, regSet.SellerRegistry, item.SellerID)
+	if refusal == nil {
+		refusal = validateItemCover(ctx, regSet.FileRegistry, item.CoverFileID, models.FileLinkDraft, draftID)
+	}
+	if refusal == nil {
+		return nil
+	}
+	draft, err := regSet.CommodityDraftRegistry.Get(ctx, draftID)
 	if err != nil {
 		return err
 	}
-	if !draft.IsOpen() {
+	if !draft.IsOpen() || revision < draft.Revision {
 		return nil
 	}
-	return validateCommoditySeller(r.Context(), regSet.SellerRegistry, sellerID)
+	return refusal
 }
 
 // promote turns a draft into an item.
@@ -397,6 +408,8 @@ func validateDraftSeller(r *http.Request, sellerID *string) error {
 // @Description and returns the item with 200, so a retry after a lost response is safe; any other
 // @Description key, or the same key once that item no longer exists, answers 409 draft.promoted
 // @Description with meta.commodity_id. A draft being discarded answers 409 draft.discarded.
+// @Description attributes.cover_file_id may name one of the draft's photos; an empty one means no
+// @Description cover, and any other file is refused with 422 on that field.
 // @Tags drafts
 // @Accept json-api
 // @Produce json-api
@@ -446,7 +459,7 @@ func (api *commodityDraftsAPI) promote(w http.ResponseWriter, r *http.Request) {
 		commodity.Tags = models.ValuerSlice[string](slugs)
 	}
 
-	if err := validateDraftSeller(r, commodity.SellerID); err != nil {
+	if err := validateDraftReferences(r, input.Meta.Revision, &commodity); err != nil {
 		renderDraftError(w, r, err)
 		return
 	}
