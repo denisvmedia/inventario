@@ -96,6 +96,22 @@ struct ListPlaceTests {
         #expect(place.first(of: rows) == "41")
     }
 
+    /// Reports get lost when a window turns, also those of items that have left.
+    @Test
+    func theItemsInSightReportAgain() async throws {
+        try await show(tiles, 40..<52)
+        let round = place.sight.round.number
+        place.sight.askAgain()
+        place.sight.askAgain()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(place.sight.round.number == round + 1)
+        #expect(place.first(of: rows) == "40")
+
+        for item in 44..<56 { place.sight.enter(String(item)) }
+        try await turn()
+        #expect(place.first(of: rows) == "44")
+    }
+
     /// A window can change its form again before the first items of the last form are in sight.
     @Test
     func aFormWithoutItemsStaysWhereItBegins() async throws {

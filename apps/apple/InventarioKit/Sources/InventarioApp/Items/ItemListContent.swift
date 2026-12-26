@@ -164,16 +164,30 @@ struct ItemCell: View {
         .contextMenu { ItemMenu(canWrite: canWrite, open: open, act: act) }
         .accessibilityAddTraits(look.isOpen ? .isSelected : [])
         .accessibilityIdentifier("item")
-        .onScrollVisibilityChange(threshold: 0.3) { isVisible in
-            if isVisible {
-                sight.enter(look.id)
-                nearEnd()
-            } else {
-                sight.leave(look.id)
-            }
-        }
+        .background { SightMark(sight: sight, item: look.id, nearEnd: nearEnd) }
         .onDisappear { sight.leave(look.id) }
         .counted(look.id)
+    }
+}
+
+/// Tells the list whether the cell around it is in sight. It is a view of its own, so a new one can report again and
+/// the cell is not drawn for that.
+private struct SightMark: View {
+    let sight: ListSight
+    let item: ListedItem.ID
+    let nearEnd: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onScrollVisibilityChange(threshold: 0.3) { isVisible in
+                if isVisible {
+                    sight.enter(item)
+                    nearEnd()
+                } else {
+                    sight.leave(item)
+                }
+            }
+            .id(sight.round.number)
     }
 }
 
