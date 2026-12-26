@@ -20,6 +20,14 @@
       "expect": "OwnerRole"
     },
     {
+      "name": "an inventory that is being deleted",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "group.not_active"}]}},
+      "expect": "InventoryDeleted",
+      "platforms": ["apple"],
+      "reason": "The Android app shows the text about the values of a form."
+    },
+    {
       "name": "an operator without the role",
       "rule": "refusal",
       "input": {"status": 403, "answer": {"errors": [{"code": "admin.role_required"}]}},
@@ -631,6 +639,14 @@
       "expect": "error_feedback_closed",
       "platforms": ["apple"],
       "reason": "The Android app shows the text about a problem of the server."
+    },
+    {
+      "name": "the text of InventoryDeleted",
+      "rule": "text",
+      "input": {"failure": "InventoryDeleted"},
+      "expect": "error_inventory_deleted",
+      "platforms": ["apple"],
+      "reason": "The Android app shows the text about the values of a form."
     },
     {
       "name": "the text of PhotoRefused",

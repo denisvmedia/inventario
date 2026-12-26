@@ -461,6 +461,29 @@
         }
       }
     },
+    "error_inventory_deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento inventář se právě maže, takže se k němu nejde připojit ani ho měnit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This inventory is being deleted, so nobody can join or change it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот инвентарь удаляется, поэтому к нему нельзя присоединиться и его нельзя менять."
+          }
+        }
+      }
+    },
     "error_label" : {
       "extractionState" : "manual",
       "localizations" : {

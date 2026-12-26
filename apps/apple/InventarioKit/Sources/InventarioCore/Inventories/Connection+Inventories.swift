@@ -76,7 +76,7 @@ extension Connection {
     }
 
     /// Reads a list to its end. `count` names the field with the number of all rows.
-    private func whole<Row>(
+    func whole<Row>(
         _ operation: APIOperation, in inventory: Inventory? = nil, query: KeyValuePairs<String, String> = [:],
         count: String, read: (JSONValue) throws(Failure) -> Row
     ) async throws -> [Row] {
