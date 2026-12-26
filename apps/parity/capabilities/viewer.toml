@@ -37,7 +37,7 @@ operations = ["GET /files/download/files/{fileID}"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#TextPage"]
 apple.status = "done"
-apple.evidence = ["OtherPages.swift#TextPage"]
+apple.evidence = ["TextPage.swift#TextPage"]
 
 [[capability]]
 id = "viewer.other"

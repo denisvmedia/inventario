@@ -15,11 +15,14 @@ struct FilePageTests {
 
     @Test(arguments: [
         ("image/jpeg", PageKind.photo), ("image/heic", .photo), ("application/pdf", .pdf), ("text/plain", .text),
-        ("text/csv", .text), ("application/json", .text), ("application/msword", .preview),
-        ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", .preview), ("video/mp4", .preview),
-        ("video/quicktime", .preview), ("video/x-msvideo", .preview), ("video/avi", .preview), ("audio/mpeg", .preview),
-        ("audio/mp3", .preview), ("audio/wav", .preview), ("audio/x-wav", .preview), ("application/zip", .other),
-        ("application/x-nobody-knows", .other), ("", .other)
+        ("text/csv", .text), ("application/json", .text), ("application/msword", .office),
+        ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", .office),
+        ("application/vnd.ms-excel", .office), ("application/vnd.ms-powerpoint", .office),
+        ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", .office),
+        ("application/vnd.openxmlformats-officedocument.presentationml.presentation", .office),
+        ("video/mp4", .media), ("video/quicktime", .media), ("video/x-msvideo", .media), ("video/avi", .media),
+        ("audio/mpeg", .media), ("audio/mp3", .media), ("audio/wav", .media), ("audio/x-wav", .media),
+        ("application/zip", .other), ("application/x-nobody-knows", .other), ("", .other)
     ])
     func theTypeDecidesHowAFileIsShown(type: String, kind: PageKind) throws {
         #expect(PageKind(try .sample("a", type: type, title: "File")) == kind)
@@ -111,6 +114,60 @@ struct FilePageTests {
         #expect(document.pageCount == 1)
     }
 
+    /// Another process draws the file. The page tells that something is on its way until it is there.
+    @Test
+    func anOfficeFileIsLoadingUntilItIsDrawn() async throws {
+        let page = try page("application/msword")
+        page.open()
+        try await wait { page.content != nil }
+        #expect(page.isLoading)
+        page.draw()
+        #expect(!page.isLoading)
+
+        // It is still there after a swipe to the next file and back.
+        page.leave()
+        page.open()
+        #expect(!page.isLoading)
+        #expect(files.now.calls == ["copy a"])
+
+        page.forget()
+        page.open()
+        try await wait { page.content != nil }
+        #expect(page.isLoading)
+    }
+
+    @Test
+    func aDamagedOfficeFileHasNoPreview() async throws {
+        let page = try page("application/msword")
+        page.open()
+        try await wait { page.content != nil }
+        page.refuse()
+        #expect(page.hasNothing)
+        #expect(!page.isLoading)
+        #expect(page.failure == nil)
+    }
+
+    @Test(arguments: ["video/mp4", "video/avi", "audio/mpeg", "audio/wav"])
+    func aFilmOrASoundThatCannotBePlayedHasNoPreview(type: String) async throws {
+        files.change { $0.content = OfficeSample.damaged }
+        let page = try page(type)
+        page.open()
+        try await wait { page.content != nil }
+        #expect(page.hasNothing)
+    }
+
+    @Test
+    func aSoundOpens() async throws {
+        files.change { $0.content = SoundSample.tone }
+        let page = try page("audio/wav")
+        page.open()
+        try await wait { page.content != nil }
+        #expect(!page.hasNothing)
+        #expect(page.isLoading)
+        page.draw()
+        #expect(!page.isLoading)
+    }
+
     /// Each letter has two bytes, and the last one of the file is cut in half.
     @Test
     func aLongTextShowsItsBeginning() async throws {
@@ -130,12 +187,13 @@ struct FilePageTests {
     /// The disk of a phone must not fill up with files that somebody has looked at.
     @Test
     func aCopyIsGoneWithItsPage() async throws {
-        let page = try page("video/mp4")
+        files.change { $0.content = SoundSample.tone }
+        let page = try page("audio/wav")
         page.open()
         try await wait { page.content != nil }
         #expect(files.now.copies.count == 1)
 
-        // The film stops, and its file stays for the way back.
+        // The sound stops, and its file stays for the way back.
         page.leave()
         #expect(page.content == nil)
         page.open()

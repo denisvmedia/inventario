@@ -75,11 +75,15 @@ final class ViewerScenes: AppTestCase {
         XCTAssertTrue((text.value as? String)?.contains("120. Something") == true)
 
         app.swipeLeft()
+        seeTitle("Insurance")
+        see(app.webViews.staticTexts["Insurance of the camera"].firstMatch)
+        app.swipeLeft()
+        seeTitle("Damaged letter")
+        see("This file has no preview in the app.")
+        app.swipeLeft()
         seeTitle("Shutter")
-        // The system plays the sound and takes every swipe.
-        press(app.buttons.matching(identifier: "viewer-tile").matching(
-            NSPredicate(format: "label == 'Firmware'")
-        ).firstMatch)
+        see(button("play"))
+        app.swipeLeft()
         seeTitle("Firmware")
         see("This file has no preview in the app.")
 

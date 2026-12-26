@@ -32,7 +32,17 @@ struct FilePageView: View {
         switch page.content {
         case .pdf(let document): PaperPage(document: document, title: page.file.title, covered: model.covered)
         case .text(let text): TextPage(text: text, title: page.file.title, covered: model.covered)
-        case .preview(let file): SystemPreview(file: file).padding(model.covered)
+        case .office(let file):
+            OfficePage(
+                file: file, title: page.file.title, bottom: model.covered.bottom, drawn: page.draw, refused: page.refuse
+            )
+            .padding(.top, model.covered.top)
+            .padding(.leading, model.covered.leading)
+            .padding(.trailing, model.covered.trailing)
+            // White paper without a word would hide the sign that the file is on its way.
+            .opacity(page.isDrawn ? 1 : 0)
+        case .media(let file):
+            MediaPage(file: file, title: page.file.title, drawn: page.draw, refused: page.refuse).padding(model.covered)
         case .photo, .nothing, nil: photo
         }
     }

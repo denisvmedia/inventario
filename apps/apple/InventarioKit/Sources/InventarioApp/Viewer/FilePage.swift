@@ -1,16 +1,23 @@
+import AVFoundation
 import CoreGraphics
 import InventarioCore
 import Observation
 import PDFKit
-import QuickLook
-import UniformTypeIdentifiers
 
 /// How the viewer shows a file.
 enum PageKind: Equatable {
     case photo, pdf, text
-    /// The system can show it, such as a film or a letter.
-    case preview
+    /// A letter, a table or slides.
+    case office
+    /// A film or a sound.
+    case media
     case other
+
+    private static let officeTypes: Set<String> = [
+        "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    ]
 
     init(_ file: Attachment) {
         if file.isPhoto {
@@ -19,22 +26,13 @@ enum PageKind: Equatable {
             self = .pdf
         } else if file.mimeType.hasPrefix("text/") || file.mimeType == "application/json" {
             self = .text
+        } else if Self.officeTypes.contains(file.mimeType) {
+            self = .office
+        } else if file.mimeType.hasPrefix("video/") || file.mimeType.hasPrefix("audio/") {
+            self = .media
         } else {
-            self = Self.canPreview(file.fileName) ? .preview : .other
+            self = .other
         }
-    }
-
-    /// Whether the system can show a file with this name. It goes by the ending, but the file has to exist, so an empty
-    /// one stands in for a file that is still on the server.
-    ///
-    /// The system takes an archive, too, and then shows no more than its name.
-    private static func canPreview(_ name: String) -> Bool {
-        let ending = URL(filePath: name).pathExtension
-        guard let type = UTType(filenameExtension: ending), !type.conforms(to: .archive) else { return false }
-        let probe = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).\(ending)")
-        defer { try? FileManager.default.removeItem(at: probe) }
-        return FileManager.default.createFile(atPath: probe.path(percentEncoded: false), contents: nil)
-            && QLPreviewController.canPreview(probe as NSURL)
     }
 }
 
@@ -48,7 +46,8 @@ final class FilePage {
         case photo(CGImage)
         case pdf(PDFDocument)
         case text(String)
-        case preview(URL)
+        case office(URL)
+        case media(URL)
         /// The app cannot show it, although its type sounded like it.
         case nothing
     }
@@ -64,6 +63,9 @@ final class FilePage {
     private(set) var failure: Failure?
     /// How much of the file has arrived. Nil while nothing does.
     private(set) var arrived: Int?
+    /// Whether an office file or a film can be seen. It takes time until its view shows something, and the first letter
+    /// can take many seconds.
+    private(set) var isDrawn = false
     /// Whether the page is in sight and at rest.
     private(set) var isOpen = false
 
@@ -92,7 +94,14 @@ final class FilePage {
         if case .nothing = content { true } else { false }
     }
 
-    var isLoading: Bool { isOpen && content == nil && failure == nil && kind != .other }
+    var isLoading: Bool {
+        guard isOpen, failure == nil, kind != .other else { return false }
+        return switch content {
+        case .office, .media: !isDrawn
+        case .photo, .pdf, .text, .nothing: false
+        case nil: true
+        }
+    }
 
     // MARK: - Coming and going
 
@@ -121,7 +130,7 @@ final class FilePage {
         loading?.cancel()
         (loading, arrived) = (nil, nil)
         switch content {
-        case .photo, .preview: content = nil
+        case .photo, .media: content = nil
         default: break
         }
     }
@@ -139,6 +148,17 @@ final class FilePage {
         previewing = nil
         if let copy { files.discard(copy) }
         copy = nil
+    }
+
+    /// The view of the file shows something now.
+    func draw() { isDrawn = true }
+
+    /// The view of the file says that the file is damaged.
+    func refuse() {
+        switch content {
+        case .office, .media: content = .nothing
+        default: break
+        }
     }
 
     func retry() {
@@ -161,7 +181,7 @@ final class FilePage {
         watch.cancel()
         // Another load can have begun after this one was canceled.
         guard !Task.isCancelled else { return }
-        (arrived, loading) = (nil, nil)
+        (arrived, loading, isDrawn) = (nil, nil, false)
         switch result {
         case .success(let content): self.content = content
         case .failure(Failure.unexpected) where kind == .photo: content = .nothing
@@ -178,7 +198,8 @@ final class FilePage {
         switch kind {
         case .pdf: return await Self.document(copy).map(Content.pdf) ?? .nothing
         case .text: return .text(try await Self.text(copy))
-        default: return .preview(copy)
+        case .office: return .office(copy)
+        default: return await Self.canPlay(copy) ? .media(copy) : .nothing
         }
     }
 
@@ -191,6 +212,11 @@ final class FilePage {
         }
         copy = new
         return new
+    }
+
+    @concurrent
+    private static func canPlay(_ file: URL) async -> Bool {
+        (try? await AVURLAsset(url: file).load(.isPlayable)) ?? false
     }
 
     /// Nil for a file that is damaged. A document with a password is not: its page asks for it.

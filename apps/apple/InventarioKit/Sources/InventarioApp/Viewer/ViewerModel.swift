@@ -76,16 +76,7 @@ final class ViewerModel {
     var hasControls: Bool { !isDragged && (controls.areShown || file?.isPhoto != true || handOff != nil) }
 
     /// The small pictures of the files, when there are several photos to choose from.
-    ///
-    /// A preview of the system has them, too. It lives in another process and takes every swipe, so they are the way to
-    /// the next file.
-    var hasStrip: Bool {
-        switch pages[current]?.kind {
-        case .photo: files.count(where: \.isPhoto) > 1
-        case .preview: files.count > 1
-        default: false
-        }
-    }
+    var hasStrip: Bool { file?.isPhoto == true && files.count(where: \.isPhoto) > 1 }
 
     /// What the system and the bars cover of the window.
     var covered: EdgeInsets {

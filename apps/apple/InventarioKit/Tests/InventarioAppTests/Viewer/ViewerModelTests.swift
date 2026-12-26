@@ -115,11 +115,6 @@ struct ViewerModelTests {
         #expect(model.current == 2)
         #expect(!model.hasStrip)
         #expect(try await !viewer([try photo("a"), try document("c")]).model.hasStrip)
-
-        // Nobody can swipe over a preview of the system.
-        let sound = try InventarioCore.Attachment.sample("s", type: "audio/wav")
-        #expect(try await viewer([sound, try document("c")]).model.hasStrip)
-        #expect(try await !viewer([sound]).model.hasStrip)
     }
 
     /// The app can come back without the files that the viewer had.

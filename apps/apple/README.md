@@ -306,8 +306,21 @@ does this:
   cover and remove the attachment, and `workspace.items.photos` has the photo that was in
   sight last. Without an item the menu leads to what the file is attached to.
 
-A preview of the system runs in another process and takes every touch. A swipe cannot turn
-such a page, so it has the strip of small pictures, as a photo does.
+Each kind of file has its own view, and none of them leaves the person in front of an empty
+page. `FilePage.isLoading` is true until there is something to see, and a file that cannot
+be shown gets the page that says so and offers another app:
+
+| File | View | Something to see | Damaged |
+| --- | --- | --- | --- |
+| Photo | `ZoomView` | The small picture, then the original | ImageIO cannot read it |
+| PDF | `PaperView`, with PDFKit | The document is open | PDFKit cannot open it |
+| Letter, table, slides | `OfficePage`, with WebKit | WebKit has loaded the page | WebKit reports an error |
+| Film, sound | `MediaPage`, with AVKit | The player has a picture, or a sound can start | AVFoundation cannot play it |
+
+WebKit has the same converter for office files as Quick Look. It keeps them away from the
+network, and a web page with the name of a table runs no scripts.
+`QLPreviewController` is not used: it tells neither that a preview is there nor that it has
+failed, and it takes every swipe.
 
 Two rules keep the viewer quick:
 

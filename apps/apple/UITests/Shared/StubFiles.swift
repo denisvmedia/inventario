@@ -22,7 +22,7 @@ enum StubFiles {
             id: 901, title: "Manual of the bicycle with everything about its gears", type: "application/pdf",
             category: "documents", content: manual
         ),
-        File(id: 902, title: "Insurance.docx", type: docx, category: "documents", content: Data("Damaged".utf8))
+        File(id: 902, title: "Insurance.docx", type: docx, category: "documents", content: OfficeSample.damaged)
     ]
 
     /// A file of each kind. The colors of the photos tell which part of them is where on the screen.
@@ -34,7 +34,12 @@ enum StubFiles {
             id: 903, title: "Color chart", type: "application/pdf", category: "documents", content: ColorChart.pdf
         ),
         File(id: 904, title: "Packing list", type: "text/plain", category: "documents", content: list),
-        File(id: 905, title: "Shutter", type: "audio/wav", category: "other", content: tone),
+        File(
+            id: 907, title: "Insurance", type: docx, category: "documents",
+            content: OfficeSample.letter("Insurance of the camera")
+        ),
+        File(id: 908, title: "Damaged letter", type: docx, category: "documents", content: OfficeSample.damaged),
+        File(id: 905, title: "Shutter", type: "audio/wav", category: "other", content: SoundSample.tone),
         File(id: 906, title: "Firmware", type: "application/zip", category: "other", content: Data("PK".utf8))
     ]
 
@@ -90,16 +95,6 @@ enum StubFiles {
         ("Packing list\n\n" + (1...120).map { "[ ] \($0). Something that belongs in the bag" }.joined(separator: "\n"))
             .utf8
     )
-
-    /// Two seconds of a quiet tone.
-    private static let tone: Data = {
-        let rate = 8000, count = 16000
-        func number(_ value: Int, _ bytes: Int) -> Data { Data((0..<bytes).map { UInt8(value >> (8 * $0) & 0xFF) }) }
-        var data = Data("RIFF".utf8) + number(36 + count, 4) + Data("WAVEfmt ".utf8) + number(16, 4)
-        data += number(1, 2) + number(1, 2) + number(rate, 4) + number(rate, 4) + number(1, 2) + number(8, 2)
-        data += Data("data".utf8) + number(count, 4)
-        return data + Data((0..<count).map { UInt8(128 + 20 * sin(Double($0) / 4)) })
-    }()
 }
 
 /// Pictures that say with the color of each point where it is: red grows from left to right, and green from top to
