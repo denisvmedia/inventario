@@ -42,7 +42,11 @@ extension Connection {
     /// Takes a file away from an item. The file itself stays. It can be attached more than once, and somebody else can
     /// be faster.
     public func unlink(_ file: Attachment, from item: Item.ID, in inventory: Inventory) async throws {
-        for link in file.links(to: item) {
+        try await remove(file.links(to: item), of: file, in: inventory)
+    }
+
+    func remove(_ links: [Attachment.Link], of file: Attachment, in inventory: Inventory) async throws {
+        for link in links {
             do {
                 _ = try await api(Files.removeLink, inventory.slug, file.id, link.id)
             } catch Failure.missing {}
