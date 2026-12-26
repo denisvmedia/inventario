@@ -966,7 +966,7 @@ func TestIntakeDeliver_OutlivesTheAccountThatDelivered(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(f.factorySet.UserPurger.PurgeUserDependents(context.Background(), "tenant-a", integrator.ID), qt.IsNil)
+	c.Assert(f.factorySet.UserPurger.DeleteUser(context.Background(), "tenant-a", integrator.ID), qt.IsNil)
 	docs := must.Must(must.Must(f.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx)).List(f.ctx))
 	c.Assert(docs, qt.HasLen, 1)
 	c.Assert(docs[0].CreatedByUserID, qt.Equals, f.user.ID)
@@ -994,7 +994,7 @@ func TestIntakeDeliver_OpenDraftOutlivesTheAccountThatDelivered(t *testing.T) {
 	own, _, err := drafts.CreateOrGet(f.as(integrator), models.CommodityDraft{ClientKey: "form-1", Values: models.CommodityDraftValues{"name": "Lamp"}})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(f.factorySet.UserPurger.PurgeUserDependents(context.Background(), "tenant-a", integrator.ID), qt.IsNil)
+	c.Assert(f.factorySet.UserPurger.DeleteUser(context.Background(), "tenant-a", integrator.ID), qt.IsNil)
 	left := f.drafts(c)
 	c.Assert(left, qt.HasLen, 1)
 	c.Assert(left[0].ID, qt.Equals, *first.Document.DraftID)
