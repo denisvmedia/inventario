@@ -68,32 +68,50 @@ private struct CareButtons: View {
     let add: (CareKind) -> Void
 
     var body: some View {
+        // Nothing below moves when some of the buttons go away, because all of them have made the room.
+        rows(of: CareKind.allCases)
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+            .overlay {
+                rows(of: CareKind.allCases.filter { !isAway || !$0.isAbsence })
+                    .opacity(isReady ? 1 : 0)
+                    .disabled(!isReady)
+                    .accessibilityHidden(!isReady)
+                    .animation(.default, value: isReady)
+            }
+    }
+
+    private func rows(of kinds: [CareKind]) -> some View {
         ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal) { row.padding(.horizontal, BarSize.margin) }
+            row(of: kinds)
+            row(of: kinds, isNarrow: true)
+            ScrollView(.horizontal) { row(of: kinds).padding(.horizontal, BarSize.margin) }
                 .scrollIndicators(.hidden)
                 .padding(.horizontal, -BarSize.margin)
         }
-        .opacity(isReady ? 1 : 0)
-        .disabled(!isReady)
-        .accessibilityHidden(!isReady)
-        .animation(.default, value: isReady)
     }
 
-    private var row: some View {
-        HStack(spacing: 8) {
-            ForEach(CareKind.allCases.filter { !isAway || !$0.isAbsence }, id: \.self) { kind in
+    /// A narrow one has each word of a name on a line of its own.
+    private func row(of kinds: [CareKind], isNarrow: Bool = false) -> some View {
+        HStack(spacing: isNarrow ? 6 : 8) {
+            ForEach(kinds, id: \.self) { kind in
                 Button {
                     add(kind)
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: kind.symbol).font(.title3).foregroundStyle(.tint).frame(height: height * 0.4)
-                        Text(kind.shortLabel).font(.caption.weight(.medium)).lineLimit(1).fixedSize()
+                        let name = String(localized: kind.shortLabel)
+                        Text(verbatim: isNarrow ? name.replacing(" ", with: "\n") : name)
+                            .font(.caption.weight(.medium))
+                            .fixedSize()
                     }
-                    .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, minHeight: height)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, isNarrow ? 4 : 6)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: height, maxHeight: .infinity)
                 }
                 .buttonStyle(TileStyle())
+                .accessibilityLabel(Text(kind.shortLabel))
                 .accessibilityIdentifier("add-\(kind.rawValue)")
             }
         }
@@ -143,11 +161,14 @@ struct CareRow: View {
 
     private var label: some View {
         HStack(spacing: 14) {
-            Image(systemName: record.kind.symbol)
-                .foregroundStyle(.tint)
-                .frame(width: 44, height: 44)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 10))
-                .accessibilityHidden(true)
+            // Large words need the whole width.
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: record.kind.symbol)
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 44)
+                    .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: record.heading).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                 if let detail = record.detail(on: today) { CareDetailLabel(detail: detail).font(.subheadline) }

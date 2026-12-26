@@ -83,6 +83,7 @@ struct CostRows: View {
 
 /// The fields of a reminder: what it is about, its day, how it repeats, and when it tells about itself.
 struct ReminderRows: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var fields: CareFields
     let focus: FocusState<CareField?>.Binding
 
@@ -96,13 +97,12 @@ struct ReminderRows: View {
             if let due = fields.due {
                 DayRow(name: .Item.statusDate, day: Binding { due } set: { fields.due = $0 })
             }
-            Picker(selection: $fields.repeats) {
-                ForEach(RepeatUnit.allCases, id: \.self) { Text($0.label) }
-            } label: {
-                Text(.Care.repeat)
+            if typeSize.isAccessibilitySize {
+                // The menu has one line for the choice, which is too short for a large word.
+                units.pickerStyle(.inline)
+            } else {
+                units
             }
-            .listRowBackground(Color.brandSurface)
-            .accessibilityIdentifier("care-repeat")
             if fields.repeats != .none {
                 FieldRow(.Care.repeatEvery, text: $fields.interval, focus: focus, .interval)
                     .keyboardType(.digits)
@@ -114,6 +114,16 @@ struct ReminderRows: View {
         } header: {
             Text(.Care.remindBefore)
         }
+    }
+
+    private var units: some View {
+        Picker(selection: $fields.repeats) {
+            ForEach(RepeatUnit.allCases, id: \.self) { Text($0.label) }
+        } label: {
+            Text(.Care.repeat)
+        }
+        .listRowBackground(Color.brandSurface)
+        .accessibilityIdentifier("care-repeat")
     }
 
     private func notice(_ days: Int) -> some View {

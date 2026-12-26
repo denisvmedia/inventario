@@ -1193,29 +1193,6 @@
         }
       }
     },
-    "reminder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připomínka"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reminder"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Напоминание"
-          }
-        }
-      }
-    },
     "reminder_title" : {
       "extractionState" : "manual",
       "localizations" : {

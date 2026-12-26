@@ -111,13 +111,28 @@ struct CareDetail: Hashable {
 
 /// Shows that something is late by a symbol and a word, and not only by the color.
 struct CareDetailLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let detail: CareDetail
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if detail.isLate { Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true) }
-            Text(verbatim: detail.text)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Beside the symbol, or in one line with the next word, a large word would break in the middle.
+                VStack(alignment: .leading, spacing: 2) {
+                    if detail.isLate { symbol }
+                    Text(verbatim: detail.text.replacing("\u{A0}", with: " "))
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if detail.isLate { symbol }
+                    Text(verbatim: detail.text)
+                }
+            }
         }
         .foregroundStyle(detail.isLate ? .brandDanger : .brandMuted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: detail.text))
     }
+
+    private var symbol: Image { Image(systemName: "exclamationmark.circle.fill") }
 }
