@@ -32,6 +32,9 @@
 - The Android app no longer closes when the text size or the language changes
   while **Edit profile** is open
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
+- A form in the Android app does not write a password or a code to the storage
+  of the phone when the system ends the app in the background
+  ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
 - **Edit profile** in the Android app no longer offers to open the inventory
   that was opened last. The server refused to save that choice
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).

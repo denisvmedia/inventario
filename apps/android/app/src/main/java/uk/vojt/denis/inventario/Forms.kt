@@ -70,7 +70,13 @@ internal fun newPasswordLine(key: String, label: Int) = FormLine(key, label, Inp
     refused = setOf(Failure.PasswordShort, Failure.PasswordLong, Failure.PasswordCommon, Failure.PasswordPersonal, Failure.PasswordPattern),
     check = { newPasswordProblem(it)?.message() })
 
-private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
+private val secrets = setOf(Input.Password, Input.NewPassword, Input.OneTime)
+
+/** Keeps the values of a form when the system ends the app, but not the passwords and codes. The system writes the state to the disk. */
+private fun valuesSaver(lines: List<FormLine>): Saver<Map<String, String>, Any> {
+    val secret = lines.filter { it.input in secrets }.map(FormLine::key).toSet()
+    return mapSaver({ it - secret }, { saved -> saved.mapValues { it.value as String } })
+}
 
 private val brokenEscape = Regex("%(?![0-9A-Fa-f]{2})")
 private val unsafeUser = Regex("[^-A-Za-z0-9._:~!$&'()*+,;=%@]")
@@ -289,10 +295,11 @@ internal fun FormSheet(
     action: Int = R.string.save, intro: String? = null, remove: (() -> Unit)? = null, removeLabel: Int = R.string.delete, danger: Boolean = false,
     save: (Map<String, String>) -> Unit,
 ) {
-    var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
+    var values by rememberSaveable(stateSaver = valuesSaver(lines)) { mutableStateOf(initial) }
     var asked by remember { mutableStateOf<Asked?>(null) }
     val refused = lines.firstOrNull { it.shown(values) && it.refused.any { failure -> failure == mutation.failure } }
-    LaunchedEffect(mutation.failure) { if (refused != null) asked = Asked(refused.key) }
+    // The line can also appear because of the refusal.
+    LaunchedEffect(mutation.failure, refused?.key) { if (refused != null) asked = Asked(refused.key) }
     AppSheet(close, title, mutation.busy) {
         SheetForm(mutation.failure.takeIf { refused == null }, actions = {
             if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,

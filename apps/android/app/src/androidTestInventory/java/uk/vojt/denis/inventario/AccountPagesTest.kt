@@ -19,6 +19,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -267,6 +268,17 @@ class AccountPagesTest : SmokeTest() {
         assertEquals("secret", JSONObject(asked.last().second).getString("password"))
     }
 
+    @Test fun aFormKeepsItsValuesButNotThePassword() {
+        val groups = runBlocking { api.groups() }
+        val restart = showForRestart { TokenSheet(api, groups, null, "Script", {}) {} }
+        fill(text(R.string.token_name), "Printer")
+        fill("Current password", "secret")
+        assertEquals(6, typed("Current password").length)
+        restart()
+        assertEquals("Printer", typed(text(R.string.token_name)))
+        assertEquals("", typed("Current password"))
+    }
+
     @Test fun aRefusedAccessTokenSaysWhyAtTheField() {
         answers["GET /auth/mfa/status"] = { json("{}", 503) }
         val groups = runBlocking { api.groups() }
@@ -289,6 +301,22 @@ class AccountPagesTest : SmokeTest() {
         click("Create", last = true)
         waitFor(text(R.string.error_token_limit))
         assertEquals("123456", JSONObject(asked.last().second).getString("totp_code"))
+    }
+
+    @Test fun theCodeThatAnAccessTokenNeedsGetsTheCursor() {
+        // Without touch mode the window gives the focus to a field by itself.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        try {
+            answers["GET /auth/mfa/status"] = { json("{}", 503) }
+            answers["POST /users/me/api-tokens"] = { refused("api_token.invalid_mfa_code") }
+            val groups = runBlocking { api.groups() }
+            show { TokenSheet(api, groups, null, "Script", {}) {} }
+            fill("Current password", "secret")
+            click("Create", last = true)
+            field("Verification code")
+            ui.waitForIdle()
+            field("Verification code").assertIsFocused()
+        } finally { InstrumentationRegistry.getInstrumentation().resetInTouchMode() }
     }
 
     @Test fun anOpenProfileOutlivesANewActivity() {

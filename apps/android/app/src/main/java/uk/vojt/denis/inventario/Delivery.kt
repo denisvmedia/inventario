@@ -43,11 +43,15 @@ internal val tokenScopes = listOf("read_only" to R.string.token_read, "read_writ
 @Composable
 internal fun TokenSheet(api: InventoryApi, groups: List<Group>, only: Group?, name: String, close: () -> Unit, done: (String) -> Unit) {
     val mutation = rememberMutation()
-    val (me) = rememberLoaded { api.call("auth", "me") }
+    val (me, _, reloadMe) = rememberLoaded { Record.of(api.call("auth", "me")) }
     val (mfa) = rememberLoaded { api.call("auth", "mfa", "status") }
     // The server also says that it wants a code when the app could not find out.
     var codeWanted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(mutation.failure) { if (mutation.failure == Failure.WrongCode) codeWanted = true }
+    LaunchedEffect(mutation.failure) {
+        if (mutation.failure == Failure.WrongCode) codeWanted = true
+        // The account has got a password since the profile was loaded.
+        if (mutation.failure == Failure.WrongPassword && me?.hasPassword == false) reloadMe()
+    }
     FormSheet(stringResource(R.string.create_token), listOfNotNull(
         FormLine("name", R.string.token_name, required = true, limit = 100),
         FormLine("scope", R.string.token_scope, Input.Choice, required = true, glyph = Glyph.Key,
@@ -57,9 +61,8 @@ internal fun TokenSheet(api: InventoryApi, groups: List<Group>, only: Group?, na
             choices = groups.filter(Group::canWrite).map { Choice(it.id, it.name, Glyph.Box) }, refused = setOf(Failure.TokenInventory),
             shown = { it["scope"] == "intake" && only == null }),
         FormLine("expires_at", R.string.token_expiry, Input.Date),
-        // An account that signs in with another service can have no password.
         FormLine("current_password", R.string.current_password, Input.Password, required = me != null,
-            refused = setOf(Failure.WrongPassword)).takeIf { me?.optBoolean("has_password", true) != false },
+            refused = setOf(Failure.WrongPassword)).takeIf { me?.hasPassword != false },
         secondStepLine().takeIf { codeWanted || mfa?.text("state") == "active" },
     ), mapOf("name" to name, "scope" to if (only == null) "read_only" else "intake", "group_id" to only?.id.orEmpty(),
         "expires_at" to LocalDate.now().plusDays(90).toString()), mutation, close, R.string.create) { values ->
