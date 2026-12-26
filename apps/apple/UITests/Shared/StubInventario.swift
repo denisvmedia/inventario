@@ -91,8 +91,20 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        case (let method, let path): return itemAnswer(method, path, request.target)
+        case (let method, let path):
+            return careAnswer(method, path, request.target, body, in: world)
+                ?? itemAnswer(method, path, request.target)
         }
+    }
+
+    /// The records of the items of "Home" and "Library". Nil for a request about something else.
+    private static func careAnswer(
+        _ method: String, _ path: String, _ target: String, _ body: [String: Any], in world: World
+    ) -> Reply? {
+        let parts = path.split(separator: "/").dropFirst(3)
+        guard ["home", "library"].contains(parts.first) else { return nil }
+        let query = URLComponents(string: target)?.queryItems ?? []
+        return world.care.answer(method, parts.dropFirst().joined(separator: "/"), query, body)
     }
 
     private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
@@ -156,6 +168,8 @@ enum StubInventario {
 
     /// What the server knows.
     private final class World: Sendable {
+        /// What the items are lent out for, when they need maintenance, and so on.
+        let care = StubCare()
         /// The names of the inventories of the person.
         let inventories = Mutex<[String]>([])
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.

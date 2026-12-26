@@ -116,8 +116,8 @@ steps = [
 leaves = "Nothing new. The loan of the Camera Lens is open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.tests = ["CareScenarioTests.swift"]
 
 [[scenario]]
 id = "S09"
