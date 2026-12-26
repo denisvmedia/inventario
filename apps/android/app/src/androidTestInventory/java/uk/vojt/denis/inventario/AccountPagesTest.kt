@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import androidx.activity.compose.setContent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,8 @@ class AccountPagesTest : SmokeTest() {
     private fun gone(label: String) = ui.waitUntil(conditionDescription = "$label is gone", timeoutMillis = 20_000) {
         ui.onAllNodes(hasLabel(label) and hasClickAction()).fetchSemanticsNodes().isEmpty()
     }
+
+    private fun typed(label: String) = field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     private fun turnOn() {
         click("Set up")
@@ -217,6 +220,16 @@ class AccountPagesTest : SmokeTest() {
         click("Create", last = true)
         waitFor(text(R.string.error_token_limit))
         assertEquals("123456", JSONObject(asked.last().second).getString("totp_code"))
+    }
+
+    @Test fun anOpenProfileOutlivesANewActivity() {
+        val page = @Composable { AccountScreen(api, emptyList(), SnackbarHostState(), false, {}, {}) }
+        show(page)
+        click("Edit profile")
+        fill(text(R.string.your_name), "Another")
+        ui.activityRule.scenario.recreate()
+        show(page)
+        assertEquals("Another", typed(text(R.string.your_name)))
     }
 
     @Test fun theInventoryToOpenFirstIsOneOfTheInventories() {

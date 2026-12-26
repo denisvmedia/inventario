@@ -25,6 +25,9 @@
   you say that you saved them. Going back, another tab on a tablet, and a new
   text size or language no longer take them away
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
+- The Android app no longer closes when the text size or the language changes
+  while **Edit profile** is open
+  ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).
 - **Edit profile** in the Android app no longer offers to open the inventory
   that was opened last. The server refused to save that choice
   ([#3451](https://github.com/denisvmedia/inventario/issues/3451)).

@@ -128,11 +128,12 @@ internal fun AccountScreen(
                 mutation.run({ finish(R.string.deleted) }) { api.remove("auth", "me", "avatar") }
             }
         }
-        "profile" -> FormSheet(stringResource(R.string.edit_profile), listOf(
+        // The step outlives the activity, and the profile is loaded again.
+        "profile" -> if (me != null) FormSheet(stringResource(R.string.edit_profile), listOf(
             FormLine("name", R.string.your_name, required = true, limit = 100),
             FormLine("default_group_id", R.string.default_inventory, Input.Choice, glyph = Glyph.Box,
                 choices = groups.map { Choice(it.id, it.name, Glyph.Box) }, shown = { groups.isNotEmpty() }),
-        ), mapOf("name" to me!!.text("name"),
+        ), mapOf("name" to me.text("name"),
             "default_group_id" to groups.firstOrNull { it.id == me.text("default_group_id") }?.id.orEmpty()), mutation, ::close) { values ->
             mutation.run({ finish(R.string.changes_saved) }) { saveProfile(api, values) }
         }
