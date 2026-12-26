@@ -146,6 +146,8 @@ targets:
       - InventarioKit/Tests/InventarioAppTests/Items/ItemSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Viewer/ViewerSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Viewer/FileContents.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/StubServer.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

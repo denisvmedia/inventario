@@ -76,6 +76,20 @@ struct OfficePageTests {
         #expect(!told.isRefused)
     }
 
+    /// The owner of such an address would learn who opens the file and when. WebKit asks nobody for a table, but it does
+    /// for a web page, so that one shows that the rule works.
+    @Test(arguments: ["Table.xls", "Page.html"])
+    func aFileLoadsNothingFromTheNetwork(name: String) async throws {
+        let server = try await StubServer { _ in .status(404) }
+        let page = """
+            <html><body><p>Parts</p><img src="\(server.address)/picture.png">
+            <link rel="stylesheet" href="\(server.address)/look.css"></body></html>
+            """
+        let told = try await show(Data(page.utf8), as: name) { _ in try await Task.sleep(for: .seconds(1)) }
+        #expect(told.isDrawn)
+        #expect(server.targets.isEmpty)
+    }
+
     /// Excel opens such files, and some programs export them.
     @Test
     func aWebPageWithTheNameOfATableRunsNoScript() async throws {

@@ -32,8 +32,22 @@ struct OfficePage: UIViewRepresentable {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.accessibilityIdentifier = "office"
         view.accessibilityLabel = title
-        view.loadFileURL(file, allowingReadAccessTo: file)
+        Task {
+            guard let rules = try? await Self.withoutNetwork() else { return refused() }
+            view.configuration.userContentController.add(rules)
+            view.loadFileURL(file, allowingReadAccessTo: file)
+        }
         return view
+    }
+
+    /// A picture in a file can have an address on the internet, whose owner would learn who opens the file and when.
+    private static func withoutNetwork() async throws -> WKContentRuleList? {
+        try await WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "office", encodedContentRuleList: """
+                [{"trigger": {"url-filter": "^https?:"}, "action": {"type": "block"}},
+                 {"trigger": {"url-filter": "^wss?:"}, "action": {"type": "block"}}]
+                """
+        )
     }
 
     /// The tabs of a table are a script of the converter. A web page can have the name of a table, too, and then WebKit
