@@ -472,6 +472,38 @@ describe("<SettingsPage />", () => {
     expect(screen.getByTestId("delete-account-dialog")).toBeInTheDocument()
   })
 
+  it("delete-account dialog asks to try again on auth.delete.groups_changed", async () => {
+    server.use(
+      ...baseHandlers,
+      msw.delete(api("/auth/me"), () =>
+        HttpResponse.json(
+          {
+            errors: [
+              {
+                status: "Conflict",
+                error: { msg: "your groups changed" },
+                code: "auth.delete.groups_changed",
+              },
+            ],
+          },
+          { status: 409 }
+        )
+      )
+    )
+    const user = userEvent.setup()
+    renderSettings()
+    await user.click(await screen.findByTestId("settings-nav-account"))
+    await user.click(screen.getByTestId("delete-account-button"))
+    await screen.findByTestId("delete-account-dialog")
+    await user.type(screen.getByTestId("delete-confirm-email"), "alex@example.com")
+    await user.type(screen.getByTestId("delete-password"), "secret-pw")
+    await user.click(screen.getByTestId("delete-account-submit"))
+    expect(await screen.findByTestId("delete-server-error")).toHaveTextContent(/please try again/i)
+    // The account is still there, so the user stays signed in.
+    expect(screen.getByTestId("delete-account-dialog")).toBeInTheDocument()
+    expect(screen.queryByTestId("loc")).not.toBeInTheDocument()
+  })
+
   it("delete-account dialog logs out + navigates to /login on a 204 success", async () => {
     let deleteBody: { password?: string } | null = null
     let logoutCalls = 0

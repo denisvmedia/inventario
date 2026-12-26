@@ -185,3 +185,30 @@ func TestAuthAPI_DeleteCurrentUser_OAuthOnlyUserSuccess(t *testing.T) {
 	_, err := rig.fs.UserRegistry.Get(context.Background(), user.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
+
+// groupsChangingPurger refuses every purge as one that finds the user alone in
+// a group that was shared a moment before.
+type groupsChangingPurger struct{}
+
+func (groupsChangingPurger) PurgeUserDependents(context.Context, string, string) error {
+	return registry.ErrLastMember
+}
+
+// TestAuthAPI_DeleteCurrentUser_GroupsKeepChanging: when the user's groups
+// change in every attempt of the deletion, the answer is 409 with the code
+// auth.delete.groups_changed, and the account and its sessions stay.
+func TestAuthAPI_DeleteCurrentUser_GroupsKeepChanging(t *testing.T) {
+	c := qt.New(t)
+	rig := newAccountDeletionRig(c)
+	rig.fs.UserPurger = groupsChangingPurger{}
+	user := rig.seedDeletionUser(c, "groups-changing@example.com", "Sup3r-Secret-Pw!")
+
+	rr := rig.do(c, rig.token(c, user.ID), map[string]string{"password": "Sup3r-Secret-Pw!"})
+
+	c.Assert(rr.Code, qt.Equals, http.StatusConflict)
+	assertErrorCode(t, c, rr.Body.Bytes(), "auth.delete.groups_changed")
+	_, err := rig.fs.UserRegistry.Get(context.Background(), user.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(rig.refreshMock.revokeByUserIDCalled, qt.IsFalse)
+	c.Assert(rig.blacklist.blacklistUserTokensCalled, qt.IsFalse)
+}

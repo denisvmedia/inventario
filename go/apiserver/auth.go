@@ -1470,6 +1470,7 @@ func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request)
 // @Success 204 "No Content"
 // @Failure 400 {string} string "Bad Request"
 // @Failure 401 {string} string "Unauthorized"
+// @Failure 409 {object} jsonapi.Errors "The user's groups changed during the deletion (auth.delete.groups_changed); try again"
 // @Failure 422 {object} jsonapi.Errors "Unprocessable Entity"
 // @Failure 500 {string} string "Internal Server Error"
 // @Router /auth/me [delete]
@@ -1514,9 +1515,11 @@ func (api *AuthAPI) handleDeleteCurrentUser(w http.ResponseWriter, r *http.Reque
 	if err := api.accountDeletionService.DeleteAccount(r.Context(), user.TenantID, user.ID); err != nil {
 		switch {
 		case errors.Is(err, services.ErrAccountSoleOwnerOfSharedGroup),
-			errors.Is(err, services.ErrAccountStillOwnsContent):
+			errors.Is(err, services.ErrAccountStillOwnsContent),
+			errors.Is(err, services.ErrAccountGroupsChanged):
 			// Business-rule rejections (transfer ownership / still owns shared
-			// content). Mapped to 422 + a dotted JSON:API code by toJSONAPIError.
+			// content / groups changed meanwhile). toJSONAPIError maps them to
+			// 422, or 409 for the last one, and a dotted JSON:API code.
 			errMsg := err.Error()
 			api.logAuth(r.Context(), "account_deletion", &user.ID, &user.TenantID, false, r, &errMsg)
 			_ = renderEntityError(w, r, err)

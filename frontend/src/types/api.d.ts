@@ -3283,6 +3283,15 @@ export type paths = {
                         "*/*": string;
                     };
                 };
+                /** @description The user's groups changed during the deletion (auth.delete.groups_changed); try again */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
                 /** @description Unprocessable Entity */
                 422: {
                     headers: {
