@@ -5,7 +5,7 @@
     <string name="connect_title">Connect to a server</string>
     <string name="connect_intro">Enter the address of the Inventario server you run.</string>
     <string name="lock_title">Unlock Inventario Admin</string>
-    <string name="lock_about">Inventario Admin asks for its own PIN when it starts and when you come back to it. Whoever picks up your unlocked phone cannot open it. With a PIN, you also stay signed in after the app closes.</string>
+    <string name="lock_about">Inventario Admin asks for its own PIN when it starts and when you come back to it. Whoever picks up your unlocked device cannot open it. With a PIN, you also stay signed in after the app closes.</string>
     <string name="sign_out_confirmation">Sign out on this device? The app lock is turned off as well.</string>
     <string name="office_sign_in_intro">Use an operator account. It is separate from the accounts of the inventories.</string>
     <string name="switch_warning">Changing servers signs you out.</string>
