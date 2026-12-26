@@ -94,6 +94,8 @@ struct ProviderOfferTests {
         #expect(server.count == 2)
         following.cancel()
         await following.value
+        // A canceled pause ends a moment later, in a task of its own.
+        await wait { clock.underWay == 0 }
         #expect(clock.underWay == 0)
     }
 
