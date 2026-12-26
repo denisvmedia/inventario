@@ -1,6 +1,7 @@
 package admin_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -35,6 +36,7 @@ func TestService_DeleteUser_RefusesAUserWhoOwnsAnItem(t *testing.T) {
 	c := qt.New(t)
 	env := newMoveEnv(c)
 	group := env.otherOwnersGroup(c)
+	env.addMember(c, group, group.CreatedBy, models.GroupRoleOwner)
 	membership, err := env.fs.GroupMembershipRegistry.Create(env.ctx, models.GroupMembership{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: env.from},
 		GroupID:             group.ID,
@@ -118,4 +120,126 @@ func (e *moveEnv) otherUser(c *qt.C, email string) *models.User {
 	})
 	c.Assert(err, qt.IsNil)
 	return u
+}
+
+// A user who is the only member of a group is refused before anything
+// changes, whoever created the group: an operator's delete deletes no group,
+// and this one would stay without members.
+func TestService_DeleteUser_RefusesTheOnlyMemberOfAGroup(t *testing.T) {
+	for creator, newGroup := range groupsByCreator {
+		t.Run("created by "+creator, func(t *testing.T) {
+			c := qt.New(t)
+			env := newMoveEnv(c)
+			group := newGroup(env, c)
+			membership := env.addMember(c, group, env.user.ID, models.GroupRoleOwner)
+
+			err := env.svc.DeleteUser(env.ctx, env.user.Email)
+
+			env.assertRefusedAsOnlyMember(c, err, group, membership)
+		})
+	}
+}
+
+// The other owner of a group leaves it while the user is being deleted. The
+// delete is refused as if they had left before it started.
+func TestService_DeleteUser_RefusesWhenTheOtherMemberLeavesMeanwhile(t *testing.T) {
+	moments := map[string]func(fs *registry.FactorySet, meanwhile func()){
+		"before the content check": func(fs *registry.FactorySet, meanwhile func()) {
+			fs.UserContentOwnershipChecker = meanwhileChecker{fs.UserContentOwnershipChecker, meanwhile}
+		},
+		"before the purge": func(fs *registry.FactorySet, meanwhile func()) {
+			fs.UserPurger = meanwhilePurger{fs.UserPurger, meanwhile}
+		},
+	}
+	for moment, at := range moments {
+		for creator, newGroup := range groupsByCreator {
+			t.Run(fmt.Sprintf("%s, created by %s", moment, creator), func(t *testing.T) {
+				c := qt.New(t)
+				env := newMoveEnv(c)
+				group := newGroup(env, c)
+				membership := env.addMember(c, group, env.user.ID, models.GroupRoleOwner)
+				other := env.otherUser(c, "leaving@example.com")
+				leaving := env.addMember(c, group, other.ID, models.GroupRoleOwner)
+				at(env.fs, func() {
+					c.Assert(env.fs.GroupMembershipRegistry.DeleteWithMemberInvariants(env.ctx, registry.ActingMember(other.ID), leaving.ID), qt.IsNil)
+				})
+
+				err := env.svc.DeleteUser(env.ctx, env.user.Email)
+
+				env.assertRefusedAsOnlyMember(c, err, group, membership)
+			})
+		}
+	}
+}
+
+// The other owner of a group with a third member leaves it while the user is
+// being deleted. The refusal names the group the user now owns alone.
+func TestService_DeleteUser_RefusesWhenTheOtherOwnerLeavesMeanwhile(t *testing.T) {
+	c := qt.New(t)
+	env := newMoveEnv(c)
+	group := env.otherOwnersGroup(c)
+	env.addMember(c, group, env.user.ID, models.GroupRoleOwner)
+	env.addMember(c, group, env.otherUser(c, "member@example.com").ID, models.GroupRoleUser)
+	other := env.otherUser(c, "leaving@example.com")
+	leaving := env.addMember(c, group, other.ID, models.GroupRoleOwner)
+	env.fs.UserPurger = meanwhilePurger{env.fs.UserPurger, func() {
+		c.Assert(env.fs.GroupMembershipRegistry.DeleteWithMemberInvariants(env.ctx, registry.ActingMember(other.ID), leaving.ID), qt.IsNil)
+	}}
+
+	err := env.svc.DeleteUser(env.ctx, env.user.Email)
+	c.Assert(err, qt.ErrorIs, admin.ErrUserSoleOwnerOfSharedGroup)
+	c.Assert(err.Error(), qt.Contains, fmt.Sprintf("the group %q (%s)", group.Name, group.ID))
+}
+
+// meanwhilePurger runs meanwhile before the purge, which is after the delete
+// checked the groups of the user and before the purge takes their locks.
+type meanwhilePurger struct {
+	registry.UserPurger
+	meanwhile func()
+}
+
+func (p meanwhilePurger) DeleteUser(ctx context.Context, tenantID, userID string) error {
+	p.meanwhile()
+	return p.UserPurger.DeleteUser(ctx, tenantID, userID)
+}
+
+// meanwhileChecker runs meanwhile before the content check.
+type meanwhileChecker struct {
+	registry.UserContentOwnershipChecker
+	meanwhile func()
+}
+
+func (p meanwhileChecker) HasRetainedOwnedContent(ctx context.Context, tenantID, userID string, purgedGroupIDs []string) (bool, error) {
+	p.meanwhile()
+	return p.UserContentOwnershipChecker.HasRetainedOwnedContent(ctx, tenantID, userID, purgedGroupIDs)
+}
+
+// groupsByCreator returns a group without members yet, by who created it.
+var groupsByCreator = map[string]func(e *moveEnv, c *qt.C) *models.LocationGroup{
+	"the user":      (*moveEnv).ownGroup,
+	"somebody else": (*moveEnv).otherOwnersGroup,
+}
+
+func (e *moveEnv) ownGroup(c *qt.C) *models.LocationGroup {
+	c.Helper()
+	group := e.otherOwnersGroup(c)
+	group.CreatedBy = e.user.ID
+	updated, err := e.fs.LocationGroupRegistry.Update(e.ctx, *group)
+	c.Assert(err, qt.IsNil)
+	return updated
+}
+
+func (e *moveEnv) assertRefusedAsOnlyMember(c *qt.C, err error, group *models.LocationGroup, membership *models.GroupMembership) {
+	c.Helper()
+	c.Assert(err, qt.ErrorIs, admin.ErrUserOnlyMemberOfGroup)
+	c.Assert(err.Error(), qt.Contains, fmt.Sprintf("the only member of the group %q (%s)", group.Name, group.ID))
+
+	_, err = e.fs.UserRegistry.Get(e.ctx, e.user.ID)
+	c.Assert(err, qt.IsNil)
+	_, err = e.fs.GroupMembershipRegistry.Get(e.ctx, membership.ID)
+	c.Assert(err, qt.IsNil, qt.Commentf("a refused delete must leave the user in their group"))
+	_, err = e.fs.RefreshTokenRegistry.GetByTokenHash(e.ctx, "session-hash")
+	c.Assert(err, qt.IsNil, qt.Commentf("a refused delete must leave the user's sessions"))
+	_, err = e.fs.LocationGroupRegistry.Get(e.ctx, group.ID)
+	c.Assert(err, qt.IsNil, qt.Commentf("an operator's delete must not delete a group"))
 }

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -110,8 +111,10 @@ func (s *GroupPurgeService) purgeGroup(ctx context.Context, g *models.LocationGr
 		return errxtrace.Wrap("failed to delete group invites", err)
 	}
 	// 5) finally, delete the location_groups row itself. Once this succeeds
-	// the purge is durable — the row won't reappear on the next tick.
-	if err := s.factorySet.LocationGroupRegistry.Delete(ctx, g.ID); err != nil {
+	// the purge is durable — the row won't reappear on the next tick. An
+	// account deletion and the worker can purge the same group at once, and
+	// the one that comes second finds the row gone.
+	if err := s.factorySet.LocationGroupRegistry.Delete(ctx, g.ID); err != nil && !errors.Is(err, registry.ErrNotFound) {
 		return errxtrace.Wrap("failed to delete location_groups row", err)
 	}
 

@@ -1,7 +1,7 @@
 ---
 title: Nastavení a účet
 description: Spravujte svůj profil v Inventariu, předvolby, heslo, dvoufaktorové ověření, relace, API tokeny a propojené způsoby přihlášení a stáhněte si kopii svých dat.
-sourceHash: "d84e5da0b689c5de941a8d91fdbaf5ee3916c487"
+sourceHash: "9576c815f6b8f6481afa56b24b52dd2e2c00d073"
 ---
 
 Vše o vašem účtu, předvolbách a zabezpečení najdete na jednom místě. Na
@@ -84,8 +84,10 @@ Několik věcí, které je dobré vědět:
   vlastníkem** skupiny, která má ještě další členy, předejte nejprve vlastnictví
   někomu jinému; a pokud jste vytvořili položky, soubory, místa nebo exporty ve
   skupině, kterou vlastní někdo jiný, je nutné je nejprve odstranit. Obě
-  kontroly proběhnou dříve, než se cokoli smaže, takže zablokované smazání
-  ponechá váš účet, skupiny i relace beze změny.
+  kontroly proběhnou dříve, než se cokoli smaže, takže když smazání zablokují,
+  zůstane váš účet, skupiny i relace beze změny. Pokud smazání skončí chybou až
+  později, účet zůstane, ale skupiny, ve kterých jste jediným členem, už mohou
+  být smazané. V takovém případě to zkuste znovu.
   Sdílená skupina, kterou jste vytvořili, smazání nebrání, jakmile ji vlastní
   někdo jiný: skupina zůstane svým členům a přejde na svého vlastníka.
   [Štítky](../tags/), [prodejci](../sellers/) a [typy položek](../item-types/),

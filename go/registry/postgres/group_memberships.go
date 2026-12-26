@@ -110,6 +110,9 @@ func (r *GroupMembershipRegistry) Create(ctx context.Context, membership models.
 	reg := r.newSQLRegistry()
 
 	createdMembership, err := reg.Create(ctx, membership, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockActiveGroup(ctx, tx, membership.GroupID); err != nil {
+			return err
+		}
 		if err := r.lockMemberInTenant(ctx, tx, membership.TenantID, membership.MemberUserID); err != nil {
 			return err
 		}
@@ -287,6 +290,9 @@ func (r *GroupMembershipRegistry) CreateUnderCap(ctx context.Context, membership
 	)
 	reg := r.newSQLRegistry()
 	created, err := reg.Create(ctx, membership, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockActiveGroup(ctx, tx, membership.GroupID); err != nil {
+			return err
+		}
 		// Per-(tenant, user) advisory lock serializes concurrent cap
 		// checks against the same user without blocking unrelated
 		// memberships. xact-scoped, released on COMMIT/ROLLBACK.
@@ -339,6 +345,93 @@ func (r *GroupMembershipRegistry) CreateUnderCap(ctx context.Context, membership
 	createdID = created.ID
 	_ = createdID
 	return &created, false, nil
+}
+
+// lockActiveGroup takes the membership lock of the group and checks that it is
+// active, inside the transaction that inserts a membership. ClaimPrivateGroups
+// holds the same lock while it counts the members and changes the status, so
+// it either counts this member or this finds the group no longer active. The
+// check sees that change only under READ COMMITTED, so this sets it and has
+// to be the first query of tx. The group is locked before the user's row, the
+// order in which a user purge takes the two.
+func (r *GroupMembershipRegistry) lockActiveGroup(ctx context.Context, tx *sqlx.Tx, groupID string) error {
+	if err := readCommitted(ctx, tx); err != nil {
+		return err
+	}
+	if err := lockGroupMemberships(ctx, tx, groupID); err != nil {
+		return err
+	}
+	var status models.LocationGroupStatus
+	query := fmt.Sprintf(`SELECT status FROM %s WHERE id = $1`, r.tableNames.LocationGroups())
+	err := tx.QueryRowContext(ctx, query, groupID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "LocationGroup", "entity_id", groupID))
+	}
+	if err != nil {
+		return errxtrace.Wrap("failed to check the status of the group", err)
+	}
+	if status != models.LocationGroupStatusActive {
+		return errxtrace.Classify(registry.ErrGroupNotActive, errx.Attrs("group_id", groupID, "status", status))
+	}
+	return nil
+}
+
+// ClaimPrivateGroups locks the groups in the order of their lock keys, as
+// lockGroupsOfUser does, counts the members other than the user and moves the
+// groups to pending_deletion (see
+// registry.GroupMembershipRegistry.ClaimPrivateGroups).
+//
+// It also locks the rows of the groups FOR UPDATE before it counts. An insert
+// of a membership holds its group's row FOR KEY SHARE through the foreign key,
+// so one that does not take the membership lock, as in a release that does not
+// know the claim, has committed by then and is counted.
+func (r *GroupMembershipRegistry) ClaimPrivateGroups(ctx context.Context, tenantID, userID string, groupIDs []string) error {
+	if tenantID == "" {
+		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "TenantID"))
+	}
+	if userID == "" {
+		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
+	}
+	if len(groupIDs) == 0 {
+		return nil
+	}
+
+	groups, memberships := r.tableNames.LocationGroups(), r.tableNames.GroupMemberships()
+	return r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := readCommitted(ctx, tx); err != nil {
+			return err
+		}
+		var ids []string
+		inLockOrder := fmt.Sprintf(`SELECT id FROM %s WHERE tenant_id = $1 AND id = ANY($2) ORDER BY hashtext(id)`, groups)
+		if err := tx.SelectContext(ctx, &ids, inLockOrder, tenantID, groupIDs); err != nil {
+			return errxtrace.Wrap("failed to list the groups to claim", err)
+		}
+		for _, id := range ids {
+			if err := lockGroupMemberships(ctx, tx, id); err != nil {
+				return err
+			}
+		}
+		rows := fmt.Sprintf(`SELECT id FROM %s WHERE id = ANY($1) ORDER BY id FOR UPDATE`, groups)
+		if err := tx.SelectContext(ctx, &[]string{}, rows, ids); err != nil {
+			return errxtrace.Wrap("failed to lock the groups to claim", err)
+		}
+
+		var shared []string
+		others := fmt.Sprintf(`SELECT group_id FROM %s WHERE group_id = ANY($1) AND member_user_id <> $2 ORDER BY group_id LIMIT 1`, memberships)
+		if err := tx.SelectContext(ctx, &shared, others, ids, userID); err != nil {
+			return errxtrace.Wrap("failed to look for other members of the groups to claim", err)
+		}
+		if len(shared) > 0 {
+			return errxtrace.Classify(registry.ErrGroupHasOtherMembers, errx.Attrs("group_id", shared[0], "user_id", userID))
+		}
+
+		claim := fmt.Sprintf(`UPDATE %s SET status = $1, updated_at = $2 WHERE id = ANY($3) AND status = $4`, groups)
+		if _, err := tx.ExecContext(ctx, claim,
+			string(models.LocationGroupStatusPendingDeletion), models.DBTime(time.Now()), ids, string(models.LocationGroupStatusActive)); err != nil {
+			return errxtrace.Wrap("failed to mark the claimed groups pending_deletion", err)
+		}
+		return nil
+	})
 }
 
 // lockMemberInTenant checks, inside the transaction that inserts a membership,
@@ -490,11 +583,11 @@ func (r *GroupMembershipRegistry) CountByGroups(ctx context.Context, groupIDs []
 	return out, nil
 }
 
-// lockGroupMemberships takes the per-group lock that serializes removing a
-// member, changing a role, purging a user who is a member and creating an API
-// token limited to the group, until tx ends. A transaction that locks several
-// groups takes them in the order of hashtext(group_id), as lockGroupsOfUser
-// does.
+// lockGroupMemberships takes the per-group lock that serializes adding and
+// removing a member, changing a role, purging a user who is a member, claiming
+// the group for deletion and creating an API token limited to the group, until
+// tx ends. A transaction that locks several groups takes them in the order of
+// hashtext(group_id), as lockGroupsOfUser does.
 func lockGroupMemberships(ctx context.Context, tx *sqlx.Tx, groupID string) error {
 	if _, err := tx.ExecContext(ctx,
 		`SELECT pg_advisory_xact_lock(hashtext('group_membership_leave'), hashtext($1))`,

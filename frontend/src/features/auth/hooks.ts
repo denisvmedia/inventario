@@ -261,15 +261,20 @@ export function useChangePassword() {
 // useDeleteAccount permanently erases the signed-in user (#2147). The BE
 // returns 204 on success and a dotted-code 422 on failure
 // (auth.delete.invalid_password / .last_owner / .owns_content). We
-// deliberately do NOT log out optimistically or touch the cache here — on
-// any error the user must stay signed in with the dialog open so they can
-// correct the password or read the blocking-reason banner. The call site
+// deliberately do NOT log out optimistically — on any error the user must
+// stay signed in with the dialog open so they can correct the password or
+// read the blocking-reason banner. A failed deletion can already have taken
+// groups along, so the group list is read again after an error. The call site
 // (DeleteAccountDialog) is responsible for the logout() + /login redirect
 // once the 204 resolves, since by then the BE has already revoked the
 // session server-side.
 export function useDeleteAccount() {
+  const queryClient = useQueryClient()
   return useMutation<void, Error, { password: string }>({
     mutationFn: ({ password }) => deleteAccount(password),
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: groupKeys.list() })
+    },
   })
 }
 

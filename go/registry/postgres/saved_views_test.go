@@ -66,7 +66,7 @@ func TestUserPurger_Postgres_PurgesSavedViews(t *testing.T) {
 	_, err = views.MustCreateUserRegistry(fx.ctxA).SetPlacement(fx.ctxA, bobShared.ID, *pinned)
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(ctx, bob.TenantID, bob.ID), qt.IsNil)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(ctx, bob.TenantID, bob.ID), qt.IsNil)
 
 	all, err := views.CreateServiceRegistry().List(ctx)
 	c.Assert(err, qt.IsNil)
@@ -77,7 +77,6 @@ func TestUserPurger_Postgres_PurgesSavedViews(t *testing.T) {
 	c.Assert(placements, qt.HasLen, 1)
 	c.Assert(placements[aliceView.ID].ShowInSidebar, qt.IsTrue)
 
-	c.Assert(fx.factorySet.UserRegistry.Delete(ctx, bob.ID), qt.IsNil)
 	_, err = fx.factorySet.UserRegistry.Get(ctx, bob.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

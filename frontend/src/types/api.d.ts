@@ -776,7 +776,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Unprocessable Entity - tenant mismatch, cap reached, duplicate, or invalid role */
+                /** @description Unprocessable Entity - tenant mismatch, cap reached, duplicate, invalid role, or the group is being deleted (group.not_active) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3281,6 +3281,15 @@ export type paths = {
                     };
                     content: {
                         "*/*": string;
+                    };
+                };
+                /** @description The user's groups changed during the deletion (auth.delete.groups_changed); try again */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["jsonapi.Errors"];
                     };
                 };
                 /** @description Unprocessable Entity */
@@ -16446,7 +16455,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role */
+                /** @description Invite expired, already used, user already a member, user email (trim + case-insensitive) is not the invitee email, the invite has the owner role, or its group is being deleted (group.not_active) */
                 422: {
                     headers: {
                         [name: string]: unknown;

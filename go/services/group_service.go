@@ -917,6 +917,16 @@ func (s *GroupService) AcceptInvite(ctx context.Context, token, userID, userEmai
 		return nil, errxtrace.Wrap("failed to look up existing membership", err)
 	}
 
+	// The registry refuses a group that is being deleted when it creates the
+	// membership. Asking here as well keeps the invite unused.
+	group, err := s.groupRegistry.Get(ctx, invite.GroupID)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to get group for invite", err)
+	}
+	if !group.IsActive() {
+		return nil, errxtrace.Classify(ErrGroupNotActive, errx.Attrs("group_id", group.ID, "status", group.Status))
+	}
+
 	maxMemberships := MaxGroupMembershipsPerUser()
 	// Pre-check the cap before consuming the invite — a CAS that
 	// succeeds but cannot create a membership is an audit surprise (the
@@ -1244,10 +1254,22 @@ func membershipExistsForGroup(memberships []*models.GroupMembership, groupID str
 // registry's atomic cap path, or — when the cap is disabled (`cap
 // <= 0`) — falls back to a plain Create so the e2e harness and any
 // install with no per-user limit can mint memberships freely.
+//
+// The registry refuses a group whose deletion has started, under the lock
+// that starts it, and this returns ErrGroupNotActive for it.
 func (s *GroupService) createMembershipUnderCap(ctx context.Context, membership models.GroupMembership, maxMemberships int) (*models.GroupMembership, bool, error) {
+	var (
+		created *models.GroupMembership
+		overCap bool
+		err     error
+	)
 	if maxMemberships <= 0 {
-		created, err := s.membershipRegistry.Create(ctx, membership)
-		return created, false, err
+		created, err = s.membershipRegistry.Create(ctx, membership)
+	} else {
+		created, overCap, err = s.membershipRegistry.CreateUnderCap(ctx, membership, maxMemberships)
 	}
-	return s.membershipRegistry.CreateUnderCap(ctx, membership, maxMemberships)
+	if errors.Is(err, registry.ErrGroupNotActive) {
+		return nil, false, errxtrace.Classify(ErrGroupNotActive, errx.Attrs("group_id", membership.GroupID))
+	}
+	return created, overCap, err
 }

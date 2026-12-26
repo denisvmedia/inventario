@@ -184,7 +184,7 @@ func TestItemTypes_MemberTypesGoToTheOwner_Memory(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Check(owns, qt.IsFalse, qt.Commentf("item types and custom fields are group configuration"))
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "member"), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(t.Context(), "tenant-1", "member"), qt.IsNil)
 	got, err := types.Get(ctx, vehicle.ID)
 	c.Assert(err, qt.IsNil)
 	c.Check(got.CreatedByUserID, qt.Equals, "owner")
@@ -203,24 +203,28 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Memory(t *testing.T) {
 		role   models.GroupRole
 		joined time.Time
 	}
+	leaver := member{"leaver", models.GroupRoleUser, t0.Add(-time.Hour)}
 	tests := []struct {
 		name    string
 		members []member
 		heir    string
 	}{
 		{"an admin before an earlier member", []member{
+			leaver,
 			{"early", models.GroupRoleUser, t0},
 			{"admin", models.GroupRoleAdmin, t0.Add(time.Hour)},
 		}, "admin"},
 		{"the member who joined first", []member{
+			leaver,
 			{"late", models.GroupRoleUser, t0.Add(time.Hour)},
 			{"early", models.GroupRoleViewer, t0},
 		}, "early"},
 		{"the lower user ID on the same join time", []member{
+			leaver,
 			{"zed", models.GroupRoleUser, t0},
 			{"amy", models.GroupRoleUser, t0},
 		}, "amy"},
-		{"nobody: the creator keeps them", nil, "leaver"},
+		{"nobody is in the group, the creator who left it keeps them", nil, "leaver"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -235,8 +239,7 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Memory(t *testing.T) {
 				GroupCurrency:       "USD",
 			})
 			c.Assert(err, qt.IsNil)
-			members := append([]member{{"leaver", models.GroupRoleUser, t0.Add(-time.Hour)}}, tt.members...)
-			for _, m := range members {
+			for _, m := range tt.members {
 				_, err := fs.GroupMembershipRegistry.Create(t.Context(), models.GroupMembership{
 					TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
 					GroupID:             g.ID,
@@ -246,13 +249,13 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Memory(t *testing.T) {
 				})
 				c.Assert(err, qt.IsNil)
 			}
-			leaver := &models.User{TenantAwareEntityID: models.TenantAwareEntityID{EntityID: models.EntityID{ID: "leaver"}, TenantID: "tenant-1"}}
-			ctx := appctx.WithGroup(appctx.WithUser(t.Context(), leaver), g)
+			user := &models.User{TenantAwareEntityID: models.TenantAwareEntityID{EntityID: models.EntityID{ID: "leaver"}, TenantID: "tenant-1"}}
+			ctx := appctx.WithGroup(appctx.WithUser(t.Context(), user), g)
 			types := fs.ItemTypeRegistryFactory.MustCreateUserRegistry(ctx)
 			vehicle, err := types.Create(ctx, models.ItemType{Name: "Vehicle"})
 			c.Assert(err, qt.IsNil)
 
-			c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "leaver"), qt.IsNil)
+			c.Assert(fs.UserPurger.DeleteUser(t.Context(), "tenant-1", "leaver"), qt.IsNil)
 			got, err := types.Get(ctx, vehicle.ID)
 			c.Assert(err, qt.IsNil)
 			c.Check(got.CreatedByUserID, qt.Equals, tt.heir)

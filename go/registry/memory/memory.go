@@ -151,6 +151,7 @@ func NewFactorySet() *registry.FactorySet {
 	itemTypeFactory.SetLocationGroupRegistry(groupReg)
 	membershipReg := NewGroupMembershipRegistry()
 	membershipReg.SetUserRegistry(fs.UserRegistry)
+	membershipReg.SetLocationGroupRegistry(groupReg)
 	fs.GroupMembershipRegistry = membershipReg
 	// Wire the admin-listing cross-table dependencies (#1746, #1748).
 	// Counts on the /api/v1/admin/tenants, /api/v1/admin/users and
@@ -216,11 +217,10 @@ func NewFactorySet() *registry.FactorySet {
 	groupPurger.documentReferences = documentReferenceFactory
 	groupPurger.SetCustomFieldFactory(customFieldFactory)
 	fs.GroupPurger = groupPurger
-	// UserPurger (#2116): clears a single user's auth/identity rows during the
-	// admin user hard-delete (and, since #2147, the user's group_invites_audit
-	// references). Takes the plain singleton registries that own the shared
+	// UserPurger (#2116): deletes a single user with their auth/identity rows. Takes the plain singleton registries that own the shared
 	// in-memory maps; all are set above, so it can be wired here.
 	userPurger := NewUserPurger(
+		fs.UserRegistry,
 		fs.RefreshTokenRegistry,
 		apiTokenReg,
 		fs.UserMFASecretRegistry,
