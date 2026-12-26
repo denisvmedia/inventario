@@ -66,6 +66,7 @@ const MEMBER_ERROR_KEY: Record<string, string> = {
   "admin.member.user_required": "generic",
   "group.last_owner": "lastOwner",
   "group.last_member": "lastMember",
+  "group.not_active": "groupDeleted",
 }
 
 // Resolves a thrown mutation error to a localized banner message: a known

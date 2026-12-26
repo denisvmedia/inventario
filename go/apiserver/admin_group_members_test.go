@@ -85,6 +85,23 @@ func TestAdminAddMember_HappyPath(t *testing.T) {
 	c.Assert(m.JoinedAt.IsZero(), qt.IsFalse)
 }
 
+// A group that is being deleted takes no new members, and the back office is
+// told why.
+func TestAdminAddMember_GroupBeingDeleted(t *testing.T) {
+	c := qt.New(t)
+	env := newAdminEnv(c)
+	group := createAdminTestGroup(c, env.params, env.tenantID)
+	target := createTestUserDirect(c, env.params, env.tenantID, "newmember@example.com", true, false)
+	_, _, err := env.params.FactorySet.LocationGroupRegistry.MarkPendingDeletionAdmin(context.Background(), group.ID)
+	c.Assert(err, qt.IsNil)
+
+	rr := doAdminJSONRequest(t, env.handler, http.MethodPost,
+		"/api/v1/admin/groups/"+group.ID+"/members",
+		env.adminToken, map[string]any{"userID": target.ID, "role": "user"})
+	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf("body=%s", rr.Body.String()))
+	assertErrorCode(t, c, rr.Body.Bytes(), "group.not_active")
+}
+
 func TestAdminAddMember_AuditRow(t *testing.T) {
 	c := qt.New(t)
 	env := newAdminEnv(c)

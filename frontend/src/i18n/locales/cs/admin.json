@@ -44,6 +44,7 @@
       "empty": "V této skupině nejsou žádní členové.",
       "errors": {
         "generic": "Něco se pokazilo. Zkuste to prosím znovu.",
+        "groupDeleted": "Tato skupina se právě maže, takže se k ní nikdo nemůže připojit.",
         "invalidRole": "Tato role není platná.",
         "lastMember": "Toto je poslední člen skupiny. Místo toho skupinu smažte.",
         "lastOwner": "Toto je poslední vlastník skupiny. Nejprve převeďte vlastnictví.",

@@ -377,3 +377,33 @@ func TestGroupInvites_DoNotGiveTheOwnerRole(t *testing.T) {
 		c.Assert(memberships, qt.HasLen, 0)
 	})
 }
+
+// Whoever accepts an invitation to a group that is being deleted is told so,
+// and the invitation stays unused.
+func TestAcceptInvite_GroupBeingDeleted(t *testing.T) {
+	c := qt.New(t)
+	env := newMemberRolesEnv(c)
+	ctx := context.Background()
+	groups, invites := env.params.FactorySet.LocationGroupRegistry, env.params.FactorySet.GroupInviteRegistry
+	owner := env.join(c, models.GroupRoleOwner)
+	guest := createTestUserDirect(c, env.params, env.group.TenantID, "guest@example.com", true, false)
+	invite := must.Must(invites.Create(ctx, models.GroupInvite{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: env.group.TenantID},
+		GroupID:             env.group.ID,
+		Token:               must.Must(models.GenerateInviteToken()),
+		CreatedBy:           owner.user.ID,
+		ExpiresAt:           time.Now().Add(time.Hour),
+		Role:                models.GroupRoleUser,
+	}))
+	_, _, err := groups.MarkPendingDeletion(ctx, env.group.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/invites/"+invite.Token+"/accept", http.NoBody)
+	req.Header.Set("Authorization", "Bearer "+createTestJWTToken(guest.ID))
+	rr := httptest.NewRecorder()
+	env.handler.ServeHTTP(rr, req)
+
+	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf("body=%s", rr.Body.String()))
+	assertErrorCode(t, c, rr.Body.Bytes(), "group.not_active")
+	c.Assert(must.Must(invites.Get(ctx, invite.ID)).IsUsed(), qt.IsFalse)
+}

@@ -285,6 +285,7 @@
       "empty": "No members in this group.",
       "errors": {
         "generic": "Something went wrong. Please try again.",
+        "groupDeleted": "This group is being deleted, so nobody can join it.",
         "invalidRole": "That role is not valid.",
         "lastMember": "This is the group's last member. Delete the group instead.",
         "lastOwner": "This is the group's last owner. Transfer ownership first.",
