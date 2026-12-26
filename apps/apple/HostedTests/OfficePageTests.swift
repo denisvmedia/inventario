@@ -76,8 +76,8 @@ struct OfficePageTests {
         #expect(!told.isRefused)
     }
 
-    /// The owner of such an address would learn who opens the file and when. WebKit asks nobody for a table. It does for
-    /// a web page, so that one shows that the rule works.
+    /// The owner of such an address would learn who opens the file and when. WebKit asks nobody for a table, but it
+    /// does for a web page. So that one shows that the rule works.
     @Test(arguments: ["Table.xls", "Page.html"])
     func aFileLoadsNothingFromTheNetwork(name: String) async throws {
         let server = try await StubServer { _ in .status(404) }
