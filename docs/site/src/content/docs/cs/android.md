@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 5d1eedace659f702957339b4218d51b71698ac8a
+sourceHash: 5445b0bc95da82eacf5f43cfe059b30d4171867c
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -171,6 +171,17 @@ Ve stejné nabídce je **Nastavení**. Pokud máte jen jeden inventář, otevře
 můžete pozvat členy, zvolit oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
 přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít koš
 a spravovat svůj účet.
+
+Každá pozvánka je pro jednoho člověka a platí 24 hodin. Do kdy, ukazují
+**Členové**. E-maily, které zvolíte v **Oznámení**, platí pro všechny vaše
+inventáře. U záruk, údržby a výpůjček můžete určit, kolik dní předem server
+napíše, u výpůjčky nejvýše 60. Když pole necháte prázdné, rozhodne server.
+
+V **Nastavení inventáře** je název inventáře, jeho měna a sekce, které
+zobrazuje. **Odebrat nepoužité typy** na stránce sady Sbírka nejprve vyjmenuje
+typy položek a vlastní pole, které nic nepoužívá, a teprve potom je smaže. Pro
+smazání inventáře napište jeho název a své heslo. Účet, který se přihlašuje přes
+jinou službu, si musí heslo nejprve nastavit.
 
 Když tu změníte heslo, všechna zařízení se odhlásí a přístupové tokeny přestanou
 platit. Zařízení, na kterém heslo měníte, se znovu přihlásí samo. Při

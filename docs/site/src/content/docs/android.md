@@ -166,6 +166,18 @@ In **Settings** you can invite members, choose notifications, edit tags, item
 types, sellers and custom fields, view reports, print area labels, back up and
 restore, open Trash, and manage your account.
 
+An invitation lets one person join and works for 24 hours. **Members** shows
+until when. The emails that you choose under **Notifications** are the same for
+all your inventories. For warranties, maintenance, and loans you can say how many
+days before the date the server writes, for a loan at most 60. Leave the field
+blank to let the server decide.
+
+**Inventory settings** has the name of the inventory, its currency, and the
+sections it shows. **Remove unused types** on the page of the collection set
+names the item types and custom fields that nothing uses before it deletes them.
+To delete an inventory, type its name and your password. An account that signs in
+through another service has to set a password first.
+
 When you change your password there, every device is signed out and your access
 tokens stop working. The device in your hands signs in again by itself. With
 two-step sign-in, it asks for a code. Turning two-step sign-in off does the same
