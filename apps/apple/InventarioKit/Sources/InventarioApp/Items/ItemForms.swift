@@ -90,7 +90,7 @@ private struct FreePlace: ViewModifier {
     let place: ListPlace
 
     func body(content: Content) -> some View {
-        content.onScrollPhaseChange { _, phase in if phase != .idle { place.held = nil } }
+        content.onScrollPhaseChange { _, phase in if phase != .idle { place.hold(nil) } }
     }
 }
 
@@ -159,14 +159,23 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         .modifier(FreePlace(place: list.place))
         .onChange(of: form) {
             sight.form = form
-            // Tiles of another size are above the ones in sight now, and the scroll view does not follow them.
-            if let item = list.place.hold(in: list.catalog.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
+            stay(sight)
         }
+        // The new width of a window and the form for it come one after the other, in either order. Cards keep their
+        // height in another width.
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { _ in if form.kind == .tiles { stay(sight) } }
         .onChange(of: list.beginnings) { position.scrollTo(edge: .top) }
         .onChange(of: list.returns) { withAnimation { position.scrollTo(edge: .top) } }
         .onChange(of: list.catalog.query) {
             if let item = list.takeAwaited() { position.scrollTo(id: item, anchor: .top) }
         }
+    }
+
+    /// Tiles of another size are above the ones in sight now, and the scroll view does not follow them.
+    private func stay(_ sight: ListSight) {
+        // Before it appears, the grid has no place yet.
+        guard list.place.sight === sight else { return }
+        if let item = list.place.hold(in: list.catalog.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
     }
 }
 

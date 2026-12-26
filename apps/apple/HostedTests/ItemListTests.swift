@@ -127,7 +127,7 @@ struct ItemListTests {
             let path = rows.indexPathForItem(at: CGPoint(x: rows.bounds.midX, y: top + 0.3 * ItemRow.height))
             return path.map { $0.section == 0 ? 0 : $0.item }
         }
-        return list.catalog.rows?.firstIndex { list.place.sight.items.contains($0.id) }
+        return list.catalog.rows?.firstIndex { list.place.sight.shown.contains($0.id) }
     }
 }
 
@@ -171,7 +171,7 @@ extension ItemListTests {
         around.item = "test-\(first + 4)"
         try await wait("no narrow list") { list.place.sight.form?.isNarrowed == true }
         try await rest()
-        #expect(list.place.sight.items.contains("test-\(first + 4)"))
+        #expect(list.place.sight.shown.contains("test-\(first + 4)"))
 
         around.item = nil
         try await wait("no wide list") { list.place.sight.form?.isNarrowed == false }
@@ -264,23 +264,26 @@ extension ItemListTests {
         #expect(grids.count == columns.count)
     }
 
-    /// A device that turns, or a window that fills the screen at once. Each time a person has scrolled before.
-    @Test
-    func tilesStayWhereTheyAreWhenTheWidthJumps() async throws {
+    /// A device that turns, or a window that fills the screen at once. Each time a person has scrolled before. On a
+    /// slow device, the form for the new width comes later than the width.
+    @Test(arguments: [nil, Duration.milliseconds(300)])
+    func tilesStayWhereTheyAreWhenTheWidthJumps(delay: Duration?) async throws {
         defer { close() }
+        around.delay = delay
         UserDefaults.standard.set(ListShape.tiles.rawValue, forKey: ListShape.key)
         let list = list(samples(600))
         try await show(list, CGSize(width: 1024, height: 800))
         try await scroll(by: 5000)
         for width in [768, 1024, 390, 1000, 640, 1366, 1000] {
             try await scroll(by: 300)
-            list.place.held = nil
+            list.place.hold(nil)
             try await rest()
             let first = try #require(firstInSight(list))
             #expect(first > 80)
 
             resize(to: CGSize(width: width, height: 800))
             try await rest()
+            if delay != nil { try await rest() }
             let now = try #require(firstInSight(list))
             let line = try #require(list.place.sight.form?.columns)
             #expect(now == first / line * line, "\(width) wide: \(now) instead of \(first)")
