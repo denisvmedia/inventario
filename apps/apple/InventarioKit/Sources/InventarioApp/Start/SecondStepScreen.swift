@@ -65,9 +65,9 @@ struct SecondStepScreen: View {
 
     private var field: Field { model.isBackup ? .backupCode : .code }
 
-    /// Puts the cursor into the field, unless something is in front of it that needs the keyboard itself.
+    /// Puts the cursor into the field, unless the page goes or something in front of it needs the keyboard.
     private func type() {
-        guard !isCovered else { return wish = nil }
+        guard !isCovered, model.needsCode else { return wish = nil }
         (focus, wish) = (field, field)
     }
 

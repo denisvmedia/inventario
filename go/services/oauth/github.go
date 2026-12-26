@@ -126,6 +126,9 @@ func NewGitHubProvider(cfg GitHubProviderConfig) (*GitHubProvider, error) {
 // Name implements Provider.
 func (*GitHubProvider) Name() models.OAuthProvider { return models.OAuthProviderGitHub }
 
+// RedirectURL implements Provider.
+func (p *GitHubProvider) RedirectURL() string { return p.cfg.RedirectURL }
+
 // AuthCodeURL implements Provider. GitHub honours PKCE since August 2022
 // per their docs — we always include code_challenge_method=S256.
 func (p *GitHubProvider) AuthCodeURL(state, codeChallenge string) string {

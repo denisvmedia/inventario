@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	errxtrace "github.com/go-extras/errx/stacktrace"
+
+	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/secrets"
 )
 
@@ -75,20 +78,43 @@ func (s *StateSigner) OpenMobileState(raw string) (MobileState, error) {
 
 // SealMobileGrant keeps the provider code out of the app link. The provider
 // consumes its authorization code once when the app redeems the grant.
-func (s *StateSigner) SealMobileGrant(state MobileState, code string) (string, error) {
+//
+// The grant starts with the mark of this server. Its host is the one of the
+// redirect URL of the state's provider in providers: the state cookie belongs
+// to one host, so the browser can only have started there. The Host header is
+// not used, because a proxy can rewrite it.
+func (s *StateSigner) SealMobileGrant(state MobileState, code string, providers *Registry) (string, error) {
+	mark, err := mobileMarkOf(state, providers)
+	if err != nil {
+		return "", err
+	}
 	state.ExpiresAt = min(state.ExpiresAt, time.Now().Add(mobileGrantTTL).Unix())
 	payload, err := json.Marshal(mobileGrant{MobileState: state, Code: code})
 	if err != nil {
 		return "", err
 	}
-	return secrets.EncryptString(s.mobileGrantKey, string(payload))
+	sealed, err := secrets.EncryptString(s.mobileGrantKey, string(payload))
+	if err != nil {
+		return "", err
+	}
+	return mark + sealed, nil
 }
 
-func (s *StateSigner) OpenMobileGrant(raw, verifier string) (MobileState, string, error) {
+// OpenMobileGrant returns the state and the provider code of a grant. The mark
+// has to be the one of this server, see SealMobileGrant. A grant without a mark
+// is accepted, because an older pod makes one while a new version rolls out.
+func (s *StateSigner) OpenMobileGrant(raw, verifier string, providers *Registry) (MobileState, string, error) {
 	if !ValidMobileProof(verifier) {
 		return MobileState{}, "", ErrStateInvalid
 	}
-	payload, err := secrets.DecryptString(s.mobileGrantKey, raw)
+	mark, sealed := "", raw
+	if strings.HasPrefix(raw, mobileHostMarker) {
+		if len(raw) < mobileHostMarkLength {
+			return MobileState{}, "", ErrStateInvalid
+		}
+		mark, sealed = raw[:mobileHostMarkLength], raw[mobileHostMarkLength:]
+	}
+	payload, err := secrets.DecryptString(s.mobileGrantKey, sealed)
 	if err != nil {
 		return MobileState{}, "", ErrStateInvalid
 	}
@@ -101,5 +127,19 @@ func (s *StateSigner) OpenMobileGrant(raw, verifier string) (MobileState, string
 	if subtle.ConstantTimeCompare([]byte(challenge), []byte(grant.Challenge)) != 1 {
 		return MobileState{}, "", ErrStateInvalid
 	}
+	if mark != "" {
+		own, err := mobileMarkOf(grant.MobileState, providers)
+		if err != nil || own != mark {
+			return MobileState{}, "", ErrStateInvalid
+		}
+	}
 	return grant.MobileState, grant.Code, nil
+}
+
+func mobileMarkOf(state MobileState, providers *Registry) (string, error) {
+	provider, ok := providers.Get(models.OAuthProvider(state.Provider))
+	if !ok {
+		return "", errxtrace.ClassifyNew("oauth: the provider of the native sign-in is not enabled")
+	}
+	return mobileHostMark(provider.RedirectURL())
 }
