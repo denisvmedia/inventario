@@ -8,6 +8,8 @@ public enum FormRefusal: Error, Equatable {
     case changed(both: [FormField])
     /// Only a single piece can be lent out or in service, and the item is.
     case oneUnit
+    /// The values are saved, and something is wrong with a file. The others are there.
+    case file(Failure)
 }
 
 /// What a form needs on its way to the server.
@@ -153,8 +155,8 @@ extension Connection {
     /// What is wrong with one file only, so that the others can go.
     private static let fileFailures: Set<Failure> = [.invalidFields, .tooLarge, .missing, .storage]
 
-    /// Sends and attaches the files of a form. Each one leaves the form when it is there. The first failure comes at
-    /// the end.
+    /// Sends and attaches the files of a form. Each one leaves the form when it is there. What is wrong with a file
+    /// comes at the end, and everything else stops the others.
     func bringFiles(
         of form: inout ItemForm, to entity: String, _ kind: UploadTarget.Kind, _ errand: FormErrand,
         as start: SignedIn
@@ -175,7 +177,7 @@ extension Connection {
                 first = first ?? failure
             }
         }
-        if let first { throw first }
+        if let first { throw FormRefusal.file(first) }
     }
 
     private func attach(_ file: FormFile, to target: UploadTarget, as start: SignedIn) async throws {

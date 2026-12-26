@@ -3,10 +3,12 @@ import XCTest
 final class ItemScenarioTests: ScenarioTestCase {
     // parity:S05
     func testS05AChangeOnTheWebShowsAfterARefresh() throws {
-        open("Bicycle", as: Seed.owner)
+        // The first time says only which item it is.
+        let item = try finish { [server] in try await WebStep.shownItem(on: server) }
+        open(item, as: Seed.owner)
         see(photos)
         // What the page still loads would show the change without a refresh.
-        see(app.descendants(matching: .any)["fact-purchase_price"].firstMatch)
+        see(facts)
 
         let changed = try finish { [server] in try await WebStep.s05(server) }
         // The page and the pictures of the test can take a while, and the title shows only after the refresh.
@@ -20,14 +22,14 @@ final class ItemScenarioTests: ScenarioTestCase {
 
     // parity:S06
     func testS06AViewerFindsNothingThatChangesAnItem() throws {
-        let (photo, inventory) = try finish { [server] in
-            (try await WebStep.s05(server).photo, try await WebStep.s06(server))
+        let (changed, inventory) = try finish { [server] in
+            (try await WebStep.s05(server), try await WebStep.s06(server))
         }
-        open("Bicycle", as: Seed.teammate, in: inventory)
+        open(changed.item, as: Seed.teammate, in: inventory)
 
         see(area)
         see(photos)
-        seePhoto(photo)
+        seePhoto(changed.photo)
         checkActions(canWrite: false)
         keepPicture("S06-viewer")
     }
@@ -78,7 +80,7 @@ final class ItemScenarioTests: ScenarioTestCase {
     // MARK: - Steps
 
     /// The same steps for a person who can write and for one who may only look, so a name that is wrong here fails for
-    /// the first one. Edit (#3489) belongs here, too.
+    /// the first one.
     private func checkActions(canWrite: Bool) {
         // It is the last part of the page, so everything above it is there.
         for _ in 0..<6 where !button("history").exists { page.swipeUp() }
@@ -86,6 +88,7 @@ final class ItemScenarioTests: ScenarioTestCase {
         XCTAssertEqual(button("link-document").exists, canWrite)
         XCTAssertEqual(button("add-files").exists, canWrite)
         XCTAssertEqual(button("add-photo").exists, canWrite)
+        XCTAssertEqual(button("edit-item").exists, canWrite)
         press(button("item-actions"))
         see(app.buttons["Share link"].firstMatch)
         for entry in ["Change status", "Move to Trash"] {
@@ -94,6 +97,11 @@ final class ItemScenarioTests: ScenarioTestCase {
     }
 
     private var area: XCUIElement { app.descendants(matching: .any)["item-area"].firstMatch }
+
+    /// Any row of the details. They come with the record of the item.
+    private var facts: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'fact-'")).firstMatch
+    }
 
     private var photos: XCUIElement { app.descendants(matching: .any)["photos"].firstMatch }
 

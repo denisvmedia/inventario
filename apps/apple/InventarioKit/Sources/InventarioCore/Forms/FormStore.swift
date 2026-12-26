@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Synchronization
 
@@ -95,7 +96,10 @@ public final class FormCopy: Sendable {
         self.subject = subject
         self.inventory = inventory
         self.place = place
-        if let folder = try? place() { Self.owners.withLock { $0[folder] = ObjectIdentifier(self) } }
+        // What the copy before this one still has to write comes first.
+        Self.queue.sync {
+            if let folder = try? place() { Self.owners.withLock { $0[folder] = ObjectIdentifier(self) } }
+        }
     }
 
     /// What was in the form when the app or its page went away.
@@ -157,6 +161,12 @@ public final class FormCopy: Sendable {
 
     public func remove(_ file: FormFile) {
         if file.attachment == nil { try? FileManager.default.removeItem(at: self.file(file.id)) }
+    }
+
+    /// The picture of a file, with at most `longerSide` pixels on its longer side. Nil for a file that is none.
+    @concurrent
+    public func picture(of file: FormFile, longerSide: Int) async -> CGImage? {
+        file.isPhoto ? PictureFile.decode(self.file(file.id), longerSide: longerSide) : nil
     }
 
     /// Deletes what the form does not know: copies that were not complete when the app ended.

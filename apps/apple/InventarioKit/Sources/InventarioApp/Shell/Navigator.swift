@@ -37,9 +37,6 @@ final class Navigator {
         var inventory: Inventory.ID
         var tab: AppTab
         var paths: [AppTab: [Route]]
-        /// An open form. A cover does not come back: a camera that opens by itself is a surprise, and the pictures of a
-        /// viewer are on the page below it.
-        var sheet: Route?
         /// What the pages of each tab have kept, by their depth in the path.
         var kept: [AppTab: [Int: String]] = [:]
     }
@@ -59,25 +56,25 @@ final class Navigator {
     /// What pages have kept that nobody has opened since the start of the app.
     @ObservationIgnored private var restored: [AppTab: [Int: String]] = [:]
 
-    /// The paths belong to one inventory. In another one, only the tab stays.
-    init(_ place: Place?, in inventory: Inventory.ID) {
+    /// The paths belong to one inventory. In another one, only the tab stays. `form` is one that is still open there. A
+    /// cover does not come back: a camera that opens by itself is a surprise, and the pictures of a viewer are on the
+    /// page below it.
+    init(_ place: Place?, in inventory: Inventory.ID, form: Route? = nil) {
         tab = place?.tab ?? .items
-        guard let place, place.inventory == inventory else {
-            paths = [:]
-            return
-        }
-        paths = place.paths
-        modal = place.sheet.map(Modal.init)
-        restored = place.kept
+        modal = form.map(Modal.init)
+        let isHere = place?.inventory == inventory
+        paths = isHere ? place?.paths ?? [:] : [:]
+        restored = isHere ? place?.kept ?? [:] : [:]
+        // The app can end before it keeps the place. Then the page that the form goes back to is missing.
+        if case .editItem(let id) = form, !path(of: tab).contains(.item(id: id)) { paths[tab] = [.item(id: id)] }
     }
 
     func place(in inventory: Inventory.ID) -> Place {
-        let sheet = modal.map(\.route).flatMap { $0.presentation == .sheet ? $0 : nil }
         var kept = restored
         for (page, keeper) in keepers {
             if let (tab, depth) = Self.position(of: page) { kept[tab, default: [:]][depth] = keeper.page?.kept }
         }
-        return Place(inventory: inventory, tab: tab, paths: paths, sheet: sheet, kept: kept)
+        return Place(inventory: inventory, tab: tab, paths: paths, kept: kept)
     }
 
     // MARK: - What a page keeps
@@ -134,7 +131,15 @@ final class Navigator {
         }
     }
 
-    private func isThere(_ page: Page) -> Bool {
+    /// Leaves a sheet or a cover and shows the root of a tab.
+    func close(_ page: Page, for tab: AppTab) {
+        guard case .modal = page, isThere(page) else { return }
+        modal = nil
+        setPath([], of: tab)
+        self.tab = tab
+    }
+
+    fileprivate func isThere(_ page: Page) -> Bool {
         switch page {
         case .root: true
         case .step(let tab, let step): steps(of: tab).contains(step)
@@ -225,6 +230,14 @@ struct CloseAction {
     func callAsFunction() {
         withAnimation { if let way { way.navigator.close(way.page) } }
     }
+
+    /// Leaves a sheet or a cover for the root of a tab.
+    func callAsFunction(for tab: AppTab) {
+        withAnimation { if let way { way.navigator.close(way.page, for: tab) } }
+    }
+
+    /// Whether the person has left the page. A page can also go away with its inventory, and it comes back with it.
+    var isDone: Bool { way.map { !$0.navigator.isThere($0.page) } ?? false }
 }
 
 extension EnvironmentValues {

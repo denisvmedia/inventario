@@ -51,6 +51,16 @@ struct FormStoreTests {
         #expect(copy.read()?.form.values.name == "Drill 499")
     }
 
+    /// A page can go away right after a key, for example with the session.
+    @Test
+    func theNextCopyHasTheLastKeyOfTheOneBefore() throws {
+        for number in 0..<50 {
+            let form = form("Drill \(number)")
+            store.copy(of: form.subject, in: "home").keep(form, FormView())
+            #expect(store.copy(of: form.subject, in: "home").read()?.form == form)
+        }
+    }
+
     @Test
     func aFormComesBackWithItsInventory() async throws {
         let (home, office) = (form(), form())

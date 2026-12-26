@@ -70,18 +70,17 @@ enum StubItemPage {
 
     private static let deposit: [String: any Sendable] = ["amount": 50, "currency": "EUR"]
 
-    /// `more` are files that somebody has attached in the meantime.
-    static func files(of id: String, more: [String]) -> String? {
-        item(id).map { files(of: $0, more: more) }
-    }
+    /// `more` are files that somebody has attached in the meantime. An item that a test has added has no others.
+    static func files(of id: String, more: [String]) -> String { files(of: item(id), more: more) }
 
     private static func files(of item: StubItems.Item) -> String { files(of: item, more: []) }
 
-    private static func files(of item: StubItems.Item, more: [String]) -> String {
-        let photos = item.name == "Bicycle" ? photos : item.hasCover ? [(id: item.id, title: item.name)] : []
+    private static func files(of item: StubItems.Item?, more: [String]) -> String {
+        let hasCover = item?.hasCover == true
+        let photos = item?.name == "Bicycle" ? photos : hasCover ? [(id: item?.id ?? 0, title: item?.name ?? "")] : []
         var rows = photos.map { file("\($0.id)", $0.title, "image/jpeg", "images") }
         var linked = photos.map(\.id)
-        if item.name == "Bicycle" {
+        if item?.name == "Bicycle" {
             let manual = "Manual of the bicycle with everything about its gears"
             // The scan is an image and no photo of the bicycle.
             rows.append(file("66", "Warranty card, scanned", "image/jpeg", "documents"))

@@ -143,7 +143,7 @@ struct NewItemTests {
         try user.add("third", name: "Third.jpg")
         bench.world.next("POST file", .refusal(422))
 
-        await #expect(throws: Failure.invalidFields) { try await user.save() }
+        await #expect(throws: FormRefusal.file(.invalidFields)) { try await user.save() }
         #expect(user.form.files.map(\.title) == ["First.jpg"])
         #expect(user.form.waitsForFiles)
         #expect(user.form.isEdited)
@@ -163,7 +163,7 @@ struct NewItemTests {
         try user.add("picture")
         try FileManager.default.removeItem(at: user.copy.file(user.form.files[0].id))
 
-        await #expect(throws: Failure.storage) { try await user.save() }
+        await #expect(throws: FormRefusal.file(.storage)) { try await user.save() }
 
         #expect(user.form.waitsForFiles)
         #expect(bench.world.items.count == 1)

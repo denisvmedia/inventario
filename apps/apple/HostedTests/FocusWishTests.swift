@@ -95,6 +95,20 @@ struct FocusWishTests {
         #expect(focused == "2")
     }
 
+    /// The person presses Return again as soon as the next field has the keyboard.
+    @Test
+    func theNextWishTakesTheKeyboardFromTheOneBefore() async throws {
+        page.fields = Array(1...8)
+        let focused = try await show { window in
+            for field in 2...8 {
+                try await wait { window.focused?.text == "\(field - 1)" }
+                page.wish = field
+                window.focused?.resignFirstResponder()
+            }
+        }
+        #expect(focused == "8")
+    }
+
     @Test
     func aFieldOfThePageThatGoesDoesNotCount() async throws {
         page.wish = nil

@@ -44,8 +44,8 @@ steps = [
 leaves = "An item with that name in the inventory of the owner, which is no draft."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.tests = ["FormScenarioTests.swift"]
 
 [[scenario]]
 id = "S04"
@@ -58,8 +58,8 @@ steps = [
 leaves = "One photo on that item, with a content that can be downloaded."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.tests = ["FormScenarioTests.swift"]
 
 [[scenario]]
 id = "S05"

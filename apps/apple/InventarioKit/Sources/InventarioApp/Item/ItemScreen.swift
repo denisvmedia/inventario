@@ -3,6 +3,7 @@ import SwiftUI
 
 /// An item: next to its list on a wide window, and a page of its own everywhere else.
 struct ItemScreen: View {
+    @Environment(\.open) private var open
     @Environment(\.openURL) private var openURL
     @Environment(Banners.self) private var banners: Banners?
     @State private var model = Once<ItemModel>()
@@ -46,6 +47,12 @@ struct ItemScreen: View {
                                 Label(.Uploads.addPhoto, systemImage: "photo.badge.plus")
                             }
                             .accessibilityIdentifier("add-photo")
+                        }
+                    }
+                    if workspace.canWrite {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(.Form.edit, systemImage: "pencil") { open(.editItem(id: id)) }
+                                .accessibilityIdentifier("edit-item")
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {

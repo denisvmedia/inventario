@@ -33,7 +33,8 @@ private struct FocusWish<ID: Hashable>: ViewModifier {
 
     private func insist(on field: ID) async {
         var course = FocusCourse(to: field, from: holder)
-        while (try? await Task.sleep(for: .milliseconds(100))) != nil {
+        // The next wish can be there some time before SwiftUI ends the task of this one.
+        while (try? await Task.sleep(for: .milliseconds(100))) != nil, wish == field {
             switch course.next(holder: holder) {
             case .wait: break
             // A focus in SwiftUI changes only some time later, and could take the keyboard from a field that the person
