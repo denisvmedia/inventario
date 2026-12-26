@@ -71,7 +71,7 @@ struct InviteSheet: View {
             )
             .disabled(shared != nil)
         }
-        .background { ShareSheet(link: link, onClose: close) }
+        .background { ShareSheet(link: shared.flatMap(link), onClose: close) }
         .onChange(of: form) {
             submission.reset()
             showsProblem = false
@@ -82,7 +82,10 @@ struct InviteSheet: View {
         showsProblem && form.isEmailWrong ? .Common.emailError : submission.failure?.text
     }
 
-    private var link: URL? { shared.flatMap { try? endpoint.site(["invite", $0.token]) } }
+    /// Nil for an invitation that the server has sent.
+    private func link(of invitation: SentInvitation) -> URL? {
+        invitation.email == nil ? try? endpoint.site(["invite", invitation.token]) : nil
+    }
 
     private func invite() {
         guard let role = form.role else { return }
@@ -95,7 +98,7 @@ struct InviteSheet: View {
         submission.run { [service, inventory, form] in
             try await service.invite(as: role, email: form.isByEmail ? form.email : nil, to: inventory)
         } onSuccess: { invitation in
-            if invitation.email == nil { shared = invitation } else { close() }
+            if link(of: invitation) == nil { close() } else { shared = invitation }
         }
     }
 
@@ -127,6 +130,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
         }
         // The window has to know the anchor first.
         Task {
+            guard anchor.presentedViewController == nil else { return }
             let view = anchor.view
             sheet.popoverPresentationController?.sourceView = view
             sheet.popoverPresentationController?.sourceRect = view.map {

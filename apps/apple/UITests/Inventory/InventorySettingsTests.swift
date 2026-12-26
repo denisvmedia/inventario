@@ -14,7 +14,6 @@ final class InventorySettingsTests: AppTestCase {
     func testAMemberGetsAnotherRoleAndSomebodyIsInvitedWithALink() {
         signIn()
         openSettings()
-        scroll(to: button("members"))
         press(button("members"))
 
         let partner = button("member-partner")
@@ -46,7 +45,6 @@ final class InventorySettingsTests: AppTestCase {
         wait("Nothing opens") { self.button("inventory-Home").exists || self.button("account").exists }
         if button("inventory-Home").exists { press(button("inventory-Home")) }
         openSettings()
-        scroll(to: button("inventory-settings"))
         press(button("inventory-settings"))
         let maintenance = app.switches["section-maintenance"].firstMatch
         scroll(to: maintenance)
