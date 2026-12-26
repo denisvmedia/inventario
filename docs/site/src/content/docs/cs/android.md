@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 66f8981067934699d461d65c4a9c5d6c4b86a76a
+sourceHash: fdf4ffe564cd05abcf48664ab750b5d201c3d88f
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -170,8 +170,14 @@ Ve stejné nabídce je **Nastavení**. Pokud máte jen jeden inventář, otevře
 **Nastavení** rovnou. Na tabletu je obojí v navigaci vlevo. V **Nastavení**
 můžete pozvat členy, zvolit oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
 přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít koš
-a spravovat svůj účet. Když tu změníte heslo, ostatní zařízení se odhlásí
-a telefon se znovu přihlásí sám.
+a spravovat svůj účet.
+
+Když tu změníte heslo, všechna zařízení se odhlásí a přístupové tokeny přestanou
+platit. Telefon se znovu přihlásí sám. Při dvoufázovém přihlášení se znovu
+přihlásíte novým heslem a kódem. Vypnutí dvoufázového přihlášení má na zařízení
+a tokeny stejný účinek a telefon se znovu přihlásí sám. Záložní kódy dvoufázového
+přihlášení ukáže aplikace jen jednou, proto se před odchodem ze stránky zeptá,
+zda je máte uložené.
 
 ### Motiv a jazyk {#theme-and-language}
 
@@ -245,7 +251,11 @@ místní relaci i její dosud připravené soubory. Při otevření staženého 
 Android umožní zvolené aplikaci k souboru přístup. Místní data lze vymazat
 v nastavení Androidu.
 
-Ukládání a uchovávání dat na serveru spravuje jeho provozovatel. O odstranění
-účtu požádejte přes **Nastavení → Smazat účet** nebo podle [návodu pro web](../settings-and-account/#your-profile).
-Pokud je nejdřív potřeba převést vlastnictví inventáře, kontaktujte provozovatele.
+Ukládání a uchovávání dat na serveru spravuje jeho provozovatel. Účet na zvoleném
+serveru smažete přes **Nastavení → Smazat účet** nebo podle [návodu pro web](../settings-and-account/#your-profile).
+Server ho smaže hned, spolu se všemi inventáři, ve kterých jste jediným členem,
+a nelze to vrátit zpět. Chcete-li si nechat kopii, otevřete tam
+**Kopie mých dat** a kopii si nejdřív uložte, protože ji server smaže s účtem.
+Na heslo se aplikace ptá, jen pokud ho váš účet má. Jste-li jediným vlastníkem
+inventáře, který má další členy, určete nejdřív jiného vlastníka.
 Dotazy ke klientu patří do [projektu Inventario](https://github.com/denisvmedia/inventario).

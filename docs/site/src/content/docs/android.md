@@ -164,8 +164,14 @@ same tab. The menu also adds a new inventory and joins one with an invitation.
 opens **Settings** at once. On a tablet, both are in the navigation on the left.
 In **Settings** you can invite members, choose notifications, edit tags, item
 types, sellers and custom fields, view reports, print area labels, back up and
-restore, open Trash, and manage your account. When you change your password
-there, your other devices are signed out and the phone signs in again by itself.
+restore, open Trash, and manage your account.
+
+When you change your password there, every device is signed out and your access
+tokens stop working. The phone signs in again by itself. With two-step sign-in,
+you sign in again with the new password and a code. Turning two-step sign-in off
+does the same to your devices and tokens, and the phone signs in again by itself.
+The app shows the backup codes of two-step sign-in once, so it asks whether you
+saved them before you leave the page.
 
 ### Theme and language
 
@@ -238,8 +244,12 @@ it. When you open a downloaded file, Android grants the viewing app access
 to that file. You can clear the app's local data in Android Settings.
 
 The server operator controls server-side storage and retention. Use
-**Settings → Delete account** to request deletion on the selected server, or
+**Settings → Delete account** to delete your account on the selected server, or
 follow [the web account instructions](../settings-and-account/#your-profile).
-Contact the server operator if an account owns inventory that has to be
-transferred first. For questions about the Android client, see the
+The server deletes it at once, together with every inventory in which you are
+the only member, and this cannot be undone. To keep a copy, open **Copy of my
+data** there and save the copy first, because the server deletes it with the
+account. The app asks for your password only if your account has one. If you are
+the only owner of an inventory with other members, make somebody else an owner
+first. For questions about the Android client, see the
 [Inventario project](https://github.com/denisvmedia/inventario).
