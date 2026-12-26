@@ -11,7 +11,7 @@ struct ItemPhoto: Identifiable, Equatable {
     /// The cover first, and then the others. The cover comes with the item, so it is there before the files. A file
     /// that has become a document is no photo, even if the item still names it as its cover.
     static func all(_ cover: ItemCover?, in files: [Attachment]?) -> [ItemPhoto] {
-        let photos = (files ?? []).filter(\.isPhoto).map { file in
+        let photos = (files ?? []).filter(\.isPicture).map { file in
             ItemPhoto(id: file.id, cover: file.preview ?? (file.id == cover?.fileID ? cover : nil), file: file)
         }
         guard let cover else { return photos }

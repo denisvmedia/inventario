@@ -15,6 +15,7 @@ final class ItemScenarioTests: ScenarioTestCase {
         wait("The new area is missing") { self.area.exists && self.area.label.contains(changed.area) }
         seePhoto(changed.photo)
         keepPicture("S05-refreshed")
+        checkActions(canWrite: true)
     }
 
     // parity:S06
@@ -27,12 +28,7 @@ final class ItemScenarioTests: ScenarioTestCase {
         see(area)
         see(photos)
         seePhoto(photo)
-        for control in ["edit-item", "add-photo", "add-file", "mark-reviewed", "link-document", "unlink-document"] {
-            XCTAssertFalse(button(control).exists, control)
-        }
-        press(button("item-actions"))
-        see(app.buttons["Share link"].firstMatch)
-        for entry in ["Change status", "Move to Trash"] { XCTAssertFalse(app.buttons[entry].exists, entry) }
+        checkActions(canWrite: false)
         keepPicture("S06-viewer")
     }
 
@@ -80,6 +76,20 @@ final class ItemScenarioTests: ScenarioTestCase {
     }
 
     // MARK: - Steps
+
+    /// The same steps for a person who can write and for one who may only look, so a name that is wrong here fails for
+    /// the first one. Edit (#3489) and the buttons that add a photo or a file (#3488) belong here, too.
+    private func checkActions(canWrite: Bool) {
+        // It is the last part of the page, so everything above it is there.
+        for _ in 0..<6 where !button("history").exists { page.swipeUp() }
+        see(button("history"))
+        XCTAssertEqual(button("link-document").exists, canWrite)
+        press(button("item-actions"))
+        see(app.buttons["Share link"].firstMatch)
+        for entry in ["Change status", "Move to Trash"] {
+            XCTAssertEqual(app.buttons[entry].exists, canWrite, entry)
+        }
+    }
 
     private var area: XCUIElement { app.descendants(matching: .any)["item-area"].firstMatch }
 

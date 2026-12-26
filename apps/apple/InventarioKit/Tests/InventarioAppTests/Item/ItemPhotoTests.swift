@@ -29,4 +29,21 @@ struct ItemPhotoTests {
 
         #expect(ItemPhoto.all(cover, in: files).map(\.id) == ["p1"])
     }
+
+    /// Somebody can photograph a receipt and file it under documents.
+    @Test
+    func aScanIsADocument() throws {
+        let files = try [
+            Attachment.sample("p1", kind: "images"), .sample("p2", kind: "documents"), .sample("p3", kind: "documents"),
+            .sample("p4", kind: "other"), .sample("d1", type: "application/pdf", kind: "documents")
+        ]
+
+        let photos = ItemPhoto.all(cover, in: files)
+
+        #expect(photos.map(\.id) == ["p1", "p4"])
+        let section = ItemFilesSection(
+            files: files, photos: photos, isLoading: false, failure: nil, open: nil, retry: {}
+        )
+        #expect(section.documents.map(\.id) == ["p2", "p3", "d1"])
+    }
 }

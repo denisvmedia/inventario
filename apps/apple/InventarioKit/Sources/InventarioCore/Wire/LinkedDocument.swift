@@ -4,16 +4,15 @@ import Foundation
 public struct LinkedDocument: Sendable, Hashable, Identifiable {
     public let id: String
     public let address: String
-    /// The title, or the host of the address when there is none.
+    /// The title, or the host when there is none.
     public let title: String
-    /// The name of the system that has the document. Blank when the server does not know it.
-    public let source: String
+    /// Where the document is. Nil when `title` already says it.
+    public let host: String?
 }
 
 extension LinkedDocument: WireModel {
     enum Field: String, CaseIterable {
         case url, title
-        case source = "source_name"
     }
 
     static let schemas = [WireSchema("jsonapi.DocumentReferenceAttributes", Field.allCases)]
@@ -23,7 +22,8 @@ extension LinkedDocument: WireModel {
         id = try row.needed("id")
         address = data[Field.url].text
         let title = data[Field.title].text
-        self.title = title.isBlank ? URL(string: address)?.host() ?? address : title
-        source = data[Field.source].text
+        let host = URL(string: address)?.host() ?? address
+        self.title = title.isBlank ? host : title
+        self.host = title.isBlank ? nil : host
     }
 }

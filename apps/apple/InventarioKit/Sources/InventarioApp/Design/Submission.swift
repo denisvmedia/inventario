@@ -9,9 +9,11 @@ public final class Submission {
 
     public init() {}
 
-    /// Runs one request at a time. `onSuccess` gets what it gives.
+    /// Runs one request at a time. `onSuccess` gets what it gives. A form shows `failure`. `onFailure` is for a request
+    /// without a form, because its view can be gone when the answer comes.
     public func run<Answer>(
-        _ request: @escaping () async throws -> Answer, onSuccess: @escaping (Answer) -> Void
+        _ request: @escaping () async throws -> Answer, onSuccess: @escaping (Answer) -> Void,
+        onFailure: ((Failure) -> Void)? = nil
     ) {
         guard !isBusy else { return }
         failure = nil
@@ -22,6 +24,7 @@ public final class Submission {
                 onSuccess(try await request())
             } catch {
                 failure = error as? Failure
+                if let failure { onFailure?(failure) }
             }
         }
     }

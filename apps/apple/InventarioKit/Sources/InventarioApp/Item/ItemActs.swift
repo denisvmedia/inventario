@@ -22,7 +22,8 @@ final class ItemActs {
     var asksForTrash = false
     /// The link that goes away when the person agrees.
     var unwanted: LinkedDocument?
-    /// The review mark, the move to Trash and the removal of a link, which have no form of their own.
+    /// The review mark, the move to Trash and the removal of a link. They have no form of their own, so a banner tells
+    /// a failure, also on another page.
     let review = Submission()
     let trash = Submission()
     let removal = Submission()
@@ -30,12 +31,14 @@ final class ItemActs {
     private(set) var isTrashed = false
 
     @ObservationIgnored private let workspace: Workspace
+    @ObservationIgnored private let banners: Banners?
     @ObservationIgnored private let service: any ItemWriting
     @ObservationIgnored private let id: Item.ID
 
-    init(_ id: Item.ID, in workspace: Workspace, service: (any ItemWriting)? = nil) {
+    init(_ id: Item.ID, in workspace: Workspace, banners: Banners?, service: (any ItemWriting)? = nil) {
         self.id = id
         self.workspace = workspace
+        self.banners = banners
         self.service = service ?? workspace.connection
     }
 
@@ -43,7 +46,8 @@ final class ItemActs {
         do {
             try await service.change(change, of: item, in: workspace.inventory)
         } catch Failure.conflict {
-            // The page behind the form shows what has changed. The form stays with what it began with.
+            // The page behind the form shows what has changed. The form stays with what it began with and gets the same
+            // answer again, because a new status must not take the place of one that the person has not seen.
             workspace.reload()
             throw Failure.conflict
         }
@@ -60,29 +64,40 @@ final class ItemActs {
             try await service.markReviewed(id, in: workspace.inventory)
         } onSuccess: { [workspace] in
             workspace.reload()
+        } onFailure: { [banners] in
+            banners?.show($0.text)
         }
     }
 
     func remove(_ document: LinkedDocument) {
         removal.run { [service, id, workspace] in
-            try await service.removeDocument(document.id, from: id, in: workspace.inventory)
+            do {
+                try await service.removeDocument(document.id, from: id, in: workspace.inventory)
+            } catch Failure.missing {
+                // Somebody was faster, or the answer to an earlier try got lost.
+            }
         } onSuccess: { [workspace] in
             workspace.reload()
+        } onFailure: { [banners] in
+            banners?.show($0.text)
         }
     }
 
     /// `onDone` leaves the page.
-    func moveToTrash(onDone: @escaping () -> Void) {
+    func moveToTrash(onDone: @escaping () -> Void = {}) {
         trash.run { [service, id, workspace] in
             do {
                 try await service.moveToTrash(id, in: workspace.inventory)
             } catch Failure.missing {
-                // Somebody was faster, or the answer to an earlier try got lost.
+                // As with a link.
             }
         } onSuccess: { [self] in
             isTrashed = true
             onDone()
+            banners?.show(.Item.movedToTrash)
             workspace.reload()
+        } onFailure: { [banners] in
+            banners?.show($0.text)
         }
     }
 }
@@ -140,7 +155,6 @@ struct ItemPageMenu: View {
 /// Shows the forms and the questions of the page.
 struct ItemActsLayer: ViewModifier {
     @Environment(\.close) private var close
-    @Environment(Banners.self) private var banners: Banners?
     @Bindable var acts: ItemActs
     let name: String
     let workspace: Workspace
@@ -156,13 +170,8 @@ struct ItemActsLayer: ViewModifier {
                 }
             }
             .alert(Text(.Items.moveToTrash), isPresented: $acts.asksForTrash) {
-                Button(.Items.moveToTrash, role: .destructive) {
-                    acts.moveToTrash {
-                        close()
-                        banners?.show(.Item.movedToTrash)
-                    }
-                }
-                .accessibilityIdentifier("confirm-trash")
+                Button(.Items.moveToTrash, role: .destructive) { acts.moveToTrash { close() } }
+                    .accessibilityIdentifier("confirm-trash")
                 Button(.Common.cancel, role: .cancel) {}
             } message: {
                 Text(.Items.trashItemConfirmation(name))
@@ -178,13 +187,6 @@ struct ItemActsLayer: ViewModifier {
             } message: { _ in
                 Text(.Item.unlinkDocumentConfirmation)
             }
-            .onChange(of: acts.trash.failure) { _, failure in tell(failure) }
-            .onChange(of: acts.removal.failure) { _, failure in tell(failure) }
-    }
-
-    /// The question is gone when the answer comes, so there is no form that could show the failure.
-    private func tell(_ failure: Failure?) {
-        if let failure { banners?.show(failure.text) }
     }
 }
 
@@ -206,7 +208,6 @@ struct ReviewSection: View {
                 .accessibilityIdentifier("mark-reviewed")
             }
             .pageRow()
-            if let failure = acts.review.failure { ErrorRow(failure.text).pageRow() }
         }
     }
 }

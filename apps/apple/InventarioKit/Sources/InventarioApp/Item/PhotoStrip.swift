@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The photos of an item, one at a time. A swipe leads to the next one.
 struct PhotoStrip: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let photos: [ItemPhoto]
     /// The name of the item.
     let name: String
@@ -65,7 +66,7 @@ struct PhotoStrip: View {
 
     private func move(by step: Int) {
         guard let index, photos.indices.contains(index + step) else { return }
-        withAnimation { current = photos[index + step].id }
+        withAnimation(reduceMotion ? nil : .default) { current = photos[index + step].id }
     }
 }
 

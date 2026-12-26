@@ -13,7 +13,7 @@ struct LoadedStatusSheet: View {
     var body: some View {
         if let item {
             StatusSheet(item, currency: workspace.inventory.currency) { change in
-                try await ItemActs(id, in: workspace).change(change, of: item)
+                try await ItemActs(id, in: workspace, banners: nil).change(change, of: item)
             }
         } else {
             NavigationStack {
@@ -44,7 +44,6 @@ struct LoadedStatusSheet: View {
 /// Moves an item of a list to Trash after the question of the list.
 struct TrashFromList: ViewModifier {
     @Environment(Banners.self) private var banners: Banners?
-    @State private var acts: ItemActs?
     /// The item that the person has agreed to move. It is nil again when the move has started.
     @Binding var item: ListedItem?
     let workspace: Workspace
@@ -54,12 +53,7 @@ struct TrashFromList: ViewModifier {
             .onChange(of: item?.id) {
                 guard let id = item?.id else { return }
                 item = nil
-                let acts = ItemActs(id, in: workspace)
-                self.acts = acts
-                acts.moveToTrash { banners?.show(.Item.movedToTrash) }
-            }
-            .onChange(of: acts?.trash.failure) { _, failure in
-                if let failure { banners?.show(failure.text) }
+                ItemActs(id, in: workspace, banners: banners).moveToTrash()
             }
     }
 }

@@ -37,7 +37,7 @@ public struct StatusChange: Sendable, Equatable {
     /// Whether the status has a date and a note.
     public var hasDetails: Bool { status != nil && status != .inUse }
     public var hasPrice: Bool { status == .sold }
-    /// Whether the price can be left out.
+    /// Whether the price cannot be left out.
     public var needsPrice: Bool { hasPrice && before == .inUse }
 
     public var problem: Problem? {

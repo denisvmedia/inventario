@@ -73,14 +73,17 @@ enum StubItemPage {
     private static func files(of item: StubItems.Item) -> String {
         let photos = item.name == "Bicycle" ? photos : item.hasCover ? [(id: item.id, title: item.name)] : []
         var rows = photos.map { file("\($0.id)", $0.title, "image/jpeg", "images") }
+        var linked = photos.map(\.id)
         if item.name == "Bicycle" {
             let manual = "Manual of the bicycle with everything about its gears"
+            // The scan is an image and no photo of the bicycle.
+            rows.append(file("66", "Warranty card, scanned", "image/jpeg", "documents"))
+            linked.append(66)
             rows.append(file("901", manual, "application/pdf", "documents"))
             rows.append(file("902", "Insurance.docx", "application/msword", "documents"))
         }
-        let links = photos.map { photo in
-            let id = photo.id
-            return #""\#(id)": {"url": "/api/v1/files/download/files/\#(id)", "thumbnails": \#(thumbnails(id))}"#
+        let links = linked.map { id in
+            #""\#(id)": {"url": "/api/v1/files/download/files/\#(id)", "thumbnails": \#(thumbnails(id))}"#
         }
         return """
             {"data": [\(rows.joined(separator: ","))],

@@ -8,26 +8,30 @@ struct ItemFilesSection: View {
     let files: [Attachment]?
     /// The photos in the order of the strip.
     let photos: [ItemPhoto]
+    let isLoading: Bool
     let failure: Failure?
     /// Shows a file over the whole window. Without it a file is no button.
     let open: ((Attachment.ID) -> Void)?
     let retry: () -> Void
 
     var body: some View {
-        PageSection(.Item.photosAndDocuments) {
-            if !photos.isEmpty { tiles }
-            ForEach(documents) { file in document(file) }
-            if let failure {
-                FailureRow(failure, retry: retry)
-            } else if files == nil {
-                PageRowsSkeleton(count: 1)
-            } else if photos.isEmpty, documents.isEmpty {
-                Text(.Item.noFiles).foregroundStyle(.brandMuted).pageRow()
+        // Another part of the page can already say why there is nothing here.
+        if files != nil || !photos.isEmpty || isLoading || failure != nil {
+            PageSection(.Item.photosAndDocuments) {
+                if !photos.isEmpty { tiles }
+                ForEach(documents) { file in document(file) }
+                if let failure {
+                    FailureRow(failure, retry: retry)
+                } else if isLoading {
+                    PageRowsSkeleton(count: 1)
+                } else if photos.isEmpty, documents.isEmpty {
+                    Text(.Item.noFiles).foregroundStyle(.brandMuted).pageRow()
+                }
             }
         }
     }
 
-    private var documents: [Attachment] { (files ?? []).filter { !$0.isPhoto } }
+    var documents: [Attachment] { (files ?? []).filter { !$0.isPicture } }
 
     private var tiles: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: min(side, 132)), spacing: 8)], spacing: 8) {
@@ -49,10 +53,10 @@ struct ItemFilesSection: View {
     private func document(_ file: Attachment) -> some View {
         FileButton(open: open.map { open in { open(file.id) } }) {
             HStack(spacing: 14) {
-                Image(systemName: "doc.text")
-                    .foregroundStyle(.tint)
+                sign(of: file)
                     .frame(width: 44, height: 44)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+                    .clipShape(.rect(cornerRadius: 10))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: file.title).lineLimit(2)
@@ -63,6 +67,15 @@ struct ItemFilesSection: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("document")
+    }
+
+    /// A scan shows what is on it.
+    @ViewBuilder private func sign(of file: Attachment) -> some View {
+        if file.isPhoto {
+            PreviewImage(file, size: .row)
+        } else {
+            Image(systemName: "doc.text").foregroundStyle(.tint)
+        }
     }
 
     private func details(of file: Attachment) -> String {
@@ -123,8 +136,8 @@ struct LinkedDocumentsSection: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: document.title).lineLimit(2)
-                        if !document.source.isBlank {
-                            Text(verbatim: document.source).font(.subheadline).foregroundStyle(.brandMuted)
+                        if let host = document.host {
+                            Text(verbatim: host).font(.subheadline).foregroundStyle(.brandMuted)
                         }
                     }
                 }

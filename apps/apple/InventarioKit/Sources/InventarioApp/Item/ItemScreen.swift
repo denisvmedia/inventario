@@ -20,10 +20,11 @@ struct ItemScreen: View {
     var body: some View {
         let model = model.value {
             ItemModel(
-                id, opened: workspace.items.opened, in: workspace.inventory, service: workspace.connection
+                id, opened: workspace.items.opened, in: workspace.inventory, service: workspace.connection,
+                missed: workspace.missed
             )
         }
-        let acts = acts.value { ItemActs(id, in: workspace) }
+        let acts = acts.value { ItemActs(id, in: workspace, banners: banners) }
         content(model, acts)
             .navigationTitle(Text(verbatim: model.summary?.name ?? ""))
             .navigationBarTitleDisplayMode(.inline)
@@ -47,7 +48,6 @@ struct ItemScreen: View {
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
                 await model.load(workspace.version)
-                if let failure = model.failure { workspace.missed(failure) }
             }
     }
 

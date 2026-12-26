@@ -32,15 +32,21 @@ final class ItemModel {
     @ObservationIgnored private var settled = -1
     @ObservationIgnored private let inventory: Inventory
     @ObservationIgnored private let service: any ItemPageService
+    /// Gets the failure of each part, because the page loads again when the server is back in reach.
+    @ObservationIgnored private let missed: (Failure) -> Void
 
     /// How many pages of files are loaded at most.
     static let mostPages = 10
 
     /// `opened` is the row that a list has opened last, of this item or of another one.
-    init(_ id: Item.ID, opened: ListedItem?, in inventory: Inventory, service: any ItemPageService) {
+    init(
+        _ id: Item.ID, opened: ListedItem?, in inventory: Inventory, service: any ItemPageService,
+        missed: @escaping (Failure) -> Void
+    ) {
         self.id = id
         self.inventory = inventory
         self.service = service
+        self.missed = missed
         if let opened, opened.id == id { summary = opened }
     }
 
@@ -48,6 +54,9 @@ final class ItemModel {
     var partFailures: (files: Failure?, documents: Failure?) {
         failure == nil ? (filesFailure, documentsFailure) : (nil, nil)
     }
+
+    /// Whether the files can still come with this load.
+    var isWaitingForFiles: Bool { files == nil && filesFailure == nil }
 
     /// Loads the page for a version of the workspace, unless it is here already: a page that another one has covered
     /// comes back as it was.
@@ -75,7 +84,7 @@ final class ItemModel {
             guard !Task.isCancelled else { return }
             show(item)
         } catch {
-            guard !Task.isCancelled, let failure = error as? Failure else { return }
+            guard let failure = note(error) else { return }
             isGone = failure == .missing
             self.failure = failure
         }
@@ -103,7 +112,7 @@ final class ItemModel {
                 if isFirst || !page.hasMore || number == Self.mostPages { files = found }
             } while page.hasMore && number < Self.mostPages
         } catch {
-            if !Task.isCancelled { filesFailure = error as? Failure }
+            filesFailure = note(error)
         }
     }
 
@@ -115,7 +124,14 @@ final class ItemModel {
         } catch Failure.missing {
             documents = nil
         } catch {
-            if !Task.isCancelled { documentsFailure = error as? Failure }
+            documentsFailure = note(error)
         }
+    }
+
+    /// Nil for a request that was canceled.
+    private func note(_ error: any Error) -> Failure? {
+        guard !Task.isCancelled, let failure = error as? Failure else { return nil }
+        missed(failure)
+        return failure
     }
 }

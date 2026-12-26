@@ -5,13 +5,17 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
+@Suite(.timeLimit(.minutes(1)))
 struct ItemActsTests {
     private let writer = StubItemWriter()
+    private let banners = Banners()
 
     private func acts() async throws -> (acts: ItemActs, workspace: Workspace) {
         let workspace = try await Workspace.sample()
-        return (ItemActs("1", in: workspace, service: writer), workspace)
+        return (ItemActs("1", in: workspace, banners: banners, service: writer), workspace)
     }
+
+    private func told(_ text: LocalizedStringResource) -> Bool { banners.current?.text.key == text.key }
 
     @Test
     func anotherStatusLoadsThePageAgain() async throws {
@@ -57,6 +61,7 @@ struct ItemActsTests {
 
         #expect(writer.calls == ["trash 1"])
         #expect(acts.isTrashed)
+        #expect(told(.Item.movedToTrash))
         // The lists behind the page load again, and the page itself does not.
         #expect(workspace.version == version + 1)
     }
@@ -84,9 +89,39 @@ struct ItemActsTests {
         acts.moveToTrash { Issue.record("The page is left") }
         await settle(acts.trash)
 
-        #expect(acts.trash.failure == .network)
+        #expect(told(Failure.network.text))
         #expect(!acts.isTrashed)
         #expect(workspace.version == version)
+    }
+
+    /// The person can leave the page before the answer comes.
+    @Test
+    func aFailureIsToldWhenNobodyLooks() async throws {
+        writer.failure = .server
+        let link = try LinkedDocument.sample()
+        let all: [(ItemActs) -> Void] = [{ $0.markReviewed() }, { $0.moveToTrash() }, { $0.remove(link) }]
+
+        for act in all {
+            act(try await acts().acts)
+            try await wait { banners.current != nil }
+
+            #expect(told(Failure.server.text))
+            if let shown = banners.current { banners.hide(shown.id) }
+        }
+        #expect(writer.calls == ["review 1", "trash 1", "remove d1 from 1"])
+    }
+
+    @Test
+    func aLinkThatIsAlreadyGoneLoadsThePageAgain() async throws {
+        let (acts, workspace) = try await acts()
+        writer.failure = .missing
+        let version = workspace.version
+
+        acts.remove(try .sample())
+        await settle(acts.removal)
+
+        #expect(workspace.version == version + 1)
+        #expect(banners.current == nil)
     }
 
     @Test

@@ -95,8 +95,7 @@ struct ItemReadingTests {
             .json(
                 """
                 {"data": [
-                  {"id": "d1", "attributes": {"url": "https://papers.example/documents/1/", "title": "Receipt",
-                   "source_name": "Papers"}},
+                  {"id": "d1", "attributes": {"url": "https://papers.example/documents/1/", "title": "Receipt"}},
                   {"id": "d2", "attributes": {"url": "https://papers.example/documents/2/", "title": " "}}],
                  "meta": {"linked_items": {}}}
                 """
@@ -107,7 +106,7 @@ struct ItemReadingTests {
 
         #expect(server.targets == ["GET /api/v1/g/home/document-references?commodity_id=1"])
         #expect(documents.map(\.title) == ["Receipt", "papers.example"])
-        #expect(documents.map(\.source) == ["Papers", ""])
+        #expect(documents.map(\.host) == ["papers.example", nil])
         #expect(documents.first?.address == "https://papers.example/documents/1/")
     }
 

@@ -15,7 +15,7 @@ struct StatusSheet: View {
     @State private var isAsked = false
     private let first: StatusChange
     private let currency: String
-    /// Sends the change. It reads the item again, so a second try can succeed after somebody else's change.
+    /// Sends the change. After somebody else's change it fails each time, and the text says to open the item again.
     private let save: (StatusChange) async throws -> Void
 
     init(

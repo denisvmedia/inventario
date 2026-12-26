@@ -6,7 +6,7 @@ import UIKit.UIGestureRecognizerSubclass
 /// that goes down. It gets all others, because a swipe to the side goes back through it, too.
 ///
 /// Where iOS has no recognizer of that name, this changes nothing: a pull from the top closes the page, and all other
-/// touches work. `testAPullLoadsTheItemAgainAndKeepsItsPage` fails there.
+/// touches work. `PullToRefreshTests` fails there.
 struct PullToRefresh: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> Watch {
         let watch = Watch()
@@ -16,7 +16,10 @@ struct PullToRefresh: UIGestureRecognizerRepresentable {
 
     /// Looks where a touch goes first, and recognizes nothing.
     final class Watch: UIGestureRecognizer {
-        private static let zoom = "com.apple.UIKit.ZoomInteractiveDismissSwipeDown"
+        static let zoom = "com.apple.UIKit.ZoomInteractiveDismissSwipeDown"
+        /// How far a finger goes before its direction counts, in points. The first movement is often a little one to
+        /// the side. A scroll view waits as long.
+        private static let slack: CGFloat = 10
         private var start: CGPoint?
 
         override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { other.name == Self.zoom }
@@ -33,8 +36,10 @@ struct PullToRefresh: UIGestureRecognizerRepresentable {
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let start, let place = touches.first?.location(in: nil), place != start else { return }
-            if place.y - start.y > abs(place.x - start.x) { endZoom() }
+            guard let start, let place = touches.first?.location(in: nil) else { return }
+            let way = CGVector(dx: place.x - start.x, dy: place.y - start.y)
+            guard hypot(way.dx, way.dy) >= Self.slack else { return }
+            if way.dy > abs(way.dx) { endZoom() }
             state = .failed
         }
 

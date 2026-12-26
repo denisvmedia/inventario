@@ -113,7 +113,8 @@ struct ItemContent: View {
     @ViewBuilder private func papers(_ photos: [ItemPhoto]) -> some View {
         let failures = model.partFailures
         ItemFilesSection(
-            files: model.files, photos: photos, failure: failures.files, open: showFile, retry: workspace.reload
+            files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
+            open: showFile, retry: workspace.reload
         )
         LinkedDocumentsSection(
             documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,

@@ -53,29 +53,38 @@ struct PhotoStripTests {
         return ItemPhoto.all(nil, in: files)
     }
 
-    /// Puts the complete file of each photo on the device, in red.
-    private func store(_ photos: [ItemPhoto]) throws {
+    /// The red, green and blue of a photo by its number. Each one has a color of its own, up to 32.
+    private static func color(_ number: Int) -> [Int] { [number % 4, number / 4 % 4, number / 16].map { 40 + 70 * $0 } }
+
+    private static var format: UIGraphicsImageRendererFormat {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let size = CGSize(width: 1440, height: 1440)
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let file = renderer.jpegData(withCompressionQuality: 0.5) { context in
-            UIColor.red.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for photo in photos { try file.write(to: folder.appending(path: "\(photo.id)-original")) }
+        format.preferredRange = .standard
+        return format
     }
 
-    /// Whether the middle of the strip is red on the screen.
-    private var isRed: Bool {
-        guard let strip = scrollView(in: window), let place = strip.superview?.convert(strip.center, to: window) else {
-            return false
+    /// Puts the complete file of each photo on the device, in the color of the photo.
+    private func store(_ photos: [ItemPhoto]) throws {
+        let size = CGSize(width: 1440, height: 1440)
+        let renderer = UIGraphicsImageRenderer(size: size, format: Self.format)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (number, photo) in photos.enumerated() {
+            let color = Self.color(number).map { CGFloat($0) / 255 }
+            let file = renderer.jpegData(withCompressionQuality: 0.5) { context in
+                UIColor(red: color[0], green: color[1], blue: color[2], alpha: 1).setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+            }
+            try file.write(to: folder.appending(path: "\(photo.id)-original"))
         }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+    }
+
+    /// The number of the photo in the middle of the strip, by its color on the screen. Nil for anything else.
+    private var shown: Int? {
+        guard let strip = scrollView(in: window), let place = strip.superview?.convert(strip.center, to: window) else {
+            return nil
+        }
         let area = CGRect(x: place.x.rounded(), y: place.y.rounded(), width: 1, height: 1)
-        let picture = UIGraphicsImageRenderer(bounds: area, format: format).image { _ in
+        let picture = UIGraphicsImageRenderer(bounds: area, format: Self.format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
         var pixel: [UInt8] = [0, 0, 0, 0]
@@ -84,7 +93,9 @@ struct PhotoStripTests {
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )
         picture.cgImage.map { context?.draw($0, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
-        return pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60
+        return (0..<32).first { number in
+            zip(Self.color(number), pixel).allSatisfy { abs($0 - Int($1)) < 25 }
+        }
     }
 
     /// The memory of the app in MB.
@@ -166,21 +177,19 @@ struct PhotoStripTests {
         let photos = try Self.photos(30)
         try store(photos)
         place.photos = photos
-        try await wait { isRed }
-        try #require(isRed)
+        try await wait { shown == 0 }
+        try #require(shown == 0)
         let before = Self.memory
 
-        for photo in photos {
+        for (number, photo) in photos.enumerated() {
             place.current = photo.id
-            try await Task.sleep(for: .milliseconds(100))
-            try await wait { isRed }
-            #expect(isRed, "\(photo.id)")
+            try await wait { shown == number }
+            #expect(shown == number)
         }
 
         #expect(Self.memory - before < 100)
         place.current = "p1"
-        try await Task.sleep(for: .milliseconds(100))
-        try await wait { isRed }
-        #expect(isRed)
+        try await wait { shown == 0 }
+        #expect(shown == 0)
     }
 }

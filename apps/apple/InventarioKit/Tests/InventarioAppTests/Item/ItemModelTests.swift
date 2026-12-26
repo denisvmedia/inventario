@@ -4,8 +4,10 @@ import Testing
 @testable import InventarioCore
 
 struct ItemModelTests {
-    private func model(_ service: StubItemService, opened: ListedItem? = nil) -> ItemModel {
-        ItemModel("1", opened: opened, in: .sample("home"), service: service)
+    private func model(
+        _ service: StubItemService, opened: ListedItem? = nil, missed: @escaping (Failure) -> Void = { _ in }
+    ) -> ItemModel {
+        ItemModel("1", opened: opened, in: .sample("home"), service: service, missed: missed)
     }
 
     @Test
@@ -58,6 +60,39 @@ struct ItemModelTests {
         // One row says that the server is out of reach, and not three.
         #expect(model.partFailures.files == nil)
         #expect(model.partFailures.documents == nil)
+    }
+
+    /// Without the item, one row says why there is nothing, and the files must not look as if they still came.
+    @Test
+    func theFilesStopLoadingWhenTheyFail() async throws {
+        let service = StubItemService(.failure(.network))
+        service.change { $0.files = [.failure(.network)] }
+        let model = model(service, opened: try Item.sample().summary)
+        #expect(model.isWaitingForFiles)
+
+        await model.load(0)
+
+        #expect(!model.isWaitingForFiles)
+        #expect(model.partFailures.files == nil)
+    }
+
+    /// The page loads again when the server is back in reach.
+    @Test
+    func aPartThatIsMissingIsReported() async throws {
+        let service = StubItemService(.success(try .sample()))
+        var missed: [Failure] = []
+        let model = model(service) { missed.append($0) }
+
+        service.change { $0.files = [.failure(.network)] }
+        await model.load(0)
+        #expect(missed == [.network])
+
+        service.change {
+            $0.files = [.success(Page(entries: [], hasMore: false))]
+            $0.documents = .failure(.network)
+        }
+        await model.load(1)
+        #expect(missed == [.network, .network])
     }
 
     @Test

@@ -16,8 +16,13 @@ extension Item {
 }
 
 extension Attachment {
-    static func sample(_ id: String, type: String = "image/jpeg", title: String = "") throws -> Attachment {
-        try Attachment(["id": .text(id), "attributes": ["title": .text(title), "mime_type": .text(type)]])
+    static func sample(
+        _ id: String, type: String = "image/jpeg", kind: String = "", title: String = ""
+    ) throws -> Attachment {
+        try Attachment([
+            "id": .text(id),
+            "attributes": ["title": .text(title), "mime_type": .text(type), "category": .text(kind)]
+        ])
     }
 }
 
