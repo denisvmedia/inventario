@@ -125,6 +125,84 @@
       "expect": "PasswordPattern"
     },
     {
+      "name": "an access token with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.invalid_password"}]}},
+      "expect": "WrongPassword",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "an access token with a wrong code",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.invalid_mfa_code"}]}},
+      "expect": "WrongCode",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "one access token too many",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.limit_reached"}]}},
+      "expect": "TokenLimit",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "an access token for an inventory of others",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "api_token.group_not_allowed"}]}},
+      "expect": "TokenInventory",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "deleting the account with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.invalid_password"}]}},
+      "expect": "WrongPassword",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "deleting the account of the only owner of a shared inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.last_owner"}]}},
+      "expect": "SoleOwner",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "deleting an account that owns something in a shared inventory",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "auth.delete.owns_content"}]}},
+      "expect": "OwnsContent",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "turning two-step sign-in off with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": "Invalid credentials\n"},
+      "expect": "WrongPassword",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "a wrong code on the page of the two-step sign-in",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": "Invalid code\n"},
+      "expect": "WrongCode",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "a sign-in with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 401, "answer": "Invalid credentials\n"},
+      "expect": "Credentials"
+    },
+    {
       "name": "a request the server does not understand",
       "rule": "refusal",
       "input": {"status": 400, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},
@@ -527,6 +605,38 @@
       "rule": "text",
       "input": {"failure": "RegistrationClosed"},
       "expect": "error_registration_closed"
+    },
+    {
+      "name": "the text of SoleOwner",
+      "rule": "text",
+      "input": {"failure": "SoleOwner"},
+      "expect": "error_sole_owner",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of OwnsContent",
+      "rule": "text",
+      "input": {"failure": "OwnsContent"},
+      "expect": "error_owns_content",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of TokenLimit",
+      "rule": "text",
+      "input": {"failure": "TokenLimit"},
+      "expect": "error_token_limit",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of TokenInventory",
+      "rule": "text",
+      "input": {"failure": "TokenInventory"},
+      "expect": "error_token_inventory",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
     },
     {
       "name": "the text of SettingsChanged",

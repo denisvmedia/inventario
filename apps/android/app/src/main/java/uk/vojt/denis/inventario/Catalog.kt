@@ -247,7 +247,7 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
             if (turn == turns) loading = false
         }
         countArchive()
-        loadActivity(rows.orEmpty(), replace = true)
+        loadActivity(rows.orEmpty())
     }
 
     // The count is an addition to the list as well. A failed one leaves the archive in the menu of the list.
@@ -270,14 +270,16 @@ internal class Catalog(private val api: InventoryApi, private val group: String)
             rows = (rows.orEmpty() + result.entries).distinctBy(Item::id)
             hasMore = result.hasMore
             total = result.total
-            loadActivity(result.entries, replace = false)
+            loadActivity(result.entries)
         }
     }
 
-    // Loan and service marks are an addition to the list; without them it is still complete.
-    private suspend fun loadActivity(items: List<Item>, replace: Boolean) = attempt({}) {
+    // Loan and service marks are an addition to the list; without them it is still complete. Another page can load meanwhile, so the marks
+    // of all items in the list stay.
+    private suspend fun loadActivity(items: List<Item>) = attempt({}) {
         val found = items.map(Item::id).chunked(LIST_PAGE).map { api.itemActivity(group, it) }
             .fold(emptyMap<String, ItemActivity>()) { all, part -> all + part }
-        activity = if (replace) found else activity + found
+        val listed = rows.orEmpty().mapTo(mutableSetOf(), Item::id)
+        activity = (activity + found).filterKeys { it in listed }
     }
 }

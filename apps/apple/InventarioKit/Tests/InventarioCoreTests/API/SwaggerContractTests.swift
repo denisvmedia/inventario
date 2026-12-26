@@ -71,7 +71,7 @@ struct SwaggerContractTests {
         SavedView.self,
         Invitation.self,
         FileLinks.self,
-        ItemCover.self, 
+        ItemCover.self,
         ItemFields.self,
         NewAccount.Status.self
     ]
