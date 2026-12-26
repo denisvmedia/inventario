@@ -577,7 +577,6 @@
     <string name="labels_file">Labels</string>
     <string name="labels_skip">Skip labels: %1$d</string>
     <string name="large_photos">Large photos</string>
-    <string name="last_opened">The one opened last</string>
     <string name="lead_days">Days before: %1$s</string>
     <string name="lead_default">Days before: set by the server</string>
     <string name="leave_inventory">Leave inventory</string>

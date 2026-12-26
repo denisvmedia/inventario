@@ -412,6 +412,17 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aProfileWithoutAnInventoryToOpenFirstDoesNotMentionIt() = runBlocking {
+        servers { a, _ ->
+            val api = InventoryApi(Connection(endpoint(a), session("A")))
+            for ((chosen, expected) in listOf("" to setOf("name"), "home" to setOf("name", "default_group_id"))) {
+                a.enqueue(response("{}"))
+                saveProfile(api, mapOf("name" to "Member", "default_group_id" to chosen))
+                assertEquals(expected, JSONObject(nextRequest(a).body.readUtf8()).keys().asSequence().toSet())
+            }
+        }
+    }
+
     @Test fun aRefusedAccountSaysWhy() = runBlocking {
         servers { a, _ ->
             val connection = Connection(endpoint(a), session("A"))

@@ -128,12 +128,10 @@ internal fun AccountScreen(
         "profile" -> FormSheet(stringResource(R.string.edit_profile), listOf(
             FormLine("name", R.string.your_name, required = true, limit = 100),
             FormLine("default_group_id", R.string.default_inventory, Input.Choice, glyph = Glyph.Box,
-                choices = listOf(Choice("", stringResource(R.string.last_opened), Glyph.History)) + groups.map { Choice(it.id, it.name, Glyph.Box) }),
-        ), mapOf("name" to me!!.text("name"), "default_group_id" to me.text("default_group_id")), mutation, ::close) { values ->
-            mutation.run({ finish(R.string.changes_saved) }) {
-                api.call("auth", "me", method = "PUT", body = obj("name" to values["name"],
-                    "default_group_id" to values["default_group_id"]?.ifBlank { null }))
-            }
+                choices = groups.map { Choice(it.id, it.name, Glyph.Box) }, shown = { groups.isNotEmpty() }),
+        ), mapOf("name" to me!!.text("name"),
+            "default_group_id" to groups.firstOrNull { it.id == me.text("default_group_id") }?.id.orEmpty()), mutation, ::close) { values ->
+            mutation.run({ finish(R.string.changes_saved) }) { saveProfile(api, values) }
         }
         "password" -> FormSheet(stringResource(R.string.change_password), listOf(
             FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)),
@@ -144,6 +142,12 @@ internal fun AccountScreen(
             }
         }
     }
+}
+
+/** Saves the profile. The server refuses to forget the inventory to open first, so a choice that was never made is left out. */
+internal suspend fun saveProfile(api: InventoryApi, values: Map<String, String>) {
+    api.call("auth", "me", method = "PUT",
+        body = org.json.JSONObject(values.filter { (key, value) -> key != "default_group_id" || value.isNotBlank() }))
 }
 
 /**

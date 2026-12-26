@@ -592,7 +592,6 @@
     <string name="labels_file">Этикетки</string>
     <string name="labels_skip">Пропустить этикеток: %1$d</string>
     <string name="large_photos">Крупные фото</string>
-    <string name="last_opened">Открытый последним</string>
     <string name="lead_days">За дней: %1$s</string>
     <string name="lead_default">За дней: как задано на сервере</string>
     <string name="leave_inventory">Покинуть инвентарь</string>

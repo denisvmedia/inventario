@@ -592,7 +592,6 @@
     <string name="labels_file">Štítky</string>
     <string name="labels_skip">Vynechat štítky: %1$d</string>
     <string name="large_photos">Velké fotky</string>
-    <string name="last_opened">Naposledy otevřený</string>
     <string name="lead_days">Dní předem: %1$s</string>
     <string name="lead_default">Dní předem: podle serveru</string>
     <string name="leave_inventory">Opustit inventář</string>
