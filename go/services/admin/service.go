@@ -791,12 +791,12 @@ var ErrUserSoleOwnerOfSharedGroup = errx.NewSentinel("the user is the only owner
 //	   created_by) and cannot be orphaned. Unlike self-service account
 //	   deletion, an operator's delete purges no group, so a private group of
 //	   the user stops it;
-//	b) purge the user's auth/identity dependent rows (UserPurger): refresh
-//	   tokens, login events, MFA secret, OAuth identities, memberships, …,
-//	   and hand the group rows they created to another member. This counts
-//	   the owners and the members again under the locks of the groups and
-//	   refuses, changing nothing, when another one left after (a);
-//	c) drop the users row itself.
+//	b) delete the user (UserPurger.DeleteUser) with their refresh tokens,
+//	   login events, MFA secret, OAuth identities, memberships, …, and hand
+//	   the group rows they created to another member, in one transaction.
+//	   This counts the owners and the members again under the locks of the
+//	   groups and refuses, changing nothing, when another one left after (a),
+//	   and when the user created content after (a).
 func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 	// Validate the user exists (and resolve email -> id + tenant).
 	user, err := s.GetUser(ctx, idOrEmail)
@@ -804,14 +804,10 @@ func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 		return err
 	}
 
-	// (a) Removing the memberships in (b) would leave a group the user
-	// alone owns with members and no owner, and one they are alone in without
-	// members, and the final delete would fail on owned content after (b) had
-	// removed the user from every group. Ask first, so a refused delete
-	// leaves the user as they were. The content is read before the groups:
-	// a group the user created counts as content once nobody else is in it,
-	// and whoever leaves before the second read is seen there, so that the
-	// refusal names the group.
+	// (a) The content is read before the groups: a group the user created
+	// counts as content once nobody else is in it, and whoever leaves before
+	// the second read is seen there, so that the refusal names the group. (b)
+	// repeats both checks for what changes after this.
 	if s.factorySet.UserContentOwnershipChecker == nil {
 		return errxtrace.Wrap("the content ownership check is not configured", registry.ErrFieldRequired)
 	}
@@ -833,25 +829,20 @@ func (s *Service) DeleteUser(ctx context.Context, idOrEmail string) error {
 		return userOwnsContentError(user)
 	}
 
-	// (b) Purge the user's auth / identity dependent rows so the parent
-	// users row has no remaining NO ACTION children from those tables.
-	if err := s.factorySet.UserPurger.PurgeUserDependents(ctx, user.TenantID, user.ID); err != nil {
+	// (b) Delete the user with their auth / identity rows.
+	if err := s.factorySet.UserPurger.DeleteUser(ctx, user.TenantID, user.ID); err != nil {
 		switch {
 		case errors.Is(err, registry.ErrLastOwner):
 			return s.soleOwnerError(ctx, user, registry.RefusedGroupID(err))
 		case errors.Is(err, registry.ErrLastMember):
 			return s.onlyMemberError(ctx, user, registry.RefusedGroupID(err))
+		case errors.Is(err, registry.ErrUserOwnsContent):
+			return userOwnsContentError(user)
 		}
-		return errxtrace.Wrap("failed to purge user dependents", err)
+		return errxtrace.Wrap("failed to delete the user", err)
 	}
 
-	// (c) Drop the users row. Content created between (a) and here is the
-	// one way the foreign keys can still reject it.
-	if err := s.factorySet.UserRegistry.Delete(ctx, user.ID); err != nil {
-		return errxtrace.Wrap("failed to delete the user row", err)
-	}
-
-	// (d) The account is gone, so a photo left behind would be a personal
+	// (c) The account is gone, so a photo left behind would be a personal
 	// image nobody can see or remove. Best effort, as for self-service
 	// account deletion: the user is already deleted.
 	if s.avatars != nil && user.AvatarPath != nil {

@@ -198,9 +198,9 @@ type meanwhilePurger struct {
 	meanwhile func()
 }
 
-func (p meanwhilePurger) PurgeUserDependents(ctx context.Context, tenantID, userID string) error {
+func (p meanwhilePurger) DeleteUser(ctx context.Context, tenantID, userID string) error {
 	p.meanwhile()
-	return p.UserPurger.PurgeUserDependents(ctx, tenantID, userID)
+	return p.UserPurger.DeleteUser(ctx, tenantID, userID)
 }
 
 // meanwhileChecker runs meanwhile before the content check.

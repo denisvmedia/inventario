@@ -184,7 +184,7 @@ func TestItemTypes_MemberTypesGoToTheOwner_Memory(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Check(owns, qt.IsFalse, qt.Commentf("item types and custom fields are group configuration"))
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "member"), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(t.Context(), "tenant-1", "member"), qt.IsNil)
 	got, err := types.Get(ctx, vehicle.ID)
 	c.Assert(err, qt.IsNil)
 	c.Check(got.CreatedByUserID, qt.Equals, "owner")
@@ -255,7 +255,7 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Memory(t *testing.T) {
 			vehicle, err := types.Create(ctx, models.ItemType{Name: "Vehicle"})
 			c.Assert(err, qt.IsNil)
 
-			c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "leaver"), qt.IsNil)
+			c.Assert(fs.UserPurger.DeleteUser(t.Context(), "tenant-1", "leaver"), qt.IsNil)
 			got, err := types.Get(ctx, vehicle.ID)
 			c.Assert(err, qt.IsNil)
 			c.Check(got.CreatedByUserID, qt.Equals, tt.heir)

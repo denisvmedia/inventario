@@ -66,7 +66,7 @@ func TestUserPurger_Memory_PurgesSavedViewsAndPlacements(t *testing.T) {
 	_, err = bob.SetPlacement(bobCtx, aliceView.ID, pinned)
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(context.Background(), "tenant-1", "bob"), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(context.Background(), "tenant-1", "bob"), qt.IsNil)
 
 	views, err := alice.List(aliceCtx)
 	c.Assert(err, qt.IsNil)

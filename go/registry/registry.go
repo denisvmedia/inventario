@@ -4231,37 +4231,34 @@ type FailedJobRegistry interface {
 	DiscardFailed(ctx context.Context, jobType models.WorkerType, scope FailedJobScope, now time.Time) (int, error)
 }
 
-// UserPurger clears what references a single user before the users row itself
-// is dropped by the orchestration layer (#2116). A bare DELETE FROM users is
-// rejected by the many NO ACTION child FKs pointing at users(id), so the purge
-// deletes the user's auth / identity and personal rows (memberships, invites,
-// reminders, drafts, saved views, ...) and hands the group rows the user
-// created (tags, sellers, item history, loans, service records, maintenance,
-// item types, ...) to another member of their group. Each group whose rows
-// were handed over gets one audit row with AuditActionAccountDeletionHandOver.
-//
-// PRECONDITION: the user must no longer OWN shared content (items, files,
-// places, exports, groups). Those rows carry a NOT NULL
-// created_by column and are the user's own, so this purger deliberately does
-// not touch them; the final DELETE FROM users will fail loudly with an FK
-// violation if any remain. The users row itself is
-// NOT touched here — the caller (services.admin DeleteUser) drops it after the
-// dependents are gone.
+// UserPurger deletes a single user (#2116). A bare DELETE FROM users is
+// rejected by the many NO ACTION child FKs pointing at users(id), so the
+// deletion removes the user's auth / identity and personal rows (memberships,
+// invites, reminders, drafts, saved views, ...) and hands the group rows the
+// user created (tags, sellers, item history, loans, service records,
+// maintenance, item types, ...) to another member of their group. Each group
+// whose rows were handed over gets one audit row with
+// AuditActionAccountDeletionHandOver.
 type UserPurger interface {
-	// PurgeUserDependents deletes all auth/identity dependent rows for the
-	// given tenant/user pair. Implementations must be idempotent — a second
-	// call on the same user after a partial failure must succeed and leave the
-	// database in the same state.
+	// DeleteUser deletes the user and every row that names them, in one
+	// transaction: when it returns an error, nothing has changed. A row that
+	// another request writes for the user meanwhile is either deleted or
+	// handed over too, or refused, because its user is gone.
 	//
-	// A purge never leaves a group without an owner or without members. It
-	// returns ErrLastOwner and changes nothing when the user is the only
-	// owner of a group that has other members, and ErrLastMember when the
-	// user is the only member of a group, which the caller deletes first.
-	// When both hold, it returns ErrLastOwner. The members are counted under
-	// the locks that DeleteWithMemberInvariants and
-	// UpdateRoleWithMemberInvariants take, so a member who leaves meanwhile
-	// counts. RefusedGroupID returns the group of either error.
-	PurgeUserDependents(ctx context.Context, tenantID, userID string) error
+	// It returns ErrUserOwnsContent when the user still owns content (items,
+	// files, places, exports, or a group row nobody is there to take). The
+	// caller asks UserContentOwnershipChecker first, before it changes
+	// anything else.
+	//
+	// A deletion never leaves a group without an owner or without members. It
+	// returns ErrLastOwner when the user is the only owner of a group that
+	// has other members, and ErrLastMember when the user is the only member
+	// of a group, which the caller deletes first. When both hold, it returns
+	// ErrLastOwner. The members are counted under the locks that
+	// DeleteWithMemberInvariants and UpdateRoleWithMemberInvariants take, so
+	// a member who leaves meanwhile counts. RefusedGroupID returns the group
+	// of either error.
+	DeleteUser(ctx context.Context, tenantID, userID string) error
 }
 
 // AuditActionAccountDeletionHandOver is the audit action of the row a user
@@ -4273,9 +4270,9 @@ const AuditActionAccountDeletionHandOver = "account_deletion_handover"
 // UserContentOwnershipChecker answers, without mutating anything, whether a user
 // still OWNS content that survives a self-service account deletion (#2147). It
 // is the read-only pre-check the account-deletion orchestration runs BEFORE any
-// purge, so the "you still own shared content" rejection aborts cleanly instead
-// of being discovered at the final DELETE FROM users (which would leave a
-// half-erased account).
+// purge, so the "you still own shared content" rejection comes while the user's
+// private groups are still there, and not from UserPurger.DeleteUser after they
+// are deleted.
 //
 // "Owned content" means a row that carries a NOT NULL FK to users(id) and that
 // UserPurger can neither delete nor hand over, in a group that is NOT being

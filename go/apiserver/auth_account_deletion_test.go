@@ -190,7 +190,7 @@ func TestAuthAPI_DeleteCurrentUser_OAuthOnlyUserSuccess(t *testing.T) {
 // a group that was shared a moment before.
 type groupsChangingPurger struct{}
 
-func (groupsChangingPurger) PurgeUserDependents(context.Context, string, string) error {
+func (groupsChangingPurger) DeleteUser(context.Context, string, string) error {
 	return registry.ErrLastMember
 }
 

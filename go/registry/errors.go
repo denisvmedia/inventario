@@ -139,6 +139,10 @@ var (
 	// mark a group for deletion because somebody else is a member of it.
 	ErrGroupHasOtherMembers = errx.NewSentinel("group has other members")
 
+	// ErrUserOwnsContent refuses to delete a user who created content that
+	// neither goes with them nor passes to another member of its group.
+	ErrUserOwnsContent = errx.NewSentinel("the user still owns content")
+
 	// ErrLastMember signals that DeleteWithMemberInvariants or a user purge
 	// refused to drop the group to zero memberships. Defense-in-depth companion
 	// to ErrLastOwner: even if the role taxonomy ever drifts and the

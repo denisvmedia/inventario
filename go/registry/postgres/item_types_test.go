@@ -10,6 +10,7 @@ import (
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/postgres"
 	"go.5x5.cz/inventario/registry/registrytest"
 )
@@ -121,7 +122,7 @@ func TestItemTypes_MemberTypesGoToTheOwner_Postgres(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Check(owns, qt.IsFalse, qt.Commentf("item types and custom fields are group configuration"))
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(t.Context(), tenantID, member.ID), qt.IsNil)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(t.Context(), tenantID, member.ID), qt.IsNil)
 	got, err := fx.groupASet.ItemTypeRegistry.Get(fx.ctxA, vehicle.ID)
 	c.Assert(err, qt.IsNil)
 	c.Check(got.CreatedByUserID, qt.Equals, fx.user.ID)
@@ -130,7 +131,8 @@ func TestItemTypes_MemberTypesGoToTheOwner_Postgres(t *testing.T) {
 	c.Check(gotField.CreatedByUserID, qt.Equals, fx.user.ID)
 	c.Check(gotField.Templates, qt.HasLen, 1)
 
-	c.Check(fx.factorySet.UserRegistry.Delete(ctx, member.ID), qt.IsNil)
+	_, err = fx.factorySet.UserRegistry.Get(ctx, member.ID)
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
 }
 
 // Without an owner, the types go to an admin before an earlier member; among
@@ -198,7 +200,7 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Postgres(t *testing.T) {
 		created[groupID] = it
 	}
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(t.Context(), tenantID, leaver.ID), qt.IsNil)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(t.Context(), tenantID, leaver.ID), qt.IsNil)
 
 	for groupID, heir := range map[string]string{withAdmin: admin.ID, membersOnly: early.ID} {
 		set := postgres.NewRegistrySetWithUserAndGroupID(fx.dbx, fx.user.ID, tenantID, groupID)
@@ -206,5 +208,6 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Postgres(t *testing.T) {
 		c.Assert(err, qt.IsNil)
 		c.Check(got.CreatedByUserID, qt.Equals, heir, qt.Commentf("group %s", groupID))
 	}
-	c.Check(fx.factorySet.UserRegistry.Delete(ctx, leaver.ID), qt.IsNil)
+	_, err := fx.factorySet.UserRegistry.Get(ctx, leaver.ID)
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
 }

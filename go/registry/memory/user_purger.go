@@ -16,8 +16,8 @@ import (
 var _ registry.UserPurger = (*UserPurger)(nil)
 
 // UserPurger is the in-memory counterpart to postgres.UserPurger (#2116). It
-// hard-deletes a single user's auth / identity and personal rows via the
-// existing service-mode registries, mirroring the postgres sequence, and
+// hard-deletes a single user with their auth / identity and personal rows via
+// the existing service-mode registries, mirroring the postgres sequence, and
 // hands the group rows the user created (item history, loans, service
 // records, maintenance, item types, custom fields, ...) to another member of
 // their group.
@@ -39,10 +39,8 @@ var _ registry.UserPurger = (*UserPurger)(nil)
 //     list-by-user across all groups)
 //   - thumbnail_generation_jobs + user_concurrency_slots (purged by group in
 //     GroupPurger via the file chain; no user-scoped path)
-//
-// It does NOT touch the users row itself — the orchestration layer issues the
-// final user delete after this returns.
 type UserPurger struct {
+	users         registry.UserRegistry
 	refreshTokens registry.RefreshTokenRegistry
 	apiTokens     *APITokenRegistry
 	mfaSecrets    registry.UserMFASecretRegistry
@@ -133,6 +131,7 @@ func (r *UserPurger) SetCustomFieldFactory(f *CustomFieldRegistryFactory) {
 // NewUserPurger wires a UserPurger to the registries that own the shared
 // in-memory data maps. All parameters are required.
 func NewUserPurger(
+	users registry.UserRegistry,
 	refreshTokens registry.RefreshTokenRegistry,
 	apiTokens *APITokenRegistry,
 	mfaSecrets registry.UserMFASecretRegistry,
@@ -151,6 +150,7 @@ func NewUserPurger(
 	savedViews registry.SavedViewRegistryFactory,
 ) *UserPurger {
 	return &UserPurger{
+		users:         users,
 		refreshTokens: refreshTokens,
 		apiTokens:     apiTokens,
 		mfaSecrets:    mfaSecrets,
@@ -170,16 +170,14 @@ func NewUserPurger(
 	}
 }
 
-// PurgeUserDependents hard-deletes the user's auth/identity rows. Idempotent:
-// a second call after a clean purge is a no-op (every step matches zero rows).
-// It returns ErrLastOwner or ErrLastMember before it changes anything when the
-// purge would leave a group without an owner or without members, as on
-// postgres.
+// DeleteUser deletes the user and their auth/identity rows. It returns
+// ErrLastOwner or ErrLastMember before it changes anything when the deletion
+// would leave a group without an owner or without members, as on postgres.
 //
-// PRECONDITION (matching postgres): the user must no longer OWN shared content
-// — those rows carry NOT NULL user_id + NOT NULL created_by columns that
-// cannot be orphaned, so this purger deliberately does not touch them.
-func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID string) error {
+// The memory backend has no foreign keys, so it does not return
+// ErrUserOwnsContent: content created after the caller asked
+// UserContentOwnershipChecker keeps the ID of a user who is gone.
+func (r *UserPurger) DeleteUser(ctx context.Context, tenantID, userID string) error {
 	if tenantID == "" {
 		return errxtrace.Wrap("tenantID required", registry.ErrFieldRequired)
 	}
@@ -281,6 +279,7 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 			_, err := r.adminGrants.RevokeAtomic(ctx, userID, true)
 			return err
 		}},
+		{"users", func() error { return r.users.Delete(ctx, userID) }},
 	}
 	for _, s := range steps {
 		if err := s.run(); err != nil {

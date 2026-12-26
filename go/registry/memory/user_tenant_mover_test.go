@@ -166,7 +166,7 @@ func TestUserPurger_PurgesInviteAuditLeftInAnotherTenant(t *testing.T) {
 	_, err = fs.UserTenantMover.MoveUserToTenant(ctx, registry.UserTenantMove{UserID: user.ID, FromTenantID: user.TenantID, ToTenantID: to})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(ctx, to, user.ID), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(ctx, to, user.ID), qt.IsNil)
 	_, err = fs.GroupInviteAuditRegistry.Get(ctx, audit.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

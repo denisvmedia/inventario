@@ -17,6 +17,10 @@
   repeated. Before, the account could be refused forever with the message that
   you still own content in a shared group
   ([#3516](https://github.com/denisvmedia/inventario/issues/3516)).
+- The deletion of a user is one transaction. Before, something you created or a
+  sign-in on another device at the same moment could stop it halfway, with your
+  sign-in methods and memberships gone and the account still there
+  ([#3516](https://github.com/denisvmedia/inventario/issues/3516)).
 
 ### Operators
 

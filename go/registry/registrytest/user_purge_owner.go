@@ -56,7 +56,7 @@ func RunUserPurgeOwnerContract(t *testing.T, newEnv func(t *testing.T) (GroupAct
 			})
 			c.Assert(err, qt.IsNil)
 
-			err = fs.UserPurger.PurgeUserDependents(env.Ctx, member.TenantID, member.MemberUserID)
+			err = fs.UserPurger.DeleteUser(env.Ctx, member.TenantID, member.MemberUserID)
 			memberships, listErr := env.Memberships.ListByUser(env.Ctx, member.TenantID, member.MemberUserID)
 			c.Assert(listErr, qt.IsNil)
 			sessions, listErr := fs.RefreshTokenRegistry.GetByUserID(env.Ctx, member.MemberUserID)
@@ -93,7 +93,7 @@ func RunUserPurgeRefusalOrderContract(t *testing.T, newEnv func(t *testing.T) (G
 	})
 	c.Assert(err, qt.IsNil)
 
-	err = fs.UserPurger.PurgeUserDependents(env.Ctx, member.TenantID, member.MemberUserID)
+	err = fs.UserPurger.DeleteUser(env.Ctx, member.TenantID, member.MemberUserID)
 	c.Assert(err, qt.ErrorIs, registry.ErrLastOwner)
 	c.Assert(registry.RefusedGroupID(err), qt.Equals, shared.GroupID)
 }
