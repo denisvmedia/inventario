@@ -37,10 +37,7 @@ struct ArrivedFile: Sendable {
             let input = try FileHandle(forReadingFrom: file)
             defer { try? input.close() }
             var hash = SHA256()
-            while let data = try input.read(upToCount: 1 << 20), !data.isEmpty {
-                try Task.checkCancellation()
-                hash.update(data: data)
-            }
+            try input.readPieces { hash.update(data: $0) }
             return hash.finalize().map { String(format: "%02x", $0) }.joined()
         } catch {
             throw error is CancellationError ? error : Failure.storage
