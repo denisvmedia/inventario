@@ -90,7 +90,7 @@ android_sha = "d251c2fe"
 
 [[wording]]
 key = "upload_again"
-reason = "The Android text says phone. The Apple app runs on an iPad, too."
+reason = "The Android text says phone, and its Czech and Russian verbs fit one file only."
 issue = 3488
 expires = 2027-12-01
 android_sha = "62a220b1"
@@ -104,7 +104,7 @@ android_sha = "adc224ac"
 
 [[wording]]
 key = "upload_waits"
-reason = "The Android text says phone. The Apple app runs on an iPad, too."
+reason = "The Android text says phone, and its Czech and Russian verbs fit one file only."
 issue = 3488
 expires = 2027-12-01
 android_sha = "260b20b6"

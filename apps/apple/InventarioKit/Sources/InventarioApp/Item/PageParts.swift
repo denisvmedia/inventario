@@ -3,11 +3,12 @@ import SwiftUI
 
 /// A card of a page with rows and lines between them.
 struct PageSection<Rows: View, Accessory: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: LocalizedStringResource?
     private let accessory: Accessory
     private let rows: Rows
 
-    /// `accessory` is at the end of the line with the title.
+    /// `accessory` is at the end of the line with the title, and below it in large text.
     init(
         _ title: LocalizedStringResource?, @ViewBuilder rows: () -> Rows, @ViewBuilder accessory: () -> Accessory
     ) {
@@ -19,7 +20,10 @@ struct PageSection<Rows: View, Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                let line = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                line {
                     Text(title)
                         .font(.title3.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)

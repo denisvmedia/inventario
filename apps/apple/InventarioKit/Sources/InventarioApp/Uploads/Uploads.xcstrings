@@ -615,7 +615,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zůstává v tomto zařízení. Aplikace to brzy zkusí znovu."
+            "value" : "Vše zůstává v tomto zařízení. Aplikace to brzy zkusí znovu."
           }
         },
         "en" : {
@@ -627,7 +627,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Хранится на этом устройстве. Приложение скоро попробует снова."
+            "value" : "Всё хранится на этом устройстве. Приложение скоро попробует снова."
           }
         }
       }
@@ -684,7 +684,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zůstává v tomto zařízení, dokud nebude server dostupný."
+            "value" : "Vše zůstává v tomto zařízení, dokud nebude server dostupný."
           }
         },
         "en" : {
@@ -696,7 +696,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Хранится на этом устройстве, пока сервер недоступен."
+            "value" : "Всё хранится на этом устройстве, пока сервер недоступен."
           }
         }
       }
