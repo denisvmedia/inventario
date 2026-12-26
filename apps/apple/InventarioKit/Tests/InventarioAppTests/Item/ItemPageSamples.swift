@@ -42,6 +42,7 @@ nonisolated final class StubItemService: ItemPageService {
         var item: Result<Item, Failure>
         var files: [Result<Page<Attachment>, Failure>] = [.success(Page(entries: [], hasMore: false))]
         var documents: Result<[LinkedDocument], Failure> = .success([])
+        var care: Result<[CareRecord], Failure> = .success([])
         /// The numbers of the pages of files that somebody has asked for.
         var filePages: [Int] = []
         var itemRequests = 0
@@ -73,5 +74,9 @@ nonisolated final class StubItemService: ItemPageService {
 
     func documents(ofItem id: Item.ID, in inventory: Inventory) async throws -> [LinkedDocument] {
         try now.documents.get()
+    }
+
+    func care(ofItem id: Item.ID, in inventory: Inventory) async throws -> [CareRecord] {
+        try now.care.get()
     }
 }

@@ -99,6 +99,8 @@ extension CareRecord: WireModel {
         var fields = CareFields(kind, .null)
         fields.name = name
         fields.due = due
+        // The list does not say how often it repeats.
+        fields.interval = ""
         self.fields = fields
         isOpen = true
         finished = nil
@@ -122,7 +124,7 @@ public struct CareFinish: Sendable, Equatable {
     }
 
     /// Whether the person has entered another cost than the record has.
-    var changesCost: Bool { record.kind == .services && fields.sentCost != record.fields.sentCost }
+    public var changesCost: Bool { record.kind == .services && fields.sentCost != record.fields.sentCost }
 
     var sent: JSONObject {
         var attributes: JSONObject = [record.kind == .maintenance ? "done_at" : "returned_at": .text(day.text)]
