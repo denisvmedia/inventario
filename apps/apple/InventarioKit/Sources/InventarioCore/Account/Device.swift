@@ -74,21 +74,24 @@ public enum DeviceName {
 
 /// Something that happened to the ways into the account.
 public struct SignInEvent: Sendable, Equatable, Identifiable, Confidential {
-    public enum Kind: Sendable, Equatable, CaseIterable {
-        case signedIn, wrongPassword, wrongCode
+    /// The values are the names that the server writes.
+    public enum Kind: String, Sendable, CaseIterable {
+        case signedIn = "ok"
+        case wrongPassword = "bad_password"
+        case wrongCode = "bad_mfa"
         /// The server has asked for the code of the second step.
-        case codeAsked
+        case codeAsked = "mfa_required"
         /// There were too many attempts.
-        case locked
+        case locked = "account_locked"
         /// The account is blocked, or waits for an administrator.
-        case notActive
-        case emailUnconfirmed
+        case notActive = "account_disabled"
+        case emailUnconfirmed = "email_not_verified"
         /// The server of another organization was asked.
-        case otherOrganization
+        case otherOrganization = "tenant_mismatch"
         /// An administrator of the server has turned the second step off.
-        case twoStepReset
+        case twoStepReset = "mfa_admin_reset"
         /// An account of a provider was connected.
-        case accountConnected
+        case accountConnected = "identity_linked"
         /// A newer server has more events.
         case unknown
     }
@@ -126,21 +129,9 @@ extension SignInEvent: WireModel {
     ]
 
     init(_ row: JSONValue) throws(Failure) {
-        let kind: Kind = switch row[Field.outcome].text {
-        case "ok": .signedIn
-        case "bad_password": .wrongPassword
-        case "bad_mfa": .wrongCode
-        case "mfa_required": .codeAsked
-        case "account_locked": .locked
-        case "account_disabled": .notActive
-        case "email_not_verified": .emailUnconfirmed
-        case "tenant_mismatch": .otherOrganization
-        case "mfa_admin_reset": .twoStepReset
-        case "identity_linked": .accountConnected
-        default: .unknown
-        }
         self.init(
-            id: try row.needed(Field.id), kind: kind, time: row[Field.time].moment,
+            id: try row.needed(Field.id), kind: Kind(rawValue: row[Field.outcome].text) ?? .unknown,
+            time: row[Field.time].moment,
             device: DeviceName.of(agent: row[Field.agent].text), address: row[Field.address].text
         )
     }
