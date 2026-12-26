@@ -319,7 +319,7 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   focus. A page that comes in this way also uses `insists(on:)`, which gives the field
   the keyboard itself, as a tap does, until it keeps it. A field of the page that the
   person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
-  `focusMark`, which `FieldRow` and `PasswordRow` have.
+  `focusMark`, which every row with a field has.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.

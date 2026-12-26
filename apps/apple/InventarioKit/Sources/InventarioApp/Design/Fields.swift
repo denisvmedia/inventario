@@ -51,7 +51,7 @@ struct Entry: DynamicProperty {
 
 /// A row of a form with the name of a field above it. The name stays in sight while the field has a text. A tap
 /// anywhere in the row starts typing.
-private struct NamedRow<Field: View>: View {
+struct NamedRow<Field: View>: View {
     let name: LocalizedStringResource
     let hint: LocalizedStringResource?
     let startTyping: () -> Void

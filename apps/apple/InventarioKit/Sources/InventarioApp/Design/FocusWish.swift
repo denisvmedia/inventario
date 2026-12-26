@@ -12,7 +12,7 @@ extension View {
         modifier(FocusWish(wish: wish))
     }
 
-    /// Lets `insists(on:)` find this text field. `FieldRow` and `PasswordRow` have a mark.
+    /// Lets `insists(on:)` find this text field. Every row with a field has a mark.
     func focusMark<ID: Hashable>(_ id: ID) -> some View {
         background { FocusMark(id: id).accessibilityHidden(true) }
     }

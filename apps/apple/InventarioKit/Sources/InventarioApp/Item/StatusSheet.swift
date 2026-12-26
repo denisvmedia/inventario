@@ -68,9 +68,8 @@ struct StatusSheet: View {
                     .accessibilityIdentifier("sale-price")
                 if let problem { ErrorRow(problem) }
             }
-            NoteRow(name: .Item.notes, text: $change.note)
-                .focused($focus, equals: .note)
-                .id(Field.note)
+            LongFieldRow(.Item.notes, text: $change.note, focus: $focus, .note)
+                .accessibilityIdentifier("status-note")
         }
     }
 
@@ -96,43 +95,6 @@ struct StatusSheet: View {
             try await save(change)
         } onSuccess: {
             dismiss()
-        }
-    }
-}
-
-/// Text of several lines in a form, with its name above it.
-struct NoteRow: View {
-    let name: LocalizedStringResource
-    /// It can take less than the person has typed.
-    @Binding var text: String
-    /// What the person has typed, while the owner of the text has made something else of it.
-    @State private var wrong: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.fieldName).foregroundStyle(.brandMuted).accessibilityHidden(true)
-            TextField(name, text: shown, prompt: Text(verbatim: ""), axis: .vertical)
-                .lineLimit(2...8)
-                .accessibilityIdentifier("status-note")
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.brandSurface)
-    }
-
-    /// Hands each key to the owner of the text at once. SwiftUI leaves out calls of `onChange` when several keys come
-    /// almost at the same moment.
-    private var shown: Binding<String> {
-        Binding {
-            wrong ?? text
-        } set: { typed in
-            text = typed
-            wrong = text == typed ? nil : typed
-            guard wrong != nil else { return }
-            // On iOS 26 the field misses a value that changes and goes back in one update, so it first shows it all.
-            Task {
-                try? await Task.sleep(for: .milliseconds(50))
-                if wrong == typed { wrong = nil }
-            }
         }
     }
 }
