@@ -54,6 +54,10 @@ type BackofficeRefreshToken struct {
 	UserAgent string `json:"user_agent,omitempty" db:"user_agent"`
 	//ptah:schema:field name="revoked_at" type="TIMESTAMP"
 	RevokedAt *time.Time `json:"revoked_at,omitempty" db:"revoked_at"`
+	// SessionEnded says why the token is revoked, as RefreshToken.SessionEnded
+	// does for a tenant user's token.
+	//ptah:schema:field name="session_ended" type="BOOLEAN" not_null="true" default="false"
+	SessionEnded bool `json:"-" db:"session_ended"`
 }
 
 // PostgreSQL-specific indexes for backoffice_refresh_tokens.
@@ -88,4 +92,10 @@ func (rt *BackofficeRefreshToken) IsValid() bool {
 		return false
 	}
 	return time.Now().Before(rt.ExpiresAt)
+}
+
+// IsExchanged reports whether the token was exchanged for a newer one, as
+// RefreshToken.IsExchanged does for a tenant user's token.
+func (rt *BackofficeRefreshToken) IsExchanged() bool {
+	return rt.RevokedAt != nil && !rt.SessionEnded
 }

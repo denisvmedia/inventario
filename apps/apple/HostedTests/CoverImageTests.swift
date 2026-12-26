@@ -7,7 +7,10 @@ import UIKit
 
 /// Runs inside the app, because a list scrolls only in a window. All pictures are on the device already, so no server
 /// is asked.
+///
+/// One after the other, because a warning about the memory reaches the caches of all tests.
 @MainActor
+@Suite(.serialized)
 struct CoverImageTests {
     private final class Weak {
         weak var picture: CGImage?

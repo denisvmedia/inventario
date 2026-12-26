@@ -295,6 +295,8 @@ private fun InventoryWorkspace(
     var lookups by remember { mutableStateOf(ItemLookups()) }
     var newArea by rememberSaveable { mutableStateOf("") }
     var savingView by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Whether a page has something that is lost when another one takes its place. */
+    var held by remember { mutableStateOf(false) }
 
     fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
     val queue = context.uploads
@@ -416,7 +418,7 @@ private fun InventoryWorkspace(
         val menu = active.account?.let { AccountMenu(it, group.title.takeIf { several }, if (several) chooseGroup else ::openSettings) }
         Row(Modifier.fillMaxSize().then(if (immersive) Modifier else
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
-            AnimatedVisibility(rail && !immersive && route !in editorRoutes,
+            AnimatedVisibility(rail && !immersive && !held && route !in editorRoutes,
                 enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -683,7 +685,7 @@ private fun InventoryWorkspace(
                         Pane { BackupScreen(entry.id(), group, api, message, { nav.popBackStack() }) { reload++ } }
                     }
                     composable("account") { Pane { AccountScreen(api, groups, message, active.borrowed, { nav.popBackStack() }) { nav.navigate(it) } } }
-                    composable("two-step") { Pane { TwoStepScreen(api, message) { nav.popBackStack() } } }
+                    composable("two-step") { Pane { TwoStepScreen(api, active.account?.email.orEmpty(), message, { held = it }) { nav.popBackStack() } } }
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
                     composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }

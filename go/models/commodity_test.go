@@ -911,3 +911,25 @@ func TestCommodity_NormalizeAreaID(t *testing.T) {
 		})
 	}
 }
+
+func TestCommodity_NormalizeCoverFileID(t *testing.T) {
+	testCases := []struct {
+		name string
+		in   *string
+		want *string
+	}{
+		{"no cover stays no cover", nil, nil},
+		{"an empty ID is no cover", new(""), nil},
+		{"a blank ID is no cover", new("  "), nil},
+		{"an ID stays", new("file-1"), new("file-1")},
+		{"an ID is trimmed", new(" file-1 "), new("file-1")},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			commodity := models.Commodity{CoverFileID: tc.in}
+			commodity.NormalizeCoverFileID()
+			c.Assert(commodity.CoverFileID, qt.DeepEquals, tc.want)
+		})
+	}
+}

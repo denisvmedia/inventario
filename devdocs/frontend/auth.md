@@ -157,8 +157,7 @@ moment signed the user back in (#3026). While a sign-out runs:
 - the sign-out then holds the plane's refresh lock until it has cleared the
   credentials. Another tab that gets a 401 in that window queues its refresh
   behind it, finds the stored token gone, and stops, so it neither renews the
-  session nor replays a revoked refresh token, which the server would take
-  for theft (#3034).
+  session nor replays a revoked refresh token (#3034).
 
 The other plane is not affected. Any new call that ends a session should run
 inside `withSignOut` too.

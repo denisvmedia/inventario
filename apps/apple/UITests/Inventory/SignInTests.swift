@@ -107,6 +107,8 @@ final class SignInTests: AppTestCase {
     }
 
     func testTheAnswerOfASignInLeavesTheKeyboardToASheet() {
+        // The answer waits for this also after a failure.
+        addTeardownBlock { StubInventario.refuse() }
         signIn(with: StubInventario.heldWrongPassword)
         press(button("forgot-password"))
         seeFocus(field("reset-email"))
