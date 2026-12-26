@@ -265,7 +265,8 @@ it. Views without a cache above them show symbols only.
 | The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
 | A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
 | A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
-| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds, so take a copy to share it |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds |
+| The complete file for another app, or for longer | `cache.copy(of: file, in: folder)`. The copy has a readable name, and the caller deletes its folder |
 | Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
 
 - **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
@@ -290,6 +291,34 @@ it. Views without a cache above them show symbols only.
   seconds stays in both cases.
 - **Memory.** Decoded thumbnails take at most a sixty-fourth of the memory of the
   device. An original is not kept: it takes memory as long as its view holds it.
+
+## The viewer
+
+`Route.viewer(files:start:item:)` shows files over the whole window. A page that opens it
+does this:
+
+- It marks each view that stands for a file with `.viewerSource(.list(file.id))`, and
+  sets `workspace.items.sources.current` to the one that was tapped. The viewer opens out
+  of this view and moves `current` along with the file in sight, so it goes back into
+  another one after a swipe.
+- It passes `item` only when it is the page of this item. Then the menu can change the
+  cover and remove the attachment, and `workspace.items.photos` has the photo that was in
+  sight last. Without an item the menu leads to what the file is attached to.
+
+A preview of the system runs in another process and takes every touch. A swipe cannot turn
+such a page, so it has the strip of small pictures, as a photo does.
+
+Two rules keep the viewer quick:
+
+- What changes in every frame of a gesture stays in UIKit: the zoom and the drag of
+  `ZoomView`, and the background that fades. SwiftUI gets to know when a photo starts or
+  stops being enlarged or dragged.
+- `FilePage` loads a file when `PagerController` says that its page has come to rest, and
+  not in a `.task`. iOS 26 can leave out the last of several changes that come at once.
+
+The copies of files are in the folder `viewer` of the account, and each one is deleted
+with its page or when the other app has it. The next viewer deletes what the end of the
+app has cut off.
 
 ## Start and sign-in
 

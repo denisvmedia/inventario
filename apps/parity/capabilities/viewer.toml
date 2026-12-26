@@ -10,8 +10,13 @@ android.evidence = [
   "FileViewer.kt#Filmstrip",
 ]
 android.routes = ["viewer"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = [
+  "ZoomView.swift#ZoomView",
+  "Pager.swift#PagerController",
+  "ViewerBars.swift#ViewerStrip",
+  "ViewerControls.swift#ViewerControls",
+]
 apple.routes = ["viewer"]
 
 [[capability]]
@@ -21,8 +26,8 @@ apps = ["inventory"]
 operations = ["GET /files/download/files/{fileID}"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#PdfPages"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["PaperPage.swift#PaperView"]
 
 [[capability]]
 id = "viewer.text"
@@ -31,8 +36,8 @@ apps = ["inventory"]
 operations = ["GET /files/download/files/{fileID}"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#TextPage"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["OtherPages.swift#TextPage"]
 
 [[capability]]
 id = "viewer.other"
@@ -40,8 +45,8 @@ title = "A file without a preview says so and offers to open it in another app"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#OtherPage"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["FilePageView.swift#FilePageView"]
 
 [[capability]]
 id = "viewer.share"
@@ -49,8 +54,8 @@ title = "Share the original file"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AttachmentFiles.kt#shareFile"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerBars.swift#ShareSheet"]
 
 [[capability]]
 id = "viewer.save"
@@ -59,8 +64,8 @@ apps = ["inventory"]
 vectors = ["file-names.json"]
 android.status = "done"
 android.evidence = ["Account.kt#rememberFileSaver"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerModel.swift#save"]
 
 [[capability]]
 id = "viewer.open-elsewhere"
@@ -68,8 +73,8 @@ title = "Open the file in another app"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AttachmentFiles.kt#openElsewhere"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerModel.swift#share"]
 
 [[capability]]
 id = "viewer.set-cover"
@@ -78,8 +83,8 @@ apps = ["inventory"]
 operations = ["PATCH /g/{groupSlug}/commodities/{commodityID}/cover"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#FileViewer", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerModel.swift#setCover"]
 
 [[capability]]
 id = "viewer.unlink"
@@ -88,8 +93,8 @@ apps = ["inventory"]
 operations = ["DELETE /g/{groupSlug}/files/{fileID}/links/{linkID}"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#FileViewer"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerModel.swift#unlink"]
 
 [[capability]]
 id = "viewer.open-owner"
@@ -97,5 +102,5 @@ title = "From a file opened outside its item, open the item or place it belongs 
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["FileViewer.kt#FileViewer"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["ViewerModel.swift#ViewerModel"]
