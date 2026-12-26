@@ -14,6 +14,10 @@ struct FieldRowTests {
         }
         var name = ""
         var password = ""
+        /// Has a longest text, as a message to the people of a server does.
+        var message = "" {
+            didSet { if message.count > 8 { message = String(message.prefix(8)) } }
+        }
     }
 
     private struct Sample: View {
@@ -25,6 +29,7 @@ struct FieldRowTests {
                 FieldRow("Code", text: $page.code, focus: $focus, 1)
                 FieldRow("Name", text: $page.name, focus: $focus, 2)
                 PasswordRow($page.password, focus: $focus, 3)
+                LongFieldRow("Message", text: $page.message, focus: $focus, 4)
             }
         }
     }
@@ -51,6 +56,14 @@ struct FieldRowTests {
         try await type(keys, pause, into: 2, \.password, for: "abcdef")
     }
 
+    @Test(
+        .timeLimit(.minutes(1)),
+        arguments: [("ab\ncd\tef", "ab\ncdef"), ("ab\n\ncdefghij", "ab\n\ncdef")], pauses
+    )
+    func aLongTextHasEachLetterAndLineButNoTab(keys: (typed: String, left: String), pause: Int) async throws {
+        try await type(keys.typed, pause, into: 3, \.message, for: keys.left)
+    }
+
     /// Types the keys six times, and looks at the field and at the page each time. A key that is lost does not come
     /// back, so it does no harm to wait for the right text.
     private func type(
@@ -59,8 +72,8 @@ struct FieldRowTests {
         let page = Page()
         let window = try HostedWindow(Sample(page: page))
         defer { window.close() }
-        try await wait { window.fields.count == 3 }
-        let field = window.fields[index]
+        try await wait { window.inputs.count == 4 }
+        let field = window.inputs[index]
         field.becomeFirstResponder()
         var wrong: [String] = []
 
@@ -70,17 +83,17 @@ struct FieldRowTests {
                 if pause > 0 { try await Task.sleep(for: .milliseconds(pause)) }
             }
             let end = ContinuousClock.now + .seconds(5)
-            while field.text != right || page[keyPath: text] != right, ContinuousClock.now < end {
+            while field.entered != right || page[keyPath: text] != right, ContinuousClock.now < end {
                 try await Task.sleep(for: .milliseconds(10))
             }
             try await Task.sleep(for: .milliseconds(100))
-            if field.text != right || page[keyPath: text] != right {
-                wrong.append("\(field.text ?? "") on the screen, \(page[keyPath: text]) on the page")
+            if field.entered != right || page[keyPath: text] != right {
+                wrong.append("\(field.entered) on the screen, \(page[keyPath: text]) on the page")
             }
 
             // The owner of a text can change it, too.
             page[keyPath: text] = ""
-            try await wait { field.text == "" }
+            try await wait { field.entered.isEmpty }
         }
         #expect(wrong.isEmpty)
     }

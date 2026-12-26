@@ -9,24 +9,22 @@ struct SecretTests {
     func aSecretIsOnlyOnTheScreenOfAnAppInFront(phase: ScenePhase) throws {
         let row = SecretRow(name: .Account.setupKey, secret: "KEY").frame(width: 300).environment(\.scenePhase, phase)
 
-        let picture = try #require(ImageRenderer(content: row).cgImage)
-
-        #expect(try hasContent(picture) == (phase == .active))
+        #expect(try isDrawn(row) == (phase == .active))
     }
 
-    /// Whether a point of the picture is not transparent.
-    private func hasContent(_ picture: CGImage) throws -> Bool {
-        var points = [UInt8](repeating: 0, count: picture.width * picture.height)
-        let isDrawn = points.withUnsafeMutableBytes { bytes in
-            let context = CGContext(
-                data: bytes.baseAddress, width: picture.width, height: picture.height, bitsPerComponent: 8,
-                bytesPerRow: picture.width, space: CGColorSpaceCreateDeviceGray(),
-                bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+    /// Whether anything of the view is to be seen. `cgImage` of the renderer would need the graphics processor, which
+    /// a busy Mac can take minutes to give to a simulator.
+    private func isDrawn(_ view: some View) throws -> Bool {
+        var canvas: CGContext?
+        ImageRenderer(content: view).render { size, draw in
+            canvas = CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
-            context?.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
-            return context != nil
+            if let canvas { draw(canvas) }
         }
-        try #require(isDrawn)
+        let drawn = try #require(canvas)
+        let points = UnsafeRawBufferPointer(start: try #require(drawn.data), count: drawn.bytesPerRow * drawn.height)
         return points.contains { $0 > 0 }
     }
 }
