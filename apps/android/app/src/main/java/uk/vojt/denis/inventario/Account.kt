@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -398,6 +399,22 @@ internal fun SessionsScreen(api: InventoryApi, back: () -> Unit) {
     }
 }
 
+internal class SignInEvent(@get:StringRes val text: Int, val glyph: Glyph)
+
+/** What the server writes into the history, by the names in `go/models/login_event.go`. */
+internal val signInEvents = mapOf(
+    "ok" to SignInEvent(R.string.sign_in_ok, Glyph.Check),
+    "bad_password" to SignInEvent(R.string.sign_in_wrong_password, Glyph.Error),
+    "mfa_required" to SignInEvent(R.string.sign_in_code_asked, Glyph.Key),
+    "bad_mfa" to SignInEvent(R.string.sign_in_wrong_code, Glyph.Warning),
+    "account_locked" to SignInEvent(R.string.sign_in_locked, Glyph.Hourglass),
+    "account_disabled" to SignInEvent(R.string.sign_in_blocked, Glyph.Lock),
+    "email_not_verified" to SignInEvent(R.string.sign_in_email_unconfirmed, Glyph.Mail),
+    "tenant_mismatch" to SignInEvent(R.string.sign_in_wrong_tenant, Glyph.Server),
+    "mfa_admin_reset" to SignInEvent(R.string.two_step_reset, Glyph.Unlock),
+    "identity_linked" to SignInEvent(R.string.account_connected, Glyph.Link),
+)
+
 @Composable
 internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
     val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "login-history").optJSONArray("events")?.objects().orEmpty().map(Record::of) }
@@ -408,14 +425,14 @@ internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
                 if (rows == null && failure == null) SkeletonRows(6)
             }
             items(rows.orEmpty(), key = Record::id) { event ->
-                val ok = event.text("outcome") == "ok"
+                val kind = signInEvents[event.text("outcome")]
                 ListItem(
-                    headlineContent = { Text(stringResource(if (ok) R.string.sign_in_ok else R.string.sign_in_failed)) },
+                    headlineContent = { Text(stringResource(kind?.text ?: R.string.sign_in_unknown)) },
                     supportingContent = {
                         Text(listOf(momentText(event.text("created_at")), deviceName(event.text("user_agent")), event.text("ip_address"))
                             .filter(String::isNotBlank).joinToString(" · "))
                     },
-                    leadingContent = { GlyphTile(if (ok) Glyph.Check else Glyph.Error) },
+                    leadingContent = { GlyphTile(kind?.glyph ?: Glyph.Help) },
                 )
             }
         }

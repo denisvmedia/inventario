@@ -741,8 +741,16 @@
     <string name="show_items">Items</string>
     <string name="show_only">Show only</string>
     <string name="show_result">Show the result</string>
-    <string name="sign_in_failed">Failed sign-in</string>
     <string name="sign_in_ok">Signed in</string>
+    <string name="sign_in_wrong_password">Failed sign-in: wrong password</string>
+    <string name="sign_in_code_asked">Code requested</string>
+    <string name="sign_in_wrong_code">Failed sign-in: wrong code</string>
+    <string name="sign_in_locked">Refused: too many attempts</string>
+    <string name="sign_in_blocked">Refused: the account is blocked</string>
+    <string name="sign_in_email_unconfirmed">Refused: the email address is not confirmed</string>
+    <string name="sign_in_wrong_tenant">Refused: the account belongs to another tenant</string>
+    <string name="sign_in_unknown">Another event</string>
+    <string name="account_connected">Account connected</string>
     <string name="start">Start</string>
     <string name="storage">Storage</string>
     <string name="storage_hint">How much space photos and files take</string>
@@ -776,6 +784,7 @@
     <string name="two_step">Two-step sign-in</string>
     <string name="two_step_intro">After the password you enter a code from an authenticator app. A stolen password alone does not open the account.</string>
     <string name="two_step_off">Off</string>
+    <string name="two_step_reset">Two-step sign-in turned off by an administrator</string>
     <string name="two_step_scan">Add the account to an authenticator app, then enter the code it shows.</string>
     <string name="type_name">Type name</string>
     <string name="types_empty">No item types</string>

@@ -46,6 +46,13 @@ class SwaggerContractTest {
             .getJSONObject("items").getString("\$ref").substringAfterLast('/'))
     }
 
+    @Test fun everySignInEventHasATextAndASymbol() {
+        val outcomes = definitions.getJSONObject("models.LoginOutcome").getJSONArray("enum")
+        assertEquals(List(outcomes.length(), outcomes::getString).toSet(), signInEvents.keys)
+        assertEquals(signInEvents.size, signInEvents.values.map { it.text }.toSet().size)
+        assertEquals(signInEvents.size, signInEvents.values.map { it.glyph }.toSet().size)
+    }
+
     @Test fun wireFieldsExist() {
         val itemFields = properties("models.Commodity")
         val edited = setOf("name", "brand", "model", "serial_number", "comments", "area_id", "revision")
