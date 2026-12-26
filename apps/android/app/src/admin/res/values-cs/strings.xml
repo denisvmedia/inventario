@@ -4,7 +4,7 @@
     <string name="connect_title">Připojení k serveru</string>
     <string name="connect_intro">Zadejte adresu serveru Inventario, který spravujete.</string>
     <string name="lock_title">Odemknout Inventario Admin</string>
-    <string name="lock_about">Inventario Admin se ptá na vlastní PIN při spuštění a při návratu. Kdo vezme do ruky váš odemčený telefon, aplikaci neotevře. S PINem navíc zůstanete přihlášeni i po zavření aplikace.</string>
+    <string name="lock_about">Inventario Admin se ptá na vlastní PIN při spuštění a při návratu. Kdo vezme do ruky vaše odemčené zařízení, aplikaci neotevře. S PINem navíc zůstanete přihlášeni i po zavření aplikace.</string>
     <string name="sign_out_confirmation">Odhlásit se na tomto zařízení? Vypne se i zámek aplikace.</string>
     <string name="office_sign_in_intro">Použijte účet operátora. Je oddělený od účtů k inventářům.</string>
     <string name="switch_warning">Změna serveru vás odhlásí.</string>

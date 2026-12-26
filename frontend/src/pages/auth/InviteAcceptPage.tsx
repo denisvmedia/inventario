@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/features/auth/AuthContext"
 import { consumePendingInvite, savePendingInvite } from "@/features/auth/inviteHandoff"
 import { useAcceptInvite, useInviteInfo } from "@/features/invite/hooks"
-import { parseServerError } from "@/lib/server-error"
+import { getServerErrorCode, parseServerError } from "@/lib/server-error"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 
 // InviteAcceptPage — public page that shows invite preview info and offers
@@ -110,7 +110,11 @@ export function InviteAcceptPage() {
       // up the new membership when GroupProvider mounts post-navigation.
       navigate("/", { replace: true })
     } catch (err) {
-      setAcceptError(parseServerError(err, t("auth:invite.errorGeneric")))
+      setAcceptError(
+        getServerErrorCode(err) === "group.not_active"
+          ? t("auth:invite.groupDeleted")
+          : parseServerError(err, t("auth:invite.errorGeneric"))
+      )
     }
   }
 

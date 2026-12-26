@@ -65,9 +65,16 @@ func TestUserTenantMover_RefusesAMember(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 	fs, user, to := newMoverFixture(c)
-	_, err := fs.GroupMembershipRegistry.Create(ctx, models.GroupMembership{
+	group, err := fs.LocationGroupRegistry.Create(ctx, models.LocationGroup{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: user.TenantID},
-		GroupID:             "some-group",
+		Slug:                "some-group",
+		Status:              models.LocationGroupStatusActive,
+		CreatedBy:           "somebody-else",
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = fs.GroupMembershipRegistry.Create(ctx, models.GroupMembership{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: user.TenantID},
+		GroupID:             group.ID,
 		MemberUserID:        user.ID,
 		Role:                models.GroupRoleUser,
 	})
@@ -159,7 +166,7 @@ func TestUserPurger_PurgesInviteAuditLeftInAnotherTenant(t *testing.T) {
 	_, err = fs.UserTenantMover.MoveUserToTenant(ctx, registry.UserTenantMove{UserID: user.ID, FromTenantID: user.TenantID, ToTenantID: to})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(ctx, to, user.ID), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(ctx, to, user.ID), qt.IsNil)
 	_, err = fs.GroupInviteAuditRegistry.Get(ctx, audit.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
