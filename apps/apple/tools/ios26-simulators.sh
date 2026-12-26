@@ -28,10 +28,13 @@ installed() {
 # only its first letter, also in a form that has nothing but the fields. An iPad with iOS 26.7 does not have this fault.
 turn_password_autofill_off() {
   local setting=restrictedBool.allowPasswordAutoFill.value file changed=0
-  # The first start writes the files with the settings.
-  xcrun simctl boot "$1"
-  xcrun simctl bootstatus "$1" -b >/dev/null
-  xcrun simctl shutdown "$1"
+  # The first start writes the files with the settings. macOS can mount the runtime again during it, which shuts the
+  # simulator down.
+  for _ in 1 2 3; do
+    if xcrun simctl bootstatus "$1" -b >/dev/null; then break; fi
+    sleep 30
+  done
+  xcrun simctl shutdown "$1" || true
   while read -r file; do
     if plutil -extract "$setting" raw "$file" &>/dev/null; then
       plutil -replace "$setting" -bool NO "$file"

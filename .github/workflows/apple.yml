@@ -392,6 +392,11 @@ jobs:
           # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           tests() {
+            # While the runtime is being mounted, the simulator is missing.
+            for _ in {1..30}; do
+              if xcrun simctl list devices available | grep -q "ios26-$DEVICE "; then break; fi
+              sleep 10
+            done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
           before="$(losses)"
@@ -404,10 +409,6 @@ jobs:
           echo "repeated=true" >> "$GITHUB_OUTPUT"
           mkdir -p apps/apple/build/results/first
           mv apps/apple/build/results/*-"$DEVICE"-* apps/apple/build/results/first/ || true
-          for _ in {1..30}; do
-            if xcrun simctl list devices available | grep -q "ios26-$DEVICE "; then break; fi
-            sleep 10
-          done
           tests
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
