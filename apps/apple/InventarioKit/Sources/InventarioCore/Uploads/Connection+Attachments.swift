@@ -29,11 +29,11 @@ extension Connection {
 extension UploadTarget {
     /// What the server needs to attach a file here. Nil when it is attached to nothing.
     ///
-    /// The page shows the file in the group `meta`. An item keeps its documents apart, so the server files a photo of
-    /// one there by itself. A place has one set of files next to its pictures.
+    /// The page shows the file in the group `meta`. An item and a draft keep their documents apart, so the server files
+    /// a photo of one there by itself. A place has one set of files next to its pictures.
     func link(isPicture: Bool) -> JSONValue? {
         guard let entity else { return nil }
-        let group = isPicture ? "images" : kind == .commodity ? "documents" : "files"
+        let group = isPicture ? "images" : kind.hasDocuments ? "documents" : "files"
         return [
             "data": [
                 "type": "file-links",

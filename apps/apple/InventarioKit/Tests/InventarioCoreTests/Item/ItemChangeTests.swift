@@ -174,13 +174,14 @@ struct ItemChangeTests {
 
     @Test(arguments: [
         ("0", "0"), ("1200", "1200"), ("1 200,50", "1200.50"), ("1\u{00A0}200", "1200"), ("1\u{202F}200", "1200"),
-        ("12 345 678,5", "12345678.5"), ("19.99", "19.99"), (" 19,99 ", "19.99"), ("1,234", "1.234")
+        ("12 345 678,5", "12345678.5"), ("19.99", "19.99"), (" 19,99 ", "19.99"), ("1,234", "1.234"),
+        (",5", "0.5"), ("5,", "5"), ("-0", "-0")
     ])
     func anAmountIsReadTheWayPeopleTypeIt(text: String, sent: String) {
         #expect(Amount(text)?.sent == sent)
     }
 
-    @Test(arguments: ["", "10 20", "1200 000", "1  200", "-1", "abc", "1,234.56", "12 CZK", "5.", ".5", "٣"])
+    @Test(arguments: ["", "10 20", "1200 000", "1  200", "-1", "abc", "1,234.56", "12 CZK", ",", "٣"])
     func anotherTextIsNoAmount(text: String) {
         #expect(Amount(text) == nil)
     }

@@ -62,9 +62,17 @@ extension ItemFields: WireModel {
     private static let shortNameLimit = 40
 
     /// The start of the name, for an item without a short name of its own.
-    private var shortName: String { name.trimmed.cut(to: Self.shortNameLimit) }
+    static func shortName(of name: String) -> String { name.trimmed.cut(to: shortNameLimit) }
 
-    /// What a change of the item `current` sends.
+    /// The record `current` of an item with what the form has. Everything else goes back as it came, also what this
+    /// version does not know: the server clears a field that is missing.
+    func applied(toWhole current: JSONObject) -> JSONObject {
+        var record = current
+        edit(of: current).forEach { record[$0] = $1 }
+        return record
+    }
+
+    /// The fields of a change of the item `current` that this version knows.
     public func edit(of current: JSONObject) -> JSONObject {
         var target = JSONObject()
         for name in Self.writable { target[name] = current[name] }
@@ -101,7 +109,7 @@ extension ItemFields: WireModel {
         var target = target
         let name = name.trimmed
         target["name"] = .text(name)
-        if target["short_name"]?.text.isBlank ?? true { target["short_name"] = .text(shortName) }
+        if target["short_name"]?.text.isBlank ?? true { target["short_name"] = .text(Self.shortName(of: name)) }
         target["brand"] = .text(brand.trimmed)
         target["model"] = .text(model.trimmed)
         target["serial_number"] = .text(serial.trimmed)
@@ -125,7 +133,7 @@ extension ItemFields: WireModel {
     }
 
     private func apply(_ more: More, to target: inout JSONObject) {
-        target["short_name"] = .text(more.shortName.isBlank ? shortName : more.shortName)
+        target["short_name"] = .text(more.shortName.isBlank ? Self.shortName(of: name) : more.shortName)
         target["tags"] = JSONValue(more.tags)
         target["seller_id"] = JSONValue(orNull: more.seller)
         target["warranty_notes"] = .text(more.warrantyNotes)
@@ -145,9 +153,4 @@ extension ItemFields: WireModel {
 
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    /// The first `limit` code points, which is what the limits of the server count.
-    public func cut(to limit: Int) -> String {
-        String(String.UnicodeScalarView(unicodeScalars.prefix(limit)))
-    }
 }
