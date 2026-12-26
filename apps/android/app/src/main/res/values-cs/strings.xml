@@ -425,6 +425,7 @@
     <string name="change_currency_warning">Změnu nelze vrátit. Pokud můžete potřebovat původní ceny, nejdřív vytvořte zálohu.</string>
     <string name="change_password">Změnit heslo</string>
     <string name="change_password_hint">Všechna zařízení budou odhlášena a tokeny API přestanou platit. Tento telefon se znovu přihlásí sám.</string>
+    <string name="change_password_code_hint">Všechna zařízení budou odhlášena, i toto, a tokeny API přestanou platit. Pak se znovu přihlaste novým heslem a kódem.</string>
     <string name="change_role">Změnit roli</string>
     <string name="change_tags">Změnit štítky</string>
     <string name="change_type">Změnit typ</string>
@@ -432,6 +433,8 @@
     <string name="choose_item">Vyberte položku</string>
     <string name="choose_photo">Vybrat fotku</string>
     <string name="codes_saved">Mám je uložené</string>
+    <string name="leave_codes">Uložili jste si záložní kódy?</string>
+    <string name="leave_codes_hint">Znovu se nezobrazí.</string>
     <string name="collection_add">Přidat sadu</string>
     <string name="collection_present">Už přidáno</string>
     <string name="collection_remove">Odebrat nepoužité typy</string>
@@ -800,6 +803,7 @@
     <string name="tokens_empty_hint">Token umožní skriptu nebo jiné aplikaci pracovat s inventářem.</string>
     <string name="trash_items_confirmation">Přesunout do koše: %1$s. Později je můžete obnovit.</string>
     <string name="turn_off">Vypnout</string>
+    <string name="turn_off_hint">Všechna zařízení budou odhlášena a tokeny API přestanou platit. Toto zařízení se znovu přihlásí samo.</string>
     <string name="turn_on">Zapnout</string>
     <string name="two_step">Dvoufázové přihlášení</string>
     <string name="two_step_intro">Po hesle zadáte kód z ověřovací aplikace. Samotné ukradené heslo účet neotevře.</string>

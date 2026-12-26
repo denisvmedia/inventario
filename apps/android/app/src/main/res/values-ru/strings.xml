@@ -425,6 +425,7 @@
     <string name="change_currency_warning">Это нельзя отменить. Если старые цены могут понадобиться, сначала сделайте копию.</string>
     <string name="change_password">Сменить пароль</string>
     <string name="change_password_hint">На всех устройствах будет выполнен выход, токены API перестанут работать. Этот телефон войдёт снова сам.</string>
+    <string name="change_password_code_hint">На всех устройствах, и на этом тоже, будет выполнен выход, токены API перестанут работать. Затем войдите снова с новым паролем и кодом.</string>
     <string name="change_role">Изменить роль</string>
     <string name="change_tags">Изменить теги</string>
     <string name="change_type">Изменить тип</string>
@@ -432,6 +433,8 @@
     <string name="choose_item">Выберите предмет</string>
     <string name="choose_photo">Выбрать фото</string>
     <string name="codes_saved">Я их сохранил(а)</string>
+    <string name="leave_codes">Вы сохранили резервные коды?</string>
+    <string name="leave_codes_hint">Больше они не будут показаны.</string>
     <string name="collection_add">Добавить набор</string>
     <string name="collection_present">Уже добавлено</string>
     <string name="collection_remove">Убрать неиспользуемые типы</string>
@@ -800,6 +803,7 @@
     <string name="tokens_empty_hint">Токен позволяет скрипту или другому приложению работать с инвентарём.</string>
     <string name="trash_items_confirmation">Переместить в корзину: %1$s. Позже их можно восстановить.</string>
     <string name="turn_off">Выключить</string>
+    <string name="turn_off_hint">На всех устройствах будет выполнен выход, токены API перестанут работать. Это устройство войдёт снова само.</string>
     <string name="turn_on">Включить</string>
     <string name="two_step">Двухэтапный вход</string>
     <string name="two_step_intro">После пароля вы вводите код из приложения. Одного украденного пароля не хватит для входа.</string>

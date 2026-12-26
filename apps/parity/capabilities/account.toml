@@ -26,7 +26,7 @@ apple.issue = 3497
 
 [[capability]]
 id = "account.password"
-title = "Change the password; other devices are signed out and this one signs in again by itself"
+title = "Change the password; every device is signed out, and this one signs in again by itself unless two-step sign-in asks for a code"
 apps = ["inventory"]
 operations = ["POST /auth/change-password", "POST /auth/login"]
 android.status = "done"

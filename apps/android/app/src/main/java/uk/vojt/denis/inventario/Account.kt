@@ -47,7 +47,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -133,10 +136,13 @@ internal fun AccountScreen(
             "default_group_id" to groups.firstOrNull { it.id == me.text("default_group_id") }?.id.orEmpty()), mutation, ::close) { values ->
             mutation.run({ finish(R.string.changes_saved) }) { saveProfile(api, values) }
         }
-        "password" -> FormSheet(stringResource(R.string.change_password), listOf(
-            FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)),
+        "password" -> FormSheet(stringResource(R.string.change_password), listOfNotNull(
+            // An account that signs in with another service can have no password yet.
+            FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword))
+                .takeIf { me?.values?.optBoolean("has_password", true) != false },
             newPasswordLine("new_password", R.string.new_password),
-        ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
+        ), emptyMap(), mutation, ::close, R.string.change_password,
+            stringResource(if (mfa?.text("state") == "active") R.string.change_password_code_hint else R.string.change_password_hint)) { values ->
             mutation.run({ finish(R.string.password_changed) }) {
                 changePassword(api, me?.text("email").orEmpty(), values)
             }
@@ -150,20 +156,29 @@ internal suspend fun saveProfile(api: InventoryApi, values: Map<String, String>)
         body = org.json.JSONObject(values.filter { (key, value) -> key != "default_group_id" || value.isNotBlank() }))
 }
 
-/**
- * Changes the password and signs in again. Both go to their end when the screen goes away, because it does so as soon as the server
- * refuses the session before.
- */
-internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
-    api.connection.inOneSignIn {
+internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) =
+    signingInAgain(api, email, values["new_password"].orEmpty()) {
         try {
             api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
         } catch (error: AppError) {
             // The server refuses a new password with 400, and only the current one with 422.
             throw if (error.status == 422) AppError(Failure.WrongPassword, error.status) else error
         }
-        // The server has ended every session. A second factor is asked for on the sign-in screen.
-        attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
+    }
+
+internal suspend fun turnTwoStepOff(api: InventoryApi, email: String, password: String, code: String) = signingInAgain(api, email, password) {
+    api.call("auth", "mfa", "disable", method = "POST", body = obj("password" to password, secondStepField(code) to code))
+}
+
+/**
+ * Does [work] that makes the server end every session of the account, and signs in again. Both go to their end when the screen goes away,
+ * because it does so as soon as the server refuses the session before.
+ */
+private suspend fun signingInAgain(api: InventoryApi, email: String, password: String, work: suspend () -> Unit) = withContext(NonCancellable) {
+    api.connection.inOneSignIn {
+        work()
+        // A second factor is asked for on the sign-in screen.
+        attempt({}) { api.connection.login(email, password) }
     }
 }
 
@@ -228,24 +243,53 @@ private fun twoStepState(status: org.json.JSONObject): String =
         pluralStringResource(R.plurals.two_step_on, it, it)
     } else stringResource(R.string.two_step_off)
 
+/**
+ * What the page of the two-step sign-in is in the middle of. The server shows the key and the backup codes once, so they and the request that
+ * brings them stay when the system builds the screen again. They are secrets, so they are only in memory.
+ */
+internal class TwoStep : ViewModel() {
+    val mutation = Mutation(viewModelScope)
+    var setup by mutableStateOf<org.json.JSONObject?>(null)
+    var code by mutableStateOf("")
+    var codes by mutableStateOf(emptyList<String>())
+    var step by mutableStateOf("")
+    /** Counts the changes on the server. */
+    var changes by mutableIntStateOf(0)
+
+    fun close() { step = ""; mutation.reset() }
+
+    fun turnOn(api: InventoryApi) = mutation.run({ setup = null; code = ""; changes++ }) {
+        codes = api.call("auth", "mfa", "verify", method = "POST", body = obj("code" to code)).strings("backup_codes")
+    }
+
+    fun renewCodes(api: InventoryApi, code: String) = mutation.run(::close) {
+        codes = api.call("auth", "mfa", "regenerate-backup-codes", method = "POST", body = obj("code" to code)).strings("backup_codes")
+    }
+}
+
+/** [hold] says whether the page has something that the person would lose with it. The rail of a wide screen goes away then. */
 @Composable
-internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHostState, hold: (Boolean) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val mutation = rememberMutation()
-    val (status, failure, reload) = rememberLoaded { api.call("auth", "mfa", "status") }
-    var setup by remember { mutableStateOf<org.json.JSONObject?>(null) }
-    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
-    var step by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    val page = viewModel { TwoStep() }
+    val mutation = page.mutation
+    val (status, failure, reload) = rememberLoaded(page.changes) { api.call("auth", "mfa", "status") }
+    val codes = page.codes
     val on = status?.text("state") == "active"
-    fun close() { step = ""; mutation.reset() }
-    AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = back) { padding ->
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val turningOn = page.setup != null && mutation.busy
+    fun saved() { page.codes = emptyList(); page.changes++ }
+    fun leave() { if (codes.isNotEmpty()) leaving = true else if (!turningOn) back() }
+    val holding = page.setup != null || codes.isNotEmpty()
+    DisposableEffect(holding) { hold(holding); onDispose { hold(false) } }
+    BackHandler(enabled = turningOn || codes.isNotEmpty(), onBack = ::leave)
+    AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = ::leave) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             FailureRow(failure, reload)
-            val prepared = setup
+            val prepared = page.setup
             when {
                 codes.isNotEmpty() -> {
                     Text(stringResource(R.string.backup_codes), style = MaterialTheme.typography.titleLarge)
@@ -256,9 +300,9 @@ internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: 
                                 style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FieldRow {
                         OutlinedButton({ shareText(context, codes.joinToString("\n")) }, Modifier.weight(1f)) { Text(stringResource(R.string.share)) }
-                        Button({ codes = emptyList(); reload() }, Modifier.weight(1f)) { Text(stringResource(R.string.codes_saved)) }
+                        Button(::saved, Modifier.weight(1f)) { Text(stringResource(R.string.codes_saved)) }
                     }
                 }
                 prepared != null -> {
@@ -272,47 +316,53 @@ internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: 
                     }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_authenticator)) }
                     QrPicture(link, Modifier.align(Alignment.CenterHorizontally).size(200.dp))
                     SecretRow(stringResource(R.string.setup_key), prepared.text("secret"), message)
-                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(R.string.verification_code)) }, shape = MaterialTheme.shapes.medium,
+                    val wrong = mutation.failure == Failure.WrongCode
+                    OutlinedTextField(page.code, { page.code = it.filter(Char::isDigit).take(CODE_LENGTH); mutation.reset() }, Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text(stringResource(R.string.verification_code)) }, shape = MaterialTheme.shapes.medium,
+                        isError = wrong, supportingText = if (wrong) { { Text(stringResource(R.string.error_code_refused)) } } else null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
-                    ErrorText(mutation.failure)
-                    Button({
-                        mutation.run({ setup = null; code = ""; reload() }) {
-                            codes = api.call("auth", "mfa", "verify", method = "POST", body = obj("code" to code)).strings("backup_codes")
-                        }
-                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy && code.length == 6) { Text(stringResource(R.string.turn_on)) }
+                    ErrorText(mutation.failure.takeUnless { wrong })
+                    Button({ page.turnOn(api) }, Modifier.fillMaxWidth(), enabled = !mutation.busy && page.code.length == CODE_LENGTH) {
+                        Text(stringResource(R.string.turn_on))
+                    }
                 }
                 status != null -> {
                     Notice(if (on) Glyph.Check else Glyph.Lock, twoStepState(status))
                     Text(stringResource(R.string.two_step_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (step.isEmpty()) ErrorText(mutation.failure)
+                    if (page.step.isEmpty()) ErrorText(mutation.failure)
                     if (on) {
-                        OutlinedButton({ step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
-                        OutlinedButton({ step = "off" }, Modifier.fillMaxWidth(),
+                        OutlinedButton({ page.step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
+                        OutlinedButton({ page.step = "off" }, Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                             Text(stringResource(R.string.turn_off))
                         }
                     } else Button({
-                        mutation.run({}) { setup = api.call("auth", "mfa", "setup", method = "POST") }
+                        mutation.run({}) { page.setup = api.call("auth", "mfa", "setup", method = "POST") }
                     }, Modifier.fillMaxWidth(), enabled = !mutation.busy) { Text(stringResource(R.string.set_up)) }
                 }
             }
         }
     }
-    when (step) {
+    if (leaving) AlertDialog(
+        onDismissRequest = { leaving = false },
+        title = { Text(stringResource(R.string.leave_codes)) },
+        text = { Text(stringResource(R.string.leave_codes_hint)) },
+        confirmButton = { TextButton({ leaving = false; saved(); back() }) { Text(stringResource(R.string.codes_saved)) } },
+        dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    when (page.step) {
         "codes" -> FormSheet(stringResource(R.string.new_backup_codes), listOf(
-            FormLine("code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
-            R.string.create, stringResource(R.string.new_backup_codes_hint)) { values ->
-            mutation.run(::close) {
-                codes = api.call("auth", "mfa", "regenerate-backup-codes", method = "POST", body = org.json.JSONObject(values)).strings("backup_codes")
-            }
+            FormLine("code", R.string.verification_code, Input.OneTime, required = true, refused = setOf(Failure.WrongCode))),
+            emptyMap(), mutation, page::close, R.string.create, stringResource(R.string.new_backup_codes_hint)) { values ->
+            page.renewCodes(api, values["code"].orEmpty())
         }
         "off" -> FormSheet(stringResource(R.string.turn_off), listOf(
-            FormLine("password", R.string.password, Input.Password, required = true),
-            FormLine("totp_code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
-            R.string.turn_off) { values ->
-            mutation.run({ close(); reload() }) { api.call("auth", "mfa", "disable", method = "POST", body = org.json.JSONObject(values)) }
+            FormLine("password", R.string.password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)), secondStepLine()),
+            emptyMap(), mutation, page::close, R.string.turn_off, stringResource(R.string.turn_off_hint), danger = true) { values ->
+            mutation.run({ page.close(); page.changes++ }) {
+                turnTwoStepOff(api, email, values["password"].orEmpty(), values[SECOND_STEP].orEmpty())
+            }
         }
     }
 }

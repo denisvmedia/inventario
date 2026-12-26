@@ -74,6 +74,86 @@ class AccountPagesTest : SmokeTest() {
         click("Turn on")
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aWideScreenOffersNoWayPastTheBackupCodes() {
+        show {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(1000.dp, 700.dp))) {
+                SignedIn(Active(connection, Account("u1", "Member", EMAIL), "scope"), {}, {})
+            }
+        }
+        click("Settings")
+        click(text(R.string.account_hint))
+        click("Two-step sign-in")
+        waitFor("Places")
+        turnOn()
+        waitForTextPart("ABCDE-FGHIJ")
+        gone("Places")
+
+        click("Back")
+        waitFor(text(R.string.leave_codes))
+        click("Cancel")
+        ui.waitForIdle()
+        Espresso.pressBack()
+        waitFor(text(R.string.leave_codes))
+        waitForTextPart("ABCDE-FGHIJ")
+        click("I saved them", last = true)
+        waitFor("Change password")
+        waitFor("Places")
+    }
+
+    @Test fun theBackupCodesOutliveTheScreenThatAskedForThem() {
+        val release = CountDownLatch(1)
+        answers["POST /auth/mfa/verify"] = {
+            release.await(30, TimeUnit.SECONDS)
+            json("""{"backup_codes":["ABCDE-FGHIJ"]}""")
+        }
+        var left = false
+        val page = @Composable { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) { left = true } }
+        show(page)
+        turnOn()
+        ui.waitUntil(20_000) { asked.any { it.first == "POST /auth/mfa/verify" } }
+        Espresso.pressBackUnconditionally()
+        ui.waitForIdle()
+        assertFalse("the page waits for the codes", left)
+
+        ui.activityRule.scenario.recreate()
+        show(page)
+        release.countDown()
+        waitForTextPart("ABCDE-FGHIJ")
+        ui.activityRule.scenario.recreate()
+        show(page)
+        waitForTextPart("ABCDE-FGHIJ")
+        click("I saved them")
+        waitFor("Set up")
+    }
+
+    @Test fun aWrongCodeStandsUnderItsField() {
+        answers["POST /auth/mfa/verify"] = { MockResponse().setResponseCode(422).setBody("Invalid code\n") }
+        show { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) {} }
+        turnOn()
+        waitForTextPart(text(R.string.error_code_refused))
+        field("Verification code").assertTextContains(text(R.string.error_code_refused))
+    }
+
+    @Test fun turningTwoStepOffSaysWhatHappensAndWhatIsWrong() {
+        answers["GET /auth/mfa/status"] = { json("""{"state":"active","backup_codes_remaining":8}""") }
+        answers["POST /auth/mfa/disable"] = { MockResponse().setResponseCode(422).setBody("Invalid credentials\n") }
+        show { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) {} }
+        click("Turn off")
+        waitFor(text(R.string.turn_off_hint))
+        fill("Password", "wrong")
+        fill("Verification code", "ABCDE-FGHIJ")
+        click("Turn off", last = true)
+        waitForTextPart(text(R.string.error_wrong_password))
+        field("Password").assertTextContains(text(R.string.error_wrong_password))
+        assertEquals("ABCDE-FGHIJ", JSONObject(asked.last().second).getString("backup_code"))
+
+        answers["POST /auth/mfa/disable"] = { MockResponse().setResponseCode(422).setBody("Invalid code\n") }
+        click("Turn off", last = true)
+        waitForTextPart(text(R.string.error_code_refused))
+        field("Verification code").assertTextContains(text(R.string.error_code_refused))
+    }
+
     @Test fun aRefusedDeletionSaysWhy() {
         var copies = 0
         var signedOut = false
@@ -146,6 +226,22 @@ class AccountPagesTest : SmokeTest() {
         ui.onNode(hasText("Inventory to open first", substring = true)).performClick()
         waitFor("Home")
         ui.onNodeWithText("The one opened last").assertDoesNotExist()
+    }
+
+    @Test fun theHintAboutANewPasswordFollowsTheTwoStepSignIn() {
+        answers["GET /auth/mfa/status"] = { json("""{"state":"active","backup_codes_remaining":8}""") }
+        show { AccountScreen(api, emptyList(), SnackbarHostState(), false, {}, {}) }
+        waitForTextPart("8")
+        click("Change password")
+        waitFor(text(R.string.change_password_code_hint))
+    }
+
+    @Test fun aFirstPasswordNeedsNoPresentOne() {
+        answers["GET /auth/me"] = { json("""{"id":"u1","name":"Member","email":"$EMAIL","has_password":false}""") }
+        show { AccountScreen(api, emptyList(), SnackbarHostState(), false, {}, {}) }
+        click("Change password")
+        field("New password")
+        ui.onNode(hasSetTextAction() and hasText("Current password", substring = true)).assertDoesNotExist()
     }
 
     private companion object { const val EMAIL = "member@example.org" }

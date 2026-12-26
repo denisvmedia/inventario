@@ -75,6 +75,9 @@ private val refusals = mapOf(
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
 )
 
+/** What the server says without a code about the two-step sign-in of an account. With 401 the same texts are about a sign-in. */
+private val plainRefusals = mapOf("Invalid credentials" to Failure.WrongPassword, "Invalid code" to Failure.WrongCode)
+
 /** How long the app waits for the server to end a session, in milliseconds. */
 internal const val SIGN_OUT_WAIT = 2500L
 
@@ -84,7 +87,7 @@ internal fun refusal(status: Int, body: String): Failure {
         val answer = JSONObject(body)
         (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
     }.getOrNull()
-    return refusals[reason] ?: when (status) {
+    return refusals[reason] ?: plainRefusals[body.trim()].takeIf { status == 422 } ?: when (status) {
         400, 422 -> Failure.InvalidFields
         401 -> Failure.Credentials
         403 -> Failure.Forbidden

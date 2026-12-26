@@ -181,6 +181,28 @@
       "reason": "The Apple app shows the text about the values of a form."
     },
     {
+      "name": "turning two-step sign-in off with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": "Invalid credentials\n"},
+      "expect": "WrongPassword",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "a wrong code on the page of the two-step sign-in",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": "Invalid code\n"},
+      "expect": "WrongCode",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "a sign-in with a wrong password",
+      "rule": "refusal",
+      "input": {"status": 401, "answer": "Invalid credentials\n"},
+      "expect": "Credentials"
+    },
+    {
       "name": "a request the server does not understand",
       "rule": "refusal",
       "input": {"status": 400, "answer": {"errors": [{"status": "the text of the server is not shown"}]}},

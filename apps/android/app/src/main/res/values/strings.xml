@@ -414,6 +414,7 @@
     <string name="change_currency_warning">This cannot be undone. Make a backup first if you may need the old prices.</string>
     <string name="change_password">Change password</string>
     <string name="change_password_hint">Every device is signed out and API tokens stop working. This phone signs in again by itself.</string>
+    <string name="change_password_code_hint">Every device is signed out, this one too, and API tokens stop working. Then sign in again with the new password and a code.</string>
     <string name="change_role">Change role</string>
     <string name="change_tags">Change tags</string>
     <string name="change_type">Change type</string>
@@ -421,6 +422,8 @@
     <string name="choose_item">Choose an item</string>
     <string name="choose_photo">Choose a photo</string>
     <string name="codes_saved">I saved them</string>
+    <string name="leave_codes">Did you save the backup codes?</string>
+    <string name="leave_codes_hint">They are not shown again.</string>
     <string name="collection_add">Add the set</string>
     <string name="collection_present">Already added</string>
     <string name="collection_remove">Remove unused types</string>
@@ -785,6 +788,7 @@
     <string name="tokens_empty_hint">A token lets a script or another app work with your inventory.</string>
     <string name="trash_items_confirmation">Move to Trash: %1$s. You can restore them later.</string>
     <string name="turn_off">Turn off</string>
+    <string name="turn_off_hint">Every device is signed out and API tokens stop working. This device signs in again by itself.</string>
     <string name="turn_on">Turn on</string>
     <string name="two_step">Two-step sign-in</string>
     <string name="two_step_intro">After the password you enter a code from an authenticator app. A stolen password alone does not open the account.</string>
