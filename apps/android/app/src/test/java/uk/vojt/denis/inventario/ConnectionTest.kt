@@ -414,7 +414,7 @@ class ConnectionTest {
 
     /** The server ends every session of the account together with the second step. */
     @Test fun turningTwoStepOffEndsWithASignIn() = runBlocking {
-        for ((code, field) in listOf("123 456" to "totp_code", "abcde-fghij" to "backup_code", "ABC234" to "backup_code")) servers { a, _ ->
+        for ((code, field) in listOf("123 456" to "totp_code", "123-456" to "totp_code", "abcde-fghij" to "backup_code", "ABC234" to "backup_code")) servers { a, _ ->
             val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
             val connection = Connections(store).active.value!!.connection
             a.enqueue(response("{}"))
