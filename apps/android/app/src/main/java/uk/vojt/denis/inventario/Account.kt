@@ -167,6 +167,18 @@ internal suspend fun changePassword(api: InventoryApi, email: String, values: Ma
     }
 }
 
+internal const val SECOND_STEP = "second_step"
+
+/** A line for a code from the authenticator app or a backup code. */
+internal fun secondStepLine() = FormLine(SECOND_STEP, R.string.verification_code, Input.OneTime, required = true, hint = R.string.code_or_backup,
+    refused = setOf(Failure.WrongCode))
+
+/** The field of a request for [code]. Authenticator apps show six digits, sometimes with a space between them. */
+internal fun secondStepField(code: String): String {
+    val typed = code.filterNot(Char::isWhitespace)
+    return if (typed.length == CODE_LENGTH && typed.all(Char::isDigit)) "totp_code" else "backup_code"
+}
+
 /** The profile photo of the signed-in user, or null while there is none. */
 internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutableStateOf(null) }
 

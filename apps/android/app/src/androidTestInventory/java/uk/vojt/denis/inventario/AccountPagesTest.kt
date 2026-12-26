@@ -115,6 +115,30 @@ class AccountPagesTest : SmokeTest() {
         assertEquals("DELETE /auth/me" to "{}", asked.last())
     }
 
+    @Test fun aRefusedAccessTokenSaysWhyAtTheField() {
+        answers["GET /auth/mfa/status"] = { json("{}", 503) }
+        val groups = runBlocking { api.groups() }
+        show { TokenSheet(api, groups, null, "Script", {}) {} }
+        fill("Current password", "secret")
+        val path = "POST /users/me/api-tokens"
+        answers[path] = { refused("api_token.invalid_password") }
+        click("Create", last = true)
+        waitForTextPart(text(R.string.error_wrong_password))
+        field("Current password").assertTextContains(text(R.string.error_wrong_password))
+
+        ui.onNode(hasSetTextAction() and hasText("Verification code", substring = true)).assertDoesNotExist()
+        answers[path] = { refused("api_token.invalid_mfa_code") }
+        click("Create", last = true)
+        waitForTextPart(text(R.string.error_code_refused))
+        field("Verification code").assertTextContains(text(R.string.error_code_refused))
+
+        answers[path] = { refused("api_token.limit_reached") }
+        fill("Verification code", "123456")
+        click("Create", last = true)
+        waitFor(text(R.string.error_token_limit))
+        assertEquals("123456", JSONObject(asked.last().second).getString("totp_code"))
+    }
+
     @Test fun theInventoryToOpenFirstIsOneOfTheInventories() {
         show { AccountScreen(api, listOf(Group("g1", "home", "Home", "EUR", "owner")), SnackbarHostState(), false, {}, {}) }
         click("Edit profile")

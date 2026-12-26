@@ -35,8 +35,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** [Input.Code] is a short name for machines: small letters without spaces. [Input.Decimal] can be below zero, [Input.Money] cannot. */
-internal enum class Input { Text, Notes, Code, Email, Url, Number, Decimal, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
+/**
+ * [Input.Code] is a short name for machines: small letters without spaces. [Input.Decimal] can be below zero, [Input.Money] cannot.
+ * [Input.NewPassword] is one that the person chooses here, and [Input.OneTime] is a code of the two-step sign-in.
+ */
+internal enum class Input {
+    Text, Notes, Code, Email, Url, Number, Decimal, Money, Currency, Password, NewPassword, OneTime, Date, Choice, Options, Switch, Icon
+}
 
 /**
  * One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong
@@ -61,7 +66,7 @@ internal fun newPasswordProblem(password: String): Failure? = when (password.cod
     else -> Failure.PasswordLong
 }
 
-internal fun newPasswordLine(key: String, label: Int) = FormLine(key, label, Input.Password, required = true, hint = R.string.password_rules,
+internal fun newPasswordLine(key: String, label: Int) = FormLine(key, label, Input.NewPassword, required = true, hint = R.string.password_rules,
     refused = setOf(Failure.PasswordShort, Failure.PasswordLong, Failure.PasswordCommon, Failure.PasswordPersonal, Failure.PasswordPattern),
     check = { newPasswordProblem(it)?.message() })
 
@@ -161,11 +166,13 @@ internal fun FormLines(
         val value = values[line.key].orEmpty()
         fun set(next: String) = change(values + (line.key to next))
         val name = line.title ?: stringResource(line.label)
-        val refusal = failure?.takeIf { it in line.refused }?.message()
+        // The text about a code on the page for signing in speaks of that page.
+        val refusal = failure?.takeIf { it in line.refused }?.let { if (it == Failure.WrongCode) R.string.error_code_refused else it.message() }
         when (line.input) {
             Input.Date -> DateField(value, line.label, enabled, required = line.required, name = line.title) { set(it) }
             Input.Choice -> PickField(line.choices.firstOrNull { it.key == value }?.label.orEmpty(), name,
-                line.choices.firstOrNull { it.key == value }?.glyph ?: line.glyph, enabled) { picking = line.key }
+                line.choices.firstOrNull { it.key == value }?.glyph ?: line.glyph, enabled, Modifier.fillMaxWidth().focusWhenAsked(line.key),
+                problem = refusal?.let { stringResource(it) }) { picking = line.key }
             Input.Icon -> IconPicker(line.choices.map(Choice::key), value, enabled, ::set)
             Input.Options -> OptionChips(line, name, value, enabled, ::set)
             Input.Switch -> Row(
@@ -180,10 +187,10 @@ internal fun FormLines(
                 }
                 Switch(value == "true", null, enabled = enabled)
             }
-            Input.Password -> {
+            Input.Password, Input.NewPassword -> {
                 val field = remember { MutableInteractionSource() }
                 val problem = shownProblem(line.problem(value), field) { line.canBecomeValid(value) } ?: refusal
-                PasswordField(value, ::set, name, Modifier.focusWhenAsked(line.key), enabled = enabled, new = line.key != "current_password",
+                PasswordField(value, ::set, name, Modifier.focusWhenAsked(line.key), enabled = enabled, new = line.input == Input.NewPassword,
                     isError = problem != null, support = (problem ?: line.hint)?.let { stringResource(it) }, field = field)
             }
             else -> {
@@ -200,7 +207,9 @@ internal fun FormLines(
                             else -> typed.takeRunes(line.limit)
                         })
                     },
-                    Modifier.fillMaxWidth().focusWhenAsked(line.key), enabled = enabled, label = { Text(name) },
+                    Modifier.fillMaxWidth().focusWhenAsked(line.key)
+                        .semantics { if (line.input == Input.OneTime) contentType = ContentType.SmsOtpCode },
+                    enabled = enabled, label = { Text(name) },
                     singleLine = line.input != Input.Notes, minLines = if (line.input == Input.Notes) 3 else 1,
                     isError = problem != null, supportingText = support?.let { { Text(stringResource(it, *line.details.toTypedArray())) } },
                     interactionSource = field, shape = MaterialTheme.shapes.medium,
@@ -211,6 +220,8 @@ internal fun FormLines(
                             Input.Email -> KeyboardType.Email
                             Input.Url -> KeyboardType.Uri
                             Input.Number -> KeyboardType.Number
+                            // The letters of a backup code are not for the dictionary of the keyboard.
+                            Input.OneTime -> KeyboardType.Password
                             Input.Decimal, Input.Money -> KeyboardType.Decimal
                             else -> KeyboardType.Text
                         },
@@ -292,7 +303,7 @@ internal fun FormSheet(
                 val wrong = wrongLine(lines, values)
                 if (wrong != null) asked = Asked(wrong.key) else save(values.mapValues { (key, value) ->
                     // A space at the end of a password belongs to it.
-                    if (lines.any { it.key == key && it.input == Input.Password }) value else value.trim()
+                    if (lines.any { it.key == key && it.input in setOf(Input.Password, Input.NewPassword) }) value else value.trim()
                 })
             }, Modifier.weight(1f),
                 enabled = !mutation.busy && formIsFilled(lines, values), colors = if (danger) ButtonDefaults.buttonColors(

@@ -67,6 +67,7 @@
     <string name="error_server">Na serveru nastala chyba. Zkuste to později.</string>
     <string name="error_unexpected">Server vrátil neočekávanou odpověď. Ověřte, zda jde o server Inventaria.</string>
     <string name="error_wrong_code">Kód je chybný nebo jeho platnost vypršela. Zadejte aktuální kód, nebo přihlášení zrušte a začněte znovu.</string>
+    <string name="error_code_refused">Kód je chybný nebo už byl použit. Zadejte aktuální kód.</string>
     <string name="error_credentials">Server nepřijal vaše přihlašovací údaje.</string>
     <string name="error_password_short">Použijte alespoň 8 znaků.</string>
     <string name="error_password_long">Heslo je příliš dlouhé: smí mít nejvýše 256 znaků.</string>
@@ -77,6 +78,8 @@
     <string name="error_registration_closed">Tento server nepřijímá nové účty. Pokud vás někdo pozval, vložte odkaz z pozvánky.</string>
     <string name="error_sole_owner">Jste jediným vlastníkem sdíleného inventáře, který má stále další členy. Předejte vlastnictví někomu jinému a zkuste to znovu.</string>
     <string name="error_owns_content">Stále vlastníte obsah sdílený s ostatními lidmi. Nejprve jej předejte nebo odeberte ze sdíleného inventáře a poté to zkuste znovu.</string>
+    <string name="error_token_inventory">Nejste členem tohoto inventáře.</string>
+    <string name="error_token_limit">Máte příliš mnoho aktivních tokenů. Smažte některý, který už nepoužíváte.</string>
     <string name="error_expired">Platnost přihlášení skončila. Přihlaste se znovu.</string>
     <string name="error_forbidden">K této akci nemáte oprávnění.</string>
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
@@ -807,6 +810,7 @@
     <string name="types_empty">Žádné typy položek</string>
     <string name="types_empty_hint">Typy seskupují položky a dávají jim ikonu.</string>
     <string name="verification_code">Ověřovací kód</string>
+    <string name="code_or_backup">Z ověřovací aplikace, nebo záložní kód</string>
     <string name="view_name">Název pohledu</string>
     <string name="view_private">Jen pro mě</string>
     <string name="view_saved">Pohled uložen</string>

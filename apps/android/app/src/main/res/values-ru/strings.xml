@@ -67,6 +67,7 @@
     <string name="error_server">На сервере произошла ошибка. Попробуйте позже.</string>
     <string name="error_unexpected">Сервер вернул неожиданный ответ. Проверьте, что это сервер Inventario.</string>
     <string name="error_wrong_code">Код неверный или устарел. Введите текущий код либо отмените вход и начните заново.</string>
+    <string name="error_code_refused">Код неверный или уже был использован. Введите текущий код.</string>
     <string name="error_credentials">Сервер не принял данные для входа.</string>
     <string name="error_password_short">Введите не меньше 8 символов.</string>
     <string name="error_password_long">Пароль слишком длинный: допускается не больше 256 символов.</string>
@@ -77,6 +78,8 @@
     <string name="error_registration_closed">Этот сервер не принимает новые аккаунты. Если вас пригласили, вставьте ссылку из приглашения.</string>
     <string name="error_sole_owner">Вы единственный владелец общего инвентаря, в котором ещё есть другие участники. Передайте права владельца кому-то другому и повторите попытку.</string>
     <string name="error_owns_content">Вам по-прежнему принадлежит содержимое, к которому есть доступ у других людей. Сначала передайте его или удалите из общего инвентаря, затем повторите попытку.</string>
+    <string name="error_token_inventory">Вы не участник этого инвентаря.</string>
+    <string name="error_token_limit">У вас слишком много активных токенов. Удалите тот, которым больше не пользуетесь.</string>
     <string name="error_expired">Сеанс завершился. Войдите снова.</string>
     <string name="error_forbidden">У вас нет разрешения на это действие.</string>
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>
@@ -807,6 +810,7 @@
     <string name="types_empty">Типов предметов нет</string>
     <string name="types_empty_hint">Типы группируют предметы и дают им значок.</string>
     <string name="verification_code">Код подтверждения</string>
+    <string name="code_or_backup">Из приложения для кодов или резервный код</string>
     <string name="view_name">Название вида</string>
     <string name="view_private">Только для меня</string>
     <string name="view_saved">Вид сохранён</string>

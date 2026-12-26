@@ -68,6 +68,7 @@
     <string name="error_server">The server has a problem. Try again later.</string>
     <string name="error_unexpected">The server sent an unexpected response. Check whether this is an Inventario server.</string>
     <string name="error_wrong_code">The code is wrong or has expired. Enter the current one, or cancel and sign in again.</string>
+    <string name="error_code_refused">The code is wrong or was already used. Enter the current one.</string>
     <string name="error_credentials">The server did not accept your sign-in details.</string>
     <string name="error_password_short">Use at least 8 characters.</string>
     <string name="error_password_long">This is too long: the limit is 256 characters.</string>
@@ -78,6 +79,8 @@
     <string name="error_registration_closed">This server does not accept new accounts. If someone invited you, paste the invitation link.</string>
     <string name="error_sole_owner">You are the only owner of a shared inventory that still has other members. Transfer ownership to someone else, then try again.</string>
     <string name="error_owns_content">You still own content shared with other people. Hand it over or remove it from the shared inventory first, then try again.</string>
+    <string name="error_token_inventory">You are not a member of this inventory.</string>
+    <string name="error_token_limit">You have too many active tokens. Delete one that you no longer use.</string>
     <string name="error_expired">Your session has ended. Sign in again.</string>
     <string name="error_forbidden">You do not have permission for this action.</string>
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>
@@ -792,6 +795,7 @@
     <string name="types_empty">No item types</string>
     <string name="types_empty_hint">Types group items and give them an icon.</string>
     <string name="verification_code">Verification code</string>
+    <string name="code_or_backup">From the authenticator app, or a backup code</string>
     <string name="view_name">View name</string>
     <string name="view_private">Only for me</string>
     <string name="view_saved">View saved</string>
