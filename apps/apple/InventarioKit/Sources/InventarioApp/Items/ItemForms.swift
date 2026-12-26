@@ -151,7 +151,9 @@ struct ItemGrid<Top: View, Bottom: View>: View {
                 bottom
             }
         }
-        .scrollPosition($position)
+        // iOS 26 does not scroll to an item that is the position already. It only keeps the item in sight, and without
+        // this anchor the item goes down to the lower edge while the tiles grow.
+        .scrollPosition($position, anchor: .top)
         .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 - sight.head }
         .onAppear { list.place.settle(sight, at: beginning) }
         .modifier(FreePlace(place: list.place))

@@ -44,51 +44,11 @@ struct ItemListTests {
         return ItemList(in: workspace.inventory, service: service, clock: clock)
     }
 
-    enum Cover {
-        case page, tab
-    }
-
-    /// What is around the list.
-    @Observable
-    final class Surroundings {
-        @ObservationIgnored var window: UIWindow?
-        var size = CGSize.zero
-        /// The item next to the list.
-        var item: ListedItem.ID?
-        /// What the list lies under.
-        var cover: Cover?
-    }
-
-    private struct Page: View {
-        let list: ItemList
-        let workspace: Workspace
-        let around: Surroundings
-
-        var body: some View {
-            TabView(selection: Binding { around.cover == .tab } set: { _ in }) {
-                Tab(value: false) { stack } label: { Text(verbatim: "List") }
-                Tab(value: true) { Color.blue } label: { Text(verbatim: "Other") }
-            }
-            .toolbarVisibility(.hidden, for: .tabBar)
-        }
-
-        private var stack: some View {
-            NavigationStack {
-                ItemListPage(list: list, workspace: workspace)
-                    .navigationDestination(isPresented: Binding { around.cover == .page } set: { _ in }) { Color.green }
-            }
-            .frame(width: around.item == nil ? nil : 356)
-            .environment(\.frameLayout, FrameLayout(size: around.size, isNarrowed: around.item != nil))
-            .environment(\.openItem, around.item)
-        }
-    }
-
     private let around = Surroundings()
 
     /// Waits until the first rows are there.
     private func show(_ list: ItemList, _ size: CGSize = CGSize(width: 390, height: 800)) async throws {
         hide()
-        around.size = size
         around.window = try HostedWindow(
             Page(list: list, workspace: workspace, around: around).files(cache).environment(home)
         ).window
@@ -98,7 +58,6 @@ struct ItemListTests {
     }
 
     private func resize(to size: CGSize) {
-        around.size = size
         around.window?.frame = CGRect(origin: .zero, size: size)
     }
 
@@ -303,6 +262,29 @@ extension ItemListTests {
         }
         #expect(columns.count > 2)
         #expect(grids.count == columns.count)
+    }
+
+    /// A device that turns, or a window that fills the screen at once. Each time a person has scrolled before.
+    @Test
+    func tilesStayWhereTheyAreWhenTheWidthJumps() async throws {
+        defer { close() }
+        UserDefaults.standard.set(ListShape.tiles.rawValue, forKey: ListShape.key)
+        let list = list(samples(600))
+        try await show(list, CGSize(width: 1024, height: 800))
+        try await scroll(by: 5000)
+        for width in [768, 1024, 390, 1000, 640, 1366, 1000] {
+            try await scroll(by: 300)
+            list.place.held = nil
+            try await rest()
+            let first = try #require(firstInSight(list))
+            #expect(first > 80)
+
+            resize(to: CGSize(width: width, height: 800))
+            try await rest()
+            let now = try #require(firstInSight(list))
+            let line = try #require(list.place.sight.form?.columns)
+            #expect(now == first / line * line, "\(width) wide: \(now) instead of \(first)")
+        }
     }
 }
 
