@@ -10,22 +10,35 @@ struct ItemFilesSection: View {
     let photos: [ItemPhoto]
     let isLoading: Bool
     let failure: Failure?
+    /// The files that are on their way to the item. `showUploads` leads to the row that says more about them.
+    let uploads: [Upload]
+    let showUploads: () -> Void
+    /// Nil for a person who may only look.
+    let attaching: Attaching?
     /// Shows a file over the whole window. Without it a file is no button.
     let open: ((Attachment.ID) -> Void)?
     let retry: () -> Void
 
     var body: some View {
-        // Another part of the page can already say why there is nothing here.
-        if files != nil || !photos.isEmpty || isLoading || failure != nil {
+        // Another part of the page can already say why there is nothing here. A file can be added all the same.
+        if files != nil || !photos.isEmpty || isLoading || failure != nil || attaching != nil {
             PageSection(.Item.photosAndDocuments) {
+                if !uploads.isEmpty { UploadsLine(files: uploads, show: showUploads) }
                 if !photos.isEmpty { tiles }
                 ForEach(documents) { file in document(file) }
                 if let failure {
                     FailureRow(failure, retry: retry)
                 } else if isLoading {
                     PageRowsSkeleton(count: 1)
-                } else if photos.isEmpty, documents.isEmpty {
+                } else if files != nil, photos.isEmpty, documents.isEmpty {
                     Text(.Item.noFiles).foregroundStyle(.brandMuted).pageRow()
+                }
+            } accessory: {
+                if let attaching {
+                    AttachMenu(attaching: attaching) {
+                        Label(.Uploads.add, systemImage: "plus").font(.body)
+                    }
+                    .accessibilityIdentifier("add-files")
                 }
             }
         }
@@ -53,14 +66,10 @@ struct ItemFilesSection: View {
     private func document(_ file: Attachment) -> some View {
         FileButton(open: open.map { open in { open(file.id) } }) {
             HStack(spacing: 14) {
-                sign(of: file)
-                    .frame(width: 44, height: 44)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: 10))
-                    .clipShape(.rect(cornerRadius: 10))
-                    .accessibilityHidden(true)
+                FileSign(file: file)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: file.title).lineLimit(2)
-                    Text(verbatim: details(of: file)).font(.subheadline).foregroundStyle(.brandMuted)
+                    Text(verbatim: file.details).font(.subheadline).foregroundStyle(.brandMuted)
                 }
             }
             .pageRow()
@@ -68,19 +77,24 @@ struct ItemFilesSection: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("document")
     }
+}
 
-    /// A scan shows what is on it.
-    @ViewBuilder private func sign(of file: Attachment) -> some View {
-        if file.isPhoto {
-            PreviewImage(file, size: .row)
-        } else {
-            Image(systemName: "doc.text").foregroundStyle(.tint)
+/// A file in front of its name. A scan shows what is on it.
+struct FileSign: View {
+    let file: Attachment
+
+    var body: some View {
+        Group {
+            if file.isPhoto {
+                PreviewImage(file, size: .row)
+            } else {
+                Image(systemName: "doc.text").foregroundStyle(.tint)
+            }
         }
-    }
-
-    private func details(of file: Attachment) -> String {
-        let size = file.size.map { Int64($0).formatted(.byteCount(style: .file)) }
-        return [file.kindText, size].compactMap { $0 }.joined(separator: " · ")
+        .frame(width: 44, height: 44)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+        .clipShape(.rect(cornerRadius: 10))
+        .accessibilityHidden(true)
     }
 }
 

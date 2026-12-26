@@ -103,7 +103,7 @@ public struct ServerGate<SignIn: View, Root: View>: View {
 }
 
 /// Keeps the app running after it has left the screen, until `end` or until the system takes the time back.
-private final class BackgroundTime {
+final class BackgroundTime {
     private var task = UIBackgroundTaskIdentifier.invalid
 
     init() {

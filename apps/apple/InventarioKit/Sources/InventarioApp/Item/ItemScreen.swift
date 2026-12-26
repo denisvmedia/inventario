@@ -7,6 +7,7 @@ struct ItemScreen: View {
     @Environment(Banners.self) private var banners: Banners?
     @State private var model = Once<ItemModel>()
     @State private var acts = Once<ItemActs>()
+    @State private var attaching = Attaching()
     /// Whether the name has moved up behind the navigation bar, which shows it then.
     @State private var isNameHidden = false
     private let workspace: Workspace
@@ -38,12 +39,22 @@ struct ItemScreen: View {
                         .accessibilityHidden(!isNameHidden)
                 }
                 if model.summary != nil, !model.isGone {
+                    // Without a photo there is room for it in the section of the files only.
+                    if workspace.canWrite, !model.photos.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            AttachMenu(attaching: attaching) {
+                                Label(.Uploads.addPhoto, systemImage: "photo.badge.plus")
+                            }
+                            .accessibilityIdentifier("add-photo")
+                        }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         ItemPageMenu(acts: acts, item: model.item, address: address, canWrite: workspace.canWrite)
                     }
                 }
             }
             .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? "", workspace: workspace))
+            .attaches(attaching, to: workspace.target(id), in: workspace)
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
@@ -58,7 +69,7 @@ struct ItemScreen: View {
             GeometryReader { place in
                 let insets = place.safeAreaInsets
                 ItemContent(
-                    model: model, summary: summary, workspace: workspace, acts: acts,
+                    model: model, summary: summary, workspace: workspace, acts: acts, attaching: attaching,
                     size: CGSize(
                         width: place.size.width + insets.leading + insets.trailing,
                         height: place.size.height + insets.top + insets.bottom

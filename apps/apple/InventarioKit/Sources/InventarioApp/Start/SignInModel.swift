@@ -83,7 +83,12 @@ public final class SignInModel {
         work = Task {
             var next = token
             do {
-                if case .needsCode(let token) = try await step(service) { next = token }
+                switch try await step(service) {
+                case .needsCode(let token): next = token
+                // The person has kept the files of another account. The code of the second step is used up.
+                case .declined: next = nil
+                case .signedIn: break
+                }
             } catch {
                 failure = error as? Failure ?? .unexpected
             }

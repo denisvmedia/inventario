@@ -42,7 +42,8 @@ struct ItemPhotoTests {
 
         #expect(photos.map(\.id) == ["p1", "p4"])
         let section = ItemFilesSection(
-            files: files, photos: photos, isLoading: false, failure: nil, open: nil, retry: {}
+            files: files, photos: photos, isLoading: false, failure: nil, uploads: [], showUploads: {},
+            attaching: nil, open: nil, retry: {}
         )
         #expect(section.documents.map(\.id) == ["p2", "p3", "d1"])
     }

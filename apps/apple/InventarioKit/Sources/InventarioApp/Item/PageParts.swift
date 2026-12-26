@@ -2,22 +2,31 @@ import InventarioCore
 import SwiftUI
 
 /// A card of a page with rows and lines between them.
-struct PageSection<Rows: View>: View {
+struct PageSection<Rows: View, Accessory: View>: View {
     private let title: LocalizedStringResource?
+    private let accessory: Accessory
     private let rows: Rows
 
-    init(_ title: LocalizedStringResource? = nil, @ViewBuilder rows: () -> Rows) {
+    /// `accessory` is at the end of the line with the title.
+    init(
+        _ title: LocalizedStringResource?, @ViewBuilder rows: () -> Rows, @ViewBuilder accessory: () -> Accessory
+    ) {
         self.title = title
+        self.accessory = accessory()
         self.rows = rows()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.horizontal, 4)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    accessory
+                }
+                .padding(.horizontal, 4)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Group(subviews: rows) { rows in
@@ -31,6 +40,12 @@ struct PageSection<Rows: View>: View {
             .background(Color.brandSurface, in: .rect(cornerRadius: PageCard.corner))
             .clipShape(.rect(cornerRadius: PageCard.corner))
         }
+    }
+}
+
+extension PageSection where Accessory == EmptyView {
+    init(_ title: LocalizedStringResource? = nil, @ViewBuilder rows: () -> Rows) {
+        self.init(title, rows: rows) {}
     }
 }
 

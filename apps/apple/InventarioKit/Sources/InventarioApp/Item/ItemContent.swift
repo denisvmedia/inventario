@@ -5,10 +5,14 @@ import SwiftUI
 struct ItemContent: View {
     @Environment(\.open) private var open
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(Uploads.self) private var uploads: Uploads?
+    /// Whether VoiceOver is at the row of the uploads.
+    @AccessibilityFocusState private var isAtUploads: Bool
     let model: ItemModel
     let summary: ListedItem
     let workspace: Workspace
     let acts: ItemActs
+    let attaching: Attaching
     /// The size of the page with everything that the bars cover.
     let size: CGSize
     let insets: EdgeInsets
@@ -16,24 +20,26 @@ struct ItemContent: View {
     @Binding var isNameHidden: Bool
 
     var body: some View {
-        let photos = ItemPhoto.all(summary.cover, in: model.files)
-        ScrollView {
-            if isWide {
-                HStack(alignment: .top, spacing: 24) {
-                    column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, corner: PageCard.corner)) }
-                    column { photos.isEmpty ? AnyView(papers(photos)) : AnyView(facts) }
-                }
-                .padding(.top, insets.top + 8)
-                .modifier(PageMargins(insets: insets))
-            } else {
-                VStack(spacing: 0) {
-                    if !photos.isEmpty { strip(photos) }
-                    column {
-                        facts
-                        papers(photos)
+        let photos = model.photos
+        ScrollViewReader { page in
+            ScrollView {
+                if isWide {
+                    HStack(alignment: .top, spacing: 24) {
+                        column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, in: page)) }
+                        column { photos.isEmpty ? AnyView(papers(photos, in: page)) : AnyView(facts) }
                     }
-                    .padding(.top, photos.isEmpty ? insets.top + 8 : 20)
+                    .padding(.top, insets.top + 8)
                     .modifier(PageMargins(insets: insets))
+                } else {
+                    VStack(spacing: 0) {
+                        if !photos.isEmpty { strip(photos) }
+                        column {
+                            facts
+                            papers(photos, in: page)
+                        }
+                        .padding(.top, photos.isEmpty ? insets.top + 8 : 20)
+                        .modifier(PageMargins(insets: insets))
+                    }
                 }
             }
         }
@@ -54,10 +60,10 @@ struct ItemContent: View {
 
     // MARK: - The photos
 
-    private func pictures(_ photos: [ItemPhoto], corner: CGFloat) -> some View {
+    private func pictures(_ photos: [ItemPhoto], in page: ScrollViewProxy) -> some View {
         Group {
-            strip(photos).clipShape(.rect(cornerRadius: corner))
-            papers(photos)
+            strip(photos).clipShape(.rect(cornerRadius: PageCard.corner))
+            papers(photos, in: page)
         }
     }
 
@@ -80,8 +86,18 @@ struct ItemContent: View {
 
     // MARK: - The sections
 
-    /// What the item is. The uploads that are under way (#3488) belong right after the failure, and what the item is
-    /// lent out or in service for (#3492) right before the warranty.
+    /// The files that are on their way to this item.
+    private var files: [Upload] { uploads?.files(for: workspace.target(model.id)) ?? [] }
+
+    /// The row can be behind the bars at the edges of the page, so it goes to the middle.
+    private func showUploads(in page: ScrollViewProxy) {
+        withAnimation { page.scrollTo(Self.uploads, anchor: .center) }
+        isAtUploads = true
+    }
+
+    private static let uploads = "uploads"
+
+    /// What the item is. What it is lent out or in service for (#3492) belongs right before the warranty.
     @ViewBuilder private var facts: some View {
         ItemHead(summary: summary, item: model.item, workspace: workspace)
             .onGeometryChange(for: Bool.self) { [top = insets.top] in
@@ -91,6 +107,9 @@ struct ItemContent: View {
             }
         if let failure = model.failure {
             PageSection { FailureRow(failure) { workspace.reload() } }
+        }
+        if !files.isEmpty {
+            PageSection { UploadsRow(files).accessibilityFocused($isAtUploads) }.id(Self.uploads)
         }
         if summary.isDraft, workspace.canWrite { ReviewSection(acts: acts) }
         WarrantySection(summary: summary, notes: model.item?.warrantyNotes ?? "")
@@ -110,11 +129,12 @@ struct ItemContent: View {
     }
 
     /// What belongs to the item. Its reminders, maintenance and supplies (#3492) come first.
-    @ViewBuilder private func papers(_ photos: [ItemPhoto]) -> some View {
+    @ViewBuilder private func papers(_ photos: [ItemPhoto], in page: ScrollViewProxy) -> some View {
         let failures = model.partFailures
         ItemFilesSection(
             files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
-            open: showFile, retry: workspace.reload
+            uploads: files, showUploads: { showUploads(in: page) },
+            attaching: workspace.canWrite ? attaching : nil, open: showFile, retry: workspace.reload
         )
         LinkedDocumentsSection(
             documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,

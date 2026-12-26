@@ -30,6 +30,7 @@ struct InventoryFrame: View {
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
         .modifier(ModalLayer(workspace: workspace, navigator: navigator))
         .task(id: workspace.version) { await workspace.loadLists() }
+        .modifier(UploadNews(uploads: uploads, workspace: workspace))
         .environment(\.returns, navigator.returns)
     }
 
@@ -46,7 +47,7 @@ struct InventoryFrame: View {
     private func badge(of tab: AppTab) -> Text? {
         switch tab {
         case .inbox: Self.badge(workspace.inboxCount)
-        case .files: Self.badge(uploads.failed)
+        case .files: Self.badge(uploads.failed(in: workspace))
         default: nil
         }
     }

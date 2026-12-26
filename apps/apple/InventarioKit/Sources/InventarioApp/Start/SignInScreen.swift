@@ -23,6 +23,8 @@ public struct SignInScreen: View {
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
+    /// The admin app has none.
+    @Environment(Uploads.self) private var uploads: Uploads?
     @FocusState private var focus: Field?
     /// The field that is about to get the keyboard.
     @State private var wish: Field?
@@ -36,12 +38,15 @@ public struct SignInScreen: View {
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
+    /// The files of this scope wait for the next sign-in.
+    private let scope: String
     private let offersAccounts: Bool
 
     /// `offersAccounts` adds the ways to a new account and to a new password.
     public init(_ active: Connections.Active, offersAccounts: Bool) {
         connection = active.connection
         hasEnded = active.hasEnded
+        scope = active.scope
         self.offersAccounts = offersAccounts
         _model = State(initialValue: SignInModel(active.connection))
     }
@@ -51,7 +56,14 @@ public struct SignInScreen: View {
             StartPage {
                 ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
                     PageHeader(.Start.signIn)
-                    if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                    if hasEnded {
+                        let waiting = uploads?.waiting(in: scope) ?? 0
+                        Section {
+                            NoticeRow(
+                                .Common.errorExpired, detail: waiting == 0 ? nil : .Uploads.filesWaitForSignIn(waiting)
+                            )
+                        }
+                    }
                     Section { server }
                     Section { credentials }
                     if offersAccounts && !hasRoom {

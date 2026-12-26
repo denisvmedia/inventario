@@ -17,7 +17,7 @@ public struct HomeView: View {
     public init(_ active: Connections.Active, account: Account, connections: Connections) {
         makeHome = { Home(active, account: account, service: active.connection, folders: .ofThisApp) }
         _exit = State(initialValue: Exit { try await connections.signOut(of: active) })
-        uploads = .ofThisApp
+        uploads = .ofThisApp(connections)
     }
 
     public var body: some View {
