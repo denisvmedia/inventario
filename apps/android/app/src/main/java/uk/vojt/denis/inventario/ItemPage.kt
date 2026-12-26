@@ -308,7 +308,7 @@ internal fun ItemPage(
             scope.launch { message.showSnackbar(resources.getString(text)) }
         }
     }
-    if (addingLink) LinkDocumentSheet(mutation.busy, mutation.failure, { addingLink = false }) { title, url ->
+    if (addingLink) LinkDocumentSheet(mutation, { addingLink = false }) { title, url ->
         mutation.run({ addingLink = false; refresh() }) { api.linkDocument(group.slug, id, title, url) }
     }
     if (deleting) ConfirmInventoryAction(
