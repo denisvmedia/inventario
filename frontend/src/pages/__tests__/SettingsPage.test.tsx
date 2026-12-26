@@ -473,7 +473,12 @@ describe("<SettingsPage />", () => {
   })
 
   it("delete-account dialog asks to try again on auth.delete.groups_changed", async () => {
+    let groupReads = 0
     server.use(
+      msw.get(api("/groups"), () => {
+        groupReads++
+        return HttpResponse.json({ data: [] })
+      }),
       ...baseHandlers,
       msw.delete(api("/auth/me"), () =>
         HttpResponse.json(
@@ -497,8 +502,11 @@ describe("<SettingsPage />", () => {
     await screen.findByTestId("delete-account-dialog")
     await user.type(screen.getByTestId("delete-confirm-email"), "alex@example.com")
     await user.type(screen.getByTestId("delete-password"), "secret-pw")
+    const readsBefore = groupReads
     await user.click(screen.getByTestId("delete-account-submit"))
     expect(await screen.findByTestId("delete-server-error")).toHaveTextContent(/please try again/i)
+    // A failed deletion can already have taken groups along.
+    await waitFor(() => expect(groupReads).toBeGreaterThan(readsBefore))
     // The account is still there, so the user stays signed in.
     expect(screen.getByTestId("delete-account-dialog")).toBeInTheDocument()
     expect(screen.queryByTestId("loc")).not.toBeInTheDocument()
