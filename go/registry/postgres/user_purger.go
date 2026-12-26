@@ -2,8 +2,11 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -21,12 +24,11 @@ import (
 
 var _ registry.UserPurger = (*UserPurger)(nil)
 
-// UserPurger clears what names a single user before the users row can be
-// deleted, all in one background-worker transaction (#2116). A bare
-// DELETE FROM users is rejected by the NO ACTION foreign keys that point at
-// users(id), so every row that references the user is either deleted, handed
-// to another member of its group, or left for the account-deletion pre-check
-// to refuse:
+// UserPurger deletes a user and what names them, all in one background-worker
+// transaction (#2116). A bare DELETE FROM users is rejected by the NO ACTION
+// foreign keys that point at users(id), so every row that references the user
+// is either deleted, handed to another member of its group, or makes the
+// deletion fail:
 //
 //   - Rows keyed by user_id (sessions, tokens, MFA, OAuth identities,
 //     settings, notification preferences, digest claims, saved view
@@ -41,14 +43,11 @@ var _ registry.UserPurger = (*UserPurger)(nil)
 //     another member of their group.
 //   - The entries marked deletionBlocks (items, files, places, exports, tags,
 //     sellers, groups) are not touched. The account-deletion pre-check refuses
-//     while the user has one in a group that stays, and the final users delete
-//     fails on any that remain.
+//     while the user has one in a group that stays, and the delete of the
+//     users row fails on any that remain.
 //   - group_invites_audit and the invites the user accepted are deleted in
 //     every tenant, and system_admin_grants is cleared by user.
-//
-// It does NOT touch the users row itself — the orchestration layer
-// (services.* user-delete flow) issues the final DELETE FROM users after this
-// returns clean.
+//   - The users row goes last.
 type UserPurger struct {
 	dbx        *sqlx.DB
 	tableNames store.TableNames
@@ -67,7 +66,7 @@ func NewUserPurgerWithTableNames(dbx *sqlx.DB, tableNames store.TableNames) *Use
 
 // userDeleteByUserID is the FK-safe DELETE sequence for tables that carry a
 // `user_id` column AND a `tenant_id` column. Each entry resolves to the
-// fully-qualified table name; PurgeUserDependents issues
+// fully-qualified table name; DeleteUser issues
 // `DELETE FROM <table> WHERE tenant_id = $1 AND user_id = $2` against each one
 // inside a single background-worker transaction. tenant_id is added as
 // defense-in-depth so the worker role can't wipe another tenant's rows on a
@@ -114,22 +113,16 @@ var userDeleteByUserID = []func(t store.TableNames) string{
 	func(t store.TableNames) string { return string(t.PersonalDataExports()) },
 }
 
-// PurgeUserDependents clears every row that names the user, as the type doc
-// describes, inside one background-worker transaction. All operations succeed
-// or none do.
+// DeleteUser deletes the user and clears every row that names them, as the
+// type doc describes, inside one background-worker transaction. All
+// operations succeed or none do.
 //
-// Idempotent: a second call after a clean purge is a no-op (every statement
-// affects zero rows).
-//
-// It returns ErrLastOwner and changes nothing when the user is the only
-// owner of a group that has other members, see lockGroupsOfUser.
-//
-// PRECONDITION (not enforced here): the user no longer has a row in a
-// deletionBlocks table, other than in groups that are deleted before the
-// users row. The purger does not touch those rows, so the final DELETE FROM
-// users fails with an FK violation if any remain, which is the intended loud
-// failure rather than a silent content wipe.
-func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID string) error {
+// It returns ErrLastOwner when the user is the only owner of a group that has
+// other members, ErrLastMember when the user is the only member of a group
+// (see lockGroupsOfUser), ErrNotFound when the user is gone, and
+// ErrUserOwnsContent when a row the deletion does not touch still names the
+// user, see deleteUserRow.
+func (r *UserPurger) DeleteUser(ctx context.Context, tenantID, userID string) error {
 	if tenantID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "TenantID"))
 	}
@@ -141,6 +134,7 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 		handed := handOvers{}
 		inTenant := []func(context.Context, *sqlx.Tx, string, string) error{
 			r.lockGroupsOfUser,
+			r.lockUser,
 			// Thumbnail chain (#2117 parity): user_concurrency_slots.job_id
 			// -> thumbnail_generation_jobs (NO ACTION) and
 			// thumbnail_generation_jobs.user_id -> users (NO ACTION).
@@ -185,18 +179,20 @@ func (r *UserPurger) PurgeUserDependents(ctx context.Context, tenantID, userID s
 		//   granted_by -> ON DELETE SET NULL (the operator who granted it,
 		//                 NULLABLE) — null it so deleting this user as an
 		//                 *operator* doesn't drop someone else's grant.
-		return r.purgeSystemAdminGrants(ctx, tx, userID)
+		if err := r.purgeSystemAdminGrants(ctx, tx, userID); err != nil {
+			return err
+		}
+		return r.deleteUserRow(ctx, tx, tenantID, userID)
 	})
 }
 
 // lockGroupsOfUser takes the membership lock of every group the user is in,
-// so that no member of them leaves or changes role until tx ends, and returns
-// ErrLastOwner when the user is the only owner of one that has other members:
-// removing the user would leave those without an owner. The groups are locked
-// in the order of their lock keys, so two purges with several groups in
-// common wait for each other in turn. The check sees what committed before
-// the locks only under READ COMMITTED, so this sets it and has to be the
-// first query of tx.
+// so that no member of them leaves or changes role until tx ends, and refuses
+// a purge that would leave one of them without an owner (ErrLastOwner) or
+// without members (ErrLastMember). The groups are locked in the order of
+// their lock keys, so two purges with several groups in common wait for each
+// other in turn. The check sees what committed before the locks only under
+// READ COMMITTED, so this sets it and has to be the first query of tx.
 func (r *UserPurger) lockGroupsOfUser(ctx context.Context, tx *sqlx.Tx, tenantID, userID string) error {
 	if err := readCommitted(ctx, tx); err != nil {
 		return err
@@ -214,18 +210,68 @@ func (r *UserPurger) lockGroupsOfUser(ctx context.Context, tx *sqlx.Tx, tenantID
 		}
 	}
 
-	var soleOwned []string
-	alone := fmt.Sprintf(`
-		SELECT own.group_id FROM %[1]s own
-		WHERE own.tenant_id = $1 AND own.member_user_id = $2 AND own.role = $3
-		  AND EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2)
-		  AND NOT EXISTS (SELECT 1 FROM %[1]s o WHERE o.group_id = own.group_id AND o.member_user_id <> $2 AND o.role = $3)
-		LIMIT 1`, memberships)
-	if err := tx.SelectContext(ctx, &soleOwned, alone, tenantID, userID, string(models.GroupRoleOwner)); err != nil {
-		return errxtrace.Wrap("failed to count the other owners of the user's groups", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	var left []struct {
+		GroupID     string `db:"group_id"`
+		IsOwner     bool   `db:"is_owner"`
+		Others      int    `db:"others"`
+		OtherOwners int    `db:"other_owners"`
 	}
-	if len(soleOwned) > 0 {
-		return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", soleOwned[0], "user_id", userID))
+	others := fmt.Sprintf(`
+		SELECT own.group_id, own.role = $3 AS is_owner,
+			COUNT(o.id) AS others, COUNT(o.id) FILTER (WHERE o.role = $3) AS other_owners
+		FROM %[1]s own
+		LEFT JOIN %[1]s o ON o.group_id = own.group_id AND o.member_user_id <> $2
+		WHERE own.tenant_id = $1 AND own.member_user_id = $2
+		GROUP BY own.group_id, own.role
+		ORDER BY own.group_id`, memberships)
+	if err := tx.SelectContext(ctx, &left, others, tenantID, userID, string(models.GroupRoleOwner)); err != nil {
+		return errxtrace.Wrap("failed to count the other members of the user's groups", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	for _, g := range left {
+		if g.IsOwner && g.Others > 0 && g.OtherOwners == 0 {
+			return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", g.GroupID, "user_id", userID))
+		}
+	}
+	for _, g := range left {
+		if g.Others == 0 {
+			return errxtrace.Classify(registry.ErrLastMember, errx.Attrs("group_id", g.GroupID, "user_id", userID))
+		}
+	}
+	return nil
+}
+
+// lockUser locks the users row until tx ends. Inserting a row that names the
+// user holds the users row FOR KEY SHARE through the foreign key, so this
+// waits for the ones in progress, whose rows the steps after it see, and a
+// later one waits for this transaction and fails once the user is gone. The
+// groups are locked first, the order in which a new membership takes the two.
+func (r *UserPurger) lockUser(ctx context.Context, tx *sqlx.Tx, tenantID, userID string) error {
+	var id string
+	query := fmt.Sprintf("SELECT id FROM %s WHERE tenant_id = $1 AND id = $2 FOR UPDATE", r.tableNames.Users())
+	err := tx.GetContext(ctx, &id, query, tenantID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "User", "entity_id", userID))
+	}
+	if err != nil {
+		return errxtrace.Wrap("failed to lock the user", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	return nil
+}
+
+// deleteUserRow deletes the users row. The foreign keys look at every table
+// that names a user, so a row the steps before it left makes this fail, and
+// the transaction rolls back.
+func (r *UserPurger) deleteUserRow(ctx context.Context, tx *sqlx.Tx, tenantID, userID string) error {
+	query := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1 AND id = $2", r.tableNames.Users())
+	_, err := tx.ExecContext(ctx, query, tenantID, userID)
+	if isForeignKeyViolation(err) {
+		// The constraint in the message names the table the row is in.
+		slog.WarnContext(ctx, "the user is not deleted: a row still references them",
+			"tenant_id", tenantID, "user_id", userID, "error", err)
+		return errxtrace.Classify(registry.ErrUserOwnsContent, errx.Attrs("tenant_id", tenantID, "user_id", userID))
+	}
+	if err != nil {
+		return errxtrace.Wrap("failed to delete the user row", err, errx.Attrs("tenant_id", tenantID, "user_id", userID))
 	}
 	return nil
 }

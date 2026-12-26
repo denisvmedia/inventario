@@ -103,7 +103,7 @@ func TestIntakePurges_Memory(t *testing.T) {
 	staying := seed("user-2", "group-a")
 	other := seed("user-2", "group-b")
 
-	c.Assert(fs.UserPurger.PurgeUserDependents(t.Context(), "tenant-1", "user-1"), qt.IsNil)
+	c.Assert(fs.UserPurger.DeleteUser(t.Context(), "tenant-1", "user-1"), qt.IsNil)
 	c.Check(exists(leaving), qt.IsFalse)
 	c.Check(exists(staying), qt.IsTrue)
 	files, err := fs.CreateUserRegistrySet(leaving.ctx)

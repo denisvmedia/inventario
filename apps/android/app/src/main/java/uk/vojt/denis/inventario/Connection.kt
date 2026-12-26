@@ -47,6 +47,7 @@ internal enum class Failure {
     InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     PasswordShort, PasswordLong, PasswordCommon, PasswordPersonal, PasswordPattern, WrongPassword, RegistrationClosed,
+    SoleOwner, OwnsContent, TokenLimit, TokenInventory,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
     LastOwner, LastMember, OwnerRole, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
@@ -62,6 +63,10 @@ private val refusals = mapOf(
     "validation_password_too_short" to Failure.PasswordShort, "validation_password_too_long" to Failure.PasswordLong,
     "validation_password_common" to Failure.PasswordCommon, "validation_password_personal" to Failure.PasswordPersonal,
     "validation_password_pattern" to Failure.PasswordPattern,
+    "auth.delete.invalid_password" to Failure.WrongPassword, "auth.delete.last_owner" to Failure.SoleOwner,
+    "auth.delete.owns_content" to Failure.OwnsContent,
+    "api_token.invalid_password" to Failure.WrongPassword, "api_token.invalid_mfa_code" to Failure.WrongCode,
+    "api_token.limit_reached" to Failure.TokenLimit, "api_token.group_not_allowed" to Failure.TokenInventory,
     "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
     "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
     "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
@@ -69,6 +74,9 @@ private val refusals = mapOf(
     "admin.impersonate.target_is_admin" to Failure.OperatorAccount, "admin.impersonate.target_blocked" to Failure.UserBlocked,
     "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
 )
+
+/** What the server says without a code about the two-step sign-in of an account. With 401 the same texts are about a sign-in. */
+private val plainRefusals = mapOf("Invalid credentials" to Failure.WrongPassword, "Invalid code" to Failure.WrongCode)
 
 /** How long the app waits for the server to end a session, in milliseconds. */
 internal const val SIGN_OUT_WAIT = 2500L
@@ -79,7 +87,7 @@ internal fun refusal(status: Int, body: String): Failure {
         val answer = JSONObject(body)
         (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
     }.getOrNull()
-    return refusals[reason] ?: when (status) {
+    return refusals[reason] ?: plainRefusals[body.trim()].takeIf { status == 422 } ?: when (status) {
         400, 422 -> Failure.InvalidFields
         401 -> Failure.Credentials
         403 -> Failure.Forbidden
@@ -182,6 +190,12 @@ internal class Connection(
     private val leaving = MutableStateFlow(false)
     private var signingOut by leaving::value
     @Volatile private var session = initialSession
+
+    /**
+     * The token for the second step of a sign-in that the app has begun by itself after a new password, or nothing. The sign-in screen asks
+     * for the code. The token is only in memory, and the password is not kept.
+     */
+    val begun = MutableStateFlow("")
 
     /** Why the last renewal that left the session as it was has failed. */
     @Volatile private var notRenewed: Exception? = null
@@ -370,14 +384,22 @@ internal class Connection(
     /**
      * Signs in with the answer to [ask]. A change of the password ends every session on the server, and a renewal of the one before
      * would end the new session too. So a renewal that is under way ends first, and a new one waits until the sign-in is over.
-     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in.
+     * Inside [inOneSignIn] it goes on from that sign-in, and somebody who has signed in since then stays signed in. The server has ended
+     * the session before, so if it wants a code, nobody is signed in until the second step.
      */
     private suspend fun signingIn(ask: suspend () -> Payload): LoginResult = refreshLock.withLock {
         if (signingOut) throw CancellationException()
         val before = currentCoroutineContext()[SignIn]
         if (before != null && session.let { it != null && it.signIn !== before }) return@withLock LoginResult.Declined
         val payload = ask()
-        if (payload.json.optBoolean("mfa_required")) return@withLock LoginResult.Challenge(payload.json.getString("mfa_token"))
+        if (payload.json.optBoolean("mfa_required")) {
+            val token = payload.json.getString("mfa_token")
+            if (before != null) {
+                begun.value = token
+                if (session != null) replaceSession(null)
+            }
+            return@withLock LoginResult.Challenge(token)
+        }
         val next = decodeSession(payload)
         var kept = false
         try {
@@ -385,6 +407,7 @@ internal class Connection(
             val admitted = merge(flow { emit(admits(this@Connection, next.user)) }, leaving.filter { it }.map { false }).first()
             if (!admitted) return@withLock LoginResult.Declined
             replaceSession(next)
+            begun.value = ""
             kept = true
             LoginResult.Accepted(next)
         } finally {

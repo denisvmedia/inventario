@@ -261,7 +261,7 @@ type FactorySet struct {
 	GroupNotificationPrefRegistry         GroupNotificationPrefRegistry // Per-group notification opt-outs (#1648); tenant-scoped, user-filtered in application logic
 	GroupPurger                           GroupPurger                   // GroupPurger hard-deletes group-scoped data during purge ticks
 	TenantPurger                          TenantPurger                  // TenantPurger hard-deletes every tenant-scoped dependent row during admin tenant hard-delete (#2115)
-	UserPurger                            UserPurger                    // UserPurger hard-deletes a user's auth/identity rows during admin user hard-delete (#2116)
+	UserPurger                            UserPurger                    // UserPurger deletes a user with their auth/identity rows (#2116)
 	UserContentOwnershipChecker           UserContentOwnershipChecker   // UserContentOwnershipChecker is the read-only pre-check for self-service account deletion (#2147)
 	UserTenantMover                       UserTenantMover               // UserTenantMover moves a user who owns nothing to another tenant (#2179)
 	CommodityGroupMover                   CommodityGroupMover           // CommodityGroupMover moves items between the groups of a tenant; nil on backends without it

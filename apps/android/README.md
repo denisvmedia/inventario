@@ -135,6 +135,10 @@ zooms photos and a PDF page with two fingers. The smoke test of the admin app si
 operator, finds a user of a tenant, opens the inventory app as that user, and
 comes back to the same page.
 
+`AccountPagesTest` brings its own mock server, so it needs no `-e server`. It
+checks what the account pages say when the server refuses something, and that
+the backup codes stay on the screen until they are saved.
+
 Every feature of the apps is listed in [`apps/parity`](../parity/README.md),
 which also says what the Apple apps have. After adding or removing a feature, a
 screen, or a server call, run `python3 apps/parity/tools/parity.py check` from

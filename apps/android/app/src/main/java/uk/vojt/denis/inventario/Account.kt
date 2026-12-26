@@ -10,12 +10,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -46,7 +48,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -124,42 +129,90 @@ internal fun AccountScreen(
                 mutation.run({ finish(R.string.deleted) }) { api.remove("auth", "me", "avatar") }
             }
         }
-        "profile" -> FormSheet(stringResource(R.string.edit_profile), listOf(
+        // The step outlives the activity, and the profile is loaded again.
+        "profile" -> if (me != null) FormSheet(stringResource(R.string.edit_profile), listOf(
             FormLine("name", R.string.your_name, required = true, limit = 100),
             FormLine("default_group_id", R.string.default_inventory, Input.Choice, glyph = Glyph.Box,
-                choices = listOf(Choice("", stringResource(R.string.last_opened), Glyph.History)) + groups.map { Choice(it.id, it.name, Glyph.Box) }),
-        ), mapOf("name" to me!!.text("name"), "default_group_id" to me.text("default_group_id")), mutation, ::close) { values ->
-            mutation.run({ finish(R.string.changes_saved) }) {
-                api.call("auth", "me", method = "PUT", body = obj("name" to values["name"],
-                    "default_group_id" to values["default_group_id"]?.ifBlank { null }))
-            }
+                choices = groups.map { Choice(it.id, it.name, Glyph.Box) }, shown = { groups.isNotEmpty() }),
+        ), mapOf("name" to me.text("name"),
+            "default_group_id" to groups.firstOrNull { it.id == me.text("default_group_id") }?.id.orEmpty()), mutation, ::close) { values ->
+            mutation.run({ finish(R.string.changes_saved) }) { saveProfile(api, values) }
         }
-        "password" -> FormSheet(stringResource(R.string.change_password), listOf(
-            FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)),
-            newPasswordLine("new_password", R.string.new_password),
-        ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
-            mutation.run({ finish(R.string.password_changed) }) {
-                changePassword(api, me?.text("email").orEmpty(), values)
+        "password" -> if (me != null) PasswordSheet(api, me, mfa, mutation, reload, ::close) { finish(R.string.password_changed) }
+    }
+}
+
+/** Sets a new password for the account in [me]. [mfa] is null while the app does not know whether two-step sign-in is on. */
+@Composable
+private fun PasswordSheet(
+    api: InventoryApi, me: Record, mfa: org.json.JSONObject?, mutation: Mutation, reload: () -> Unit, close: () -> Unit, done: () -> Unit,
+) {
+    val present = me.hasPassword
+    FormSheet(stringResource(R.string.change_password), listOfNotNull(
+        // An account that signs in with another service can have no password yet.
+        FormLine("current_password", R.string.current_password, Input.Password, required = true, refused = setOf(Failure.WrongPassword))
+            .takeIf { present },
+        newPasswordLine("new_password", R.string.new_password),
+    ), emptyMap(), mutation, close, R.string.change_password, stringResource(when (mfa?.text("state")) {
+        null -> R.string.change_password_either_hint
+        "active" -> R.string.change_password_code_hint
+        else -> R.string.change_password_hint
+    })) { values ->
+        mutation.run(done) {
+            try { changePassword(api, me.text("email"), values) } catch (error: AppError) {
+                // The server wants the present password, which the account has got since the profile was loaded.
+                if (!present && error.failure == Failure.InvalidFields) reload()
+                throw error
             }
         }
     }
 }
 
-/**
- * Changes the password and signs in again. Both go to their end when the screen goes away, because it does so as soon as the server
- * refuses the session before.
- */
-internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) = withContext(NonCancellable) {
-    api.connection.inOneSignIn {
+/** An account that signs in with another service can have no password. */
+internal val Record.hasPassword get() = values.optBoolean("has_password", true)
+
+/** Saves the profile. The server refuses to forget the inventory to open first, so a choice that was never made is left out. */
+internal suspend fun saveProfile(api: InventoryApi, values: Map<String, String>) {
+    api.call("auth", "me", method = "PUT",
+        body = org.json.JSONObject(values.filter { (key, value) -> key != "default_group_id" || value.isNotBlank() }))
+}
+
+internal suspend fun changePassword(api: InventoryApi, email: String, values: Map<String, String>) =
+    signingInAgain(api, email, values["new_password"].orEmpty()) {
         try {
             api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
         } catch (error: AppError) {
             // The server refuses a new password with 400, and only the current one with 422.
             throw if (error.status == 422) AppError(Failure.WrongPassword, error.status) else error
         }
-        // The server has ended every session. A second factor is asked for on the sign-in screen.
-        attempt({}) { api.connection.login(email, values["new_password"].orEmpty()) }
     }
+
+internal suspend fun turnTwoStepOff(api: InventoryApi, email: String, password: String, code: String) = signingInAgain(api, email, password) {
+    api.call("auth", "mfa", "disable", method = "POST", body = obj("password" to password, secondStepField(code) to code))
+}
+
+/**
+ * Does [work] that makes the server end every session of the account, and signs in again. Both go to their end when the screen goes away,
+ * because it does so as soon as the server refuses the session before.
+ */
+private suspend fun signingInAgain(api: InventoryApi, email: String, password: String, work: suspend () -> Unit) = withContext(NonCancellable) {
+    api.connection.inOneSignIn {
+        work()
+        // With a second step the session ends here, and the sign-in screen asks for the code.
+        attempt({}) { api.connection.login(email, password) }
+    }
+}
+
+internal const val SECOND_STEP = "second_step"
+
+/** A line for a code from the authenticator app or a backup code. */
+internal fun secondStepLine() = FormLine(SECOND_STEP, R.string.verification_code, Input.OneTime, required = true, hint = R.string.code_or_backup,
+    refused = setOf(Failure.WrongCode))
+
+/** The field of a request for [code]. Six digits are from an authenticator app, and the server ignores what stands between them. */
+internal fun secondStepField(code: String): String {
+    val typed = code.filter(Char::isLetterOrDigit)
+    return if (typed.length == CODE_LENGTH && typed.all(Char::isDigit)) "totp_code" else "backup_code"
 }
 
 /** The profile photo of the signed-in user, or null while there is none. */
@@ -211,24 +264,55 @@ private fun twoStepState(status: org.json.JSONObject): String =
         pluralStringResource(R.plurals.two_step_on, it, it)
     } else stringResource(R.string.two_step_off)
 
+/**
+ * What the page of the two-step sign-in is in the middle of. The server shows the key and the backup codes once, so they and the request that
+ * brings them stay when the system builds the screen again. They are secrets, so they are only in memory.
+ */
+internal class TwoStep : ViewModel() {
+    val mutation = Mutation(viewModelScope)
+    var setup by mutableStateOf<org.json.JSONObject?>(null)
+    var code by mutableStateOf("")
+    var codes by mutableStateOf(emptyList<String>())
+    var step by mutableStateOf("")
+    /** Whether the page asks if the codes are saved. */
+    var leaving by mutableStateOf(false)
+    /** Counts the changes on the server. */
+    var changes by mutableIntStateOf(0)
+
+    fun close() { step = ""; mutation.reset() }
+
+    fun turnOn(api: InventoryApi) = mutation.run({ setup = null; code = ""; changes++ }) {
+        codes = api.call("auth", "mfa", "verify", method = "POST", body = obj("code" to code)).strings("backup_codes")
+    }
+
+    fun renewCodes(api: InventoryApi, code: String) = mutation.run(::close) {
+        codes = api.call("auth", "mfa", "regenerate-backup-codes", method = "POST", body = obj("code" to code)).strings("backup_codes")
+    }
+}
+
+/** [hold] says whether the page has something that the person would lose with it. The rail of a wide screen goes away then. */
 @Composable
-internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+internal fun TwoStepScreen(api: InventoryApi, email: String, message: SnackbarHostState, hold: (Boolean) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val mutation = rememberMutation()
-    val (status, failure, reload) = rememberLoaded { api.call("auth", "mfa", "status") }
-    var setup by remember { mutableStateOf<org.json.JSONObject?>(null) }
-    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
-    var step by rememberSaveable { mutableStateOf("") }
-    var code by rememberSaveable { mutableStateOf("") }
+    val page = viewModel { TwoStep() }
+    val mutation = page.mutation
+    val (status, failure, reload) = rememberLoaded(page.changes) { api.call("auth", "mfa", "status") }
+    val (me, meFailure, reloadMe) = rememberLoaded(page.changes) { Record.of(api.call("auth", "me")) }
+    val codes = page.codes
     val on = status?.text("state") == "active"
-    fun close() { step = ""; mutation.reset() }
-    AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = back) { padding ->
+    val turningOn = page.setup != null && mutation.busy
+    fun saved() { page.leaving = false; page.codes = emptyList(); page.changes++ }
+    fun leave() { if (codes.isNotEmpty()) page.leaving = true else if (!turningOn) back() }
+    val holding = page.setup != null || codes.isNotEmpty()
+    DisposableEffect(holding) { hold(holding); onDispose { hold(false) } }
+    BackHandler(enabled = turningOn || codes.isNotEmpty(), onBack = ::leave)
+    AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = ::leave) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            FailureRow(failure, reload)
-            val prepared = setup
+            FailureRow(failure ?: meFailure, { reload(); reloadMe() })
+            val prepared = page.setup
             when {
                 codes.isNotEmpty() -> {
                     Text(stringResource(R.string.backup_codes), style = MaterialTheme.typography.titleLarge)
@@ -239,9 +323,9 @@ internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: 
                                 style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FieldRow {
                         OutlinedButton({ shareText(context, codes.joinToString("\n")) }, Modifier.weight(1f)) { Text(stringResource(R.string.share)) }
-                        Button({ codes = emptyList(); reload() }, Modifier.weight(1f)) { Text(stringResource(R.string.codes_saved)) }
+                        Button(::saved, Modifier.weight(1f)) { Text(stringResource(R.string.codes_saved)) }
                     }
                 }
                 prepared != null -> {
@@ -255,47 +339,62 @@ internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: 
                     }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_authenticator)) }
                     QrPicture(link, Modifier.align(Alignment.CenterHorizontally).size(200.dp))
                     SecretRow(stringResource(R.string.setup_key), prepared.text("secret"), message)
-                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(stringResource(R.string.verification_code)) }, shape = MaterialTheme.shapes.medium,
+                    val wrong = mutation.failure == Failure.WrongCode
+                    OutlinedTextField(page.code, { page.code = it.filter(Char::isDigit).take(CODE_LENGTH); mutation.reset() }, Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text(stringResource(R.string.verification_code)) }, shape = MaterialTheme.shapes.medium,
+                        isError = wrong, supportingText = if (wrong) { { Text(stringResource(R.string.error_code_refused)) } } else null,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
-                    ErrorText(mutation.failure)
-                    Button({
-                        mutation.run({ setup = null; code = ""; reload() }) {
-                            codes = api.call("auth", "mfa", "verify", method = "POST", body = obj("code" to code)).strings("backup_codes")
-                        }
-                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy && code.length == 6) { Text(stringResource(R.string.turn_on)) }
+                    ErrorText(mutation.failure.takeUnless { wrong })
+                    if (mutation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Button({ page.turnOn(api) }, Modifier.fillMaxWidth(), enabled = !mutation.busy && page.code.length == CODE_LENGTH) {
+                        Text(stringResource(R.string.turn_on))
+                    }
                 }
                 status != null -> {
                     Notice(if (on) Glyph.Check else Glyph.Lock, twoStepState(status))
                     Text(stringResource(R.string.two_step_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (step.isEmpty()) ErrorText(mutation.failure)
+                    if (page.step.isEmpty()) ErrorText(mutation.failure)
                     if (on) {
-                        OutlinedButton({ step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
-                        OutlinedButton({ step = "off" }, Modifier.fillMaxWidth(),
+                        OutlinedButton({ page.step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
+                        if (me?.hasPassword == false) {
+                            Text(stringResource(R.string.turn_off_needs_password), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton({ page.step = "password" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.change_password)) }
+                        } else OutlinedButton({ page.step = "off" }, Modifier.fillMaxWidth(), enabled = me != null || meFailure != null,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                             Text(stringResource(R.string.turn_off))
                         }
                     } else Button({
-                        mutation.run({}) { setup = api.call("auth", "mfa", "setup", method = "POST") }
+                        mutation.run({}) { page.setup = api.call("auth", "mfa", "setup", method = "POST") }
                     }, Modifier.fillMaxWidth(), enabled = !mutation.busy) { Text(stringResource(R.string.set_up)) }
                 }
             }
         }
     }
-    when (step) {
+    if (page.leaving) AlertDialog(
+        onDismissRequest = { page.leaving = false },
+        title = { Text(stringResource(R.string.leave_codes)) },
+        text = { Text(stringResource(R.string.leave_codes_hint)) },
+        confirmButton = { TextButton({ saved(); back() }) { Text(stringResource(R.string.codes_saved)) } },
+        dismissButton = { TextButton({ page.leaving = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+    when (page.step) {
         "codes" -> FormSheet(stringResource(R.string.new_backup_codes), listOf(
-            FormLine("code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
-            R.string.create, stringResource(R.string.new_backup_codes_hint)) { values ->
-            mutation.run(::close) {
-                codes = api.call("auth", "mfa", "regenerate-backup-codes", method = "POST", body = org.json.JSONObject(values)).strings("backup_codes")
-            }
+            FormLine("code", R.string.verification_code, Input.OneTime, required = true, refused = setOf(Failure.WrongCode))),
+            emptyMap(), mutation, page::close, R.string.create, stringResource(R.string.new_backup_codes_hint)) { values ->
+            page.renewCodes(api, values["code"].orEmpty())
         }
         "off" -> FormSheet(stringResource(R.string.turn_off), listOf(
-            FormLine("password", R.string.password, Input.Password, required = true),
-            FormLine("totp_code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
-            R.string.turn_off) { values ->
-            mutation.run({ close(); reload() }) { api.call("auth", "mfa", "disable", method = "POST", body = org.json.JSONObject(values)) }
+            FormLine("password", R.string.password, Input.Password, required = true, refused = setOf(Failure.WrongPassword)), secondStepLine()),
+            emptyMap(), mutation, page::close, R.string.turn_off, stringResource(R.string.turn_off_hint), danger = true) { values ->
+            mutation.run({ page.close(); page.changes++ }) {
+                turnTwoStepOff(api, email, values["password"].orEmpty(), values[SECOND_STEP].orEmpty())
+            }
+        }
+        "password" -> if (me != null) PasswordSheet(api, me, status, mutation, reloadMe, page::close) {
+            page.close()
+            page.changes++
+            scope.launch { message.showSnackbar(resources.getString(R.string.password_changed)) }
         }
     }
 }
@@ -316,9 +415,9 @@ internal fun QrPicture(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A value to copy to another program. */
+/** A value to copy to another program. [copied] runs when it is in the clipboard. */
 @Composable
-internal fun SecretRow(label: String, value: String, message: SnackbarHostState) {
+internal fun SecretRow(label: String, value: String, message: SnackbarHostState, copied: () -> Unit = {}) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -334,6 +433,7 @@ internal fun SecretRow(label: String, value: String, message: SnackbarHostState)
                     val clip = ClipData.newPlainText(label, value)
                     clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                     clipboard.setClipEntry(ClipEntry(clip))
+                    copied()
                     message.showSnackbar(resources.getString(R.string.copied))
                 }
             }) { GlyphIcon(Glyph.Copy, description = stringResource(R.string.copy)) }
@@ -398,6 +498,22 @@ internal fun SessionsScreen(api: InventoryApi, back: () -> Unit) {
     }
 }
 
+internal class SignInEvent(@get:StringRes val text: Int, val glyph: Glyph)
+
+/** What the server writes into the history, by the names in `go/models/login_event.go`. */
+internal val signInEvents = mapOf(
+    "ok" to SignInEvent(R.string.sign_in_ok, Glyph.Check),
+    "bad_password" to SignInEvent(R.string.sign_in_wrong_password, Glyph.Error),
+    "mfa_required" to SignInEvent(R.string.sign_in_code_asked, Glyph.Key),
+    "bad_mfa" to SignInEvent(R.string.sign_in_wrong_code, Glyph.Warning),
+    "account_locked" to SignInEvent(R.string.sign_in_locked, Glyph.Hourglass),
+    "account_disabled" to SignInEvent(R.string.sign_in_blocked, Glyph.Lock),
+    "email_not_verified" to SignInEvent(R.string.sign_in_email_unconfirmed, Glyph.Mail),
+    "tenant_mismatch" to SignInEvent(R.string.sign_in_wrong_tenant, Glyph.Server),
+    "mfa_admin_reset" to SignInEvent(R.string.two_step_reset, Glyph.Unlock),
+    "identity_linked" to SignInEvent(R.string.account_connected, Glyph.Link),
+)
+
 @Composable
 internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
     val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "login-history").optJSONArray("events")?.objects().orEmpty().map(Record::of) }
@@ -408,14 +524,14 @@ internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
                 if (rows == null && failure == null) SkeletonRows(6)
             }
             items(rows.orEmpty(), key = Record::id) { event ->
-                val ok = event.text("outcome") == "ok"
+                val kind = signInEvents[event.text("outcome")]
                 ListItem(
-                    headlineContent = { Text(stringResource(if (ok) R.string.sign_in_ok else R.string.sign_in_failed)) },
+                    headlineContent = { Text(stringResource(kind?.text ?: R.string.sign_in_unknown)) },
                     supportingContent = {
                         Text(listOf(momentText(event.text("created_at")), deviceName(event.text("user_agent")), event.text("ip_address"))
                             .filter(String::isNotBlank).joinToString(" · "))
                     },
-                    leadingContent = { GlyphTile(if (ok) Glyph.Check else Glyph.Error) },
+                    leadingContent = { GlyphTile(kind?.glyph ?: Glyph.Help) },
                 )
             }
         }
@@ -423,22 +539,27 @@ internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
 }
 
 @Composable
-internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit) {
+internal fun ApiTokensScreen(
+    api: InventoryApi, groups: List<Group>, message: SnackbarHostState, hold: (Boolean) -> Unit, back: () -> Unit,
+) {
     val mutation = rememberMutation()
-    val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
+    val new = viewModel { NewToken() }
+    val list = rememberLazyListState()
+    // The list starts with the secret.
+    LaunchedEffect(new.secret) { if (new.secret.isNotEmpty()) list.scrollToItem(0) }
+    val (rows, failure, reload) = rememberLoaded(new.secret) { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Record?>(null) }
-    var secret by remember { mutableStateOf("") }
-    fun close() { creating = false; removing = null; mutation.reset() }
-    AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = back, fab = {
-        ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
+    fun close() { removing = null; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = wayBack(new, hold, back), fab = {
+        if (!new.unsaved) ExtendedFloatingActionButton(onClick = { new.forget(); creating = true }, text = { Text(stringResource(R.string.create_token)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.create_token)) })
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding.withButton()) {
             item {
-                if (secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (new.secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.token_once))
-                    SecretRow(stringResource(R.string.api_token), secret, message)
+                    SecretRow(stringResource(R.string.api_token), new.secret, message) { new.copied = true }
                 }
                 FailureRow(failure, reload)
                 when {
@@ -469,15 +590,11 @@ internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: Sn
             }
         }
     }
-    if (creating) TokenSheet(api, groups, null, "", ::close) {
-        close()
-        secret = it
-        reload()
-    }
+    if (creating) TokenSheet(api, groups, null, "", new) { creating = false }
     val token = removing
     if (token != null) ConfirmInventoryAction(R.string.revoke_token, stringResource(R.string.revoke_token_confirmation, token.text("name")),
         mutation.busy, mutation.failure, ::close) {
-        mutation.run({ close(); reload() }) { api.remove("users", "me", "api-tokens", token.id) }
+        mutation.run({ close(); if (token.id == new.id) new.forget() else reload() }) { api.remove("users", "me", "api-tokens", token.id) }
     }
 }
 

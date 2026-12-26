@@ -2,7 +2,12 @@ package memory
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"time"
 
+	"github.com/go-extras/errx"
+	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/google/uuid"
 
 	"go.5x5.cz/inventario/models"
@@ -23,6 +28,11 @@ type GroupMembershipRegistry struct {
 	// return memberships with a nil User field, mirroring "row missing
 	// from join" semantics rather than panicking.
 	userRegistry registry.UserRegistry
+	// groups, when set, is where Create and CreateUnderCap read the status of
+	// the group and ClaimPrivateGroups changes it. Its lock is only taken
+	// while this registry's lock is held, never the other way around. A
+	// registry constructed on its own, as in tests, adds members to any group.
+	groups *LocationGroupRegistry
 	// departure removes what a member leaves behind in the group, set by
 	// setMemberDeparture; nil leaves it.
 	departure *memberDeparture
@@ -45,6 +55,68 @@ func NewGroupMembershipRegistry() *GroupMembershipRegistry {
 // targeted tests that don't touch the join path.
 func (r *GroupMembershipRegistry) SetUserRegistry(u registry.UserRegistry) {
 	r.userRegistry = u
+}
+
+// SetLocationGroupRegistry wires the registry of the groups the memberships
+// belong to. Called by NewFactorySet.
+func (r *GroupMembershipRegistry) SetLocationGroupRegistry(groups *LocationGroupRegistry) {
+	r.groups = groups
+}
+
+// Create adds a member to an active group.
+func (r *GroupMembershipRegistry) Create(ctx context.Context, membership models.GroupMembership) (*models.GroupMembership, error) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	if err := r.checkGroupActiveLocked(ctx, membership.GroupID); err != nil {
+		return nil, err
+	}
+	membership.SetID(uuid.New().String())
+	return r.createLocked(ctx, membership)
+}
+
+// checkGroupActiveLocked refuses a new member of a group that is being
+// deleted or is gone. The caller holds r.lock, as ClaimPrivateGroups does
+// while it counts the members and changes the status.
+func (r *GroupMembershipRegistry) checkGroupActiveLocked(ctx context.Context, groupID string) error {
+	if r.groups == nil {
+		return nil
+	}
+	group, err := r.groups.Get(ctx, groupID)
+	if err != nil {
+		return errxtrace.Wrap("failed to check the status of the group", err, errx.Attrs("group_id", groupID))
+	}
+	if !group.IsActive() {
+		return errxtrace.Classify(registry.ErrGroupNotActive, errx.Attrs("group_id", groupID, "status", group.Status))
+	}
+	return nil
+}
+
+// ClaimPrivateGroups counts the members and changes the status of the groups
+// under the registry lock (see
+// registry.GroupMembershipRegistry.ClaimPrivateGroups).
+func (r *GroupMembershipRegistry) ClaimPrivateGroups(ctx context.Context, tenantID, userID string, groupIDs []string) error {
+	if tenantID == "" || userID == "" {
+		return registry.ErrFieldRequired
+	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		m := pair.Value
+		if m.MemberUserID != userID && slices.Contains(groupIDs, m.GroupID) {
+			return errxtrace.Classify(registry.ErrGroupHasOtherMembers, errx.Attrs("group_id", m.GroupID, "user_id", userID))
+		}
+	}
+	if r.groups == nil {
+		return nil
+	}
+	for _, groupID := range groupIDs {
+		if _, _, err := r.groups.MarkPendingDeletion(ctx, groupID, time.Now()); err != nil && !errors.Is(err, registry.ErrNotFound) {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *GroupMembershipRegistry) GetByGroupAndUser(_ context.Context, groupID, userID string) (*models.GroupMembership, error) {
@@ -125,6 +197,10 @@ func (r *GroupMembershipRegistry) CreateUnderCap(ctx context.Context, membership
 	r.lock.Lock()
 	defer r.lock.Unlock()
 
+	if err := r.checkGroupActiveLocked(ctx, membership.GroupID); err != nil {
+		return nil, false, err
+	}
+
 	count := 0
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		m := pair.Value
@@ -150,12 +226,14 @@ func (r *GroupMembershipRegistry) CreateUnderCap(ctx context.Context, membership
 	return created, false, nil
 }
 
-// createLocked is Create() without the lock acquisition — the caller
-// must already hold r.lock.Lock(). Only CreateUnderCap uses this; the
-// embedded Registry's regular Create handles the standard path.
+// createLocked stores the membership. The caller holds r.lock and has
+// checked the group.
 func (r *GroupMembershipRegistry) createLocked(_ context.Context, m models.GroupMembership) (*models.GroupMembership, error) {
 	if m.ID == "" {
 		m.SetID(uuid.New().String())
+	}
+	if m.GetUUID() == "" {
+		m.SetUUID(uuid.New().String())
 	}
 	stored := m
 	r.items.Set(stored.ID, &stored)
@@ -250,37 +328,40 @@ func (r *GroupMembershipRegistry) deleteWithMemberInvariants(actor registry.Grou
 	return target, nil
 }
 
-// deleteUser deletes every membership of the user in the tenant, or none of
-// them and returns ErrLastOwner when the user is the only owner of a group
-// that has other members.
+// deleteUser deletes every membership of the user in the tenant. It deletes
+// none of them and returns ErrLastOwner when the user is the only owner of a
+// group that has other members, and ErrLastMember when the user is the only
+// member of a group.
 func (r *GroupMembershipRegistry) deleteUser(tenantID, userID string) error {
 	r.lock.Lock()
 	defer r.lock.Unlock()
 
-	var ids []string
-	owned := map[string]bool{}
+	var own []*models.GroupMembership
+	others, otherOwners := map[string]int{}, map[string]int{}
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		m := pair.Value
-		if m.MemberUserID == userID && m.TenantID == tenantID {
-			ids = append(ids, m.ID)
-			owned[m.GroupID] = m.Role == models.GroupRoleOwner
+		switch {
+		case m.MemberUserID != userID:
+			others[m.GroupID]++
+			if m.Role == models.GroupRoleOwner {
+				otherOwners[m.GroupID]++
+			}
+		case m.TenantID == tenantID:
+			own = append(own, m)
 		}
 	}
-	others, otherOwners := map[string]bool{}, map[string]bool{}
-	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
-		m := pair.Value
-		if owned[m.GroupID] && m.MemberUserID != userID {
-			others[m.GroupID] = true
-			otherOwners[m.GroupID] = otherOwners[m.GroupID] || m.Role == models.GroupRoleOwner
+	for _, m := range own {
+		if m.Role == models.GroupRoleOwner && others[m.GroupID] > 0 && otherOwners[m.GroupID] == 0 {
+			return errxtrace.Classify(registry.ErrLastOwner, errx.Attrs("group_id", m.GroupID, "user_id", userID))
 		}
 	}
-	for groupID := range others {
-		if !otherOwners[groupID] {
-			return registry.ErrLastOwner
+	for _, m := range own {
+		if others[m.GroupID] == 0 {
+			return errxtrace.Classify(registry.ErrLastMember, errx.Attrs("group_id", m.GroupID, "user_id", userID))
 		}
 	}
-	for _, id := range ids {
-		r.items.Delete(id)
+	for _, m := range own {
+		r.items.Delete(m.ID)
 	}
 	return nil
 }

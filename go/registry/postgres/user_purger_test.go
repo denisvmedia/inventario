@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -15,14 +16,30 @@ import (
 	"go.5x5.cz/inventario/registry/postgres"
 )
 
-// TestUserPurger_Postgres_PurgesAuthRowsKeepsContent is the #2116 regression:
-// PurgeUserDependents must hard-delete a user's auth / identity rows (refresh
-// tokens, MFA secret) so the eventual DELETE FROM users isn't blocked by the
-// NO ACTION child FKs, while LEAVING the user's authored content rows in place
-// (commodities/areas/locations carry NOT NULL user_id + NOT NULL created_by,
-// so orphaning is impossible — the purger must not touch them, and the
-// orchestration layer reassigns ownership before the final user delete).
-func TestUserPurger_Postgres_PurgesAuthRowsKeepsContent(t *testing.T) {
+// giveContentTo makes another user the author of what the user created, so
+// that it no longer holds the user.
+func giveContentTo(c *qt.C, dbx *sqlx.DB, userID, otherID string) {
+	c.Helper()
+	for table, column := range map[string]string{
+		"location_groups":  "created_by",
+		"locations":        "created_by_user_id",
+		"areas":            "created_by_user_id",
+		"commodities":      "created_by_user_id",
+		"commodity_events": "created_by_user_id",
+		"files":            "created_by_user_id",
+		"item_types":       "created_by_user_id",
+	} {
+		_, err := dbx.ExecContext(context.Background(), fmt.Sprintf("UPDATE %s SET %s = $1 WHERE %[2]s = $2", table, column), otherID, userID)
+		c.Assert(err, qt.IsNil)
+	}
+}
+
+// TestUserPurger_Postgres_DeletesAUserOnlyWithoutContent covers #2116: a user
+// who still owns content (commodities, areas and locations carry a NOT NULL
+// created_by_user_id, so they cannot be orphaned) is refused, and keeps the
+// auth / identity rows. Once the content is somebody else's, those rows go
+// with the user, and the content stays.
+func TestUserPurger_Postgres_DeletesAUserOnlyWithoutContent(t *testing.T) {
 	c := qt.New(t)
 
 	set, _ := setupTestRegistrySet(t)
@@ -79,10 +96,23 @@ func TestUserPurger_Postgres_PurgesAuthRowsKeepsContent(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	// -- purge user A -----------------------------------------------------
+	// -- user A is refused and keeps everything ---------------------------
 
-	err = fs.UserPurger.PurgeUserDependents(context.Background(), tenantID, userID)
+	err = fs.UserPurger.DeleteUser(context.Background(), tenantID, userID)
+	c.Assert(err, qt.ErrorIs, registry.ErrUserOwnsContent)
+	kept, err := fs.RefreshTokenRegistry.GetByUserID(context.Background(), userID)
 	c.Assert(err, qt.IsNil)
+	c.Assert(kept, qt.HasLen, 1)
+	_, err = fs.UserMFASecretRegistry.GetByUser(context.Background(), tenantID, userID)
+	c.Assert(err, qt.IsNil)
+
+	// -- delete user A ----------------------------------------------------
+
+	giveContentTo(c, dbx, userID, otherUser.ID)
+	err = fs.UserPurger.DeleteUser(context.Background(), tenantID, userID)
+	c.Assert(err, qt.IsNil)
+	_, err = fs.UserRegistry.Get(context.Background(), userID)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 
 	// User A's auth rows are gone.
 	tokensA, err := fs.RefreshTokenRegistry.GetByUserID(context.Background(), userID)
@@ -92,8 +122,7 @@ func TestUserPurger_Postgres_PurgesAuthRowsKeepsContent(t *testing.T) {
 	_, err = fs.UserMFASecretRegistry.GetByUser(context.Background(), tenantID, userID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 
-	// User A's authored content STILL EXISTS — orphaning is schema-impossible
-	// (NOT NULL created_by), so the purger leaves it for ownership transfer.
+	// The content is still there.
 	serviceSet := fs.CreateServiceRegistrySet()
 	commodity, err := serviceSet.CommodityRegistry.Get(context.Background(), commodityID)
 	c.Assert(err, qt.IsNil)
@@ -104,15 +133,14 @@ func TestUserPurger_Postgres_PurgesAuthRowsKeepsContent(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(tokensB, qt.HasLen, 1)
 
-	// Idempotent: a second purge after the rows are gone is a clean no-op.
-	err = fs.UserPurger.PurgeUserDependents(context.Background(), tenantID, userID)
-	c.Assert(err, qt.IsNil)
+	err = fs.UserPurger.DeleteUser(context.Background(), tenantID, userID)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
 
 // TestUserPurger_Postgres_PurgesTheUsersDrafts covers #2812: the drafts a
 // user created go with the account, together with every file link to them,
 // so the files stay as standalone files. created_by_user_id is a NOT NULL FK
-// with NO ACTION, so a draft left behind would block the final users delete.
+// with NO ACTION, so a draft left behind would block the delete of the user.
 func TestUserPurger_Postgres_PurgesTheUsersDrafts(t *testing.T) {
 	c := qt.New(t)
 	fx := newFileLinkPGFixture(t)
@@ -129,7 +157,9 @@ func TestUserPurger_Postgres_PurgesTheUsersDrafts(t *testing.T) {
 	_, _, err = refs.AttachDraft(fx.ctx, draft.ID, *ref)
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(context.Background(), fx.user.TenantID, fx.user.ID), qt.IsNil)
+	other := createPGTenantUser(c, fx.factorySet, fx.user.TenantID, "other@test-org.com")
+	giveContentTo(c, fx.dbx, fx.user.ID, other.ID)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(context.Background(), fx.user.TenantID, fx.user.ID), qt.IsNil)
 
 	_, err = fx.factorySet.CommodityDraftRegistryFactory.CreateServiceRegistry().Get(context.Background(), draft.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
@@ -145,7 +175,7 @@ func TestUserPurger_Postgres_PurgesTheUsersDrafts(t *testing.T) {
 // intake sessions a user created go with the account, with their sources,
 // candidates and the links of their files. The files stay as standalone
 // files. created_by_user_id is a NOT NULL FK with NO ACTION on all three
-// tables, so a row left behind would block the final users delete.
+// tables, so a row left behind would block the delete of the user.
 func TestUserPurger_Postgres_PurgesTheUsersIntakeSessions(t *testing.T) {
 	c := qt.New(t)
 	fx := newFileLinkPGFixture(t)
@@ -167,7 +197,9 @@ func TestUserPurger_Postgres_PurgesTheUsersIntakeSessions(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(context.Background(), fx.user.TenantID, fx.user.ID), qt.IsNil)
+	other := createPGTenantUser(c, fx.factorySet, fx.user.TenantID, "other@test-org.com")
+	giveContentTo(c, fx.dbx, fx.user.ID, other.ID)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(context.Background(), fx.user.TenantID, fx.user.ID), qt.IsNil)
 
 	_, err = fx.factorySet.IntakeRegistryFactory.CreateServiceRegistry().Get(context.Background(), session.ID)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
@@ -231,7 +263,7 @@ func TestUserPurger_Postgres_HandsOverDeliveredDocuments(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(t.Context(), tenantID, member.ID), qt.IsNil)
+	c.Assert(fx.factorySet.UserPurger.DeleteUser(t.Context(), tenantID, member.ID), qt.IsNil)
 	got, err := fx.factorySet.IntakeDocumentRegistryFactory.CreateServiceRegistry().Get(t.Context(), doc.ID)
 	c.Assert(err, qt.IsNil)
 	c.Check(got.CreatedByUserID, qt.Equals, fx.user.ID)
@@ -243,13 +275,14 @@ func TestUserPurger_Postgres_HandsOverDeliveredDocuments(t *testing.T) {
 	c.Check(kept.CreatedByUserID, qt.Equals, fx.user.ID)
 	_, err = drafts.Get(t.Context(), own.ID)
 	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
-	c.Check(fx.factorySet.UserRegistry.Delete(ctx, member.ID), qt.IsNil)
+	_, err = fx.factorySet.UserRegistry.Get(ctx, member.ID)
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
 }
 
 // TestUserPurger_Postgres_ClearsGroupInvitesAuditReferences is the #2147
 // regression: group_invites_audit.created_by and .used_by are NOT NULL FK ->
 // users(id) with NO ACTION, so a user whose group ever had a USED invite would
-// block the final DELETE FROM users. PurgeUserDependents must clear those audit
+// block the DELETE FROM users. DeleteUser must clear those audit
 // rows (matching either column). It seeds one audit row that names the user as
 // BOTH creator and accepter, and a second referencing a different user that must
 // survive.
@@ -352,8 +385,8 @@ func TestUserPurger_Postgres_ClearsGroupInvitesAuditReferences(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	// Purge the user.
-	err = fs.UserPurger.PurgeUserDependents(context.Background(), tenantID, userID)
+	giveContentTo(c, dbx, userID, other.ID)
+	err = fs.UserPurger.DeleteUser(context.Background(), tenantID, userID)
 	c.Assert(err, qt.IsNil)
 
 	// The user's audit rows are gone — both the both-columns match and each
@@ -369,8 +402,4 @@ func TestUserPurger_Postgres_ClearsGroupInvitesAuditReferences(t *testing.T) {
 	surviving, err := fs.GroupInviteAuditRegistry.Get(context.Background(), otherAudit.ID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(surviving.ID, qt.Equals, otherAudit.ID)
-
-	// Idempotent: a second purge is a clean no-op.
-	err = fs.UserPurger.PurgeUserDependents(context.Background(), tenantID, userID)
-	c.Assert(err, qt.IsNil)
 }

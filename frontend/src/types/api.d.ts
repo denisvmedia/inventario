@@ -776,7 +776,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Unprocessable Entity - tenant mismatch, cap reached, duplicate, or invalid role */
+                /** @description Unprocessable Entity - tenant mismatch, cap reached, duplicate, invalid role, or the group is being deleted (group.not_active) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3283,6 +3283,15 @@ export type paths = {
                         "*/*": string;
                     };
                 };
+                /** @description The user's groups changed during the deletion (auth.delete.groups_changed); try again */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
                 /** @description Unprocessable Entity */
                 422: {
                     headers: {
@@ -5651,7 +5660,9 @@ export type paths = {
         put?: never;
         /**
          * Create a new commodity
-         * @description Add a new commodity
+         * @description Add a new commodity. It has no photos yet, so attributes.cover_file_id must be
+         *     left out or empty: any file is refused with 422 on that field. Attach a photo to
+         *     the item, then set it with PATCH /g/{groupSlug}/commodities/{commodityID}/cover.
          */
         post: {
             parameters: {
@@ -6434,7 +6445,9 @@ export type paths = {
          *     since (an edit, a bulk change, a tag rename), the save is refused with 409
          *     commodity.revision_conflict and nothing is written, so it cannot undo that
          *     write. Without it, or with 0, the save is not checked. The response carries
-         *     the item's new revision.
+         *     the item's new revision. attributes.cover_file_id clears the cover when it is left
+         *     out or empty; another file than the item has must be one of the item's photos, or
+         *     the save is refused with 422 on that field.
          */
         put: {
             parameters: {
@@ -8955,6 +8968,8 @@ export type paths = {
          *     and returns the item with 200, so a retry after a lost response is safe; any other
          *     key, or the same key once that item no longer exists, answers 409 draft.promoted
          *     with meta.commodity_id. A draft being discarded answers 409 draft.discarded.
+         *     attributes.cover_file_id may name one of the draft's photos; an empty one means no
+         *     cover, and any other file is refused with 422 on that field.
          */
         post: {
             parameters: {
@@ -16440,7 +16455,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description Invite expired, already used, user already a member, user email (trim + case-insensitive) does not match invitee email, or the invite has the owner role */
+                /** @description Invite expired, already used, user already a member, user email (trim + case-insensitive) is not the invitee email, the invite has the owner role, or its group is being deleted (group.not_active) */
                 422: {
                     headers: {
                         [name: string]: unknown;
