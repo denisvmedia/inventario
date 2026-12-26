@@ -437,11 +437,16 @@
     <string name="leave_codes">Uložili jste si záložní kódy?</string>
     <string name="leave_codes_hint">Znovu se nezobrazí.</string>
     <string name="collection_add">Přidat sadu</string>
+    <string name="collection_kept">Tyto už něco používá, a proto zůstanou: %1$s.</string>
     <string name="collection_present">Už přidáno</string>
     <string name="collection_remove">Odebrat nepoužité typy</string>
+    <string name="collection_remove_confirmation">Tyto typy a pole nic nepoužívá a budou smazány: %1$s.</string>
     <string name="collection_set">Sada Sbírka</string>
     <string name="collection_set_hint">Typy a pole pro knihy, mince, umění a další</string>
     <string name="collection_set_intro">Hotové typy položek s vlastními poli. Přidání sady vaše položky nezmění.</string>
+    <string name="collection_taken_field">Nepřidáno: tento název má jiné pole sady</string>
+    <string name="collection_taken_type">Nepřidáno: tento název má jiný typ sady</string>
+    <string name="confirm_name_hint">Pro potvrzení napište: %1$s</string>
     <string name="color">Barva</string>
     <string name="color_amber">Jantarová</string>
     <string name="color_blue">Modrá</string>
@@ -460,8 +465,8 @@
     <string name="currency_hint">Tři písmena, například EUR</string>
     <string name="current_password">Současné heslo</string>
     <string name="days_before">Kolik dní předem</string>
-    <string name="days_before_hint">Číslo, například 3</string>
-    <string name="days_before_list_hint">Více čísel oddělte čárkou, například 30, 7, 1</string>
+    <string name="days_before_hint">Jedno celé číslo od 1 do %1$d. Když pole necháte prázdné, rozhodne server.</string>
+    <string name="days_before_list_hint">Až %1$d celých čísel od 1 do %2$d, oddělených čárkami. Když pole necháte prázdné, rozhodne server.</string>
     <string name="default_inventory">Který inventář otevřít první</string>
     <string name="delete">Smazat</string>
     <string name="delete_backup">Smazat zálohu</string>
@@ -474,6 +479,7 @@
     </plurals>
     <string name="delete_inventory">Smazat inventář</string>
     <string name="delete_inventory_confirmation">Smaže „%1$s“ se všemi místy, položkami, soubory a zálohami pro všechny členy. Nelze vrátit zpět.</string>
+    <string name="delete_needs_password">Nejprve si nastavte heslo. Server ho vyžaduje před smazáním inventáře.</string>
     <string name="delete_loan">Smazat výpůjčku</string>
     <string name="delete_maintenance">Smazat údržbu</string>
     <string name="delete_named_confirmation">Smazat „%1$s“?</string>
@@ -585,6 +591,7 @@
     <string name="invite_email_hint">Nechte prázdné a odkaz pošlete sami</string>
     <string name="invite_link">Odkaz pozvánky</string>
     <string name="invite_link_error">Toto není pozvánka z tohoto serveru</string>
+    <string name="invite_once">Každá pozvánka je pro jednoho člověka.</string>
     <string name="invite_revoked">Pozvánka zrušena</string>
     <string name="invite_sent">Pozvánka znovu odeslána</string>
     <string name="invite_spent">Platnost pozvánky vypršela nebo už byla použita.</string>
@@ -651,6 +658,7 @@
     <string name="no_value">Bez hodnoty</string>
     <string name="notifications">Oznámení</string>
     <string name="notifications_hint">E-maily o zárukách, výpůjčkách a údržbě</string>
+    <string name="notify_all_inventories">Nastavení platí pro všechny vaše inventáře.</string>
     <string name="notify_digest">Týdenní souhrn</string>
     <string name="notify_digest_hint">Co vás čeká v nejbližších dnech</string>
     <string name="notify_email">Posílat e-mailem</string>

@@ -144,7 +144,7 @@ internal fun AccountScreen(
 
 /** Sets a new password for the account in [me]. [mfa] is null while the app does not know whether two-step sign-in is on. */
 @Composable
-private fun PasswordSheet(
+internal fun PasswordSheet(
     api: InventoryApi, me: Record, mfa: org.json.JSONObject?, mutation: Mutation, reload: () -> Unit, close: () -> Unit, done: () -> Unit,
 ) {
     val present = me.hasPassword

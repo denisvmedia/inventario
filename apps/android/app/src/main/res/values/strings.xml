@@ -426,11 +426,16 @@
     <string name="leave_codes">Did you save the backup codes?</string>
     <string name="leave_codes_hint">They are not shown again.</string>
     <string name="collection_add">Add the set</string>
+    <string name="collection_kept">Something uses these by now, so they stay: %1$s.</string>
     <string name="collection_present">Already added</string>
     <string name="collection_remove">Remove unused types</string>
+    <string name="collection_remove_confirmation">Nothing uses these types and fields, and they will be deleted: %1$s.</string>
     <string name="collection_set">Collection set</string>
     <string name="collection_set_hint">Types and fields for books, coins, art and more</string>
     <string name="collection_set_intro">Ready-made item types with their own fields. Adding the set never changes your items.</string>
+    <string name="collection_taken_field">Not added: another field of the set has this name</string>
+    <string name="collection_taken_type">Not added: another type of the set has this name</string>
+    <string name="confirm_name_hint">To confirm, type: %1$s</string>
     <string name="color">Color</string>
     <string name="color_amber">Amber</string>
     <string name="color_blue">Blue</string>
@@ -449,8 +454,8 @@
     <string name="currency_hint">Three letters, such as EUR</string>
     <string name="current_password">Current password</string>
     <string name="days_before">Days before</string>
-    <string name="days_before_hint">A number, such as 3</string>
-    <string name="days_before_list_hint">Several numbers with commas, such as 30, 7, 1</string>
+    <string name="days_before_hint">One whole number from 1 to %1$d. Leave it blank to let the server decide.</string>
+    <string name="days_before_list_hint">Up to %1$d whole numbers from 1 to %2$d, separated by commas. Leave it blank to let the server decide.</string>
     <string name="default_inventory">Inventory to open first</string>
     <string name="delete">Delete</string>
     <string name="delete_backup">Delete backup</string>
@@ -461,6 +466,7 @@
     </plurals>
     <string name="delete_inventory">Delete inventory</string>
     <string name="delete_inventory_confirmation">Deletes “%1$s” with all places, items, files and backups for every member. This cannot be undone.</string>
+    <string name="delete_needs_password">Set a password first. The server asks for it before it deletes an inventory.</string>
     <string name="delete_loan">Delete loan</string>
     <string name="delete_maintenance">Delete maintenance</string>
     <string name="delete_named_confirmation">Delete “%1$s”?</string>
@@ -570,6 +576,7 @@
     <string name="invite_email_hint">Leave blank to get a link to share yourself</string>
     <string name="invite_link">Invitation link</string>
     <string name="invite_link_error">This is not an invitation from this server</string>
+    <string name="invite_once">Each invitation lets one person join.</string>
     <string name="invite_revoked">Invitation withdrawn</string>
     <string name="invite_sent">Invitation sent again</string>
     <string name="invite_spent">This invitation has expired or was already used.</string>
@@ -636,6 +643,7 @@
     <string name="no_value">No value</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_hint">Emails about warranties, loans and maintenance</string>
+    <string name="notify_all_inventories">These settings apply to all your inventories.</string>
     <string name="notify_digest">Weekly summary</string>
     <string name="notify_digest_hint">What is coming up in the next days</string>
     <string name="notify_email">Send by email</string>

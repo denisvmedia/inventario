@@ -530,10 +530,11 @@ internal class Connection(
         }
     }
 
+    /** [body] is an object, or [JSONObject.NULL] for a request that is a bare null. */
     suspend fun api(
         vararg segments: String,
         method: String = "GET",
-        body: JSONObject? = null,
+        body: Any? = null,
         query: Map<String, String> = emptyMap(),
         repeatedQuery: List<Pair<String, String>> = emptyList(),
     ): JSONObject =
@@ -542,7 +543,7 @@ internal class Connection(
                 query.forEach { (key, value) -> addQueryParameter(key, value) }
                 repeatedQuery.forEach { (key, value) -> addQueryParameter(key, value) }
             }.build()
-            json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
+            json(url, method, body?.toString()?.toRequestBody(jsonType) ?: if (method == "GET") null else emptyBody, auth).json
         }
 
     /** [begin] runs on another thread right before the file leaves this phone. */
