@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: 32e9d3fc35b445b92046c088c0e77eefc92ba032
+sourceHash: "5b326a82a3839dd799148bc27671301786591758"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -156,7 +156,8 @@ existující soubor**.
 Server se řídí obsahem souboru, ne jeho názvem, a všechny ostatní typy odmítne.
 Patří k nim i HEIC, formát, ve kterém ukládá fotky mnoho telefonů. [Aplikace pro
 Android](../android/#view-photos-and-documents) takovou fotku převede na JPEG
-sama. V prohlížeči fotku nejdřív uložte jako JPEG a nahrajte ten.
+sama, pokud ji zařízení umí otevřít. V ostatních případech, třeba v prohlížeči, fotku
+nejdřív uložte jako JPEG a nahrajte ten.
 
 ## Odkaz na externí dokument {#link-an-external-document}
 

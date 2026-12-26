@@ -146,7 +146,8 @@ particular until you attach them with **Attach an existing file**.
 The server looks at the content of a file, not at its name, and refuses every other
 type. That includes HEIC, the format in which many phones store photos. The
 [Android app](../android/#view-photos-and-documents) turns such a photo into a JPEG
-by itself. In the browser, save the photo as JPEG first and upload that.
+by itself if the device can open it. In all other cases, such as in the browser, save
+the photo as JPEG first and upload that.
 
 ## Link an external document
 
