@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 5445b0bc95da82eacf5f43cfe059b30d4171867c
+sourceHash: 7fdffec08b43f1a6d8b33f41395ea335dfd6fa4a
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -122,13 +122,25 @@ Nový soubor přidáte volbou **Nahrát soubor**. Volba **Vyhledat položky
 skenováním** v nabídce souboru rozpozná jeho obsah. Výsledky najdete v části
 **Doručené**.
 
+Mnoho telefonů ukládá fotky ve formátu HEIC, který server nepřijímá. Aplikace
+takovou fotku při přidání převede na JPEG stejné velikosti a totéž udělá
+s formátem AVIF a s dalšími, které zařízení umí otevřít. Datum ve fotce zůstane.
+Zůstane i místo pořízení, stejně jako u každé jiné fotky, pokud je neodstraní
+aplikace, ze které fotku vybíráte. Výběr fotek v Androidu je odstraňuje. Když
+zařízení fotku otevřít nedokáže, aplikace to hned oznámí. Pak ji uložte jako JPEG
+a přidejte ji znovu. Čtení formátu HEIC vyžaduje Android 9 nebo novější. Velmi
+velká fotka se může zmenšit, když na ni zařízení nemá dost paměti.
+
 Fotky a soubory můžete přidávat i bez připojení. Čekají v zařízení, i když
 aplikaci zavřete, a nahrají se, jakmile bude server zase dostupný. Do té doby
 položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit znovu**
 a **Smazat**. Když server odpoví chybou, otevřená aplikace zkusí fotku nebo soubor
 nahrát sama ještě třikrát, přibližně během 10 minut. Potom soubor čeká, dokud
 neklepnete na **Zkusit znovu**, aplikaci znovu nespustíte nebo se znovu
-nepřihlásíte.
+nepřihlásíte. Když server soubory daného typu nepřijímá, aplikace napíše **Server
+tento soubor nepřijímá**. Co [můžete
+nahrát](../files-and-photos/#file-types-you-can-upload), najdete na stránce
+o souborech.
 
 Když platnost přihlášení skončí, přihlašovací stránka to oznámí a ukáže, kolik
 souborů v zařízení čeká. Nahrají se, až se přihlásíte ke stejnému účtu.

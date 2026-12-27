@@ -58,6 +58,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.LastSignIn -> R.string.error_last_sign_in
     Failure.InvalidFields -> R.string.error_fields
     Failure.TooLarge -> R.string.error_size
+    Failure.FileRefused -> R.string.upload_refused
+    Failure.PhotoUnreadable -> R.string.photo_unreadable
     Failure.Storage -> R.string.error_storage
     Failure.Camera -> R.string.error_camera
     Failure.Label -> R.string.error_label
@@ -311,7 +313,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                 ) { Text(stringResource(R.string.sso_continue, provider.label)) }
             }
             if (!providers.value.isNullOrEmpty()) HorizontalDivider()
-            EmailField(email, { email = it }, !busy, stringResource(R.string.email))
+            EmailField(email, { email = it; failure = null }, !busy, stringResource(R.string.email))
             PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

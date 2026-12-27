@@ -91,6 +91,8 @@
     <string name="error_conflict">This item changed on the server. Reopen it before making another edit.</string>
     <string name="error_fields">Check the values and try again.</string>
     <string name="error_size">The file is larger than the upload limit.</string>
+    <string name="upload_refused">The server does not accept this file.</string>
+    <string name="photo_unreadable">This device cannot read the photo. Save it as JPEG and add it again.</string>
     <string name="error_storage">Inventario could not save data on this device.</string>
     <string name="error_camera">No camera is available. You can choose a picture instead.</string>
     <string name="error_label">This code does not point to an item or area on your current Inventario server.</string>

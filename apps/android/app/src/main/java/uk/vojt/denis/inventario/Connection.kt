@@ -45,7 +45,7 @@ import kotlin.coroutines.resume
 
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Server, Unexpected, Credentials, Expired, Forbidden, RateLimited,
-    Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+    Missing, Conflict, InvalidFields, TooLarge, FileRefused, PhotoUnreadable, Storage, Camera, Label,
     PasswordShort, PasswordLong, PasswordCommon, PasswordPersonal, PasswordPattern, WrongPassword, RegistrationClosed,
     SoleOwner, OwnsContent, TokenLimit, TokenInventory,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
@@ -551,14 +551,19 @@ internal class Connection(
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
         val http = transfers.newBuilder().eventListener(Sending(begin)).build()
-        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = http).json)
+        Wire.file(sendingFile { json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = http).json })
     }
 
     /** Sends one file to an endpoint outside the file store of an inventory. */
     suspend fun send(file: File, name: String, mime: String, field: String, vararg path: String): JSONObject = authorized { auth ->
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart(field, name, file.asRequestBody(mime.toMediaType())).build()
-        json(endpoint.api(*path), "POST", body, auth, http = transfers).json
+        sendingFile { json(endpoint.api(*path), "POST", body, auth, http = transfers).json }
+    }
+
+    /** For a form that has nothing but a file. When the server calls its values invalid, it means the type of the file. */
+    private inline fun sendingFile(send: () -> JSONObject): JSONObject = try { send() } catch (error: AppError) {
+        throw if (error.failure == Failure.InvalidFields) AppError(Failure.FileRefused, error.status) else error
     }
 
     /** Reads a file at an address of the API that needs no signature. */

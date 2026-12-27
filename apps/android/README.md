@@ -139,7 +139,8 @@ user, and comes back to the same page.
 `AccountPagesTest` and `InventoryPagesTest` bring their own mock server, so they
 need no `-e server`. They check what the pages send, what they say when the server
 refuses something, and that the backup codes stay on the screen until they are
-saved.
+saved. `HeicTest` needs no server either. It adds photos in formats that the server
+refuses.
 
 Every feature of the apps is listed in [`apps/parity`](../parity/README.md),
 which also says what the Apple apps have. After adding or removing a feature, a

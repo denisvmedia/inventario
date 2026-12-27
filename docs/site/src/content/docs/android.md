@@ -118,12 +118,24 @@ Tap **Upload file** to add a file. In a file's menu, choose
 **Scan for items** to have its contents recognized. The results appear in
 **Inbox**.
 
+Many phones store photos as HEIC, which the server does not take. The app turns
+such a photo into a JPEG of the same size when you add it, as it does with AVIF
+and other formats that the device can open. The date stays in the photo. The place
+where it was taken stays too, as in any photo, unless the app that you choose it
+from removes it. Android's photo picker does. If the device cannot open a photo,
+the app says so at once. Save the photo as JPEG then, and add it again. Reading
+HEIC needs Android 9 or later. A very large photo can become smaller when the
+device has too little memory for it.
+
 You can add photos and files without a connection. They wait on the device, even
 after you close the app, and upload when the server can be reached again. Until
 then, the item and **Files** show how many are waiting, with **Try again** and
 **Delete**. When the server answers with an error, the open app tries a photo or
 file again by itself three times over about 10 minutes. After that, the file waits
-until you tap **Try again**, start the app again, or sign in again.
+until you tap **Try again**, start the app again, or sign in again. If the server
+does not take files of that type, the app says **The server does not accept this
+file**. The page about files lists [what you can
+upload](../files-and-photos/#file-types-you-can-upload).
 
 When your session ends, the sign-in page says so and shows how many files wait on
 the device. They upload after you sign in to the same account.

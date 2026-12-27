@@ -249,7 +249,7 @@ private suspend fun sendAvatar(context: Context, api: InventoryApi, uri: Uri) = 
     try {
         val stream = context.contentResolver.openInputStream(uri) ?: throw AppError(Failure.Storage)
         stream.use { input -> source.outputStream().use { input.copyTo(it) } }
-        val picture = decodePhoto(source, 512) ?: throw AppError(Failure.InvalidFields)
+        val picture = decodePhoto(source, 512) ?: throw AppError(Failure.PhotoUnreadable)
         ready.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         api.connection.send(ready, "avatar.jpg", "image/jpeg", "avatar", "auth", "me", "avatar")
     } finally {
