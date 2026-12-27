@@ -1,0 +1,152 @@
+import InventarioCore
+import SwiftUI
+
+/// The page of an item in one column, or in two on a wide page.
+struct ItemContent: View {
+    @Environment(\.open) private var open
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let model: ItemModel
+    let summary: ListedItem
+    let workspace: Workspace
+    let acts: ItemActs
+    /// The size of the page with everything that the bars cover.
+    let size: CGSize
+    let insets: EdgeInsets
+    /// Whether the name has moved up behind the navigation bar.
+    @Binding var isNameHidden: Bool
+
+    var body: some View {
+        let photos = ItemPhoto.all(summary.cover, in: model.files)
+        ScrollView {
+            if isWide {
+                HStack(alignment: .top, spacing: 24) {
+                    column { photos.isEmpty ? AnyView(facts) : AnyView(pictures(photos, corner: PageCard.corner)) }
+                    column { photos.isEmpty ? AnyView(papers(photos)) : AnyView(facts) }
+                }
+                .padding(.top, insets.top + 8)
+                .modifier(PageMargins(insets: insets))
+            } else {
+                VStack(spacing: 0) {
+                    if !photos.isEmpty { strip(photos) }
+                    column {
+                        facts
+                        papers(photos)
+                    }
+                    .padding(.top, photos.isEmpty ? insets.top + 8 : 20)
+                    .modifier(PageMargins(insets: insets))
+                }
+            }
+        }
+        .gesture(PullToRefresh())
+        .scrollEdgeEffectHidden(!photos.isEmpty && !isWide && !isNameHidden, for: .top)
+        .ignoresSafeArea(edges: .top)
+        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+    }
+
+    /// In large text two columns leave no room for words.
+    private var isWide: Bool {
+        size.width - insets.leading - insets.trailing >= (typeSize.isAccessibilitySize ? 1000 : 700)
+    }
+
+    private func column(@ViewBuilder _ sections: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 24) { sections() }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - The photos
+
+    private func pictures(_ photos: [ItemPhoto], corner: CGFloat) -> some View {
+        Group {
+            strip(photos).clipShape(.rect(cornerRadius: corner))
+            papers(photos)
+        }
+    }
+
+    /// The strip leaves room for the name below it, also on a phone on its side.
+    private func strip(_ photos: [ItemPhoto]) -> some View {
+        let width = isWide ? (size.width - insets.leading - insets.trailing - 24) / 2 : size.width
+        let most = isWide ? size.height - insets.top - insets.bottom - 24 : size.height / 2
+        return PhotoStrip(
+            photos: photos, name: summary.name,
+            current: Binding { workspace.items.photos[model.id] } set: { workspace.items.photos[model.id] = $0 },
+            open: showFile
+        )
+        .frame(height: max(min(0.86 * width, 400, most), 120))
+    }
+
+    /// The viewer connects here (#3487): `showFile` opens it with the photos in the order of the strip, then the
+    /// documents, and the position of the file. While the viewer is open, it keeps `workspace.items.photos` up to
+    /// date, and the strip follows. Until then a file is a picture and no button.
+    private var showFile: ((Attachment.ID) -> Void)? { nil }
+
+    // MARK: - The sections
+
+    /// What the item is. The uploads that are under way (#3488) belong right after the failure, and what the item is
+    /// lent out or in service for (#3492) right before the warranty.
+    @ViewBuilder private var facts: some View {
+        ItemHead(summary: summary, item: model.item, workspace: workspace)
+            .onGeometryChange(for: Bool.self) { [top = insets.top] in
+                $0.frame(in: .scrollView).minY + 34 < top
+            } action: {
+                isNameHidden = $0
+            }
+        if let failure = model.failure {
+            PageSection { FailureRow(failure) { workspace.reload() } }
+        }
+        if summary.isDraft, workspace.canWrite { ReviewSection(acts: acts) }
+        WarrantySection(summary: summary, notes: model.item?.warrantyNotes ?? "")
+        if let item = model.item {
+            let facts = ItemFact.all(of: item, in: workspace)
+            if !facts.isEmpty {
+                PageSection(.Item.itemFacts) { ForEach(facts) { ItemFactRow(fact: $0) } }
+            }
+            if !item.notes.isBlank {
+                PageSection(.Item.notes) {
+                    Text(verbatim: item.notes).pageRow().copies(item.notes).accessibilityIdentifier("notes")
+                }
+            }
+        } else if model.failure == nil {
+            PageSection(.Item.itemFacts) { PageRowsSkeleton(count: 4) }
+        }
+    }
+
+    /// What belongs to the item. Its reminders, maintenance and supplies (#3492) come first.
+    @ViewBuilder private func papers(_ photos: [ItemPhoto]) -> some View {
+        let failures = model.partFailures
+        ItemFilesSection(
+            files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
+            open: showFile, retry: workspace.reload
+        )
+        LinkedDocumentsSection(
+            documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,
+            retry: workspace.reload
+        )
+        PageSection {
+            Button {
+                open(.history(item: model.id))
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(.tint).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(.Item.history)
+                        Text(.Item.historyHint).font(.subheadline).foregroundStyle(.brandMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                        .foregroundStyle(.brandMuted).accessibilityHidden(true)
+                }
+                .pageRow()
+            }
+            .buttonStyle(PageRowStyle())
+            .accessibilityIdentifier("history")
+        }
+    }
+}
+
+/// The space around the sections. The scroll view goes up to the edges, so that a photo can be behind the bar.
+private struct PageMargins: ViewModifier {
+    let insets: EdgeInsets
+
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, BarSize.margin).padding(.bottom, 24)
+    }
+}

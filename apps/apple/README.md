@@ -85,6 +85,10 @@ Most UI tests use a small server inside the test. The scenario tests, such as
 the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
 has their list.
 
+Some scenarios have a step that somebody else does on the web in the meantime.
+`UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
+`oracle.py act`.
+
 `tools/test.sh --ui` does all of this for each simulator: it starts a new
 Inventario server with the seeded data in memory, runs the tests, and lets
 `apps/parity/tools/oracle.py` check what they left on the server. It also fails when a

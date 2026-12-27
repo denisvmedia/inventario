@@ -7,9 +7,10 @@ import XCTest
 /// pass after the others, and after its own first try.
 @MainActor
 class ScenarioTestCase: AppTestCase {
-    /// The accounts of go/debug/seeddata.
+    /// The accounts of go/debug/seeddata, which share one password.
     enum Seed {
         static let owner = "admin@test-org.com"
+        static let teammate = "teammate@test-org.com"
         static let password = "TestPassword123"
     }
 

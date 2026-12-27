@@ -47,6 +47,32 @@ class AppTestCase: XCTestCase {
     func item(_ name: String) -> XCUIElement {
         app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
+
+    /// Opens the page of an item from the list. The question about the password can take the tap away.
+    func openItem(_ name: String) {
+        let title = app.staticTexts["item-name"].firstMatch
+        wait("The page of \(name) does not open") {
+            self.savePasswordLater()
+            let row = self.item(name)
+            if row.exists && row.isHittable { row.tap() }
+            return title.waitForExistence(timeout: 5)
+        }
+    }
+
+    /// Opens the menu of the page of an item and chooses an entry by its title.
+    func choose(_ entry: String) {
+        press(button("item-actions"))
+        press(app.buttons[entry].firstMatch)
+    }
+
+    /// Pulls the page of an item down for a refresh. The finger starts on its name or on another part of its head.
+    func pullItemPage(from part: String = "item-name") {
+        let page = app.scrollViews.containing(.any, identifier: "item-name").firstMatch
+        let start = app.descendants(matching: .any)[part].firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
     /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
     /// in a row of plain buttons.
     func tab(_ title: String) -> XCUIElement {
@@ -229,7 +255,8 @@ class AppTestCase: XCTestCase {
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
         field("address").typeText("\n")
-        seeFocus(field("email"))
+        // The keyboard opens only when the server is quick, and `type` taps a field that does not have it.
+        see(field("email"))
     }
 
     func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {

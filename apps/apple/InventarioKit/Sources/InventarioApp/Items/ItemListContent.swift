@@ -47,7 +47,11 @@ struct ItemListContent<Header: View>: View {
             ItemCell(
                 item: item, look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem),
                 kind: form.kind, card: card, canWrite: canWrite, sight: sight,
-                open: { open(.item(id: item.id)) }, act: { act($0, item) },
+                open: {
+                    workspace.items.opened = item
+                    open(.item(id: item.id))
+                },
+                act: { act($0, item) },
                 nearEnd: { if list.catalog.tail.contains(item.id) { Task { await list.loadMore() } } }
             )
         }

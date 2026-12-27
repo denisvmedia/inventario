@@ -23,9 +23,7 @@
   },
   "dates.json": {
     "android": "done",
-    "apple": {
-      "pending": 3486
-    }
+    "apple": "done"
   },
   "device-names.json": {
     "android": "done",

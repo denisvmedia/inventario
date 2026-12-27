@@ -33,6 +33,8 @@ final class Workspace {
     let owner: DataOwner
     /// The pictures and files of the inventory. All inventories of the account share one folder.
     let files: FileCache
+    /// What the screens around an item tell each other.
+    let items = ItemMemory()
 
     /// Goes up when what the server has may have changed: after a save, a finished upload, a pull and the return of the
     /// network. A screen loads with `.task(id: workspace.version)`.

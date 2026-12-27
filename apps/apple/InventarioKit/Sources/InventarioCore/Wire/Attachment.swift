@@ -25,7 +25,10 @@ public struct Attachment: Sendable, Hashable, Codable, Identifiable {
         case id, title, mimeType, kind, size, links
     }
 
+    /// Whether it is an image. That can also be the scan of a receipt.
     public var isPhoto: Bool { mimeType.hasPrefix("image/") }
+    /// Whether it is a photo of the thing itself. An image that is filed under documents is one of the documents.
+    public var isPicture: Bool { isPhoto && kind != .documents }
 
     /// Its picture for a list. Nil for a file that the server makes no pictures of.
     public var preview: ItemCover? {
