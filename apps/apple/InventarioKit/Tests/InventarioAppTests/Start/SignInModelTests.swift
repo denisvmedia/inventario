@@ -60,7 +60,7 @@ struct SignInModelTests {
 
     @Test
     func aRefusalIsAboutTheEmailThatWasSent() async {
-        let model = SignInModel(Server(.failure(.operatorTwoStep)))
+        let model = SignInModel(TestSignInServer(.failure(.operatorTwoStep)))
         (model.email, model.password) = ("person@example.org", "Password1")
         model.signIn()
         await model.work?.value
@@ -75,7 +75,7 @@ struct SignInModelTests {
 
     @Test(arguments: [Result<SignInResult, Failure>.failure(.operatorTwoStep), .success(.needsCode(Secret("token")))])
     func theAnswerIsAboutTheAccountOnTheScreen(answer: Result<SignInResult, Failure>) async {
-        let server = Server(answer)
+        let server = TestSignInServer(answer)
         let model = SignInModel(server)
         (model.email, model.password) = ("person@example.org", "Password1")
         model.signIn()
