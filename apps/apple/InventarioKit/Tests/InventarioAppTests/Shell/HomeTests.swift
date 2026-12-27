@@ -256,9 +256,11 @@ struct HomeTests {
         #expect(home.workspace === workspace)
         #expect(!workspace.canWrite)
     }
+}
 
-    // MARK: - What the device keeps
+// MARK: - What the device keeps
 
+extension HomeTests {
     private func leave(_ home: Home, at item: String = "1") {
         home.navigator?.open(.item(id: item), after: .root(.items))
         home.keepPlace()
