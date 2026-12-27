@@ -9,8 +9,3 @@ enum Invitations {
     static let read = APIOperation(.get, "/invites/{token}")
     static let accept = APIOperation(.post, "/invites/{token}/accept")
 }
-
-/// What the server knows about the account.
-enum Profile {
-    static let read = APIOperation(.get, "/auth/me")
-}

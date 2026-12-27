@@ -10,6 +10,7 @@ extension Connections {
         if ProcessInfo.processInfo.arguments.contains("-inventario-reset") {
             forgetInstallation()
             UserDefaults.standard.removeObject(forKey: ListShape.key)
+            UserDefaults.standard.removeObject(forKey: AppTheme.key)
         }
         #endif
         let device: AppClient.Device = UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone

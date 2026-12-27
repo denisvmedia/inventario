@@ -5,8 +5,8 @@ apps = ["inventory"]
 android.status = "done"
 android.evidence = ["SettingsScreen.kt#SettingsScreen", "SettingsScreen.kt#AppSettings"]
 android.routes = ["settings"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["SettingsScreen.swift#SettingsScreen", "AppSettings.swift#AppSettings"]
 apple.routes = ["settings"]
 
 [[capability]]
@@ -15,8 +15,8 @@ title = "Theme: same as the device, light or dark"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Visuals.kt#Appearance"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AppTheme.swift#AppTheme", "AppSettings.swift#AppSettings"]
 
 [[capability]]
 id = "settings.language"
@@ -24,8 +24,8 @@ title = "Language row that opens the system's per-app language setting"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["SettingsScreen.kt#AppSettings"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AppSettings.swift#AppSettings"]
 
 [[capability]]
 id = "settings.wallpaper-colors"
@@ -45,8 +45,8 @@ title = "Open the privacy section of the user guide in the browser"
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["SettingsScreen.kt#AppSettings"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["GuidePage.swift#GuidePage", "AppSettings.swift#AppSettings"]
 
 [[capability]]
 id = "settings.feedback"
@@ -55,5 +55,5 @@ apps = ["inventory"]
 operations = ["POST /feedback"]
 android.status = "done"
 android.evidence = ["Account.kt#FeedbackSheet"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["FeedbackSheet.swift#FeedbackSheet"]

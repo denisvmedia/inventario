@@ -93,6 +93,52 @@
         }
       }
     },
+    "copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkopírováno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировано"
+          }
+        }
+      }
+    },
+    "copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopírovat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Копировать"
+          }
+        }
+      }
+    },
     "delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -342,6 +388,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сеанс завершился. Войдите снова."
+          }
+        }
+      }
+    },
+    "error_feedback_closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento server nemá adresu pro zpětnou vazbu, zpráva proto nebyla odeslána."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server has no address for feedback, so the message was not sent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом сервере не указан адрес для отзывов, поэтому сообщение не отправлено."
           }
         }
       }
@@ -691,6 +760,29 @@
         }
       }
     },
+    "error_owns_content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stále vlastníte obsah sdílený s ostatními lidmi. Nejprve jej předejte nebo odeberte ze sdíleného inventáře a poté to zkuste znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You still own content shared with other people. Hand it over or remove it from the shared inventory first, then try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вам по-прежнему принадлежит содержимое, к которому есть доступ у других людей. Сначала передайте его или удалите из общего инвентаря, затем повторите попытку."
+          }
+        }
+      }
+    },
     "error_password_common" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -802,6 +894,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Введите не меньше 8 символов."
+          }
+        }
+      }
+    },
+    "error_photo_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knihovna fotek obrázek nevydala. Pokud je v iCloudu, zkontrolujte připojení a zkuste to znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo library did not give the picture. If it is in iCloud, check your connection and try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось получить снимок из медиатеки. Если он в iCloud, проверьте подключение и повторите."
+          }
+        }
+      }
+    },
+    "error_photo_refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento obrázek nelze použít. Vyberte jiný."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This picture cannot be used. Choose another one."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это изображение нельзя использовать. Выберите другое."
           }
         }
       }
@@ -944,6 +1082,29 @@
         }
       }
     },
+    "error_sole_owner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jste jediným vlastníkem sdíleného inventáře, který má stále další členy. Předejte vlastnictví někomu jinému a zkuste to znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are the only owner of a shared inventory that still has other members. Transfer ownership to someone else, then try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы единственный владелец общего инвентаря, в котором ещё есть другие участники. Передайте права владельца кому-то другому и повторите попытку."
+          }
+        }
+      }
+    },
     "error_storage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -986,6 +1147,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тенант этого пользователя не активен."
+          }
+        }
+      }
+    },
+    "error_token_inventory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejste členem tohoto inventáře."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are not a member of this inventory."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы не участник этого инвентаря."
+          }
+        }
+      }
+    },
+    "error_token_limit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máte příliš mnoho aktivních tokenů. Smažte některý, který už nepoužíváte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have too many active tokens. Delete one that you no longer use."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вас слишком много активных токенов. Удалите тот, которым больше не пользуетесь."
           }
         }
       }
