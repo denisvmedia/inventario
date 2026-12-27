@@ -6,6 +6,7 @@ struct SecondStepScreen: View {
         case code, backupCode
     }
 
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.isCovered) private var isCovered
     @FocusState private var focus: Field?
     /// The field that is about to get the keyboard.
@@ -20,7 +21,7 @@ struct SecondStepScreen: View {
     var body: some View {
         StartPage {
             ActionForm(error: model.failure?.text, focus: focus) {
-                PageHeader(.Start.mfaTitle)
+                if !isLow { PageHeader(.Start.mfaTitle) }
                 Section {
                     code
                     if let failure = model.failure { ErrorRow(failure.text) }
@@ -34,6 +35,8 @@ struct SecondStepScreen: View {
                     .disabled(!model.canVerify && !model.isBusy)
             }
         }
+        .navigationTitle(isLow ? Text(.Start.mfaTitle) : Text(verbatim: ""))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(.Common.cancel, role: .cancel, action: model.cancelSecondStep)
@@ -62,6 +65,9 @@ struct SecondStepScreen: View {
         // A field on the screen does not change its keyboard, so each kind of code has a field of its own.
         .id(model.isBackup)
     }
+
+    /// On an iPhone in landscape the title is in the navigation bar. In the form it would slide below "Cancel".
+    private var isLow: Bool { height == .compact }
 
     private var field: Field { model.isBackup ? .backupCode : .code }
 

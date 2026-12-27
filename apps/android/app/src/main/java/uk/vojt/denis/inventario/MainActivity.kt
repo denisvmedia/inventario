@@ -118,7 +118,7 @@ class InventarioApplication : Application() {
 
     /** For work that goes on when its screen is closed. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { edition.shown } }
+    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope, ready = { it.forServer(this) }) { edition.shown } }
 
     /** Removes what a signed-out account leaves on this phone besides its session. */
     internal fun signedOut() {

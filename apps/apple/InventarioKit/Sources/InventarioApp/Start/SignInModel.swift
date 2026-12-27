@@ -33,8 +33,20 @@ public final class SignInModel {
     /// The code of an authenticator app is complete with this number of digits.
     static let codeLength = 6
 
-    public var email = ""
-    public var password = ""
+    /// The email stays the same during a request, because the answer is about the one that was sent.
+    public var email: String {
+        get { address }
+        set {
+            guard !isBusy, newValue != address else { return }
+            address = newValue
+            failure = nil
+        }
+    }
+    /// What is typed during a request would be lost with its answer.
+    public var password: String {
+        get { secret }
+        set { if !isBusy { secret = newValue } }
+    }
     /// The code of the second step. One from an authenticator app is sent with its last digit.
     public var code: String {
         get { entry }
@@ -61,6 +73,8 @@ public final class SignInModel {
     private(set) var providerStep: ProviderStep?
     /// Stands for the password in the second step. Nil in the first one.
     private var token: Secret?
+    private var address = ""
+    private var secret = ""
     private var entry = ""
     private(set) var work: Task<Void, Never>?
 
@@ -148,6 +162,6 @@ public final class SignInModel {
         case .failure(let error): failure = error as? Failure ?? .unexpected
         }
         (isBusy, providerStep) = (false, nil)
-        (password, entry) = ("", "")
+        (secret, entry) = ("", "")
     }
 }

@@ -26,7 +26,8 @@ struct SecondStepTests {
         var active = try #require(await connections.active)
         active.secondStep = Secret("token")
         // A window of its own has the phase of an app in the background.
-        let screen = SignInScreen(active, offersAccounts: false).environment(\.scenePhase, .active)
+        let screen = SignInScreen(active, offersAccounts: false, texts: .inventory) { _, _ in EmptyView?.none }
+            .environment(\.scenePhase, .active)
         window.rootViewController = UIHostingController(rootView: screen)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }

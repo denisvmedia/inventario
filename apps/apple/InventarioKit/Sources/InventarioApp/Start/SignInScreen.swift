@@ -1,9 +1,23 @@
 import InventarioCore
 import SwiftUI
 
+/// The texts of the sign-in that differ between the two kinds of accounts.
+public struct SignInTexts {
+    let intro: LocalizedStringResource?
+    let email: LocalizedStringResource
+
+    /// `intro` says which account is meant, and `email` is the name of the field.
+    public init(intro: LocalizedStringResource?, email: LocalizedStringResource) {
+        self.intro = intro
+        self.email = email
+    }
+
+    static let inventory = SignInTexts(intro: nil, email: .Common.email)
+}
+
 /// Asks for the email and the password of an account, or offers the providers that know the person. Then it asks for
 /// the second step if the account has one.
-public struct SignInScreen: View {
+public struct SignInScreen<Remedy: View>: View {
     private enum Field {
         case email, password
     }
@@ -20,7 +34,6 @@ public struct SignInScreen: View {
         case newAccount(NewAccount.Status)
     }
 
-    @Environment(\.changeServer) private var changeServer
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -48,27 +61,35 @@ public struct SignInScreen: View {
     /// The files of this scope wait for the next sign-in.
     private let scope: String
     private let offersAccounts: Bool
+    private let texts: SignInTexts
+    private let findRemedy: (Failure, String) -> Remedy?
     /// How long after the start an answer of the server still opens the keyboard.
     private let patience: Duration
 
-    /// `offersAccounts` adds the ways to a new account and to a new password, and the providers.
-    public init(_ active: Connections.Active, offersAccounts: Bool) {
+    /// `offersAccounts` adds the ways to a new account and to a new password, and the providers. `remedy` gets a
+    /// refusal and the email. It gives what helps, to show below the text of the refusal, or nil when only another try
+    /// helps.
+    public init(
+        _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts,
+        remedy: @escaping (Failure, String) -> Remedy?
+    ) {
         let connection = active.connection
         let model = SignInModel(connection, token: active.secondStep)
-        self.init(active, offersAccounts: offersAccounts, model: model, offer: ProviderOffer {
-            offersAccounts ? try await connection.signInProviders() : []
-        })
+        let offer = ProviderOffer { offersAccounts ? try await connection.signInProviders() : [] }
+        self.init(active, offersAccounts: offersAccounts, texts: texts, model: model, offer: offer, remedy: remedy)
     }
 
     /// For tests, which bring a server of their own.
     init(
-        _ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer,
-        patience: Duration = .seconds(2)
+        _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts, model: SignInModel,
+        offer: ProviderOffer, patience: Duration = .seconds(2), remedy: @escaping (Failure, String) -> Remedy?
     ) {
         connection = active.connection
         hasEnded = active.hasEnded
         scope = active.scope
         self.offersAccounts = offersAccounts
+        self.texts = texts
+        findRemedy = remedy
         self.patience = patience
         _model = State(initialValue: model)
         _offer = State(initialValue: offer)
@@ -124,7 +145,7 @@ public struct SignInScreen: View {
         .onChange(of: model.isBusy) {
             if !model.isBusy, !model.needsCode, model.way == .password { type() }
         }
-        .onChange(of: refusals) { type() }
+        .onChange(of: refusals) { typeNext() }
         .onChange(of: model.needsCode) {
             if !model.needsCode { begin() }
         }
@@ -135,7 +156,7 @@ public struct SignInScreen: View {
     private var firstStep: some View {
         StartPage {
             ActionForm(error: failure?.text, focus: focus) {
-                PageHeader(.Start.signIn)
+                PageHeader(.Start.signIn, text: texts.intro)
                 if hasEnded {
                     let waiting = uploads?.waiting(in: scope) ?? 0
                     Section {
@@ -146,7 +167,7 @@ public struct SignInScreen: View {
                 }
                 // At a very large text size, the server alone fills the screen of a small iPhone.
                 if typeSize.isAccessibilitySize { providers }
-                Section { server }
+                Section { ServerRow(connection.endpoint) }
                 if !typeSize.isAccessibilitySize { providers }
                 if model.providerStep == nil { form }
             } action: {
@@ -187,29 +208,8 @@ public struct SignInScreen: View {
         }
     }
 
-    private var server: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(.Start.serverAddress)
-                    .font(.fieldName)
-                    .foregroundStyle(.brandMuted)
-                Text(verbatim: connection.endpoint.label)
-                    .accessibilityIdentifier("server")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button { changeServer() } label: { Text(.Start.changeServer).multilineTextAlignment(.leading) }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("change-server")
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.brandSurface)
-    }
-
     @ViewBuilder private var credentials: some View {
-        FieldRow(.Common.email, text: $model.email, focus: $focus, .email, next: .password)
+        FieldRow(texts.email, text: $model.email, focus: $focus, .email, next: .password)
             .keyboardType(.emailAddress)
             .textContentType(.username)
             .textInputAutocapitalization(.never)
@@ -219,7 +219,7 @@ public struct SignInScreen: View {
             .textContentType(.password)
             .submitLabel(.go)
             .onSubmit(submit)
-        if let failure, model.way == .password { ErrorRow(failure.text) }
+        if let failure, model.way == .password { ErrorRow(failure.text) { remedy } }
     }
 
     private var links: some View {
@@ -251,6 +251,12 @@ public struct SignInScreen: View {
     private var hasRoom: Bool { height == .regular && !typeSize.isAccessibilitySize }
 
     // MARK: State
+
+    /// What helps against the refusal on the screen.
+    private var remedy: Remedy? {
+        guard let failure else { return nil }
+        return findRemedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 
     /// The second step shows its own.
     private var failure: Failure? { model.needsCode ? nil : model.failure }
@@ -294,11 +300,32 @@ public struct SignInScreen: View {
     /// The field of the page that goes can still have the keyboard, and it does not count.
     private var hasKeyboard: Bool { UIApplication.shared.keyboardMarks.contains { $0.page == page } }
 
-    /// Puts the cursor where the next text goes.
+    /// Puts the cursor where the next text goes, unless there is a remedy. The keyboard would cover it.
     private func type() {
+        if remedy == nil { typeNext() } else { (focus, wish) = (nil, nil) }
+    }
+
+    private func typeNext() {
         guard canType else { return }
         let field = model.email.isBlank ? Field.email : .password
         (focus, wish) = (field, field)
+    }
+}
+
+extension SignInScreen where Remedy == EmptyView {
+    /// The sign-in of a user of the inventories.
+    init(_ active: Connections.Active) {
+        self.init(active, offersAccounts: true, texts: .inventory) { _, _ in nil }
+    }
+
+    /// For tests, which bring a server of their own.
+    init(
+        _ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer,
+        patience: Duration = .seconds(2)
+    ) {
+        self.init(
+            active, offersAccounts: offersAccounts, texts: .inventory, model: model, offer: offer, patience: patience
+        ) { _, _ in nil }
     }
 }
 

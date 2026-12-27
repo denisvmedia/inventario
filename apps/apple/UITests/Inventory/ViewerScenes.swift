@@ -155,7 +155,10 @@ final class ViewerScenes: AppTestCase {
 
         app.doubleTap()
         see(button("share-file"))
-        wait("The photo is not at rest") { self.color(at: place(0.5, 0.5)).isNear(Color(red: 127, green: 127), by: 6) }
+        wait("The photo is not at rest") {
+            self.color(at: place(0.5, 0.5)).isNear(Color(red: 127, green: 127), by: 6)
+                && self.scale(near: place(0.5, 0.5)) > step * 0.9
+        }
     }
 
     /// The fingers of a test start in the middle, a few points from each other. An iPad waits until they are farther
