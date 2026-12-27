@@ -82,3 +82,29 @@ extension Connection {
         return link
     }
 }
+
+// MARK: - Uploads
+
+extension Connection {
+    /// Sends files as a form. `recognizes` is for an operation that lets a model look at them.
+    ///
+    /// `starts` runs right before each attempt to send them. From then on the server can have the files, whatever the
+    /// upload ends with. An error in it stops the upload.
+    public func upload(
+        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false,
+        starts: @Sendable () async throws -> Void = {}
+    ) async throws -> JSONValue {
+        let url = try endpoint.api(operation, parameters)
+        // Copying the files takes a while, and somebody else can sign in until it is done.
+        let start = try current()
+        let form = try await MultipartForm.write(files)
+        defer { form.remove() }
+        let call = Call(
+            method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
+        )
+        return try await authorized(as: start) { session in
+            try await starts()
+            return try await self.json(call, as: session).value
+        }
+    }
+}

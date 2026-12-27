@@ -372,6 +372,24 @@
       "expect": {"archived": true, "active": false, "other": [["status", "sold"], ["status", "lost"]]}
     },
     {
+      "name": "a chosen type takes the place of the types of a view",
+      "rule": "within",
+      "input": {"query": {"type": "tools", "other": [["type", "books"], ["type", "tools"], ["brand", "Northwind"]]}, "start": {}},
+      "expect": {"type": "tools", "other": [["brand", "Northwind"]]}
+    },
+    {
+      "name": "a filter that is on takes the place of the same one that a view turns off",
+      "rule": "within",
+      "input": {"query": {"lent": true, "other": [["lent_out", "false"]]}, "start": {}},
+      "expect": {"lent": true}
+    },
+    {
+      "name": "the list of one type asks for no other",
+      "rule": "within",
+      "input": {"query": "type=books&type=tools", "start": {"type": "tools"}},
+      "expect": {"type": "tools", "active": false}
+    },
+    {
       "name": "the statuses of a view are asked for instead of the whole archive",
       "rule": "parameters",
       "input": {"query": {"archived": true, "active": false, "other": [["status", "sold"], ["status", "lost"]]}},

@@ -11,6 +11,11 @@ extension Date {
     }
 }
 
+extension JSONValue {
+    /// A point in time.
+    var moment: Date? { Date(moment: text) }
+}
+
 extension Day {
     /// The day that a person sees for a value of the server: a date as it is, and a moment as the day it falls on in
     /// `zone`. A date can come with midnight, which is no moment.
