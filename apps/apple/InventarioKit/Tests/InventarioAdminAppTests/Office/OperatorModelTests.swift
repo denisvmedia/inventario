@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioAdminApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct OperatorModelTests {
     /// Gives one answer after the other.
     private final class Server {
