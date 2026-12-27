@@ -101,8 +101,8 @@ final class ViewerScenes: AppTestCase {
 
     /// Opens a file from the page of its item, where it is below the facts.
     private func open(_ file: XCUIElement) {
-        see(file)
-        for _ in 0..<6 where !file.isHittable {
+        // The page has no elements for what is far below, and the files come a moment after it.
+        for _ in 0..<8 where !file.waitForExistence(timeout: 2) || !file.isHittable {
             savePasswordLater()
             app.swipeUp()
         }
