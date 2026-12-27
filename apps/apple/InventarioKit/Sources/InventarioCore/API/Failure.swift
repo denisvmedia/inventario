@@ -14,7 +14,7 @@ public enum Failure: Error, CaseIterable, Sendable {
     case ssoCanceled, ssoUnavailable, ssoExpired, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
-    case lastOwner, lastMember, ownerRole, wrongSlug
+    case lastOwner, lastMember, ownerRole, inventoryDeleted, inventoriesChanged, invitedAddress, wrongSlug
     case operatorTwoStep, operatorRole, slugTaken, domainTaken, domainReserved, ownAddress, ownAccount
     case operatorAccount, userBlocked, tenantStopped, settingsChanged
 }
@@ -71,6 +71,9 @@ extension Failure {
         case .lastOwner: "error_last_owner"
         case .lastMember: "error_last_member"
         case .ownerRole: "error_owner_role"
+        case .inventoryDeleted: "error_inventory_deleted"
+        case .inventoriesChanged: "error_inventories_changed"
+        case .invitedAddress: "error_invited_address"
         case .wrongSlug: "error_wrong_slug"
         case .operatorTwoStep: "error_operator_two_step"
         case .operatorRole: "error_operator_role"
@@ -104,6 +107,8 @@ extension Failure {
         "group.last_owner": .lastOwner,
         "group.last_member": .lastMember,
         "group.owner_required": .ownerRole,
+        "group.not_active": .inventoryDeleted,
+        "invite.email_mismatch": .invitedAddress,
         "validation_password_too_short": .passwordShort,
         "validation_password_too_long": .passwordLong,
         "validation_password_common": .passwordCommon,
@@ -116,6 +121,7 @@ extension Failure {
         "auth.delete.invalid_password": .wrongPassword,
         "auth.delete.last_owner": .soleOwner,
         "auth.delete.owns_content": .ownsContent,
+        "auth.delete.groups_changed": .inventoriesChanged,
         "feedback.not_configured": .feedbackClosed,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,

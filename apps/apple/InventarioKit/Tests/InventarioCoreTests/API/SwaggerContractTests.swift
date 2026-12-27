@@ -82,6 +82,7 @@ struct SwaggerContractTests {
         ActivityEntry.self,
         ActivityEntry.Subject.self,
         ArrivedFile.self,
+        PlaceTotal.self,
         ItemDraft.self,
         SignInProvider.self,
         AccountProfile.self,
@@ -92,7 +93,13 @@ struct SwaggerContractTests {
         SignInEvent.self,
         AccessToken.self,
         PersonalCopy.self,
-        PersonalCopyList.self
+        PersonalCopyList.self,
+        Member.self,
+        SentInvitation.self,
+        EmailSettings.self,
+        StorageUse.self,
+        CollectionSet.self,
+        FailedJob.self
     ]
 
     @Test

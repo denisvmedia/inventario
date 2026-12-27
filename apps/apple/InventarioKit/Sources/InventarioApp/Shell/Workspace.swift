@@ -35,6 +35,8 @@ final class Workspace {
     let files: FileCache
     /// What the screens around an item tell each other.
     let items = ItemMemory()
+    /// What the screens of the places tell each other.
+    let places = PlaceMemory()
 
     /// Goes up when what the server has may have changed: after a save, a finished upload, a pull and the return of the
     /// network. A screen loads with `.task(id: workspace.version)`.
@@ -44,8 +46,12 @@ final class Workspace {
 
     private(set) var locations: [Location] = []
     private(set) var areas: [Area] = []
+    /// Whether `locations` and `areas` are what the server has said at least once.
+    private(set) var hasLoadedPlaces = false
     /// Why there are no locations and areas. The other lists have no failure: a screen without them has less to offer.
     private(set) var placesFailure: Failure?
+    /// The version that the last load of the places was for, once it has ended.
+    private(set) var placesVersion = -1
     private(set) var itemTypes: [ItemType] = []
     private(set) var tags: [ItemTag] = []
     private(set) var sellers: [Seller] = []
@@ -140,15 +146,18 @@ final class Workspace {
     }
 
     private func loadPlaces() async {
-        let (service, inventory) = (service, inventory)
+        let (service, inventory, version) = (service, inventory, version)
         async let locations = service.locations(of: inventory)
         async let areas = service.areas(of: inventory)
         do {
             (self.locations, self.areas) = try await (locations, areas)
+            hasLoadedPlaces = true
             placesFailure = nil
         } catch {
-            placesFailure = note(error) ?? placesFailure
+            guard let failure = note(error) else { return }
+            placesFailure = failure
         }
+        placesVersion = version
     }
 
     private func loadCustomFields() async {

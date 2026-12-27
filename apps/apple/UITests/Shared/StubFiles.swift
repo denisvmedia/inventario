@@ -9,7 +9,7 @@ final class StubFiles: Sendable {
         let name: String
         let type: String
         var sum = ""
-        /// The items that have it.
+        /// The items and areas that have it.
         var items: Set<String> = []
         var group = "images"
         let added = Date()
@@ -22,7 +22,7 @@ final class StubFiles: Sendable {
         File(id: "14", name: "Frame number", type: "image/jpeg", items: ["2"])
     ])
 
-    /// The names of the files that were attached to an item, in this order.
+    /// The names of the files that were attached to an item or an area, in this order.
     func names(of item: String) -> [String] {
         files.withLock { $0.filter { $0.items.contains(item) }.map(\.name) }
     }
@@ -50,10 +50,14 @@ final class StubFiles: Sendable {
             }
             let search = value("search") ?? ""
             let found = files.withLock { $0.filter { search.isEmpty || $0.name.localizedStandardContains(search) } }
-            let rows = found.map(row).joined(separator: ",")
-            return .json("{\"data\": [\(rows)], \"meta\": {\"total\": \(found.count)}}")
+            return .json(list(found))
+        case ("DELETE", _) where parts.count == 8 && parts[6] == "links": return .status(detach(parts[7]) ? 204 : 404)
         default: return nil
         }
+    }
+
+    private func list(_ files: [File]) -> String {
+        "{\"data\": [\(files.map(row).joined(separator: ","))], \"meta\": {\"total\": \(files.count)}}"
     }
 
     /// Takes the only part of the form.
@@ -83,8 +87,25 @@ final class StubFiles: Sendable {
         return "{}"
     }
 
+    /// False for a link that this server has not made.
+    private func detach(_ link: String) -> Bool {
+        files.withLock { files in
+            for index in files.indices {
+                for item in files[index].items where link == "\(files[index].id)-\(item)" {
+                    files[index].items.remove(item)
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
     private func row(_ file: File) -> String {
-        let links = file.items.map { ["id": "\(file.id)-\($0)", "entity_type": "commodity", "entity_id": $0] }
+        // The id of an item is a number, or begins with "item-" when a test has added it. The one of an area is a word.
+        let links = file.items.map { item in
+            let isItem = Int(item) != nil || item.hasPrefix("item-")
+            return ["id": "\(file.id)-\(item)", "entity_type": isItem ? "commodity" : "area", "entity_id": item]
+        }
         let attributes: [String: Any] = [
             "title": file.name, "mime_type": file.type, "category": file.group, "size_bytes": 182_133,
             "sha256": file.sum, "links": links, "created_at": file.added.formatted(.iso8601)

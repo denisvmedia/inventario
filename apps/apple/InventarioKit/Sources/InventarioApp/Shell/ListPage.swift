@@ -32,13 +32,13 @@ struct ListPage<Content: View>: View {
     private let content: Content
 
     /// `pinned` is a row that stays below the field, `BarSize.chips` high. `isBusy` shows in the field that the list
-    /// is loading while it still has its old rows.
+    /// is loading while it still has its old rows. `scanLabel` puts a button for QR labels into the empty field.
     init(
         _ title: Text, text: Binding<String>, prompt: Text, filter: ListFilter? = nil, pinned: AnyView? = nil,
-        isBusy: Bool = false, @ViewBuilder content: () -> Content
+        isBusy: Bool = false, scanLabel: (() -> Void)? = nil, @ViewBuilder content: () -> Content
     ) {
         self.title = title
-        search = ListSearch(text: text, prompt: prompt, isBusy: isBusy)
+        search = ListSearch(text: text, prompt: prompt, isBusy: isBusy, scanLabel: scanLabel)
         self.filter = filter
         self.pinned = pinned
         self.content = content()
@@ -187,6 +187,7 @@ struct ListSearch {
     @Binding var text: String
     let prompt: Text
     var isBusy = false
+    var scanLabel: (() -> Void)?
 }
 
 /// The text of the query. Its size is limited, as in the bars of the system, because it is one row.
@@ -217,6 +218,18 @@ struct SearchField: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(.Shell.clear))
+            } else if let scanLabel = search.scanLabel {
+                Button(action: scanLabel) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .foregroundStyle(.tint)
+                        .frame(width: BarSize.button, height: BarSize.button)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, -12)
+                .accessibilityLabel(Text(.Camera.scanLabel))
+                .accessibilityShowsLargeContentViewer { Label(.Camera.scanLabel, systemImage: "qrcode.viewfinder") }
+                .accessibilityIdentifier("scan-label")
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

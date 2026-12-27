@@ -98,7 +98,7 @@ struct ItemListContent<Header: View>: View {
 }
 
 /// Loads a list, and loads it again when its query changes or the server may have something new. What fails without a
-/// network comes back with it.
+/// network comes back with it. A filter for a place that was deleted goes away.
 struct ItemListLoading: ViewModifier {
     let list: ItemList
     let workspace: Workspace
@@ -112,6 +112,7 @@ struct ItemListLoading: ViewModifier {
                 missed(list.catalog.failure)
             }
             .onChange(of: list.catalog.nextFailure) { missed($1) }
+            .onChange(of: workspace.places.deleted, initial: true) { list.leave($1) }
     }
 
     private func missed(_ failure: Failure?) {

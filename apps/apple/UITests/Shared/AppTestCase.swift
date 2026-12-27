@@ -23,6 +23,14 @@ class AppTestCase: XCTestCase {
         app.launch()
     }
 
+    /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
+    func keepPicture(_ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     /// Waits for asynchronous work, such as the start of a server.
     func finish<Value: Sendable>(_ work: @escaping @Sendable () async throws -> Value) throws -> Value {
         let done = expectation(description: "The work is done")
@@ -120,8 +128,10 @@ class AppTestCase: XCTestCase {
     }
 
     func seeError(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        wait("The error is not “\(text)”", file: file, line: line) {
-            self.error.exists && self.error.label.contains(text)
+        var shown = ""
+        wait("The error is not “\(text)” but “\(shown)”", file: file, line: line) {
+            shown = self.error.exists ? self.error.label : ""
+            return shown.contains(text)
         }
     }
 
@@ -147,10 +157,11 @@ class AppTestCase: XCTestCase {
     }
 
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
-    /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
+    /// to it. It is an alert on some devices and a sheet on others, and it speaks the language of the device, not of
+    /// the test. Returns whether there was a question.
     @discardableResult
     func savePasswordLater() -> Bool {
-        let notNow = app.buttons["Not Now"].firstMatch
+        let notNow = app.systemButton("Not Now", "Не сейчас")
         guard notNow.exists else { return false }
         notNow.tap()
         return true
@@ -287,5 +298,13 @@ class AppTestCase: XCTestCase {
         // The field shows a dot for each character.
         wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
         password.typeText("\n")
+    }
+}
+
+extension XCUIElement {
+    /// A button of the system, which speaks the language of the device and not of the test. `names` has what it says in
+    /// English and in the language of the iPad that the tests run on.
+    func systemButton(_ names: String...) -> XCUIElement {
+        buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
     }
 }

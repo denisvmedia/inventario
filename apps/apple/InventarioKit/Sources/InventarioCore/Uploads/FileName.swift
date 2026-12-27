@@ -16,9 +16,11 @@ public enum FileName {
             self.document = document
         }
 
-        /// The name of a photo of this type, such as "Photo.heic".
+        /// The name of a photo of this type, such as "Photo.heic". The system would prefer "jpeg", which no camera
+        /// writes.
         func photo(_ mimeType: String) -> String {
-            "\(photo).\(UTType(mimeType: mimeType)?.preferredFilenameExtension ?? "jpg")"
+            let type = UTType(mimeType: mimeType)
+            return "\(photo).\(type == .jpeg ? "jpg" : type?.preferredFilenameExtension ?? "jpg")"
         }
     }
 

@@ -29,12 +29,4 @@ class ScenarioTestCase: AppTestCase {
             "INVENTARIO_SERVER or INVENTARIO_QUIET_SERVER is not set. tools/test.sh --ui starts both servers."
         )
     }
-
-    /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
-    func keepPicture(_ name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-    }
 }

@@ -90,9 +90,13 @@ final class FormUser: Sendable {
     }
 
     func add(_ content: String, name: String = "Drill.jpg", type: String = "image/jpeg") throws {
+        try add(Data(content.utf8), name: name, type: type)
+    }
+
+    func add(_ content: Data, name: String, type: String) throws {
         let id = UUID()
         let url = try copy.newFile(id)
-        try Data(content.utf8).write(to: url)
+        try content.write(to: url)
         let staged = StagedFile(url, title: name, mimeType: type, isDocument: !type.hasPrefix("image/"))
         current.withLock { $0.files.append(FormFile(id: id, staged)) }
     }
@@ -103,6 +107,8 @@ final class FormUser: Sendable {
     @discardableResult
     func save() async throws -> Item.ID { try await bench.connection.save(form, errand) }
     func saveDraft() async throws { try await bench.connection.saveDraft(form, errand) }
+    func recognize() async throws -> [ScannedProduct] { try await bench.connection.recognize(form, errand) }
+    func startReview() async throws -> String { try await bench.connection.startReview(of: form, errand) }
 
     /// The app starts again with what is on the disk.
     func restarted() throws -> FormUser {

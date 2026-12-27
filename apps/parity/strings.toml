@@ -61,6 +61,12 @@ issue = 3485
 expires = 2027-12-01
 
 [[apple_only]]
+key = "parent_location"
+reason = "The Android form for an area shows the locations next to each other. On iOS they are a row with a menu, and the row needs a name."
+issue = 3491
+expires = 2027-12-01
+
+[[apple_only]]
 key = "error_local_network"
 reason = "Android has no permission for the local network, so nothing there can be refused."
 issue = 3481
@@ -148,6 +154,18 @@ expires = 2027-12-01
 key = "unknown_device"
 reason = "The Android app shows nothing in the place of the name."
 issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_deleted"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_left"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
 expires = 2027-12-01
 
 [[wording]]

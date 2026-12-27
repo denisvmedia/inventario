@@ -45,7 +45,6 @@ struct FormRows {
         default: field
         }
     }
-
 }
 
 /// What a line of a form is for.
@@ -103,7 +102,7 @@ struct FormLineRow: View {
     var body: some View {
         CheckedRow(field: field, rows: rows) {
             HStack(alignment: .lastTextBaseline) {
-                FieldRow(name, text: text, prompt: prompt, focus: rows.focus, field, next: rows.next(after: field))
+                FieldRow(name, text: text, prompt: example, focus: rows.focus, field, next: rows.next(after: field))
                     .onSubmit { rows.model.goOn(after: field) }
                     .keyboardType(kind.keyboard)
                     .textInputAutocapitalization(kind.capitals)
@@ -113,6 +112,13 @@ struct FormLineRow: View {
                 if let unit { Text(verbatim: unit).foregroundStyle(.brandMuted).padding(.bottom, 4) }
             }
         }
+    }
+
+    /// The suggestion waits here while the field has the keyboard, so that it does not get between two keys.
+    private var example: String {
+        let model = rows.model
+        let suggestion = model.form?.pendingSuggestion(for: field, in: model.context) ?? ""
+        return suggestion.isEmpty ? prompt : suggestion
     }
 }
 
@@ -162,7 +168,7 @@ struct CheckedRow<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            content
+            content.environment(\.isSuggested, rows.model.isSuggested(field))
             if let text { ErrorText(text).padding(.bottom, 4) }
         }
         .listRowBackground(Color.brandSurface)
@@ -275,13 +281,14 @@ struct PickRow: View {
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.brandSurface)
-        .accessibilityLabel(Text(verbatim: name))
+        .fieldName(name)
         .accessibilityValue(Text(verbatim: value))
     }
 }
 
 struct PickLabel: View {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isSuggested) private var isSuggested
     let name: String
     let value: String
     var symbol: String?
@@ -290,7 +297,10 @@ struct PickLabel: View {
     var body: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: name).font(.fieldName).foregroundStyle(.brandMuted)
+                HStack(spacing: 6) {
+                    Text(verbatim: name).font(.fieldName).foregroundStyle(.brandMuted)
+                    if isSuggested { SuggestionMark().accessibilityHidden(true) }
+                }
                 HStack(spacing: 8) {
                     if let symbol { Image(systemName: symbol).foregroundStyle(.tint).imageScale(.small) }
                     // An empty line has the height of one with a text.
@@ -358,7 +368,7 @@ struct DayRow: View {
                 PickLabel(name: name, value: shown, symbol: "calendar", arrow: isOpen ? "chevron.up" : "chevron.down")
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: name))
+            .fieldName(name)
             .accessibilityValue(Text(verbatim: shown))
             .accessibilityIdentifier(identifier)
             if !text.isBlank {

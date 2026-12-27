@@ -9,8 +9,13 @@ android.evidence = [
   "AttachmentFiles.kt#scanCopies",
   "Connection.kt#Connection",
 ]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = [
+  "FormModel+Recognition.swift#recognize",
+  "ScanCopies.swift#ScanCopies",
+  "RecognizedPhotos.swift#RecognizedPhotos",
+]
+apple.tests = ["FormRecognitionTests.swift#aPhotoFillsInTheForm"]
 
 [[capability]]
 id = "scan.products"
@@ -19,5 +24,6 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/intake/sessions"]
 android.status = "done"
 android.evidence = ["EditUi.kt#ProductSheet", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["ProductSheet.swift#ProductSheet", "Connection+Recognition.swift#startReview"]
+apple.tests = ["CameraTests.swift#testNoPhotoIsLostAndEachProductGetsADraft"]

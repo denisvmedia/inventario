@@ -161,6 +161,23 @@ offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they a
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.
 
+### Checks on a device
+
+The camera, on an iPhone and on an iPad:
+
+- After "Scan item" the picture is there at once, and it stays upright when the device
+  turns. So do the photos.
+- Five quick presses of the shutter, also with a volume button, make five photos.
+- The light goes on and off, a tap focuses, and two fingers zoom, on an iPhone also out
+  to the wide lens.
+- A printed label opens its item. While the camera is for photos, it only offers to.
+- A call or another app interrupts the camera. The photos stay, and the picture comes
+  back. When the app ends in the meantime, the form comes back with the photos.
+- "Photograph a document" opens the scanner of iOS. Two pages are two documents of the
+  item, and Cancel adds nothing.
+- Refuse the access, choose a photo, and allow the access in Settings. iOS can end the app
+  at that. The camera works when the app is back.
+
 ### Signing
 
 Simulator builds are signed ad hoc. That needs no identity, team or provisioning
@@ -323,7 +340,7 @@ it or the person deletes it, also when the app ends in between.
 | To do | Use |
 | --- | --- |
 | Offer the menu "Add photos and documents" | `AttachMenu(attaching:title:)` for the button, and `.attaches(attaching, to: target, in: workspace)` once on the page |
-| Offer the pickers without a target, as in a form | `.picksFiles(attaching, onFailure:take:)`, which hands over each `PickedFile` |
+| Offer the camera and the pickers without a target, as in a form | `.picksFiles(attaching, captures:onFailure:take:)`, which hands over each `PickedFile` |
 | Add picked files | `uploads.take(files, to: target, onFailure:)`. The target is `workspace.target(id, kind)` |
 | Show the files of a page | `UploadsRow(uploads.files(for: target))`, and `UploadsLine` where files are added out of its sight |
 
@@ -353,6 +370,29 @@ it or the person deletes it, also when the app ends in between.
   After that it fails and starts from the beginning when the app is back.
 - **Tests.** iOS runs its pickers in another process. A Debug build with the argument
   `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
+
+## Camera
+
+`CameraScreen` is the camera over the whole window, and `CameraModel` drives it: for a new
+item, for more files of something that is there, or for labels only.
+
+- **The device.** `CameraDevice` is what the screen needs from a camera. `DeviceCamera` has
+  the only code that talks to AVFoundation. A Debug build with the argument
+  `-inventario-sample-camera` has `SampleCamera` in its place, with made-up things in
+  front of it. The next argument is `on`, `denied`, `missing`, or the texts of QR codes
+  with spaces between them. Then each tap on the picture shows the next code.
+- **Photos.** Each photo is a file in a `CaptureFolder` as soon as the camera has delivered
+  it. The folder belongs to the form, the item or the place that the photos are for. A
+  photo leaves it when the form or the upload queue has it on the disk. So when the app
+  ends while the camera is open, nothing is lost: a form for a new item exists from the
+  first photo on and comes back with them, and an item or a place takes them when its page
+  opens the next time.
+- **Shutter.** It does not wait for the photo before. `CameraModel` counts the photos that
+  are under way, for the limit and for the button that uses them.
+- **Labels.** `Workspace.target(ofLabel:)` says what a code points to. Everything but a label
+  of the open inventory on this server is refused, and no address is ever opened.
+- **Documents.** The scanner of iOS photographs them. Where it is missing, and where the
+  access is off, the camera of the app does it.
 
 ## The viewer
 
@@ -645,6 +685,27 @@ saved view or a report opens as `Route.items(query:)`.
   the list moves. `HostedTests/ItemListTests.swift` counts this.
 - **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
+## Places
+
+The tab Places has two forms, and `PlacesForm` decides which one: with one location its areas
+are tiles, with several each location stands above the rows of its areas.
+
+- **Route.** `Route.place(kind, id:)` opens the page of a location or an area from anywhere.
+  `PlacePage` is its model. It keeps the open part and the search through a restart.
+- **Totals.** `workspace.places.totals` has the number and the value of the items in use for
+  each place. A screen calls `workspace.places.loadTotals(workspace)` in a task for
+  `workspace.version`, and it has to be complete without them.
+- **A place that is missing.** A link can lead to a place that is newer than the lists of the
+  workspace. So `PlacePage.check` loads them once more before the page says that the place is
+  gone.
+- **Changes.** `PlaceEditLayer` shows the form for a `PlaceEdit`. Every change sends the whole
+  record, because the server clears what is missing.
+- **Deletion** always asks the server for `strategy=unlink`, so the items stay without an
+  area. `workspace.places.deleted` has the places that this device has deleted. Every item
+  list drops a filter for one of them.
+- **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
+  its other owners.
+
 ## Settings and account
 
 `AppSettings` is the section with the theme, the language, the server, the privacy policy
@@ -668,6 +729,23 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   leads there. An archive without a place goes at the next start. The system moves the
   file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
   copies outside the folder of the account.
+
+### Settings of an inventory
+
+`Inventory/` has the settings of the open inventory, its members and the emails of the server.
+`InventoryPart.shown(to:)` says what each role sees.
+
+- **What the server answers.** `Home.changed(_:)` takes over the answer to a change, so every
+  page knows it at once, and a list that was asked for before the change does not count.
+  `Home.lost(_:)` takes an inventory away that the person has left or deleted, without
+  asking the server. A sheet has to be closed first, because its page goes with the inventory.
+- **Switches.** `InstantSwitches` saves each switch when it moves, one request after the other,
+  and `InstantSwitch` shows it. When the server refuses, the switch goes back and says why.
+  If the person has left the page by then, a banner says it.
+- **Invitations.** The button of `InviteSheet` creates the invitation and opens the share sheet of
+  iOS with the link. An invitation is for one person and for a day.
+- **Emails.** The server keeps these settings for the account, although it wants to be asked in
+  an inventory. A list of days that is blank goes back to the default with a bare `null`.
 
 ## Item form
 
@@ -708,8 +786,15 @@ server has said so far.
   its field, because the list keeps one row in sight and not two.
 - **The buttons above the keyboard** are a bar of the form. A toolbar of the system for the
   keyboard floats over the list and hides the field that has the focus.
-- **Recognition** from photos (#3490) belongs between the files and the name: it fills
-  fields through `FormModel.change`, and its message is a row in `FormNotices`.
+- **Recognition** starts by itself with the first photo or PDF of a new item without a name,
+  once for each form, and it runs beside the form. `ScanCopies` makes the reduced copies
+  for it. `ItemForm.use` puts a product into the form: only into fields that the person has
+  not changed, which `ItemForm.written` knows. The field that has the keyboard shows its
+  suggestion as an example and gets it when the person leaves it, so that no text appears
+  between two keys. `isSuggested` marks a value until the person changes it.
+- **Several products** open a list, unless the person is in a field or in another sheet. "Add
+  all" sends the files and lets the server make a draft for each product. The draft key of
+  the form is the key of that review, so a lost answer starts no second one.
 
 ## Layout of the app
 

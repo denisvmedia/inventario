@@ -7,7 +7,6 @@ struct FormContent: View {
     @Environment(\.verticalSizeClass) private var height
     @Namespace private var page
     @FocusState private var focus: FormField?
-    @State private var attaching = Attaching()
     /// The day whose calendar is open.
     @State private var openDay: FormField?
     /// Whether the person has not been in another field than the name. It is below the files at the top, and the form
@@ -24,7 +23,8 @@ struct FormContent: View {
         ActionForm(
             error: model.error, focus: isAtStart && target == .name && model.asked == nil ? nil : target.map(rows.row)
         ) {
-            FormFilesSection(model: model, attaching: attaching)
+            FormFilesSection(model: model, attaching: model.attaching)
+            RecognitionRow(model: model)
             FormNotices(model: model)
             Group {
                 BasicsSection(rows: rows)
@@ -54,24 +54,25 @@ struct FormContent: View {
         }
         .insists(on: $model.wish, in: page)
         .onChange(of: model.wish) { if let wish = model.wish { focus = wish } }
-        .onChange(of: focus) { if let focus, focus != .name { isAtStart = false } }
+        .onChange(of: focus) { old, new in
+            if let new, new != .name { isAtStart = false }
+            model.focus = new
+            if let old, old != new { model.leave(old) }
+        }
         .toolbar {
             // A phone on its side has no room above its keyboard.
             if target != nil, height == .compact { ToolbarItem(placement: .topBarTrailing) { keyboardBar } }
         }
-        .modifier(FormSheets(model: model, attaching: attaching))
-        .picksFiles(attaching) {
+        .modifier(FormSheets(model: model, attaching: model.attaching))
+        .picksFiles(model.attaching, captures: model.captures) {
             model.fileFailure = $0
         } take: {
             model.add($0)
-            askForTheName()
+            // The keyboard would keep the suggestion for the name out of its field.
+            if model.expectsRecognition { focus = nil }
+            model.askForTheName()
         }
-        .onAppear { if !model.isRestored { askForTheName() } }
-    }
-
-    /// The name is the only field that every item needs.
-    private func askForTheName() {
-        if model.form?.isNew == true, model.form?.values.name.isBlank == true { model.wish = .name }
+        .onAppear { if !model.isRestored { model.askForTheName() } }
     }
 
     /// The way from one field to the next for the keyboards without Return, and for the texts in which it begins a new
@@ -148,6 +149,7 @@ private struct MakerSection: View {
                 rows.model.view.sheet = .tags
             }
             .accessibilityIdentifier(FormField.tags.identifier)
+            .environment(\.isSuggested, rows.model.isSuggested(.tags))
         }
     }
 }

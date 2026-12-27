@@ -1,5 +1,8 @@
 /// A tag of items or of files. Items name it by its slug.
 public struct ItemTag: Sendable, Hashable, Identifiable {
+    /// The most code points that the server takes for a new one.
+    public static let longestLabel = 64
+
     public let id: String
     public let slug: String
     public let label: String

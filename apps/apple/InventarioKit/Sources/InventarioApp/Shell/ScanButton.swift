@@ -55,7 +55,7 @@ struct ScanButton: View {
 
     var body: some View {
         Menu {
-            Button(.Shell.scanItem, systemImage: "camera") { open(.scan) }
+            Button(.Shell.scanItem, systemImage: "camera") { scan() }
                 .accessibilityIdentifier("scan-item")
             Button(.Shell.byHand, systemImage: "square.and.pencil") { addItem() }
                 .accessibilityIdentifier("add-by-hand")
@@ -66,7 +66,7 @@ struct ScanButton: View {
                 .frame(width: Self.size, height: Self.size)
                 .contentShape(.circle)
         } primaryAction: {
-            open(.scan)
+            scan()
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -77,9 +77,9 @@ struct ScanButton: View {
         .accessibilityIdentifier("scan")
     }
 
-    private func addItem() {
-        open(.newItem(NewItem(area: area.isEmpty ? nil : area)))
-    }
+    private func scan() { open(.scan(area: area.isEmpty ? nil : area)) }
+
+    private func addItem() { open(.newItem(NewItem(area: area.isEmpty ? nil : area))) }
 }
 
 /// Knows whether the bar with the tabs is small now.

@@ -23,17 +23,13 @@
       "name": "an inventory that is being deleted",
       "rule": "refusal",
       "input": {"status": 422, "answer": {"errors": [{"code": "group.not_active"}]}},
-      "expect": "InventoryDeleted",
-      "platforms": ["android"],
-      "reason": "The Apple app shows the text about the values of a form."
+      "expect": "InventoryDeleted"
     },
     {
       "name": "an invitation for another address",
       "rule": "refusal",
       "input": {"status": 422, "answer": {"errors": [{"code": "invite.email_mismatch"}]}},
-      "expect": "InvitedAddress",
-      "platforms": ["android"],
-      "reason": "The Apple app shows the text about the values of a form."
+      "expect": "InvitedAddress"
     },
     {
       "name": "a currency that is being changed",
@@ -250,9 +246,7 @@
       "name": "deleting an account whose inventories change at the same time",
       "rule": "refusal",
       "input": {"status": 409, "answer": {"errors": [{"code": "auth.delete.groups_changed"}]}},
-      "expect": "InventoriesChanged",
-      "platforms": ["android"],
-      "reason": "The Apple app shows the text about an item that has changed."
+      "expect": "InventoriesChanged"
     },
     {
       "name": "turning two-step sign-in off with a wrong password",
@@ -754,25 +748,19 @@
       "name": "the text of InventoryDeleted",
       "rule": "text",
       "input": {"failure": "InventoryDeleted"},
-      "expect": "error_inventory_deleted",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_inventory_deleted"
     },
     {
       "name": "the text of InventoriesChanged",
       "rule": "text",
       "input": {"failure": "InventoriesChanged"},
-      "expect": "error_inventories_changed",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_inventories_changed"
     },
     {
       "name": "the text of InvitedAddress",
       "rule": "text",
       "input": {"failure": "InvitedAddress"},
-      "expect": "error_invited_address",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_invited_address"
     },
     {
       "name": "the text of CurrencyChanging",

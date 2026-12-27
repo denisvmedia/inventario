@@ -15,8 +15,8 @@ nonisolated enum Route: Hashable, Codable, Sendable {
     case newItem(NewItem)
     case editItem(id: String)
     case draft(id: String)
-    /// Opens the camera and then a new item with the pictures.
-    case scan
+    /// Opens the camera and then a new item with the pictures. `area` is the one that it was started from.
+    case scan(area: String?)
     /// The items that one scan of several things has found.
     case batch(id: String)
 
@@ -47,8 +47,26 @@ nonisolated struct NewItem: Hashable, Codable, Sendable {
     var id = UUID()
     /// The area that it was started from.
     var area: String?
-    /// The names of the pictures in the folder of the camera.
-    var photos: [String] = []
+    /// What the person has picked in the camera. The form finds the photos of the camera itself.
+    var files = Handover()
+}
+
+/// Files that go from one screen to the next one. They are no part of the route: a restart cannot bring them back.
+nonisolated struct Handover: Hashable, Codable, Sendable {
+    let files: [PickedFile]
+
+    init(_ files: [PickedFile] = []) { self.files = files }
+
+    init(from decoder: any Decoder) { files = [] }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encodeNil()
+    }
+
+    static func == (left: Handover, right: Handover) -> Bool { true }
+
+    func hash(into hasher: inout Hasher) {}
 }
 
 /// What gets a label.

@@ -14,6 +14,7 @@ struct FormSheets: ViewModifier {
                 case .area: AreaSheet(model: model)
                 case .tags: TagSheet(model: model)
                 case .seller: SellerSheet(model: model)
+                case .products: ProductSheet(model: model)
                 case .link(let field):
                     ItemPicker(workspace: model.workspace, offersNone: true, excluded: own) { item in
                         model.change { $0.custom[field] = .value(item.map { .text($0.id) } ?? .null) }
@@ -131,9 +132,6 @@ private struct TagSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: FormModel
 
-    /// The most code points that the server takes.
-    private static let longest = 64
-
     var body: some View {
         let typed = model.view.tag.trimmingCharacters(in: .whitespacesAndNewlines)
         NavigationStack {
@@ -179,7 +177,7 @@ private struct TagSheet: View {
     }
 
     private var search: Binding<String> {
-        Binding { model.view.tag } set: { model.view.tag = $0.cut(to: Self.longest) }
+        Binding { model.view.tag } set: { model.view.tag = $0.cut(to: ItemTag.longestLabel) }
     }
 
     private var chosen: [String] { model.form?.values.tags ?? [] }

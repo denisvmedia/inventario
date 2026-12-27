@@ -43,7 +43,9 @@ struct ItemListPage: View {
             title, text: Binding { list.query.search } set: { text in list.change { $0.search = text } },
             prompt: prompt, filter: ListFilter(count: list.filterCount) { isFiltering = true },
             pinned: list.isFiltered ? AnyView(FilterRow(list: list, workspace: workspace)) : nil,
-            isBusy: list.catalog.isLoading && list.catalog.rows != nil
+            isBusy: list.catalog.isLoading && list.catalog.rows != nil,
+            // Whoever can add items has the camera button, which reads labels, too.
+            scanLabel: workspace.canWrite ? nil : { open(.scan(area: nil)) }
         ) {
             ItemListContent(list: list, workspace: workspace) { action, item in
                 pending = PendingAction(action: action, item: item)

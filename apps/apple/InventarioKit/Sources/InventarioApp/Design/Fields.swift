@@ -56,14 +56,18 @@ struct NamedRow<Field: View>: View {
     let hint: LocalizedStringResource?
     let startTyping: () -> Void
     @ViewBuilder let field: Field
+    @Environment(\.isSuggested) private var isSuggested
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name)
-                .font(.fieldName)
-                .foregroundStyle(.brandMuted)
-                // The field has the same name.
-                .accessibilityHidden(true)
+            HStack(spacing: 6) {
+                Text(name)
+                    .font(.fieldName)
+                    .foregroundStyle(.brandMuted)
+                    // The field has the same name.
+                    .accessibilityHidden(true)
+                if isSuggested { SuggestionMark().accessibilityHidden(true) }
+            }
             field
             if let hint {
                 Text(hint)
@@ -109,6 +113,7 @@ public struct FieldRow<ID: Hashable>: View {
             focus.wrappedValue = id
         } field: {
             TextField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: prompt))
+                .fieldName(String(localized: name))
                 .focused(focus, equals: id)
                 .focusMark(id)
         }

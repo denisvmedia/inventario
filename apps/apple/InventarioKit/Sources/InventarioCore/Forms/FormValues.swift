@@ -4,6 +4,8 @@ import Foundation
 ///
 /// The device keeps it, also over an update of the app. So a property that is added later has to be optional.
 public struct FormValues: Sendable, Equatable, Codable {
+    static let mostDigitsOfQuantity = 9
+
     /// The most code points that the server takes.
     private enum Limit {
         static let name = 255
@@ -15,7 +17,9 @@ public struct FormValues: Sendable, Equatable, Codable {
     public var name = "" { didSet { name = name.cut(to: Limit.name) } }
     /// The slug of the item type.
     public var type = ""
-    public var quantity = "1" { didSet { quantity = quantity.only(9) { ("0"..."9").contains($0) } } }
+    public var quantity = "1" {
+        didSet { quantity = quantity.only(Self.mostDigitsOfQuantity) { ("0"..."9").contains($0) } }
+    }
     /// The id of the area. Blank for an item without a place.
     public var area = ""
     public var brand = "" { didSet { brand = brand.cut(to: Limit.maker) } }

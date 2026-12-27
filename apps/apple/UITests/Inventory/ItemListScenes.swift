@@ -63,6 +63,7 @@ final class ItemListScenes: AppTestCase {
     func testAPersonWhoMayOnlyLook() {
         signIn(with: StubInventario.passwordOfViewer)
         checkActions(canWrite: false)
+        checkPlaces(canWrite: false)
     }
 
     func testTheArchiveAndTheViewsOfAList() {

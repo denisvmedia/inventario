@@ -10,6 +10,8 @@ protocol ItemFormService: Sendable {
     func itemTypes(of inventory: Inventory) async throws -> [ItemType]
     func addSeller(_ values: [String: String], in inventory: Inventory) async throws -> Seller
     func item(_ id: Item.ID, in inventory: Inventory) async throws -> Item
+    func recognize(_ form: ItemForm, _ errand: FormErrand) async throws -> [ScannedProduct]
+    func startReview(of form: ItemForm, _ errand: FormErrand) async throws -> String
 }
 
 extension Connection: ItemFormService {}
@@ -21,6 +23,8 @@ final class FormModel {
     enum End: Equatable {
         case item(Item.ID)
         case draft
+        /// The server makes a draft for each product on the photos.
+        case review
     }
 
     /// Nil until the item or the draft is there.
@@ -44,13 +48,22 @@ final class FormModel {
     var fileFailure: Failure?
     /// The files that the draft has on the server.
     private(set) var draftFiles: [Attachment] = []
+    /// Why the photos could not be recognized.
+    var recognitionFailure: Failure?
     /// Set once. The form is no longer on the device then.
     private(set) var end: End?
 
     let subject: ItemForm.Subject
     @ObservationIgnored let workspace: Workspace
     @ObservationIgnored let copy: FormCopy
-    @ObservationIgnored private let service: any ItemFormService
+    /// Where the camera keeps its photos for this form until the form has them.
+    @ObservationIgnored let captures: CaptureFolder
+    @ObservationIgnored let service: any ItemFormService
+    /// The way to more files that the person has begun.
+    let attaching = Attaching()
+    /// The field that has the keyboard.
+    @ObservationIgnored var focus: FormField?
+    @ObservationIgnored var recognition: Task<Void, Never>?
     /// Whether the form was open before the app or its page went away.
     @ObservationIgnored private(set) var isRestored = false
     @ObservationIgnored private(set) var isOver = false
@@ -61,15 +74,16 @@ final class FormModel {
     private var types: [ItemType] = []
     private var newSellers: [Seller] = []
 
-    /// `start` says what a new item begins with. `store` is for tests.
+    /// `start` says what a new item begins with. `store` and `captures` are for tests.
     init(
         _ subject: ItemForm.Subject, start: NewItem? = nil, in workspace: Workspace,
-        service: (any ItemFormService)? = nil, store: FormStore? = nil
+        service: (any ItemFormService)? = nil, store: FormStore? = nil, captures: CaptureStore? = nil
     ) {
         self.subject = subject
         self.workspace = workspace
         self.service = service ?? workspace.connection
         copy = (store ?? .ofThisApp(workspace)).copy(of: subject, in: workspace.inventory.id)
+        self.captures = (captures ?? .ofThisApp(workspace)).folder(for: subject)
         if let stored = copy.read() {
             isRestored = true
             (form, view) = (stored.form, stored.view)
@@ -77,10 +91,11 @@ final class FormModel {
         } else if case .new(let id) = subject {
             form = ItemForm(new: id, area: start?.area, currency: workspace.inventory.currency)
             keep()
-            let camera = AccountFolders.ofThisApp.location("camera", of: workspace.owner, in: .lasting)
-            add((start?.photos ?? []).map { .captured($0, in: camera) })
         }
         fill()
+        // They are also there when the app has ended while the camera was open.
+        add(self.captures.shots().map(PickedFile.shot) + (start?.files.files ?? []))
+        if form?.recognized?.state == .running { recognize() }
     }
 
     // MARK: - What the form shows
@@ -165,9 +180,12 @@ final class FormModel {
         keep()
     }
 
-    private func fill() {
+    func fill() {
         if let form {
             var next = form
+            next.fill(in: context)
+            // The types can come after the answer about the photos.
+            next.suggest(leaving: .type, in: context)
             next.fill(in: context)
             self.form = next
         }
@@ -181,6 +199,7 @@ final class FormModel {
         var next = form
         body(&next.values)
         guard next != form else { return }
+        next.note(changesSince: form.values)
         self.form = next
         submission.reset()
         // The person has done something about it. What somebody else has changed stays to be read.
@@ -189,6 +208,8 @@ final class FormModel {
 
     func choose(type slug: String) {
         change { $0.type = slug }
+        // Also the one that it was before is their choice now.
+        form?.note(writtenIn: [.type])
         fill()
     }
 
@@ -209,7 +230,9 @@ final class FormModel {
     /// Saves the form, or goes to the field that needs attention first and returns it.
     @discardableResult
     func save() -> FormField? {
-        guard !isBusy, let form else { return nil }
+        guard !isBusy else { return nil }
+        if let focus { leave(focus) }
+        guard let form else { return nil }
         asked = triesAgain ? nil : form.firstProblem(in: context)
         if let asked {
             switch asked {
@@ -236,9 +259,10 @@ final class FormModel {
         }
     }
 
-    private func send(_ request: @escaping (ItemForm) async throws -> End) {
+    func send(_ request: @escaping (ItemForm) async throws -> End) {
         refusal = nil
         fileFailure = nil
+        stopRecognition()
         submission.run { [self] in
             // A photo can still come from iCloud.
             for await isReady in Observations({ [self] in copying.isEmpty }) where isReady { break }
@@ -255,7 +279,7 @@ final class FormModel {
         }
     }
 
-    private var errand: FormErrand {
+    var errand: FormErrand {
         FormErrand(
             inventory: workspace.inventory, owner: workspace.owner, context: context, copy: { [copy] in copy.file($0) },
             keep: { [weak self] in try await self?.advance(to: $0) }
@@ -276,7 +300,9 @@ final class FormModel {
     /// Forgets the form and its files.
     func discard() {
         isOver = true
+        recognition?.cancel()
         copy.remove()
+        captures.removeAll()
     }
 
     private func keep() {

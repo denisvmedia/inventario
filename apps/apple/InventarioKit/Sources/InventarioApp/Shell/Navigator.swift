@@ -116,7 +116,8 @@ final class Navigator {
         switch page {
         case .root(let tab): setPath([route], of: tab)
         case .step(let tab, let step): setPath(path(of: tab).prefix(step.depth) + [route], of: tab)
-        case .modal: setPath(path(of: tab) + [route], of: tab)
+        // The viewer names what a file belongs to, and that can be the page below it.
+        case .modal: if path(of: tab).last != route { setPath(path(of: tab) + [route], of: tab) }
         }
         modal = nil
     }

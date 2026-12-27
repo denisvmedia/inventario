@@ -13,7 +13,7 @@ final class ProviderSignInTests: AppTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "The keyboard can hide the provider")
 
         visitProvider()
-        press(app.buttons["Close"].firstMatch)
+        press(app.systemButton("Close", "Закрыть"))
         seeError("Sign-in was canceled")
 
         visitProvider()
@@ -26,7 +26,7 @@ final class ProviderSignInTests: AppTestCase {
     /// iOS asks each time whether the app may use the page.
     private func visitProvider() {
         press(button("provider-oidc"))
-        press(springboard.buttons["Continue"].firstMatch)
+        press(springboard.systemButton("Continue", "Продолжить"))
         see(app.webViews.links["Open Inventario"].firstMatch)
     }
 }

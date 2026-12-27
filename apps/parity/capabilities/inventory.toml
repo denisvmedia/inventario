@@ -6,8 +6,8 @@ operations = ["PATCH /groups/{groupID}"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
 android.routes = ["inventory"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["DetailsSheet.swift#DetailsSheet"]
 apple.routes = ["inventory"]
 
 [[capability]]
@@ -17,8 +17,8 @@ apps = ["inventory"]
 operations = ["PUT /groups/{groupID}/hidden-sections"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["InventoryScreen.swift#InventoryScreen", "InstantSwitches.swift#InstantSwitches"]
 
 [[capability]]
 id = "inventory.leave"
@@ -27,8 +27,8 @@ apps = ["inventory"]
 operations = ["POST /groups/{groupID}/leave"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["InventoryScreen.swift#InventoryScreen"]
 
 [[capability]]
 id = "inventory.delete"
@@ -37,8 +37,8 @@ apps = ["inventory"]
 operations = ["DELETE /groups/{groupID}"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["DeleteInventorySheet.swift#DeleteInventorySheet"]
 
 [[capability]]
 id = "inventory.storage"
@@ -48,8 +48,8 @@ operations = ["GET /g/{groupSlug}/storage-usage"]
 android.status = "done"
 android.evidence = ["InventorySettings.kt#StorageScreen"]
 android.routes = ["storage"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["StorageScreen.swift#StorageScreen"]
 apple.routes = ["storage"]
 
 [[capability]]
@@ -60,8 +60,8 @@ operations = ["GET /g/{groupSlug}/failed-jobs", "POST /g/{groupSlug}/failed-jobs
 android.status = "done"
 android.evidence = ["InventorySettings.kt#FailedJobsScreen"]
 android.routes = ["failed-jobs"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["FailedJobsScreen.swift#FailedJobsScreen"]
 apple.routes = ["failedJobs"]
 
 [[capability]]
@@ -76,6 +76,6 @@ operations = [
 android.status = "done"
 android.evidence = ["InventorySettings.kt#CollectionScreen"]
 android.routes = ["collection"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["CollectionSetScreen.swift#CollectionSetScreen"]
 apple.routes = ["collectionSet"]

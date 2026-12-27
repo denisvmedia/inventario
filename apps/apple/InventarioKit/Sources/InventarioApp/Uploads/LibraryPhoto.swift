@@ -20,14 +20,17 @@ private nonisolated struct LibraryPhoto: Transferable {
     }
 }
 
-extension PickedFile {
-    /// The library gets a photo from iCloud first when it is not on the device.
-    nonisolated static func photo(_ item: PhotosPickerItem) -> PickedFile {
-        .photo {
-            guard let photo = try await item.loadTransferable(type: LibraryPhoto.self) else { throw Failure.storage }
-            return (photo.file, photo.name)
-        }
+extension PhotosPickerItem {
+    /// A copy of the photo in a temporary file, and its name in the library. The library gets it from iCloud first
+    /// when it is not on the device.
+    nonisolated func copy() async throws -> (file: URL, name: String) {
+        guard let photo = try await loadTransferable(type: LibraryPhoto.self) else { throw Failure.storage }
+        return (photo.file, photo.name)
     }
+}
+
+extension PickedFile {
+    nonisolated static func photo(_ item: PhotosPickerItem) -> PickedFile { .photo { try await item.copy() } }
 }
 
 #if DEBUG

@@ -8,9 +8,16 @@ extension Connection {
 
     /// One page of the photos and documents of an item. The first page has the number 1.
     public func files(ofItem id: Item.ID, in inventory: Inventory, page: Int) async throws -> Page<Attachment> {
+        try await files(linkedTo: "commodity", id, in: inventory, page: page)
+    }
+
+    /// `type` is the word of the server for what has the files.
+    func files(
+        linkedTo type: String, _ id: String, in inventory: Inventory, page: Int
+    ) async throws -> Page<Attachment> {
         let query = [
-            URLQueryItem(name: "linked_entity_type", value: "commodity"),
-            URLQueryItem(name: "linked_entity_id", value: id), URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "linked_entity_type", value: type), URLQueryItem(name: "linked_entity_id", value: id),
+            URLQueryItem(name: "page", value: String(page)),
             URLQueryItem(name: "limit", value: String(PageSize.scrolled))
         ]
         let answer = try await api(OneItem.files, inventory.slug, query: query)

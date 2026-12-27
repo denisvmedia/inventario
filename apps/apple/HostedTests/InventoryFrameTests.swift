@@ -131,11 +131,11 @@ struct InventoryFrameTests {
     @Test
     func theFormOpensWhenTheCameraIsGone() async throws {
         defer { window.isHidden = true }
-        open(.scan)
+        open(.scan(area: nil))
         try await wait { presented != nil }
         let camera = try #require(presented)
 
-        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
+        let form = Route.newItem(NewItem(area: "a1"))
         navigator.open(form, after: .modal(try #require(navigator.modal).id))
         try await wait { presented != nil && presented != camera }
 
