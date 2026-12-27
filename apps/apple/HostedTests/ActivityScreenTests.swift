@@ -34,12 +34,14 @@ struct ActivityScreenTests {
         )
     }
 
+    /// The list, once it has more rows than fit on the screen. The height of the others is a guess of the system, and it
+    /// differs from one run to the next.
     private func scrollView(in view: UIView) -> UIScrollView? {
         let all = sequence(first: [view]) { views in
             let next = views.flatMap(\.subviews)
             return next.isEmpty ? nil : next
         }
-        return all.joined().lazy.compactMap { $0 as? UIScrollView }.first { $0.contentSize.height > 2000 }
+        return all.joined().lazy.compactMap { $0 as? UIScrollView }.first { $0.contentSize.height > $0.bounds.height }
     }
 
     /// An inventory can have thousands of loans.
