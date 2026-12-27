@@ -385,6 +385,20 @@
       "expect": "error_size"
     },
     {
+      "name": "the text of FileRefused",
+      "rule": "text",
+      "input": {"failure": "FileRefused"},
+      "expect": "upload_refused",
+      "platforms": ["android"],
+      "reason": "The Apple app shows this text for wrong values when it is about an upload."
+    },
+    {
+      "name": "the text of PhotoUnreadable",
+      "rule": "text",
+      "input": {"failure": "PhotoUnreadable"},
+      "expect": "photo_unreadable"
+    },
+    {
       "name": "the text of Storage",
       "rule": "text",
       "input": {"failure": "Storage"},

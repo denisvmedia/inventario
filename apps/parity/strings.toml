@@ -37,12 +37,6 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
-key = "upload_refused"
-reason = "The Android app shows the text for wrong values in a form when the server refuses a file."
-issue = 3488
-expires = 2027-12-01
-
-[[apple_only]]
 key = "unsent_files_lost"
 reason = "The Android app deletes the files that wait for an account that is gone without a message."
 issue = 3483
@@ -64,6 +58,18 @@ expires = 2027-12-01
 key = "start_over_warning"
 reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "role_unknown"
+reason = "The Android app shows an operator with any role it does not know as a support agent."
+issue = 3504
+expires = 2027-12-01
+
+[[apple_only]]
+key = "tenants_later"
+reason = "The Android app has the pages for tenants. The text goes when the Apple app has them."
+issue = 3504
 expires = 2027-12-01
 
 [[apple_only]]

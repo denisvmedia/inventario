@@ -135,6 +135,20 @@ Files uploaded from the global Files page (below) aren't attached to anything in
 particular until you attach them with **Attach an existing file**.
 :::
 
+### File types you can upload
+
+- Photos and pictures: JPEG, PNG, GIF, and WebP
+- Documents: PDF, Word, Excel, PowerPoint, plain text, CSV, and JSON
+- Videos: MP4, AVI, and QuickTime
+- Sound: MP3 and WAV
+- ZIP archives
+
+The server looks at the content of a file, not at its name, and refuses every other
+type. That includes HEIC, the format in which many phones store photos. The
+[Android app](../android/#view-photos-and-documents) turns such a photo into a JPEG
+by itself if the device can open it. In all other cases, such as in the browser, save
+the photo as JPEG first and upload that.
+
 ## Link an external document
 
 1. Open an item's **Files** tab. Under **Linked documents**, click **Link a document**.

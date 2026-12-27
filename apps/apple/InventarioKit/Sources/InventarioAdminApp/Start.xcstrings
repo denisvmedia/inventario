@@ -47,6 +47,52 @@
         }
       }
     },
+    "office_sign_in_intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použijte účet operátora. Je oddělený od účtů k inventářům."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use an operator account. It is separate from the accounts of the inventories."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен аккаунт оператора. Он не связан с аккаунтами инвентарей."
+          }
+        }
+      }
+    },
+    "operator_email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail operátora"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator email"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Почта оператора"
+          }
+        }
+      }
+    },
     "switch_warning" : {
       "extractionState" : "manual",
       "localizations" : {
