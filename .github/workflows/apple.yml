@@ -443,6 +443,7 @@ jobs:
             tests || status=$?
             if ((status == 0)); then exit 0; fi
             after="$(losses)"
+            # A lost runtime makes tests fail, too. One that fails for another reason does so in the next try as well.
             if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
             if ((try == 3)); then exit 1; fi
             echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
@@ -458,8 +459,9 @@ jobs:
           name: inventario-apple-screenshots-ios26-${{ matrix.device }}
           path: apps/apple/build/results/screenshots/
           if-no-files-found: ignore
+      # Also when a later try has passed, because the ones before it say what went wrong.
       - name: Collect the state of the simulators
-        if: failure()
+        if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         run: |
           mkdir -p apps/apple/build/results
           xcrun simctl runtime list --json > apps/apple/build/results/runtimes.json || true
@@ -470,7 +472,6 @@ jobs:
           log show --last 4h --style compact --info --predicate 'process == "simdiskimaged"' |
             cut -c1-500 | tail -400 > apps/apple/build/results/simdiskimaged.log || true
           grep -i mount apps/apple/build/results/simdiskimaged.log | tail -60 || true
-      # Also when a later try has passed, because the ones before it say what went wrong.
       - name: Upload the result bundles and the logs
         if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
