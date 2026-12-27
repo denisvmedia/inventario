@@ -126,6 +126,7 @@ public struct SignInScreen<Remedy: View>: View {
         .onAppear {
             start = start ?? .now
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
+            begin()
         }
         // The system ends a request some time after the app has left the screen.
         .task(id: scenePhase == .background) {
@@ -286,9 +287,9 @@ public struct SignInScreen<Remedy: View>: View {
     }
 
     /// Opens the keyboard when no provider is known, or an email is there already. Otherwise it could hide the buttons
-    /// of the providers. A request for the providers that has failed counts as none.
+    /// of the providers. A request for the providers that has failed counts as none, and operators never have one.
     private func begin() {
-        if !model.email.isBlank || offer.providers?.isEmpty == true { type() }
+        if !model.email.isBlank || !offersAccounts || offer.providers?.isEmpty == true { type() }
     }
 
     /// Whether something is in front of both steps. A field would take the keyboard away from there.

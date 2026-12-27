@@ -441,8 +441,8 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   failure, too, because a proxy gives it while the server behind it is down. The buttons
   push the fields down when they come, so they take taps only half a second later.
 - **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
-  email is there already. No provider is known as soon as the first request has failed. On
-  a small iPhone the keyboard can hide the buttons of the providers, for example in
+  email is there already. No provider is known as soon as the first request has failed, and
+  for operators from the start. On a small iPhone the keyboard can hide the buttons of the providers, for example in
   landscape. An answer that comes more than two seconds after the page opens no keyboard,
   and a late answer does not move or close one that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
