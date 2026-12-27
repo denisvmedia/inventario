@@ -40,7 +40,7 @@ struct PersonTests {
         server.change {
             $0.beforeAnswer = { request in
                 guard request == "photo" else { return }
-                await reached.open()
+                reached.open()
                 await isOpen.wait()
             }
         }
@@ -49,7 +49,7 @@ struct PersonTests {
         server.change { ($0.beforeAnswer, $0.photo) = (nil, 9) }
 
         try await person.setPhoto(URL(filePath: "/picture"))
-        await isOpen.open()
+        isOpen.open()
         await loading.value
 
         #expect(person.photo?.width == 9)
@@ -129,22 +129,5 @@ struct PersonTests {
         #expect(arrivals == 1)
         #expect(downloads.failure?.copy == "2")
         #expect(downloads.failure?.failure == .network)
-    }
-}
-
-/// Opens once for everybody who waits.
-actor Gate {
-    private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func open() {
-        isOpen = true
-        waiting.forEach { $0.resume() }
-        waiting = []
-    }
-
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiting.append($0) }
     }
 }
