@@ -68,7 +68,7 @@
     <string name="error_unexpected">Server vrátil neočekávanou odpověď. Ověřte, zda jde o server Inventaria.</string>
     <string name="error_wrong_code">Kód je chybný nebo jeho platnost vypršela. Zadejte aktuální kód, nebo přihlášení zrušte a začněte znovu.</string>
     <string name="error_code_refused">Kód je chybný nebo už byl použit. Zadejte aktuální kód.</string>
-    <string name="error_credentials">Server nepřijal vaše přihlašovací údaje.</string>
+    <string name="error_credentials">E-mail nebo heslo není správné.</string>
     <string name="error_password_short">Použijte alespoň 8 znaků.</string>
     <string name="error_password_long">Heslo je příliš dlouhé: smí mít nejvýše 256 znaků.</string>
     <string name="error_password_common">Toto heslo patří k nejběžnějším, nebo je to běžné heslo s přidanými číslicemi či symboly. Zvolte jiné.</string>
@@ -85,9 +85,9 @@
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
     <string name="error_missing">Tento záznam už není dostupný.</string>
     <string name="export_changed">Inventář se během přípravy exportu změnil. Zkuste to znovu.</string>
-    <string name="batch_changed">Sdílená kontrola se změnila. Zkontrolujte aktuální výběr a už vytvořené koncepty.</string>
-    <string name="batch_shared_selection">Koncepty se vytvoří podle aktuálního sdíleného výběru na serveru.</string>
-    <string name="error_conflict">Položka se na serveru změnila. Před další úpravou ji znovu otevřete.</string>
+    <string name="batch_changed">Výběr se změnil. Zkontrolujte ho i koncepty, které už vznikly.</string>
+    <string name="batch_shared_selection">Z vybraných položek vzniknou koncepty. Výběr je společný pro všechny členy inventáře.</string>
+    <string name="error_conflict">Položka se mezitím změnila. Otevřete ji znovu a změnu zopakujte.</string>
     <string name="error_fields">Zkontrolujte hodnoty a zkuste to znovu.</string>
     <string name="error_size">Soubor překračuje limit pro nahrávání.</string>
     <string name="upload_refused">Server tento soubor nepřijímá.</string>
@@ -180,8 +180,8 @@
     <string name="save_draft">Uložit koncept</string>
     <string name="draft_saved">Koncept byl uložen do doručených</string>
     <string name="review_batch">Zkontrolovat soubory</string>
-    <string name="batch_processing">Server zpracovává tuto dávku. Obnovte seznam položek ke kontrole.</string>
-    <string name="batch_partial">Některé koncepty se nepodařilo vytvořit. Zkuste dávku dokončit znovu.</string>
+    <string name="batch_processing">Server čte soubory. Stránka se aktualizuje sama.</string>
+    <string name="batch_partial">Některé koncepty se nepodařilo vytvořit. Zkuste to znovu.</string>
     <string name="create_batch_drafts">Vytvořit koncepty</string>
     <string name="unlink_file">Odebrat přílohu</string>
     <string name="unlink_file_confirmation">Odebrat přílohu z položky? Soubor zůstane dostupný v Souborech.</string>
@@ -439,11 +439,16 @@
     <string name="leave_codes">Uložili jste si záložní kódy?</string>
     <string name="leave_codes_hint">Znovu se nezobrazí.</string>
     <string name="collection_add">Přidat sadu</string>
+    <string name="collection_kept">Tyto už něco používá, a proto zůstanou: %1$s.</string>
     <string name="collection_present">Už přidáno</string>
     <string name="collection_remove">Odebrat nepoužité typy</string>
+    <string name="collection_remove_confirmation">Tyto typy a pole nic nepoužívá a budou smazány: %1$s.</string>
     <string name="collection_set">Sada Sbírka</string>
     <string name="collection_set_hint">Typy a pole pro knihy, mince, umění a další</string>
     <string name="collection_set_intro">Hotové typy položek s vlastními poli. Přidání sady vaše položky nezmění.</string>
+    <string name="collection_taken_field">Nepřidáno: tento název má jiné pole sady</string>
+    <string name="collection_taken_type">Nepřidáno: tento název má jiný typ sady</string>
+    <string name="confirm_name_hint">Pro potvrzení napište: %1$s</string>
     <string name="color">Barva</string>
     <string name="color_amber">Jantarová</string>
     <string name="color_blue">Modrá</string>
@@ -462,8 +467,8 @@
     <string name="currency_hint">Tři písmena, například EUR</string>
     <string name="current_password">Současné heslo</string>
     <string name="days_before">Kolik dní předem</string>
-    <string name="days_before_hint">Číslo, například 3</string>
-    <string name="days_before_list_hint">Více čísel oddělte čárkou, například 30, 7, 1</string>
+    <string name="days_before_hint">Jedno celé číslo od 1 do %1$d. Když pole necháte prázdné, rozhodne server.</string>
+    <string name="days_before_list_hint">Až %1$d celých čísel od 1 do %2$d, oddělených čárkami. Když pole necháte prázdné, rozhodne server.</string>
     <string name="default_inventory">Který inventář otevřít první</string>
     <string name="delete">Smazat</string>
     <string name="delete_backup">Smazat zálohu</string>
@@ -476,6 +481,7 @@
     </plurals>
     <string name="delete_inventory">Smazat inventář</string>
     <string name="delete_inventory_confirmation">Smaže „%1$s“ se všemi místy, položkami, soubory a zálohami pro všechny členy. Nelze vrátit zpět.</string>
+    <string name="delete_needs_password">Nejprve si nastavte heslo. Server ho vyžaduje před smazáním inventáře.</string>
     <string name="delete_loan">Smazat výpůjčku</string>
     <string name="delete_maintenance">Smazat údržbu</string>
     <string name="delete_named_confirmation">Smazat „%1$s“?</string>
@@ -587,6 +593,7 @@
     <string name="invite_email_hint">Nechte prázdné a odkaz pošlete sami</string>
     <string name="invite_link">Odkaz pozvánky</string>
     <string name="invite_link_error">Toto není pozvánka z tohoto serveru</string>
+    <string name="invite_once">Každá pozvánka je pro jednoho člověka.</string>
     <string name="invite_revoked">Pozvánka zrušena</string>
     <string name="invite_sent">Pozvánka znovu odeslána</string>
     <string name="invite_spent">Platnost pozvánky vypršela nebo už byla použita.</string>
@@ -653,6 +660,7 @@
     <string name="no_value">Bez hodnoty</string>
     <string name="notifications">Oznámení</string>
     <string name="notifications_hint">E-maily o zárukách, výpůjčkách a údržbě</string>
+    <string name="notify_all_inventories">Nastavení platí pro všechny vaše inventáře.</string>
     <string name="notify_digest">Týdenní souhrn</string>
     <string name="notify_digest_hint">Co vás čeká v nejbližších dnech</string>
     <string name="notify_email">Posílat e-mailem</string>
@@ -1077,4 +1085,11 @@
     <string name="error_user_blocked">Účet je zablokovaný. Nejprve ho odblokujte.</string>
     <string name="error_tenant_stopped">Tenant tohoto uživatele není aktivní.</string>
     <string name="error_settings_changed">Někdo jiný tato nastavení právě změnil. Zkontrolujte je a zkuste to znovu.</string>
+    <string name="error_inventory_deleted">Tento inventář se právě maže, takže se k němu nejde připojit ani ho měnit.</string>
+    <string name="error_inventories_changed">Vaše inventáře se během mazání účtu změnily. Zkuste to znovu.</string>
+    <string name="error_invited_address">Tato pozvánka je pro jinou e-mailovou adresu. Přihlaste se k účtu, který ji má.</string>
+    <string name="error_currency_preview">Ceny se změnily, nebo se výsledek ukázal už příliš dávno. Nechte si ho ukázat znovu.</string>
+    <string name="error_currency_limit">Měnu lze změnit dvakrát za den. Zkuste to znovu zítra.</string>
+    <string name="error_currency_fixed">Na tomto serveru nelze měnu inventáře změnit.</string>
+    <string name="error_restore_running">V tomto inventáři se právě obnovuje záloha. Zkuste to znovu potom.</string>
 </resources>
