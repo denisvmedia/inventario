@@ -53,7 +53,7 @@ tools/test.sh --unit --ui --app admin
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
 your own when tests run in two worktrees at once, and give one of them another
-`--port` for its [server](#scenario-tests).
+`--port` for its [servers](#scenario-tests). They use this port and the three after it.
 
 A UI test that fails runs one more time, because a busy simulator sometimes does not
 start an app. A test that passes the second time does not fail the run, but the script
@@ -89,8 +89,8 @@ Some scenarios have a step that somebody else does on the web in the meantime.
 `UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
 `oracle.py act`.
 
-`tools/test.sh --ui` does all of this for each simulator: it starts a new
-Inventario server with the seeded data in memory, runs the tests, and lets
+`tools/test.sh --ui` does all of this for each simulator: it starts two new
+Inventario servers with the seeded data in memory, runs the tests, and lets
 `apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
 scenario that is done on Apple has no test that passed, or when there is no picture.
 With `--app admin` it wants no picture, and it checks nothing on the server until a
@@ -108,7 +108,11 @@ tools/test.sh --ui --only iphone --server /tmp/inventario
 The pictures that the tests take are in `build/results/screenshots/`, and the log of
 the server is next to them.
 
-To run one scenario, start the server yourself. It runs until you stop it:
+The second server is for S13 only, which wants one that got no upload.
+
+To run one scenario, start the server yourself. It runs until you stop it. For S13 start
+another one with `--port 33462`, and give its address to the tests in the place of the
+second one below:
 
 ```bash
 tools/smoke-server.sh "$(tools/released-server.sh v0.11.0 build/servers)"
@@ -118,21 +122,23 @@ Then, in another terminal:
 
 ```bash
 tools/generate.sh
-TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 xcodebuild test \
+TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 \
+TEST_RUNNER_INVENTARIO_QUIET_SERVER=http://127.0.0.1:33460 xcodebuild test \
   -project Inventario.xcodeproj -scheme Inventario \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn
 python3 ../parity/tools/oracle.py check S02 --server http://127.0.0.1:33460
 ```
 
-Without `INVENTARIO_SERVER`, as in Xcode, the scenario tests are skipped and say why.
+Without these two addresses, as in Xcode, the scenario tests are skipped and say why.
 
 A new scenario test is a method of a subclass of `ScenarioTestCase` whose name ends with
 `ScenarioTests`. The name of the method starts with `test<id>`, such as
 `testS02ThePasswordSignsIn`: this is how `tools/test.sh` finds out that the scenario ran.
 The comment `// parity:<id>` above it is for `parity.py check`. All tests of a run share one server, so a test must
 also pass after the others and after its own first try. `keepPicture` takes a picture
-under a fixed name.
+under a fixed name. The names of the items that S03 and S04 add contain "smoke drill", and
+S05 and S06 use the last one with a photo, or a seeded item when S04 did not run.
 
 ### CI
 
@@ -436,8 +442,8 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   failure, too, because a proxy gives it while the server behind it is down. The buttons
   push the fields down when they come, so they take taps only half a second later.
 - **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
-  email is there already. No provider is known as soon as the first request has failed. On
-  a small iPhone the keyboard can hide the buttons of the providers, for example in
+  email is there already. No provider is known as soon as the first request has failed, and
+  for operators from the start. On a small iPhone the keyboard can hide the buttons of the providers, for example in
   landscape. An answer that comes more than two seconds after the page opens no keyboard,
   and a late answer does not move or close one that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
@@ -475,10 +481,11 @@ those that the admin module uses, too.
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. "Home" and
-"Library" have the items of `UITests/Shared/StubItems.swift`, and `StubAccount.swift` has
-the pages of the account. `UITests/Admin/StubOffice.swift` is a server with a made-up
-operator. Elements are found by accessibility identifiers, which are the same in every
-language. After a
+"Library" have the items of `UITests/Shared/StubItems.swift` and the loans, repairs and
+reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
+`StubAccount.swift` has the pages of the account, and `UITests/Admin/StubOffice.swift` is
+a server with a made-up operator. Elements are found by accessibility identifiers, which
+are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
@@ -588,10 +595,12 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
 - A folder first moves to `accounts/removed` and is deleted there, so a screen that opens a
   file does not wait for the deletion. Each start deletes what is left in `removed`.
 - Whoever still writes for an account that is gone gets no folder.
-- The open tab, the paths and an open form are a `LocalCopy`, written when the app
+- The open tab and the paths are a `LocalCopy`, written when the app
   leaves the screen and taken once at the start. A path of another inventory is
   dropped, and only its tab stays. There is no `SceneStorage`, because the system
   decides where that is kept, and the app has one window.
+- An open form is a file of its own, see [Item form](#item-form). It does not wait until
+  the app leaves the screen, and it comes back with its inventory.
 - A page can put a text of its own into this copy, such as its filters. It is a
   `KeptPage`, calls `open.keep(_:)` once, and finds the text in `open.kept` when it
   begins. Leaving the page drops the text.
@@ -659,6 +668,48 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   leads there. An archive without a place goes at the next start. The system moves the
   file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
   copies outside the folder of the account.
+
+## Item form
+
+`FormPage` is the form for a new item, for a change and for a draft. `FormModel` drives it.
+What it knows is an `ItemForm` in the core: the values, the files, two keys, and what the
+server has said so far.
+
+- **On the device.** Every change goes into `FormStore`, one folder for each open form with
+  its values, its files, the open sections and the open sheet. It is deleted when the form
+  is saved or discarded, and in no other case. So a form comes back after a restart, after
+  the end of a session, and with its inventory after another one was open. When the
+  app ends within two seconds after the form came back, three times in a row, the form stays
+  closed, because it could be the reason. Its values stay on the device.
+- **An update of the app** finds the forms of the version before. A new property of
+  `ItemForm`, `FormValues` or `FormView` has to be optional.
+- **A new item** is a draft first and an item then. The server makes one draft for
+  `draftKey` and one item for `itemKey`, however often it gets them. Each step is on the disk
+  before the next request. Without room for that, nothing is sent.
+- **An answer that got lost.** The item may be there, so the values are locked, and "Try
+  again" sends the same request. Only a refusal unlocks them. The rate limit is no refusal
+  then, because it says nothing about the request before.
+- **A change** goes the way of a new status: `Connection.rewrite` reads the record, compares
+  the revision, and sends all of it back, also fields that this version does not know.
+- **Somebody else** has changed the item or the draft: nothing is written. The form takes
+  over their values, puts the changes of the person on top, says so, and names the fields
+  that both have changed. The next Save writes. If the server has the values of the form
+  already, the change was this one, and only its answer is missing.
+- **Several pieces** have no warranty, and the server refuses a new quantity together with
+  the end of the warranty. So the warranty goes in a request before that one. An item that is
+  lent out or in service keeps both.
+- **Files** go after the values, with the rules of the upload queue: a file whose answer got
+  lost is looked for by its checksum first. A file that fails stays in the form.
+- **Fields.** `FormRows` makes the rows. `FormModel.fieldOrder` has the way that Return and
+  the buttons above the keyboard take. A field below the screen has no view, so
+  `insists(on:)` waits until the form has scrolled there.
+- **Problems.** `ItemForm.firstProblem` has their order. A text that typing on can still make
+  valid is no mistake while the person is in the field. The message is a part of the row of
+  its field, because the list keeps one row in sight and not two.
+- **The buttons above the keyboard** are a bar of the form. A toolbar of the system for the
+  keyboard floats over the list and hides the field that has the focus.
+- **Recognition** from photos (#3490) belongs between the files and the name: it fills
+  fields through `FormModel.change`, and its message is a row in `FormNotices`.
 
 ## Layout of the app
 

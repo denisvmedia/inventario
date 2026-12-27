@@ -19,6 +19,42 @@ issue = 3498
 expires = 2027-12-01
 
 [[apple_only]]
+key = "changed_elsewhere"
+reason = "The Android app asks the person to open the item again, which loses what they have entered."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
+key = "changed_by_both"
+reason = "It belongs to changed_elsewhere."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
+key = "one_unit_only"
+reason = "The Android app shows the text for wrong values when the server refuses several pieces of an item that is lent out or in service."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
+key = "field_next"
+reason = "The keyboards of iOS for numbers and for several lines have no key that goes to the next field, so the form has a button above them."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
+key = "field_previous"
+reason = "The same as field_next."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
+key = "hide_keyboard"
+reason = "The keyboard of Android has a key that hides it, and the one of an iPhone does not."
+issue = 3489
+expires = 2027-12-01
+
+[[apple_only]]
 key = "open_item"
 reason = "A long press on an item opens a menu on iOS, and its first entry opens the item. On Android it starts a selection."
 issue = 3485

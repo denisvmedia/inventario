@@ -6,7 +6,7 @@ import contextlib
 import io
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.dont_write_bytecode = True
 
@@ -58,6 +58,21 @@ class SignOut(unittest.TestCase):
             self.check(0, 1)
         with self.assertRaisesRegex(oracle.Wrong, "ended no session.* open sessions: 2"):
             self.check(1, 2)
+
+
+class WebChange(unittest.TestCase):
+    def check(self, *items: dict[str, str]) -> None:
+        photo = {"title": "Drill attachment", "content": b"picture"}
+        inventory = Mock(spec=oracle.Inventory)
+        inventory.area.return_value = {"id": "office", "attributes": {"name": "Office"}}
+        inventory.shown.return_value = [*items]
+        inventory.photos.side_effect = lambda item: [photo] if item["name"] == "Drill" else []
+        oracle.web_change_is_there(inventory)
+
+    def test_an_item_without_an_area_is_none_that_was_moved(self) -> None:
+        self.check({"name": "Hammer"}, {"name": "Drill", "area_id": "office"})
+        with self.assertRaisesRegex(oracle.Wrong, "the item is not in Office"):
+            self.check({"name": "Drill"})
 
 
 class CommandLine(unittest.TestCase):

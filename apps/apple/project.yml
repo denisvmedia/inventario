@@ -88,8 +88,9 @@ targetTemplates:
     platform: iOS
     sources:
       - UITests/Shared
-      # The server that the core tests use.
+      # The server that the core tests use, and its part for forms.
       - InventarioKit/Tests/InventarioCoreTests/Support/StubServer.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/StubForms.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/TestIdentity.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
       - InventarioKit/Tests/InventarioAppTests/Viewer/FileContents.swift
@@ -150,6 +151,7 @@ targets:
       - InventarioKit/Tests/InventarioAppTests/Viewer/FileContents.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/StubServer.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
+      - InventarioKit/Tests/InventarioAppTests/Form/FormSamples.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

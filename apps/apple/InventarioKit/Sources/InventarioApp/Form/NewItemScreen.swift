@@ -2,13 +2,15 @@ import SwiftUI
 
 /// The form for a new item, in a sheet.
 struct NewItemScreen: View {
-    init(_ workspace: Workspace, start: NewItem) {}
+    private let workspace: Workspace
+    private let start: NewItem
+
+    init(_ workspace: Workspace, start: NewItem) {
+        self.workspace = workspace
+        self.start = start
+    }
 
     var body: some View {
-        ModalPlaceholder(
-            title: Text(verbatim: "Add item"), symbol: "plus",
-            text: "Here you will enter a new item.",
-            capability: "form.create"
-        )
+        FormPage(title: .Form.newItem) { FormModel(.new(start.id), start: start, in: workspace) }
     }
 }

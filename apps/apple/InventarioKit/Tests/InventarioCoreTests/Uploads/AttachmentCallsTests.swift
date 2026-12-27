@@ -37,6 +37,7 @@ struct AttachmentCallsTests {
     /// An item keeps its documents apart. A place has one set of files next to its pictures.
     @Test(arguments: [
         (UploadTarget.Kind.commodity, "image/jpeg", "images"), (.commodity, "application/pdf", "documents"),
+        (.draft, "image/jpeg", "images"), (.draft, "application/pdf", "documents"),
         (.area, "image/png", "images"), (.area, "application/pdf", "files"), (.location, "text/plain", "files")
     ])
     func aFileIsAttachedToItsGroup(kind: UploadTarget.Kind, type: String, group: String) async throws {

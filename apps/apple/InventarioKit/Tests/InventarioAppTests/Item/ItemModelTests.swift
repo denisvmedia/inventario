@@ -27,6 +27,7 @@ struct ItemModelTests {
         service.change {
             $0.files = [.failure(.server)]
             $0.documents = .failure(.server)
+            $0.care = .failure(.server)
         }
         let model = model(service)
 
@@ -36,16 +37,24 @@ struct ItemModelTests {
         #expect(model.failure == nil)
         #expect(model.partFailures.files == .server)
         #expect(model.partFailures.documents == .server)
+        #expect(model.careFailureToShow == .server)
+        #expect(!model.isWaitingForCare)
     }
 
     @Test
     func aReloadThatFailsKeepsWhatWasThere() async throws {
         let service = StubItemService(.success(try .sample()))
         let file = try Attachment.sample("p1")
-        service.change { $0.files = [.success(Page(entries: [file], hasMore: false))] }
+        let ended = try CareRecord.sample(.loans, ["returned_at": "2026-12-01"], id: "r1")
+        let loan = try CareRecord.sample(.loans, id: "r2")
+        service.change {
+            $0.files = [.success(Page(entries: [file], hasMore: false))]
+            $0.care = .success([ended, loan])
+        }
         let model = model(service)
         await model.load(0)
         service.change {
+            $0.care = .failure(.network)
             $0.item = .failure(.network)
             $0.files = [.failure(.network)]
             $0.documents = .failure(.network)
@@ -57,9 +66,11 @@ struct ItemModelTests {
         #expect(model.files == [file])
         #expect(model.failure == .network)
         #expect(!model.isGone)
-        // One row says that the server is out of reach, and not three.
+        #expect(model.openCare == [loan])
+        // One row says that the server is out of reach, and not one for each part.
         #expect(model.partFailures.files == nil)
         #expect(model.partFailures.documents == nil)
+        #expect(model.careFailureToShow == nil)
     }
 
     /// Without the item, one row says why there is nothing, and the files must not look as if they still came.

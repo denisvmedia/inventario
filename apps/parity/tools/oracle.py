@@ -211,7 +211,8 @@ def check_S04(server: Server) -> None:
 
 def web_change_is_there(inventory: Inventory) -> None:
     area = inventory.area()
-    moved = [item for item in inventory.shown() if item["area_id"] == area["id"]]
+    # The server leaves the field out for an item without an area.
+    moved = [item for item in inventory.shown() if item.get("area_id") == area["id"]]
     require(moved, f"the item is not in {area['attributes']['name']}")
     titles = {item["name"]: [photo["title"] for photo in inventory.photos(item) if photo["content"]] for item in moved}
     require(any(f"{name} attachment" in found for name, found in titles.items()), f"no photo has the new title. The titles are {titles}")

@@ -1,6 +1,9 @@
 import XCTest
 
 final class UploadScenarioTests: ScenarioTestCase {
+    /// The photos of the other scenarios go to the other server, because this one must not get any.
+    override var server: String { quietServer }
+
     // parity:S13
     func testS13AnotherServerGetsNothingOfTheFirstOne() throws {
         let twin = try finish { [server] in try await WebStep.s13(server) }

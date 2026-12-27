@@ -139,8 +139,20 @@ enum StubInventario {
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case (let method, let path):
-            return world.files.answer(request, path) ?? itemAnswer(method, path, request.target)
+            return world.files.answer(request, path) ?? world.formAnswer(request, path)
+                ?? careAnswer(method, path, request.target, body, in: world)
+                ?? itemAnswer(method, path, request.target)
         }
+    }
+
+    /// The records of the items of "Home" and "Library". Nil for a request about something else.
+    private static func careAnswer(
+        _ method: String, _ path: String, _ target: String, _ body: [String: Any], in world: World
+    ) -> Reply? {
+        let parts = path.split(separator: "/").dropFirst(3)
+        guard ["home", "library"].contains(parts.first) else { return nil }
+        let query = URLComponents(string: target)?.queryItems ?? []
+        return world.care.answer(method, parts.dropFirst().joined(separator: "/"), query, body)
     }
 
     private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
@@ -205,11 +217,24 @@ enum StubInventario {
 
     /// What the server knows.
     final class World: Sendable {
+        /// What the items are lent out for, when they need maintenance, and so on.
+        fileprivate let care = StubCare()
         /// The names of the inventories of the person.
         fileprivate let inventories = Mutex<[String]>([])
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
         fileprivate let failures = Mutex<Set<Request>>([.invitation])
         let files = StubFiles()
+        /// The drafts, and the items that tests add.
+        let forms: StubForms
+
+        init() { forms = StubForms { [files] in files.move(from: $0, to: $1) } }
+
+        /// Nil for a request about something else, such as one of the items that are there from the start.
+        fileprivate func formAnswer(_ request: StubServer.Request, _ path: String) -> Reply? {
+            let isForm = path.contains("/drafts") || path.contains("/commodities/item-")
+                || request.method == "POST" && path.hasSuffix("/sellers")
+            return isForm ? forms.answer(request) : nil
+        }
 
         fileprivate func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }

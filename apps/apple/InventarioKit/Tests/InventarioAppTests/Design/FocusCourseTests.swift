@@ -29,6 +29,12 @@ struct FocusCourseTests {
         #expect(steps(from: 2, [2, 2, 2, 1, 1]) == [.wait, .wait, .wait, .wait, .end])
     }
 
+    /// The list had to scroll to the field first, and SwiftUI has dropped the focus.
+    @Test
+    func theFieldBeforeGivesTheKeyboardAwayAfterHalfASecond() {
+        #expect(steps(from: 2, [2, 2, 2, 2, 2, 2, 1, 1]) == [.wait, .wait, .wait, .wait, .wait, .take, .wait, .end])
+    }
+
     @Test
     func thePersonCanGoBackToTheFieldBefore() {
         #expect(steps(from: 2, [2, 1, 2]) == [.wait, .wait, .end])

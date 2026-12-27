@@ -1,7 +1,7 @@
 import InventarioCore
 import SwiftUI
 
-/// Attaches a file that is on the server already.
+/// Attaches a file that is on the server already, or hands it over to a form.
 struct ExistingFilePicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var made = Once<FileChoices>()
@@ -11,6 +11,10 @@ struct ExistingFilePicker: View {
     let target: UploadTarget
     let workspace: Workspace
     var service: (any FileChoiceService)?
+    /// The files that a form has got here before.
+    var taken: Set<Attachment.ID> = []
+    /// Gets the file in the place of `target`.
+    var choose: ((Attachment) -> Void)?
 
     var body: some View {
         let choices = made.value {
@@ -56,7 +60,8 @@ struct ExistingFilePicker: View {
     }
 
     private func row(_ file: Attachment) -> some View {
-        let isAttached = file.links.contains { $0.entityType == target.kind.rawValue && $0.entityId == target.entity }
+        let isAttached = taken.contains(file.id)
+            || file.links.contains { $0.entityType == target.kind.rawValue && $0.entityId == target.entity }
         return Button {
             attach(file)
         } label: {
@@ -92,6 +97,10 @@ struct ExistingFilePicker: View {
     }
 
     private func attach(_ file: Attachment) {
+        if let choose {
+            choose(file)
+            return dismiss()
+        }
         chosen = file.id
         submission.run { [service, workspace, target] in
             try await (service ?? workspace.connection).attach(file, to: target)
