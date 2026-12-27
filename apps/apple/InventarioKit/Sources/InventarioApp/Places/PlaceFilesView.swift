@@ -129,7 +129,7 @@ struct FileTile: View {
             if let first = others.first {
                 HStack(spacing: 4) {
                     Image(systemName: first.symbol).imageScale(.small)
-                    Text(verbatim: first.entityName).lineLimit(1)
+                    Text(verbatim: first.entityName).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     if others.count > 1 { Text(verbatim: "+\(others.count - 1)").layoutPriority(1) }
                 }
                 .font(.footnote)

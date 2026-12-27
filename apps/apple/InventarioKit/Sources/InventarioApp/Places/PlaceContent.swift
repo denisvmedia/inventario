@@ -94,6 +94,20 @@ struct PlaceContent: View {
     }
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
+        // The system would cut off a long name. This one gets smaller first.
+        ToolbarItem(placement: .largeTitle) {
+            HStack(spacing: 8) {
+                if !look.icon.isBlank { PlaceIcon(look.icon, size: 34) }
+                Text(verbatim: look.name)
+                    .font(.pageTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.top, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
         // The system writes the line below a large title in a very small size.
         ToolbarItem(placement: .largeSubtitle) {
             if let about = look.about {
@@ -193,6 +207,6 @@ struct PlaceAreas: View {
             .padding(.bottom, 24)
         }
         .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
-        .modifier(PlaceLoading(workspace: workspace))
+        .modifier(PlacesPull(workspace: workspace))
     }
 }

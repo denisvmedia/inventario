@@ -151,7 +151,7 @@ struct AreaRow: View {
             // The rows next to each other are as high as the highest one.
             .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) {
-                if !edge.isLast { Divider().padding(.leading, 66) }
+                if !edge.isLast { Divider().padding(.leading, typeSize.isAccessibilitySize ? PageCard.margin : 66) }
             }
             .contentShape(.rect)
         }

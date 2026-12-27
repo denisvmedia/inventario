@@ -99,11 +99,26 @@ struct PlaceLook: Equatable, Identifiable {
 
 /// The picture of a place, or a symbol for one without.
 struct PlaceIcon: View {
-    @ScaledMetric private var size: CGFloat
     private let icon: String
+    private let size: CGFloat
 
     /// `size` is the height of the picture for the usual size of text.
     init(_ icon: String, size: CGFloat) {
+        self.icon = icon
+        self.size = size
+    }
+
+    var body: some View {
+        // In the largest sizes the words need the room more.
+        ScaledIcon(icon: icon, size: size).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+private struct ScaledIcon: View {
+    @ScaledMetric private var size: CGFloat
+    private let icon: String
+
+    init(icon: String, size: CGFloat) {
         self.icon = icon
         _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }

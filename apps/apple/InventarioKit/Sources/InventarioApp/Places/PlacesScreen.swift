@@ -17,7 +17,8 @@ struct PlacesScreen: View {
         PlacesContent(form: form, workspace: workspace, edit: edit)
             .scrollPosition($position)
             .onChange(of: returns[.places]) { withAnimation { position.scrollTo(edge: .top) } }
-            .modifier(PlaceLoading(workspace: workspace))
+            .modifier(PlacesPull(workspace: workspace))
+            .task(id: workspace.version) { await workspace.places.loadTotals(workspace) }
             .rootBar(.Shell.places)
             .toolbar {
                 if let edit {
@@ -36,17 +37,15 @@ struct PlacesScreen: View {
     }
 }
 
-/// Loads what is in the places, again after each change, and the places themselves at a pull.
-struct PlaceLoading: ViewModifier {
+/// Loads the places again at a pull.
+struct PlacesPull: ViewModifier {
     let workspace: Workspace
 
     func body(content: Content) -> some View {
-        content
-            .refreshable {
-                workspace.reload()
-                await workspace.finishPlaces(workspace.version)
-            }
-            .task(id: workspace.version) { await workspace.places.loadTotals(workspace) }
+        content.refreshable {
+            workspace.reload()
+            await workspace.finishPlaces(workspace.version)
+        }
     }
 }
 

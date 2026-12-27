@@ -598,8 +598,8 @@ are tiles, with several each location stands above the rows of its areas.
 - **Changes.** `PlaceEditLayer` shows the form for a `PlaceEdit`. Every change sends the whole
   record, because the server clears what is missing.
 - **Deletion** always asks the server for `strategy=unlink`, so the items stay without an
-  area. `workspace.places.deleted` has the places that this device has deleted. `ItemListPage`
-  drops a filter for one of them.
+  area. `workspace.places.deleted` has the places that this device has deleted. Every item
+  list drops a filter for one of them.
 - **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
   its other owners.
 

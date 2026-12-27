@@ -55,7 +55,6 @@ struct ItemListPage: View {
             FilterSheet(list: list, workspace: workspace) { open(.items(query: $0.text)) }
         }
         .environment(\.newItemArea, list.query.area)
-        .onChange(of: workspace.places.deleted, initial: true) { list.leave($1) }
         .onChange(of: returns[.items]) { if depth == 0 { list.returnToStart() } }
     }
 
