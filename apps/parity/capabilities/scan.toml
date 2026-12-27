@@ -25,5 +25,5 @@ operations = ["POST /g/{groupSlug}/intake/sessions"]
 android.status = "done"
 android.evidence = ["EditUi.kt#ProductSheet", "InventoryApi.kt#InventoryApi"]
 apple.status = "done"
-apple.evidence = ["RecognitionRow.swift#ProductSheet", "Connection+Recognition.swift#startReview"]
+apple.evidence = ["ProductSheet.swift#ProductSheet", "Connection+Recognition.swift#startReview"]
 apple.tests = ["CameraTests.swift#testNoPhotoIsLostAndEachProductGetsADraft"]
