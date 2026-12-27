@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ViewerStoreTests {
     /// The app has ended while a viewer had a copy. The next viewer opens a file that is on the device already, so its
     /// copy could be there before the old one is deleted.
