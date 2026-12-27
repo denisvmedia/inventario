@@ -102,7 +102,9 @@ extension FocusWishTests {
         }
 
         /// An answer opens the keyboard in the time of `patience`, which is long, because the Mac can be slow.
-        private func show(patience: Duration = .seconds(600)) async throws -> HostedWindow {
+        private func show(
+            patience: Duration = .seconds(600), offersAccounts: Bool = true
+        ) async throws -> HostedWindow {
             let client = AppClient(device: .iPhone)
             let connections = Connections(plane: .inventory, client: client, store: MemorySessionStore())
             try await connections.select(try Endpoint("home.example"))
@@ -111,7 +113,9 @@ extension FocusWishTests {
             return try HostedWindow(SignInSample(page: page) { [page, server, offer] in
                 let model = SignInModel(server)
                 page.model = page.model ?? model
-                return SignInScreen(active, offersAccounts: true, model: model, offer: offer, patience: patience)
+                return SignInScreen(
+                    active, offersAccounts: offersAccounts, model: model, offer: offer, patience: patience
+                )
             })
         }
 
@@ -133,6 +137,16 @@ extension FocusWishTests {
             page.model?.email = "person@example.org"
             page.isCovered = false
             try await wait { window.fields.last?.isFirstResponder == true }
+            #expect(offer.providers == nil)
+        }
+
+        /// Nobody asks a provider about an operator, so there is no answer to wait for.
+        @Test
+        func theKeyboardOfAnOperatorOpensAtOnce() async throws {
+            let window = try await show(patience: .zero, offersAccounts: false)
+            defer { window.close() }
+
+            try await wait { window.fields.first?.isFirstResponder == true }
             #expect(offer.providers == nil)
         }
 
