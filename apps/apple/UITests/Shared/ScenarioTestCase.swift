@@ -7,20 +7,27 @@ import XCTest
 /// pass after the others, and after its own first try.
 @MainActor
 class ScenarioTestCase: AppTestCase {
-    /// The accounts of go/debug/seeddata.
+    /// The accounts of go/debug/seeddata, which share one password.
     enum Seed {
         static let owner = "admin@test-org.com"
+        static let teammate = "teammate@test-org.com"
         static let password = "TestPassword123"
     }
 
     nonisolated private static let address = ProcessInfo.processInfo.environment["INVENTARIO_SERVER"]
+    nonisolated private static let quietAddress = ProcessInfo.processInfo.environment["INVENTARIO_QUIET_SERVER"]
 
     /// The address of the server.
-    let server = address ?? ""
+    var server: String { Self.address ?? "" }
+    /// The one of the server for S13. No other test uses it.
+    var quietServer: String { Self.quietAddress ?? "" }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        try XCTSkipIf(Self.address == nil, "INVENTARIO_SERVER is not set. tools/test.sh --ui starts a server.")
+        try XCTSkipIf(
+            Self.address == nil || Self.quietAddress == nil,
+            "INVENTARIO_SERVER or INVENTARIO_QUIET_SERVER is not set. tools/test.sh --ui starts both servers."
+        )
     }
 
     /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.

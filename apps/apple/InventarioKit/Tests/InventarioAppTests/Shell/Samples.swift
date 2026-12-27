@@ -56,6 +56,7 @@ final class Device: Sendable {
 }
 
 /// Waits until `isMet`. The time limit of the test ends it, too.
+@MainActor
 func wait(until isMet: () -> Bool) async throws {
     while !isMet() { try await Task.sleep(for: .milliseconds(1)) }
 }
@@ -80,6 +81,7 @@ nonisolated final class StubInventories: InventoryService {
         var invitation: Result<Invitation, Failure> = .failure(.missing)
         var locations: Result<[Location], Failure> = .success([])
         var areas: Result<[Area], Failure> = .success([])
+        var itemTypes: Result<[ItemType], Failure> = .success([])
         var tags: Result<[ItemTag], Failure> = .success([])
         var customFields: Result<[CustomField], Failure> = .success([])
         var inboxCount: Result<Int, Failure> = .success(0)
@@ -134,7 +136,7 @@ nonisolated final class StubInventories: InventoryService {
     func accept(invitation token: String) async throws -> Inventory.ID { throw Failure.unexpected }
     func locations(of inventory: Inventory) async throws -> [Location] { try now.locations.get() }
     func areas(of inventory: Inventory) async throws -> [Area] { try unlessCanceled(\.areas) }
-    func itemTypes(of inventory: Inventory) async throws -> [ItemType] { [] }
+    func itemTypes(of inventory: Inventory) async throws -> [ItemType] { try now.itemTypes.get() }
     func tags(of inventory: Inventory) async throws -> [ItemTag] { try now.tags.get() }
     func sellers(of inventory: Inventory) async throws -> [Seller] { [] }
     func customFields(of inventory: Inventory) async throws -> [CustomField] { try unlessCanceled(\.customFields) }

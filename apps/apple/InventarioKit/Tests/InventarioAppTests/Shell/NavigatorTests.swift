@@ -230,24 +230,50 @@ struct NavigatorTests {
     // MARK: - The place that comes back
 
     @Test
-    func theFormComesBackAndACoverDoesNot() {
-        let form = Route.newItem(NewItem(area: "a"))
+    func aCoverDoesNotComeBack() {
         navigator.open(.item(id: "1"), after: root)
-        navigator.open(form, after: page(1))
-        #expect(navigator.place(in: "home").sheet == form)
-        #expect(Navigator(navigator.place(in: "home"), in: "home").modal?.route == form)
-
-        navigator.close(modal)
         navigator.open(.viewer(files: [], start: 0, item: "1"), after: page(1))
 
-        #expect(navigator.place(in: "home").sheet == nil)
-        #expect(navigator.place(in: "home").paths == [.items: [.item(id: "1")]])
+        let next = Navigator(navigator.place(in: "home"), in: "home")
+
+        #expect(next.modal == nil)
+        #expect(next.path(of: .items) == [.item(id: "1")])
+    }
+
+    /// The device knows which form was open, also when the app had no time to keep its place.
+    @Test
+    func aFormThatIsStillOpenIsOverThePath() {
+        let form = Route.editItem(id: "1")
+        navigator.open(.item(id: "1"), after: root)
+
+        let next = Navigator(navigator.place(in: "home"), in: "home", form: form)
+        #expect(next.modal?.route == form)
+        #expect(next.path(of: .items) == [.item(id: "1")])
+        #expect(Navigator(nil, in: "home", form: form).modal?.route == form)
+        #expect(Navigator(nil, in: "home", form: form).path(of: .items) == [.item(id: "1")])
+        #expect(Navigator(nil, in: "home", form: .newItem(NewItem())).path(of: .items).isEmpty)
+    }
+
+    @Test
+    func aFormCanLeadToTheRootOfAnotherTab() {
+        navigator.open(.newItem(NewItem()), after: root)
+        let form = modal
+        navigator.close(form, for: .inbox)
+
+        #expect(navigator.modal == nil)
+        #expect(navigator.tab == .inbox)
+        #expect(navigator.path(of: .inbox).isEmpty)
+
+        // The request of a form that is gone changes nothing.
+        navigator.choose(.files)
+        navigator.close(form, for: .inbox)
+        #expect(navigator.tab == .files)
     }
 
     @Test
     func inAnotherInventoryOnlyTheTabStays() {
         let place = Navigator.Place(
-            inventory: "home", tab: .files, paths: [.items: [.item(id: "1")]], sheet: .editItem(id: "1")
+            inventory: "home", tab: .files, paths: [.items: [.item(id: "1")]]
         )
 
         let navigator = Navigator(place, in: "office")
@@ -261,12 +287,63 @@ struct NavigatorTests {
     func aPathSurvivesTheFormOnTheDevice() throws {
         let path: [Route] = [
             .items(query: "tag=a"), .item(id: "1"), .place(.location, id: "2"), .labels(.areas(["3"])),
-            .insurance(.location("4")), .batch(id: "5"), .draft(id: "6"), .settings
+            .insurance(.location("4")), .batch(id: "5"), .draft(id: "6"), .settings,
+            .newItem(NewItem(photos: ["a.jpeg"]))
         ]
-        let place = Navigator.Place(
-            inventory: "home", tab: .places, paths: [.places: path], sheet: .newItem(NewItem(photos: ["a.jpeg"]))
-        )
+        let place = Navigator.Place(inventory: "home", tab: .places, paths: [.places: path])
 
         #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
+    }
+
+    // MARK: - What a page keeps
+
+    private final class List: KeptPage {
+        let kept: String?
+
+        init(_ kept: String?) { self.kept = kept }
+    }
+
+    private let list = Navigator.Page.step(.items, Navigator.Step(depth: 1, route: .items(query: "tag=a")))
+
+    @Test
+    func aPageGetsBackWhatItHasKept() throws {
+        let (keeper, silent) = (List("query"), List(nil))
+        navigator.open(.items(query: "tag=a"), after: root)
+        navigator.keep(keeper, of: list)
+        navigator.keep(silent, of: root)
+        let place = navigator.place(in: "home")
+        #expect(place.kept == [.items: [1: "query"]])
+        #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
+
+        let next = Navigator(place, in: "home")
+        // A page that nobody has opened yet keeps what it has.
+        #expect(next.place(in: "home").kept == place.kept)
+        #expect(next.takeKept(of: list) == "query")
+        #expect(next.takeKept(of: list) == nil)
+    }
+
+    @Test
+    func anotherPageInTheSamePlaceStartsNew() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [.items: [.items(query: "tag=a")]],
+            kept: [.items: [0: "root", 1: "query"]]
+        )
+        let navigator = Navigator(place, in: "home")
+        let keeper = List("query")
+        navigator.keep(keeper, of: list)
+
+        navigator.open(.items(query: "tag=b"), after: root)
+
+        #expect(navigator.takeKept(of: .step(.items, navigator.steps(of: .items)[0])) == nil)
+        #expect(navigator.place(in: "home").kept == [.items: [0: "root"]])
+        #expect(navigator.takeKept(of: root) == "root")
+    }
+
+    @Test
+    func theListsOfAnotherInventoryAreForgotten() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [:], kept: [.items: [0: "root"]]
+        )
+        #expect(Navigator(place, in: "office").takeKept(of: root) == nil)
     }
 }

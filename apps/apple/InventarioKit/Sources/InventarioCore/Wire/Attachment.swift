@@ -7,6 +7,8 @@ public struct Attachment: Sendable, Hashable, Codable, Identifiable {
         public let entityType: String
         public let entityId: String
         public let entityName: String
+        /// The part of the thing that has the file, such as "images" or "documents".
+        public let bucket: String
     }
 
     public let id: String
@@ -25,12 +27,26 @@ public struct Attachment: Sendable, Hashable, Codable, Identifiable {
         case id, title, mimeType, kind, size, links
     }
 
+    /// Whether it is an image. That can also be the scan of a receipt.
     public var isPhoto: Bool { mimeType.hasPrefix("image/") }
+    /// Whether it is a photo of the thing itself. An image that is filed under documents is one of the documents.
+    public var isPicture: Bool { isPhoto && kind != .documents }
 
     /// Its picture for a list. Nil for a file that the server makes no pictures of.
     public var preview: ItemCover? {
         guard isPhoto, addresses?.thumbnails.isEmpty != true else { return nil }
         return ItemCover(fileID: id, thumbnails: addresses?.thumbnails)
+    }
+
+    /// The attachments to an item.
+    public func links(to item: Item.ID) -> [Link] {
+        links.filter { $0.entityType == "commodity" && $0.entityId == item }
+    }
+
+    /// Whether the server takes it as the cover of an item: an image that is a photo by itself and also among the
+    /// photos of the item.
+    public func canBeCover(of item: Item.ID) -> Bool {
+        isPhoto && kind == .images && links(to: item).contains { $0.bucket == "images" }
     }
 
     /// The server attaches no backup to an item and keeps none in Trash.
@@ -77,6 +93,7 @@ extension Attachment.Link: WireModel {
         case entityType = "entity_type"
         case entityId = "entity_id"
         case entityName = "entity_name"
+        case bucket = "meta"
     }
 
     static let schemas = [WireSchema("models.FileLink", Field.allCases)]
@@ -86,5 +103,6 @@ extension Attachment.Link: WireModel {
         entityType = data[Field.entityType].text
         entityId = data[Field.entityId].text
         entityName = data[Field.entityName].text
+        bucket = data[Field.bucket].text
     }
 }

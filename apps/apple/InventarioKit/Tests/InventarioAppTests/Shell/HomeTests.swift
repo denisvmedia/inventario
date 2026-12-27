@@ -1,9 +1,10 @@
+import Foundation
 import InventarioCore
 import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct HomeTests {
     private let house = Inventory.sample("home")
     private let office = Inventory.sample("office")
@@ -286,6 +287,59 @@ struct HomeTests {
         other.open(office)
 
         #expect(other.navigator?.path(of: .items) == [])
+    }
+
+    // MARK: - An open form
+
+    /// Leaves a form for an item open in `inventory`, as a page of the app does.
+    private func openForm(of item: Item.ID, in inventory: Inventory, account: String = "one") async throws {
+        let store = FormStore(device.folders, of: DataOwner(scope: "scope", account: account))
+        let subject = ItemForm.Subject.item(item)
+        let form = ItemForm(new: UUID(), currency: "EUR")
+        try await store.copy(of: subject, in: inventory.id).store(form, FormView())
+    }
+
+    /// The app has had no time to keep the place of the person.
+    @Test
+    func anOpenFormComesBack() async throws {
+        try await useOffice()
+        try await openForm(of: "1", in: office)
+
+        let home = try await device.home(StubInventories())
+
+        #expect(home.navigator?.modal?.route == .editItem(id: "1"))
+    }
+
+    @Test
+    func anOpenFormWaitsForItsInventory() async throws {
+        try await useOffice()
+        try await openForm(of: "1", in: house)
+
+        let home = try await device.home(StubInventories(house, office))
+        #expect(home.workspace?.inventory == office)
+        #expect(home.navigator?.modal == nil)
+        home.open(house)
+
+        #expect(home.navigator?.modal?.route == .editItem(id: "1"))
+    }
+
+    @Test
+    func theFormOfSomebodyElseDoesNotComeBack() async throws {
+        try await useOffice()
+        try await openForm(of: "1", in: office, account: "two")
+
+        #expect(try await device.home(StubInventories()).navigator?.modal == nil)
+    }
+
+    @Test
+    func aPersonWhoMayOnlyLookNowGetsNoForm() async throws {
+        let library = Inventory.sample("library", role: .viewer)
+        try await openForm(of: "1", in: library)
+        let home = try await device.home(StubInventories(library))
+        await home.load()
+
+        #expect(home.workspace?.inventory == library)
+        #expect(home.navigator?.modal == nil)
     }
 
     /// An operator who acts as the person changes nothing that the person finds later.

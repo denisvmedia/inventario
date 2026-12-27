@@ -25,6 +25,8 @@ public struct SignInScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var height
+    /// The admin app has none.
+    @Environment(Uploads.self) private var uploads: Uploads?
     @FocusState private var focus: Field?
     /// The field that is about to get the keyboard.
     @State private var wish: Field?
@@ -43,6 +45,8 @@ public struct SignInScreen: View {
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
+    /// The files of this scope wait for the next sign-in.
+    private let scope: String
     private let offersAccounts: Bool
     /// How long after the start an answer of the server still opens the keyboard.
     private let patience: Duration
@@ -63,6 +67,7 @@ public struct SignInScreen: View {
     ) {
         connection = active.connection
         hasEnded = active.hasEnded
+        scope = active.scope
         self.offersAccounts = offersAccounts
         self.patience = patience
         _model = State(initialValue: model)
@@ -131,7 +136,14 @@ public struct SignInScreen: View {
         StartPage {
             ActionForm(error: failure?.text, focus: focus) {
                 PageHeader(.Start.signIn)
-                if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                if hasEnded {
+                    let waiting = uploads?.waiting(in: scope) ?? 0
+                    Section {
+                        NoticeRow(
+                            .Common.errorExpired, detail: waiting == 0 ? nil : .Uploads.filesWaitForSignIn(waiting)
+                        )
+                    }
+                }
                 // At a very large text size, the server alone fills the screen of a small iPhone.
                 if typeSize.isAccessibilitySize { providers }
                 Section { server }

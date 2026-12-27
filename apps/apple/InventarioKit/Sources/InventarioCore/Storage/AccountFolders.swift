@@ -60,6 +60,22 @@ public final class AccountFolders: Sendable {
         }
     }
 
+    /// The folders of this name that exist, those of all accounts. Whose they are is not in their address. Throws when
+    /// the device does not let the app look, for example before its first unlock.
+    func existing(_ name: String, in place: Place) throws -> [URL] {
+        let files = FileManager.default
+        func content(of folder: URL) throws -> [URL] {
+            do {
+                return try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            } catch CocoaError.fileReadNoSuchFile {
+                return []
+            }
+        }
+        return try content(of: root(of: place)).filter { $0.lastPathComponent != Self.removed }
+            .flatMap(content).map { $0.appending(path: name, directoryHint: .isDirectory) }
+            .filter { files.fileExists(atPath: $0.path(percentEncoded: false)) }
+    }
+
     /// Deletes the folders of all others. A folder that cannot be deleted does not save the next one, and the error
     /// comes at the end.
     ///
@@ -132,13 +148,13 @@ public final class AccountFolders: Sendable {
 
     /// The name of the folder for an id. An id comes from a server, which could send "../..", and two ids that differ
     /// in the case of a letter would be one folder on some file systems.
-    private static func folderName(_ id: String) -> String {
+    static func folderName(_ id: String) -> String {
         SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
 
 extension Set<Kept> {
-    fileprivate func allows(_ owner: DataOwner) -> Bool {
+    func allows(_ owner: DataOwner) -> Bool {
         contains(.account(owner)) || contains(.scope(owner.scope))
     }
 }

@@ -59,7 +59,9 @@ struct SwaggerContractTests {
         Area.self, ItemTag.self, Seller.self, CustomField.self, SavedView.self, Invitation.self, SignInProvider.self,
         AccountProfile.self, TwoStepStatus.self, TwoStepSetup.self, BackupCodes.self, Device.self, SignInEvent.self,
         AccessToken.self, PersonalCopy.self, PersonalCopyList.self, Member.self, SentInvitation.self,
-        EmailSettings.self, StorageUse.self, CollectionSet.self, FailedJob.self
+        EmailSettings.self, StorageUse.self, CollectionSet.self, FailedJob.self, ListedItem.self, Item.self,
+        Item.Linked.self, LinkedDocument.self, ItemEvent.self, ArrivedFile.self, ItemDraft.self, CareRecord.self,
+        ActivityEntry.self, ActivityEntry.Subject.self
     ]
 
     @Test

@@ -24,34 +24,52 @@ struct ListFilter {
 struct ListPage<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.depth) private var depth
+    @FocusState private var isSearching: Bool
     private let title: Text
-    @Binding private var text: String
-    private let prompt: Text
+    private let search: ListSearch
     private let filter: ListFilter?
+    private let pinned: AnyView?
     private let content: Content
 
+    /// `pinned` is a row that stays below the field, `BarSize.chips` high. `isBusy` shows in the field that the list
+    /// is loading while it still has its old rows.
     init(
-        _ title: Text, text: Binding<String>, prompt: Text, filter: ListFilter? = nil,
-        @ViewBuilder content: () -> Content
+        _ title: Text, text: Binding<String>, prompt: Text, filter: ListFilter? = nil, pinned: AnyView? = nil,
+        isBusy: Bool = false, @ViewBuilder content: () -> Content
     ) {
         self.title = title
-        _text = text
-        self.prompt = prompt
+        search = ListSearch(text: text, prompt: prompt, isBusy: isBusy)
         self.filter = filter
+        self.pinned = pinned
         self.content = content()
     }
 
     var body: some View {
-        page.navigationTitle(title)
+        page
+            .navigationTitle(title)
+            .background {
+                // For a keyboard. The system lists the text next to the keys.
+                Button { isSearching = true } label: { search.prompt }
+                    .keyboardShortcut("f")
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
     }
+
+    private var field: SearchField { SearchField(search: search, focus: $isSearching) }
 
     @ViewBuilder private var page: some View {
         if depth > 0 {
             content
+                .modifier(BelowBar())
+                .contentMargins(.top, 0, for: .scrollContent)
                 .safeAreaBar(edge: .top, spacing: 0) {
-                    SearchField(text: $text, prompt: prompt)
-                        .padding(.horizontal, BarSize.margin)
-                        .padding(.bottom, 8)
+                    VStack(spacing: 0) {
+                        field
+                            .padding(.horizontal, BarSize.margin)
+                            .padding(.bottom, pinned == nil ? 8 : 2)
+                        pinned
+                    }
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -67,20 +85,58 @@ struct ListPage<Content: View>: View {
 
     @ViewBuilder private var root: some View {
         if layout.isWide {
-            WideListRoot(title: title, text: $text, prompt: prompt, filter: filter, content: scrolled)
+            WideListRoot(title: title, field: field, filter: filter, pinned: pinned, content: scrolled)
         } else if layout.isLow {
-            scrolled.safeAreaBar(edge: .top, spacing: 0) {
-                // An iPhone on its side has no safe area above the row.
-                TopButtons(filter: filter) { SearchField(text: $text, prompt: prompt) }
-                    .padding(.top, BarSize.row - BarSize.button)
-            }
+            scrolled
+                .modifier(BelowBar())
+                .contentMargins(.top, 0, for: .scrollContent)
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        // An iPhone on its side has no safe area above the row.
+                        TopButtons(filter: filter) { field.floated }
+                            .padding(.top, BarSize.row - BarSize.button)
+                        pinned
+                    }
+                }
         } else {
-            NarrowListRoot(title: title, text: $text, prompt: prompt, filter: filter, content: scrolled)
+            NarrowListRoot(
+                title: title, search: search, isSearching: $isSearching, filter: filter, pinned: pinned,
+                content: scrolled
+            )
         }
     }
 
     @ViewBuilder private var scrolled: some View {
         if layout.hasScanButton { content.modifier(ScanButtonBelow()) } else { content }
+    }
+}
+
+/// What VoiceOver finds of a list that scrolls under a bar. A finger on the bar has to find the field and the buttons,
+/// not the rows under them, and the order of the page has to begin with the bar. Of two elements at one place,
+/// VoiceOver takes the last one in the order, so the list has to end where the bar begins. This has to be around
+/// everything that belongs to the list.
+struct BelowBar: ViewModifier {
+    /// How far the rows are in sight above the safe area.
+    var room: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .contain)
+            .contentShape(.accessibility, Area(room: room))
+            .accessibilitySortPriority(-1)
+    }
+
+    /// At the other edges the list goes on to the edge of the screen, and so does the scan button.
+    private nonisolated struct Area: Shape {
+        let room: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            Path(
+                CGRect(
+                    x: rect.minX - 100, y: rect.minY - room, width: rect.width + 200, height: rect.height + room + 200
+                )
+            )
+        }
     }
 }
 
@@ -126,21 +182,36 @@ struct FilterButton: View {
     }
 }
 
-/// The text of the query. Its size is limited, as in the bars of the system, because it is one row.
-struct SearchField: View {
+/// What the search field of a list shows.
+struct ListSearch {
     @Binding var text: String
     let prompt: Text
-    var focus: FocusState<Bool>.Binding?
+    var isBusy = false
+}
+
+/// The text of the query. Its size is limited, as in the bars of the system, because it is one row.
+struct SearchField: View {
+    let search: ListSearch
+    let focus: FocusState<Bool>.Binding
     /// 0 for a field that lies on the page, 1 for one that floats over a list.
     var floating: CGFloat = 0
 
+    /// The field in one row with the buttons, made of the same glass.
+    var floated: SearchField { SearchField(search: search, focus: focus, floating: 1) }
+
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.brandMuted).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.brandMuted)
+                .opacity(search.isBusy ? 0 : 1)
+                .overlay { if search.isBusy { ProgressView().controlSize(.small) } }
+                // A quick answer needs no sign that something is under way.
+                .animation(search.isBusy ? .default.delay(0.4) : .default, value: search.isBusy)
+                .accessibilityHidden(true)
             field
-            if !text.isEmpty {
+            if !search.text.isEmpty {
                 Button {
-                    text = ""
+                    search.text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.brandMuted)
                 }
@@ -155,11 +226,12 @@ struct SearchField: View {
         .glassEffect(floating > 0.5 ? .regular.interactive() : .identity, in: .capsule)
     }
 
-    @ViewBuilder private var field: some View {
-        let field = TextField(text: $text, prompt: prompt.foregroundStyle(.brandMuted)) { prompt }
+    private var field: some View {
+        TextField(text: search.$text, prompt: search.prompt.foregroundStyle(.brandMuted)) { search.prompt }
+            .focused(focus)
             .submitLabel(.search)
             .autocorrectionDisabled()
+            .accessibilityAddTraits(.isSearchField)
             .accessibilityIdentifier("search")
-        if let focus { field.focused(focus) } else { field }
     }
 }

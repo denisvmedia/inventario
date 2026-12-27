@@ -6,8 +6,8 @@ operations = ["POST /g/{groupSlug}/drafts", "POST /g/{groupSlug}/drafts/{draftID
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
 android.routes = ["new"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormModel.swift#FormModel", "Connection+NewItem.swift#create", "FormStore.swift#FormStore"]
 apple.routes = ["newItem"]
 
 [[capability]]
@@ -18,8 +18,8 @@ operations = ["GET /g/{groupSlug}/commodities/{commodityID}", "PUT /g/{groupSlug
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#Wire"]
 android.routes = ["edit/{id}"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["Connection+ItemForm.swift#save", "FormValues+Merge.swift#merged"]
 apple.routes = ["editItem"]
 
 [[capability]]
@@ -33,8 +33,8 @@ android.evidence = [
   "Forms.kt#FormLine",
   "EditUi.kt#CustomInputs",
 ]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormContent.swift#FormContent", "ItemForm.swift#firstProblem", "FormSections.swift#CustomFieldsSection"]
 
 [[capability]]
 id = "form.purchase"
@@ -43,8 +43,8 @@ apps = ["inventory"]
 vectors = ["amounts.json"]
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#PurchaseFields"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormSections.swift#PurchaseSection", "ItemForm.swift#needsValue"]
 
 [[capability]]
 id = "form.seller-inline"
@@ -53,8 +53,8 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/sellers"]
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["SellerSheet.swift#SellerSheet"]
 
 [[capability]]
 id = "form.tags"
@@ -62,8 +62,8 @@ title = "Choose tags for the item, or add a new one by typing it"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Bulk.kt#TagSheet"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormSheets.swift#TagSheet"]
 
 [[capability]]
 id = "form.files"
@@ -72,8 +72,8 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/uploads/file", "POST /g/{groupSlug}/files/{fileID}/links"]
 android.status = "done"
 android.evidence = ["EditUi.kt#FormFile", "EditUi.kt#ItemEditor"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormFilesSection.swift#FormFilesSection", "FormModel+Files.swift#FormModel", "Connection+ItemForm.swift#bringFiles"]
 
 [[capability]]
 id = "form.save-draft"
@@ -87,8 +87,8 @@ operations = [
 android.status = "done"
 android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
 android.routes = ["draft/{id}"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["DraftScreen.swift#DraftScreen", "Connection+NewItem.swift#saveDraft"]
 apple.routes = ["draft"]
 
 [[capability]]
@@ -97,5 +97,5 @@ title = "Unsaved values survive rotation, a denied camera, a canceled picker and
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["EditUi.kt#FormValues", "EditUi.kt#ItemEditor"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.evidence = ["FormStore.swift#FormCopy", "FormView.swift#FormView", "FormPage.swift#FormPage"]

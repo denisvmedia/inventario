@@ -9,6 +9,7 @@ extension Connections {
         // A test starts the app with this argument to get it as it is after its installation.
         if ProcessInfo.processInfo.arguments.contains("-inventario-reset") {
             forgetInstallation()
+            UserDefaults.standard.removeObject(forKey: ListShape.key)
             UserDefaults.standard.removeObject(forKey: AppTheme.key)
         }
         #endif

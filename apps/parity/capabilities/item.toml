@@ -11,8 +11,8 @@ android.evidence = [
   "ItemPage.kt#ItemHeading",
 ]
 android.routes = ["item/{id}"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemContent.swift#ItemContent", "ItemHead.swift#ItemHead", "ItemFacts.swift#ItemFact"]
 apple.routes = ["item"]
 
 [[capability]]
@@ -22,8 +22,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#PhotoStrip"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["PhotoStrip.swift#PhotoStrip", "ItemContent.swift#show"]
 
 [[capability]]
 id = "item.files"
@@ -32,8 +32,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#AttachmentRow", "ItemPage.kt#itemExtras"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemFiles.swift#ItemFilesSection", "ItemModel.swift#ItemModel"]
 
 [[capability]]
 id = "item.status"
@@ -42,8 +42,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/commodities/{commodityID}", "PUT /g/{groupSlug}/commodities/{commodityID}"]
 android.status = "done"
 android.evidence = ["StatusEditor.kt#StatusEditor", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["StatusSheet.swift#StatusSheet", "StatusChange.swift#StatusChange", "Connection+ItemActions.swift#change"]
 
 [[capability]]
 id = "item.trash"
@@ -52,8 +52,8 @@ apps = ["inventory"]
 operations = ["DELETE /g/{groupSlug}/commodities/{commodityID}"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#ItemPage"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemActs.swift#moveToTrash"]
 
 [[capability]]
 id = "item.mark-reviewed"
@@ -62,8 +62,8 @@ apps = ["inventory"]
 operations = ["PATCH /g/{groupSlug}/commodities/{commodityID}/draft"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#Notice"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemActs.swift#ReviewSection"]
 
 [[capability]]
 id = "item.linked-documents"
@@ -76,8 +76,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["InventoryActions.kt#LinkDocumentSheet", "ItemPage.kt#ItemPage"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemFiles.swift#LinkedDocumentsSection", "LinkSheet.swift#LinkSheet"]
 
 [[capability]]
 id = "item.share-link"
@@ -85,8 +85,8 @@ title = "Share the web address of the item"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#ItemPage", "Members.kt#shareText"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["ItemActs.swift#ItemPageMenu"]
 
 [[capability]]
 id = "item.history"
@@ -96,6 +96,6 @@ operations = ["GET /g/{groupSlug}/commodities/{commodityID}/events"]
 android.status = "done"
 android.evidence = ["ItemCare.kt#HistoryScreen"]
 android.routes = ["history/{id}"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.evidence = ["HistoryScreen.swift#HistoryScreen", "HistoryScreen.swift#HistoryModel"]
 apple.routes = ["history"]

@@ -33,6 +33,8 @@ final class Home {
     @ObservationIgnored private let owner: DataOwner
     @ObservationIgnored private let remembered: LocalCopy<RememberedInventories>
     @ObservationIgnored private let place: LocalCopy<Navigator.Place>
+    /// Nil for an operator who acts as the person.
+    @ObservationIgnored private let forms: FormStore?
     /// The one that was open last on this device.
     @ObservationIgnored private var last: Inventory.ID?
     /// Counts the requests for the list. An answer that a later request has overtaken could lack a new inventory.
@@ -49,6 +51,7 @@ final class Home {
         owner = DataOwner(scope: active.scope, account: account.id)
         remembered = LocalCopy("inventories", of: owner, in: folders)
         place = LocalCopy("place", of: owner, in: folders)
+        forms = active.isBorrowed ? nil : FormStore(folders, of: owner)
         guard !active.isBorrowed, let known = remembered.read() else { return }
         inventories = known.inventories
         last = known.last
@@ -208,9 +211,19 @@ final class Home {
             takePlace()
         }
         let workspace = Workspace(inventory, among: inventories, active: active, owner: owner, service: service)
-        stage = .open(workspace, Navigator(place, in: inventory.id))
+        stage = .open(workspace, Navigator(place, in: inventory.id, form: openForm(in: inventory)))
         last = inventory.id
         isChoosing = false
+    }
+
+    /// The form that was open in an inventory when the app, the session or the inventory went away.
+    private func openForm(in inventory: Inventory) -> Route? {
+        guard inventory.canWrite, let form = forms?.reopened(in: inventory.id) else { return nil }
+        return switch form {
+        case .new(let id): .newItem(NewItem(id: id))
+        case .item(let id): .editItem(id: id)
+        case .draft(let id): .draft(id: id)
+        }
     }
 
     // MARK: - The memory of the device

@@ -1,0 +1,261 @@
+import InventarioCore
+import SwiftUI
+
+/// The items of a list with everything around them: the filters above, the failure, the empty text, the next page and
+/// the way to the archive. `header` comes first, for a page that has more to show than its items.
+struct ItemListContent<Header: View>: View {
+    @Environment(\.frameLayout) private var layout
+    @Environment(\.openItem) private var openItem
+    @Environment(\.open) private var open
+    @AppStorage(ListShape.key) private var shape = ListShape.list
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    let list: ItemList
+    let workspace: Workspace
+    /// Starts something with an item that needs a sheet or a question.
+    let act: (ItemAction, ListedItem) -> Void
+    @ViewBuilder let header: Header
+
+    var body: some View {
+        let form = ListForm(shape, in: layout, scale: scale)
+        let cell = cell(form)
+        Group {
+            if form.kind == .rows {
+                ItemRows(list: list, form: form) { top(form) } bottom: { bottom } cell: { cell($0, $1) }
+            } else {
+                ItemGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
+            }
+        }
+        .id(form.arrangement)
+        .scrollContentBackground(.hidden)
+        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .refreshable {
+            workspace.reload()
+            await list.finish(workspace.version)
+        }
+        .modifier(ItemListLoading(list: list, workspace: workspace))
+        // The rows in sight can be near the end already, for example after a reload.
+        .task(id: list.catalog.isLoading ? 0 : list.catalog.rows?.count ?? 0) { await list.loadMore() }
+    }
+
+    // MARK: - An item
+
+    private func cell(_ form: ListForm) -> (ListedItem, ListSight) -> ItemCell {
+        let looks = ItemLooks(workspace, start: list.start)
+        let activity = list.catalog.activity
+        let card = CardSize(layout, scale: scale)
+        return { [openItem, canWrite = workspace.canWrite] item, sight in
+            ItemCell(
+                item: item, look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem),
+                kind: form.kind, card: card, canWrite: canWrite, sight: sight,
+                open: {
+                    workspace.items.opened = item
+                    open(.item(id: item.id))
+                },
+                act: { act($0, item) },
+                nearEnd: { if list.catalog.tail.contains(item.id) { Task { await list.loadMore() } } }
+            )
+        }
+    }
+
+    // MARK: - Around the items
+
+    @ViewBuilder private func top(_ form: ListForm) -> some View {
+        header
+        if !list.isFiltered, list.isNarrowed || list.catalog.rows?.isEmpty != true || list.catalog.isLoading {
+            FilterRow(list: list, workspace: workspace)
+        }
+        if let failure = list.catalog.failure {
+            FailureRow(failure) { workspace.reload() }
+        } else if list.catalog.rows == nil {
+            Skeleton(form: form, card: CardSize(layout, scale: scale)).padding(.horizontal, BarSize.margin)
+        } else if list.catalog.rows?.isEmpty == true, !list.catalog.isLoading {
+            EmptyState(emptyText, symbol: list.start.isArchive ? "archivebox" : "shippingbox", explanation: emptyHint)
+                .padding(.vertical, 24)
+        }
+    }
+
+    private var emptyText: Text {
+        if list.isNarrowed { return Text(.Items.noItems) }
+        if list.start.isArchive { return Text(.Items.emptyArchive) }
+        return Text(list.start == CatalogQuery() ? .Items.emptyInventory : .Items.noItemsHere)
+    }
+
+    /// The camera button is on the root of the tab.
+    private var emptyHint: Text? {
+        !list.isNarrowed && workspace.canWrite && list.start == CatalogQuery() ? Text(.Items.emptyInventoryHint) : nil
+    }
+
+    @ViewBuilder private var bottom: some View {
+        if let failure = list.catalog.nextFailure {
+            FailureRow(failure) { Task { await list.loadMore() } }
+        } else if list.catalog.hasMore {
+            ProgressLine()
+        } else if let archive = list.query.archive, list.catalog.archived > 0, !list.catalog.isLoading,
+            list.catalog.failure == nil {
+            ArchiveRow(count: list.catalog.archived) { open(.items(query: archive.text)) }
+        }
+    }
+}
+
+/// Loads a list, and loads it again when its query changes or the server may have something new. What fails without a
+/// network comes back with it.
+struct ItemListLoading: ViewModifier {
+    let list: ItemList
+    let workspace: Workspace
+
+    func body(content: Content) -> some View {
+        let request = ItemList.Request(query: list.query, version: workspace.version)
+        content
+            .task(id: request) {
+                await list.load(request)
+                // Without a network this can be so fast that no view sees the failure change.
+                missed(list.catalog.failure)
+            }
+            .onChange(of: list.catalog.nextFailure) { missed($1) }
+    }
+
+    private func missed(_ failure: Failure?) {
+        if let failure { workspace.missed(failure) }
+    }
+}
+
+@MainActor
+extension ListForm {
+    init(_ shape: ListShape, in layout: FrameLayout, scale: CGFloat) {
+        let width = (layout.isNarrowed ? layout.listWidth : layout.size.width) - 2 * BarSize.margin
+        let card = CardSize(layout, scale: scale)
+        isNarrowed = layout.isNarrowed
+        if shape == .tiles {
+            // Three on an iPhone, and never less than two.
+            let least: CGFloat = (width < 600 ? 108 : 156) * (layout.isLargeText ? 1.5 : 1)
+            columns = max(2, GridSize.count(in: width, of: least))
+            kind = .tiles
+            step = width / CGFloat(columns) + 12 + 36 * scale
+        } else if layout.size.width >= FrameLayout.wide, !layout.isNarrowed {
+            columns = GridSize.count(in: width, of: card.width)
+            kind = .cards
+            step = card.height + GridSize.gap
+        } else {
+            columns = 1
+            kind = .rows
+            step = ItemRow.height
+        }
+    }
+}
+
+/// An item in one of the three forms, with everything that a person can do with it. A new page or a new count changes
+/// the list around the items in sight, and equal cells are not drawn again then.
+struct ItemCell: View {
+    let item: ListedItem
+    let look: ItemLook
+    let kind: ListForm.Kind
+    let card: CardSize
+    let canWrite: Bool
+    let sight: ListSight
+    let open: () -> Void
+    let act: (ItemAction) -> Void
+    let nearEnd: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            switch kind {
+            case .rows: ItemRow(look: look)
+            case .cards: ItemCard(look: look, size: card)
+            case .tiles: ItemTile(look: look)
+            }
+        }
+        .buttonStyle(ItemButtonStyle(sight: sight, item: look.id, corner: kind == .rows ? 0 : 16))
+        .contextMenu { ItemMenu(canWrite: canWrite, open: open, act: act) }
+        .accessibilityAddTraits(look.isOpen ? .isSelected : [])
+        .accessibilityIdentifier("item")
+        .background { SightMark(sight: sight, item: look.id, nearEnd: nearEnd) }
+        .onDisappear { sight.leave(look.id) }
+        .counted(look.id)
+    }
+}
+
+/// Tells the list whether the cell around it is in sight. It is a view of its own, so a new one can report again and
+/// the cell is not drawn for that.
+private struct SightMark: View {
+    let sight: ListSight
+    let item: ListedItem.ID
+    let nearEnd: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onScrollVisibilityChange(threshold: 0.3) { isVisible in
+                if isVisible {
+                    sight.enter(item)
+                    nearEnd()
+                } else {
+                    sight.leave(item)
+                }
+            }
+            .id(sight.round.number)
+    }
+}
+
+extension ItemCell: nonisolated Equatable {
+    /// The closures do the same for the same item. SwiftUI also compares away from the main actor. A comparison that is
+    /// bound to it is not used there, and each cell counts as changed.
+    nonisolated static func == (left: ItemCell, right: ItemCell) -> Bool {
+        left.look == right.look && left.item == right.item && left.kind == right.kind && left.card == right.card
+            && left.canWrite == right.canWrite && left.sight === right.sight
+    }
+}
+
+/// The way to the items that are no longer in use, at the end of a list that leaves them out.
+private struct ArchiveRow: View {
+    let count: Int
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 14) {
+                Image(systemName: "archivebox").foregroundStyle(.brandMuted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(.Items.archiveCount(count))
+                    Text(.Items.archiveHint).font(.footnote).foregroundStyle(.brandMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.brandMuted)
+            }
+            .padding(16)
+            .background(Color.brandSurface, in: .rect(cornerRadius: 26))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("archive")
+        .padding(.horizontal, BarSize.margin)
+        .padding(.vertical, 12)
+    }
+}
+
+/// Stands in for the items until the first ones are there.
+private struct Skeleton: View {
+    let form: ListForm
+    let card: CardSize
+
+    var body: some View {
+        LazyVGrid(columns: GridSize.columns(form.columns), spacing: form.kind == .rows ? 0 : GridSize.gap) {
+            ForEach(0..<(form.kind == .rows ? 8 : 4 * form.columns), id: \.self) { _ in
+                switch form.kind {
+                case .rows: ItemRow(look: Self.look)
+                case .cards: ItemCard(look: Self.look, size: card)
+                case .tiles: ItemTile(look: Self.look)
+                }
+            }
+        }
+        .background(form.kind == .rows ? Color.brandSurface : .clear, in: .rect(cornerRadius: 26))
+        .redacted(reason: .placeholder)
+        .accessibilityElement(children: .ignore)
+        .accessibilityRepresentation { ProgressView() }
+        .accessibilityIdentifier("loading")
+    }
+
+    private static let look = ItemLook(
+        id: "", name: "Something with a name", place: "Somewhere", assetID: "A-0000", value: nil, marks: [], cover: nil,
+        symbol: "shippingbox"
+    )
+}

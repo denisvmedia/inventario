@@ -44,8 +44,8 @@ steps = [
 leaves = "An item with that name in the inventory of the owner, which is no draft."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.tests = ["FormScenarioTests.swift"]
 
 [[scenario]]
 id = "S04"
@@ -58,8 +58,8 @@ steps = [
 leaves = "One photo on that item, with a content that can be downloaded."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3489
+apple.status = "done"
+apple.tests = ["FormScenarioTests.swift"]
 
 [[scenario]]
 id = "S05"
@@ -73,8 +73,8 @@ steps = [
 leaves = "The item is in the first area of the inventory, and the title of its photo is the name of the item and \"attachment\"."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S06"
@@ -88,8 +88,8 @@ steps = [
 leaves = "The teammate is a viewer, has signed in, and can read the item and its photo."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S07"
@@ -102,8 +102,8 @@ steps = [
 leaves = "Nothing new. The search of the server finds the seeded Bicycle, and only that."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
 
 [[scenario]]
 id = "S08"
@@ -116,8 +116,8 @@ steps = [
 leaves = "Nothing new. The loan of the Camera Lens is open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.tests = ["CareScenarioTests.swift"]
 
 [[scenario]]
 id = "S09"
@@ -172,8 +172,8 @@ steps = [
 leaves = "Nothing new. The seeded items are all there."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3486
+apple.status = "done"
+apple.tests = ["ItemScenarioTests.swift"]
 
 [[scenario]]
 id = "S13"
@@ -187,8 +187,8 @@ steps = [
 leaves = "B has a sign-in, no upload, and no request that it had to refuse, such as one with a credential of A. Check the address of B."
 android.status = "unit"
 android.tests = ["ConnectionTest.kt", "UploadQueueTest.kt"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.tests = ["UploadScenarioTests.swift"]
 
 [[scenario]]
 id = "A01"

@@ -41,6 +41,52 @@ class AppTestCase: XCTestCase {
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
+    /// The search field of a list. SwiftUI makes it a search field for VoiceOver.
+    var search: XCUIElement { app.searchFields["search"].firstMatch }
+    /// An item in a list. The name comes first in its label.
+    func item(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    /// Opens the page of an item from the list. The question about the password can take the tap away.
+    func openItem(_ name: String) {
+        let title = app.staticTexts["item-name"].firstMatch
+        wait("The page of \(name) does not open") {
+            self.savePasswordLater()
+            let row = self.item(name)
+            if row.exists && row.isHittable { row.tap() }
+            return title.waitForExistence(timeout: 5)
+        }
+    }
+
+    /// Opens the form for a new item without the camera. The question about the password can come during the long
+    /// press, and then there is no menu. A busy simulator can take the long press for a tap, which opens the camera.
+    func openForm() {
+        let (scan, byHand, close) = (button("scan"), button("add-by-hand"), button("close"))
+        for _ in 0..<3 where !byHand.exists {
+            if close.exists { press(close) }
+            reach(scan)
+            scan.press(forDuration: 1.2)
+            _ = byHand.waitForExistence(timeout: 5)
+        }
+        press(byHand)
+        see(field("form-name"))
+    }
+
+    /// Opens the menu of the page of an item and chooses an entry by its title.
+    func choose(_ entry: String) {
+        press(button("item-actions"))
+        press(app.buttons[entry].firstMatch)
+    }
+
+    /// Pulls the page of an item down for a refresh. The finger starts on its name or on another part of its head.
+    func pullItemPage(from part: String = "item-name") {
+        let page = app.scrollViews.containing(.any, identifier: "item-name").firstMatch
+        let start = app.descendants(matching: .any)[part].firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
     /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
     /// in a row of plain buttons.
     func tab(_ title: String) -> XCUIElement {
@@ -103,7 +149,7 @@ class AppTestCase: XCTestCase {
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
     /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
     @discardableResult
-    private func refuseToSavePassword() -> Bool {
+    func savePasswordLater() -> Bool {
         let notNow = app.buttons["Not Now"].firstMatch
         guard notNow.exists else { return false }
         notNow.tap()
@@ -111,7 +157,7 @@ class AppTestCase: XCTestCase {
     }
 
     /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
-    private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         waitForTheKeyboard()
         var place = CGRect.null
@@ -119,7 +165,7 @@ class AppTestCase: XCTestCase {
             let old = place
             place = element.exists ? element.frame : .null
             if element.isEnabled && element.isHittable { return place == old }
-            self.refuseToSavePassword()
+            self.savePasswordLater()
             return false
         }
     }
@@ -160,7 +206,7 @@ class AppTestCase: XCTestCase {
     func scroll(to element: XCUIElement) {
         for _ in 0..<12 {
             if element.exists && element.isHittable { return }
-            refuseToSavePassword()
+            savePasswordLater()
             app.swipeUp()
         }
     }
@@ -179,7 +225,7 @@ class AppTestCase: XCTestCase {
         press(app.navigationBars.buttons.firstMatch)
         wait("The page \(title) stays") {
             if self.app.navigationBars.firstMatch.identifier != title { return true }
-            if self.refuseToSavePassword() { self.press(self.app.navigationBars.buttons.firstMatch) }
+            if self.savePasswordLater() { self.press(self.app.navigationBars.buttons.firstMatch) }
             return false
         }
     }
@@ -223,7 +269,8 @@ class AppTestCase: XCTestCase {
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
         field("address").typeText("\n")
-        seeFocus(field("email"))
+        // The keyboard opens only when the server is quick, and `type` taps a field that does not have it.
+        see(field("email"))
     }
 
     func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {

@@ -53,7 +53,7 @@ tools/test.sh --unit --ui --app admin
 
 Without `--iphone` and `--ipad` every checkout uses the same two simulators. Name
 your own when tests run in two worktrees at once, and give one of them another
-`--port` for its [server](#scenario-tests).
+`--port` for its [servers](#scenario-tests). They use this port and the three after it.
 
 A UI test that fails runs one more time, because a busy simulator sometimes does not
 start an app. A test that passes the second time does not fail the run, but the script
@@ -85,8 +85,12 @@ Most UI tests use a small server inside the test. The scenario tests, such as
 the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
 has their list.
 
-`tools/test.sh --ui` does all of this for each simulator: it starts a new
-Inventario server with the seeded data in memory, runs the tests, and lets
+Some scenarios have a step that somebody else does on the web in the meantime.
+`UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
+`oracle.py act`.
+
+`tools/test.sh --ui` does all of this for each simulator: it starts two new
+Inventario servers with the seeded data in memory, runs the tests, and lets
 `apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
 scenario that is done on Apple has no test that passed, or when there is no picture.
 With `--app admin` it wants no picture, and it checks nothing on the server until a
@@ -104,7 +108,11 @@ tools/test.sh --ui --only iphone --server /tmp/inventario
 The pictures that the tests take are in `build/results/screenshots/`, and the log of
 the server is next to them.
 
-To run one scenario, start the server yourself. It runs until you stop it:
+The second server is for S13 only, which wants one that got no upload.
+
+To run one scenario, start the server yourself. It runs until you stop it. For S13 start
+another one with `--port 33462`, and give its address to the tests in the place of the
+second one below:
 
 ```bash
 tools/smoke-server.sh "$(tools/released-server.sh v0.11.0 build/servers)"
@@ -114,21 +122,23 @@ Then, in another terminal:
 
 ```bash
 tools/generate.sh
-TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 xcodebuild test \
+TEST_RUNNER_INVENTARIO_SERVER=http://127.0.0.1:33460 \
+TEST_RUNNER_INVENTARIO_QUIET_SERVER=http://127.0.0.1:33460 xcodebuild test \
   -project Inventario.xcodeproj -scheme Inventario \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn
 python3 ../parity/tools/oracle.py check S02 --server http://127.0.0.1:33460
 ```
 
-Without `INVENTARIO_SERVER`, as in Xcode, the scenario tests are skipped and say why.
+Without these two addresses, as in Xcode, the scenario tests are skipped and say why.
 
 A new scenario test is a method of a subclass of `ScenarioTestCase` whose name ends with
 `ScenarioTests`. The name of the method starts with `test<id>`, such as
 `testS02ThePasswordSignsIn`: this is how `tools/test.sh` finds out that the scenario ran.
 The comment `// parity:<id>` above it is for `parity.py check`. All tests of a run share one server, so a test must
 also pass after the others and after its own first try. `keepPicture` takes a picture
-under a fixed name.
+under a fixed name. The names of the items that S03 and S04 add contain "smoke drill", and
+S05 and S06 use the last one with a photo, or a seeded item when S04 did not run.
 
 ### CI
 
@@ -140,8 +150,12 @@ the other releases in `tools/fixture.txt`, and a job for each device runs them o
 These jobs download the runtime that `tools/ios26-runtime.txt` names, so they are not
 part of the pull request checks, except for a pull request that changes them, the Xcode of
 the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
-workflow by hand on GitHub. Their simulators do not offer to fill in passwords, because the
-simulator of iOS 26.0 then keeps only the first letter of a new password.
+workflow by hand on GitHub.
+
+`tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
+simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
+test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
+offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.
@@ -268,7 +282,8 @@ it. Views without a cache above them show symbols only.
 | The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
 | A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
 | A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
-| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds, so take a copy to share it |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds |
+| The complete file for another app, or for longer | `cache.copy(of: file, in: folder)`. The copy has a readable name, and the caller deletes its folder |
 | Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
 
 - **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
@@ -293,6 +308,87 @@ it. Views without a cache above them show symbols only.
   seconds stays in both cases.
 - **Memory.** Decoded thumbnails take at most a sixty-fourth of the memory of the
   device. An original is not kept: it takes memory as long as its view holds it.
+
+## Uploads
+
+`UploadQueue` in `InventarioCore` sends the files that a person adds. `Uploads` in the
+environment is the queue for the screens. A file stays on the device until the server has
+it or the person deletes it, also when the app ends in between.
+
+| To do | Use |
+| --- | --- |
+| Offer the menu "Add photos and documents" | `AttachMenu(attaching:title:)` for the button, and `.attaches(attaching, to: target, in: workspace)` once on the page |
+| Offer the pickers without a target, as in a form | `.picksFiles(attaching, onFailure:take:)`, which hands over each `PickedFile` |
+| Add picked files | `uploads.take(files, to: target, onFailure:)`. The target is `workspace.target(id, kind)` |
+| Show the files of a page | `UploadsRow(uploads.files(for: target))`, and `UploadsLine` where files are added out of its sight |
+
+- **Before the first request.** A file is copied into the folder `uploads` of the account.
+  It gets a hidden name, then its record, then its final name. A start deletes what has no
+  record and finishes what has one. While a photo or a document still comes from iCloud,
+  the app has no copy, so it is lost when the app ends then.
+- **Pictures.** The server takes JPEG, PNG, GIF and WebP. `UploadPicture` turns every other
+  picture into a JPEG, such as the HEIC photos of an iPhone. All other files stay as they
+  are.
+- **One upload.** The queue stores the departure, sends the file, stores its ID, and
+  attaches it. After a departure without an answer, the next try first looks for a file
+  with the same checksum that the server got since then and that belongs to nothing. A
+  file that has never left is not looked for. `apps/parity/vectors/upload-match.json` has
+  the cases.
+- **Order.** One file goes at a time. One that fails does not stop the others. The rate
+  limit stops them all, because it is for the account.
+- **Trying again.** Every 30 seconds and after each change of the session, the queue tries
+  what the network, the session or the rate limit has stopped. After a 500, 502, 503 or
+  504 it waits 30 seconds, 2 minutes and 8 minutes, and then for the person. A new sign-in
+  starts this anew. A backup is not tried again after such an answer, because nothing
+  tells whether it has arrived.
+- **Accounts.** All requests of a try belong to the sign-in it has begun with. Only files
+  of the signed-in account go. A sign-in to another account asks first when it would
+  delete files. "Cancel" ends the new session and keeps them.
+- **In the background** a transfer goes on for the time that iOS grants, about 30 seconds.
+  After that it fails and starts from the beginning when the app is back.
+- **Tests.** iOS runs its pickers in another process. A Debug build with the argument
+  `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
+
+## The viewer
+
+`Route.viewer(files:start:item:)` shows files over the whole window. A page that opens it
+does this:
+
+- It marks each view that stands for a file with `.viewerSource(.list(file.id))`, and
+  sets `workspace.items.sources.current` to the one that was tapped. The viewer opens out
+  of this view and moves `current` along with the file in sight, so it goes back into
+  another one after a swipe.
+- It passes `item` only when it is the page of this item. Then the menu can change the
+  cover and remove the attachment, and `workspace.items.photos` has the photo that was in
+  sight last. Without an item the menu leads to what the file is attached to.
+
+Each kind of file has its own view, and none of them leaves the person in front of an empty
+page. `FilePage.isLoading` is true until there is something to see, and a file that cannot
+be shown gets the page that says so and offers another app:
+
+| File | View | Something to see | Damaged |
+| --- | --- | --- | --- |
+| Photo | `ZoomView` | The small picture, then the original | ImageIO cannot read it |
+| PDF | `PaperView`, with PDFKit | The document is open | PDFKit cannot open it |
+| Letter, table, slides | `OfficePage`, with WebKit | WebKit has loaded the page | WebKit reports an error |
+| Film, sound | `MediaPage`, with AVKit | The player has a picture, or a sound can start | AVFoundation cannot play it |
+
+WebKit has the same converter for office files as Quick Look. It keeps them away from the
+network, and a web page with the name of a table runs no scripts.
+`QLPreviewController` is not used: it tells neither that a preview is there nor that it has
+failed, and it takes every swipe.
+
+Two rules keep the viewer quick:
+
+- What changes in every frame of a gesture stays in UIKit: the zoom and the drag of
+  `ZoomView`, and the background that fades. SwiftUI gets to know when a photo starts or
+  stops being enlarged or dragged.
+- `FilePage` loads a file when `PagerController` says that its page has come to rest, and
+  not in a `.task`. iOS 26 can leave out the last of several changes that come at once.
+
+The copies of files are in the folder `viewer` of the account, and each one is deleted
+with its page or when the other app has it. The next viewer deletes what the end of the
+app has cut off.
 
 ## Start and sign-in
 
@@ -370,7 +466,9 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has.
+with one made-up account, and the password says which inventories it has. "Home" and
+"Library" have the items of `UITests/Shared/StubItems.swift` and the loans, repairs and
+reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
 `StubAccount.swift` has the pages of the account. Elements are found by accessibility
 identifiers, which are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
@@ -403,8 +501,15 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   several a list of them. Another inventory opens at the same tab.
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
-  buttons, so it is always in sight. A list on a later page has the bar of the system
-  with the field under it. `ListPage` does all of this.
+  buttons, so it is always in sight. On an iPad on its side, the field is in the row of
+  the tabs from the start, and only the title goes away. A list on a later page has the
+  bar of the system with the field under it. `ListPage` does all of this. It can also
+  hold a row of chips below the field.
+- **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
+  place, VoiceOver takes the one that comes last in the order, which would be the item.
+  `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
+  field, and the order still starts with it. On iOS 26 the order starts with the items,
+  whatever their priority is.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its
@@ -475,12 +580,55 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
 - A folder first moves to `accounts/removed` and is deleted there, so a screen that opens a
   file does not wait for the deletion. Each start deletes what is left in `removed`.
 - Whoever still writes for an account that is gone gets no folder.
-- The open tab, the paths and an open form are a `LocalCopy`, written when the app
+- The open tab and the paths are a `LocalCopy`, written when the app
   leaves the screen and taken once at the start. A path of another inventory is
   dropped, and only its tab stays. There is no `SceneStorage`, because the system
   decides where that is kept, and the app has one window.
+- An open form is a file of its own, see [Item form](#item-form). It does not wait until
+  the app leaves the screen, and it comes back with its inventory.
+- A page can put a text of its own into this copy, such as its filters. It is a
+  `KeptPage`, calls `open.keep(_:)` once, and finds the text in `open.kept` when it
+  begins. Leaving the page drops the text.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
+
+## Item list
+
+`ItemList` is the model of a list, `Catalog` has its rows, and `CatalogQuery` in the core
+is what it looks for. A query is written and read as the parameters of the server, so a
+saved view or a report opens as `Route.items(query:)`.
+
+- **Subject.** A list that opens for one place, type, seller, tag or for the archive keeps
+  that: `ItemList.start`. Several conditions at once are filters that a person can
+  remove.
+- **In another page.** `ItemListContent` is the list without its head. Its `header` moves
+  with the items.
+- **Choosing one item.** `ItemPicker` is a sheet that gives back an item, or nil for "No
+  value".
+- **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
+  when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
+  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
+  of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
+  first.
+- **Place.** `ListSight` knows the items in sight without telling a view. All cells
+  disappear when another page or tab covers the list, so the last ones in sight stay
+  there. `ListPlace.held` is the item that the list was moved to. It counts as the first
+  one until the person scrolls, or the list would move a bit further with each new form
+  or width. The `List` of iOS 26 counts rows under the bar as in sight, so `RowScroll`
+  looks there which cell is the first one below it. A `ScrollPosition` of iOS 26 does
+  nothing when it goes to the item that it has already, so the grid needs the anchor of
+  `scrollPosition(_:anchor:)` to keep that item at the top.
+- **Width.** A window gets a new width, and the list gets the form for it, one after the
+  other and in either order. In between, tiles of the wrong size are on the screen. So the
+  grid goes back to its item at both, and `ListSight` counts nothing until the item is in
+  sight. SwiftUI lays out the list several times in one frame then, and
+  `onScrollVisibilityChange` loses reports for good, as does
+  `onScrollTargetVisibilityChange`. So a view of its own in each cell reports, the
+  `SightMark`, and all of them are renewed when the list is at rest.
+- **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
+  shows, so a new page does not draw the rows around it again. No `@State` changes while
+  the list moves. `HostedTests/ItemListTests.swift` counts this.
+- **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
 ## Settings and account
 
@@ -522,6 +670,48 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   iOS with the link. An invitation is for one person and for a day.
 - **Emails.** The server keeps these settings for the account, although it wants to be asked in
   an inventory. A list of days that is blank goes back to the default with a bare `null`.
+
+## Item form
+
+`FormPage` is the form for a new item, for a change and for a draft. `FormModel` drives it.
+What it knows is an `ItemForm` in the core: the values, the files, two keys, and what the
+server has said so far.
+
+- **On the device.** Every change goes into `FormStore`, one folder for each open form with
+  its values, its files, the open sections and the open sheet. It is deleted when the form
+  is saved or discarded, and in no other case. So a form comes back after a restart, after
+  the end of a session, and with its inventory after another one was open. When the
+  app ends within two seconds after the form came back, three times in a row, the form stays
+  closed, because it could be the reason. Its values stay on the device.
+- **An update of the app** finds the forms of the version before. A new property of
+  `ItemForm`, `FormValues` or `FormView` has to be optional.
+- **A new item** is a draft first and an item then. The server makes one draft for
+  `draftKey` and one item for `itemKey`, however often it gets them. Each step is on the disk
+  before the next request. Without room for that, nothing is sent.
+- **An answer that got lost.** The item may be there, so the values are locked, and "Try
+  again" sends the same request. Only a refusal unlocks them. The rate limit is no refusal
+  then, because it says nothing about the request before.
+- **A change** goes the way of a new status: `Connection.rewrite` reads the record, compares
+  the revision, and sends all of it back, also fields that this version does not know.
+- **Somebody else** has changed the item or the draft: nothing is written. The form takes
+  over their values, puts the changes of the person on top, says so, and names the fields
+  that both have changed. The next Save writes. If the server has the values of the form
+  already, the change was this one, and only its answer is missing.
+- **Several pieces** have no warranty, and the server refuses a new quantity together with
+  the end of the warranty. So the warranty goes in a request before that one. An item that is
+  lent out or in service keeps both.
+- **Files** go after the values, with the rules of the upload queue: a file whose answer got
+  lost is looked for by its checksum first. A file that fails stays in the form.
+- **Fields.** `FormRows` makes the rows. `FormModel.fieldOrder` has the way that Return and
+  the buttons above the keyboard take. A field below the screen has no view, so
+  `insists(on:)` waits until the form has scrolled there.
+- **Problems.** `ItemForm.firstProblem` has their order. A text that typing on can still make
+  valid is no mistake while the person is in the field. The message is a part of the row of
+  its field, because the list keeps one row in sight and not two.
+- **The buttons above the keyboard** are a bar of the form. A toolbar of the system for the
+  keyboard floats over the list and hides the field that has the focus.
+- **Recognition** from photos (#3490) belongs between the files and the name: it fills
+  fields through `FormModel.change`, and its message is a row in `FormNotices`.
 
 ## Layout of the app
 

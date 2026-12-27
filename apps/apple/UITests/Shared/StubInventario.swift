@@ -10,6 +10,8 @@ enum StubInventario {
     static let passwordWithTwoInventories = "Password3"
     /// Signs in a person who has no inventory.
     static let passwordWithoutInventory = "Password4"
+    /// Signs in a person who may only look at their inventory, "Library".
+    static let passwordOfViewer = "Password6"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
     /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
@@ -30,11 +32,14 @@ enum StubInventario {
     /// Lets the answer to `heldWrongPassword` go.
     static func refuse() { isRefusing.withLock { $0 = true } }
 
-    /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step.
-    static func start(delay: Duration = .zero, offersProvider: Bool = false) async throws -> StubServer {
+    /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step. A
+    /// server that has stopped can start again with its `world` and on its `port`.
+    static func start(
+        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0
+    ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
-        let (world, account) = (World(), StubAccount())
-        return try await StubServer { request in
+        let account = StubAccount()
+        return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
             if offersProvider, let answer = providerAnswer(request) { return answer }
             return await answer(request, in: world, account)
@@ -56,6 +61,26 @@ enum StubInventario {
         case "\(path)/exchange":
             return request.text.contains(#""grant":"stub-grant""#) ? secondStep : .status(401)
         default: return nil
+        }
+    }
+
+    /// Starts a server whose inventory "Home" and item "Bicycle" have the slug and the id that they have on another
+    /// server. It takes each upload and never answers.
+    static func startTwin(slug: String, bicycle: String) async throws -> StubServer {
+        let (world, account) = (World(), StubAccount())
+        return try await StubServer { request in
+            guard !request.target.hasSuffix("/uploads/file") else { return .silence }
+            let target = request.target.replacing("/g/\(slug)", with: "/g/home").replacing(bicycle, with: "2")
+            let answer = await answer(
+                StubServer.Request(
+                    method: request.method, target: target, headers: request.headers, body: request.body,
+                    connection: request.connection
+                ), in: world, account
+            )
+            return answer.replacing([
+                "\"slug\": \"home\"": "\"slug\": \"\(slug)\"", "\"id\":\"2\"": "\"id\":\"\(bicycle)\"",
+                "\"2\": {\"file_id\"": "\"\(bicycle)\": {\"file_id\""
+            ])
         }
     }
 
@@ -88,6 +113,7 @@ enum StubInventario {
         case password, passwordOfAProvider: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
+        case passwordOfViewer: session(of: world, with: ["Library"])
         case passwordWithSecondStep: secondStep
         default: .status(401, "Invalid credentials")
         }
@@ -114,9 +140,46 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
+        case (let method, let path):
+            return world.files.answer(request, path) ?? world.formAnswer(request, path)
+                ?? careAnswer(method, path, request.target, body, in: world)
+                ?? itemAnswer(method, path, request.target)
+        }
+    }
+
+    /// The records of the items of "Home" and "Library". Nil for a request about something else.
+    private static func careAnswer(
+        _ method: String, _ path: String, _ target: String, _ body: [String: Any], in world: World
+    ) -> Reply? {
+        let parts = path.split(separator: "/").dropFirst(3)
+        guard ["home", "library"].contains(parts.first) else { return nil }
+        let query = URLComponents(string: target)?.queryItems ?? []
+        return world.care.answer(method, parts.dropFirst().joined(separator: "/"), query, body)
+    }
+
+    private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
+        switch method {
+        case "GET" where path.hasPrefix("/api/v1/files/download/"):
+            return StubContents.answer(path) ?? .status(404)
+        case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
+        // A write about an item or a file is taken and changes nothing.
+        case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
+        case _ where path.hasPrefix("/api/v1/g/home/files/"): return .json("{}")
         default: return .status(404)
         }
     }
+
+    /// "Home" and "Library" have items. Each list of another inventory is empty.
+    private static func list(of path: String, _ target: String) -> Reply {
+        let parts = path.split(separator: "/").dropFirst(3)
+        let query = URLComponents(string: target)?.queryItems ?? []
+        let hasItems = ["home", "library"].contains(parts.first)
+        let path = parts.dropFirst().joined(separator: "/")
+        let answer = hasItems ? StubItemPage.answer(path, query) ?? StubItems.answer(path, query) : nil
+        return .json(answer ?? #"{"data": [], "meta": {}}"#)
+    }
+
+    private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
 
     /// The answer to a request about one inventory. Nil for the others.
     private static func answerInside(
@@ -135,21 +198,19 @@ enum StubInventario {
             world.inventories.withLock { $0.removeAll { $0 == name } }
             return .status(204)
         case ("PUT", "hidden-sections"): return .json(#"{"data": \#(group(name, in: world))}"#)
-        // Each other list of an inventory is empty.
-        case ("GET", _): return .json(#"{"data": [], "meta": {}}"#)
+        // Each other list about an inventory is empty. Its items have answers of their own.
+        case ("GET", _) where path[2] == "groups": return .json(#"{"data": [], "meta": {}}"#)
         default: return nil
         }
     }
-
-    private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
 
     /// The id of an inventory is its name.
     private static func group(_ name: String, in world: World) -> String {
         let hidden = world.household.hiddenSections.map { "\"\($0)\"" }.joined(separator: ",")
         return """
             {"id": "\(name)", "type": "groups", "attributes": {
-              "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR", "current_user_role": "owner",
-              "hidden_sections": [\(hidden)]}}
+              "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR",
+              "current_user_role": "\(name == "Library" ? "viewer" : "owner")", "hidden_sections": [\(hidden)]}}
             """
     }
 
@@ -164,29 +225,44 @@ enum StubInventario {
     }
 
     /// Signs in the person, who has `inventories` from now on.
+    /// The session lasts a day, because a test on a real device can take longer than the 15 minutes of a real server.
     private static func session(of world: World, with inventories: [String]) -> Reply {
         world.inventories.withLock { $0 = inventories }
         return .json(
             """
-            {"access_token": "access", "csrf_token": "csrf", "expires_in": 900, "token_type": "Bearer",
+            {"access_token": "access", "csrf_token": "csrf", "expires_in": 86400, "token_type": "Bearer",
              "user": {"id": "user", "name": "Made-up Person", "email": "\(email)"}}
             """,
             headers: ["Set-Cookie: refresh_token=refresh; Path=/api/v1/auth; HttpOnly"]
         )
     }
 
-    private enum Request {
+    fileprivate enum Request {
         case list, invitation
     }
 
     /// What the server knows.
-    private final class World: Sendable {
+    final class World: Sendable {
+        /// What the items are lent out for, when they need maintenance, and so on.
+        fileprivate let care = StubCare()
         /// The names of the inventories of the person.
-        let inventories = Mutex<[String]>([])
-        let household = StubHousehold()
+        fileprivate let inventories = Mutex<[String]>([])
+        fileprivate let household = StubHousehold()
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
-        let failures = Mutex<Set<Request>>([.invitation])
+        fileprivate let failures = Mutex<Set<Request>>([.invitation])
+        let files = StubFiles()
+        /// The drafts, and the items that tests add.
+        let forms: StubForms
 
-        func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
+        init() { forms = StubForms { [files] in files.move(from: $0, to: $1) } }
+
+        /// Nil for a request about something else, such as one of the items that are there from the start.
+        fileprivate func formAnswer(_ request: StubServer.Request, _ path: String) -> Reply? {
+            let isForm = path.contains("/drafts") || path.contains("/commodities/item-")
+                || request.method == "POST" && path.hasSuffix("/sellers")
+            return isForm ? forms.answer(request) : nil
+        }
+
+        fileprivate func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }
 }
