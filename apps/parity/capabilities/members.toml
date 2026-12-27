@@ -12,6 +12,7 @@ android.evidence = ["Members.kt#MembersScreen"]
 android.routes = ["members"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["members"]
 
 [[capability]]
 id = "members.invite"

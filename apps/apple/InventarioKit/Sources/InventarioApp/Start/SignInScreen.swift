@@ -15,7 +15,8 @@ public struct SignInTexts {
     static let inventory = SignInTexts(intro: nil, email: .Common.email)
 }
 
-/// Asks for the email and the password of an account, and for the second step if it has one.
+/// Asks for the email and the password of an account, or offers the providers that know the person. Then it asks for
+/// the second step if the account has one.
 public struct SignInScreen<Remedy: View>: View {
     private enum Field {
         case email, password
@@ -35,63 +36,73 @@ public struct SignInScreen<Remedy: View>: View {
 
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var height
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
+    @Namespace private var page
     @State private var model: SignInModel
+    @State private var offer: ProviderOffer
+    @State private var web = ProviderSheet()
     @State private var request: Request?
     /// The answer to a request. It is shown when the sheet of the request is gone.
     @State private var answer: Notice?
     @State private var notice: Notice?
     /// Counts the times that Return has sent nothing.
     @State private var refusals = 0
+    /// When the page has come.
+    @State private var start: ContinuousClock.Instant?
     private let connection: Connection
     /// Whether the person was signed in until the server has ended the session.
     private let hasEnded: Bool
     private let offersAccounts: Bool
     private let texts: SignInTexts
     private let findRemedy: (Failure, String) -> Remedy?
+    /// How long after the start an answer of the server still opens the keyboard.
+    private let patience: Duration
 
-    /// `offersAccounts` adds the ways to a new account and to a new password. `remedy` gets a refusal and the email. It
-    /// gives what helps, to show below the text of the refusal, or nil when only another try helps.
+    /// `offersAccounts` adds the ways to a new account and to a new password, and the providers. `remedy` gets a
+    /// refusal and the email. It gives what helps, to show below the text of the refusal, or nil when only another try
+    /// helps.
     public init(
         _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts,
         remedy: @escaping (Failure, String) -> Remedy?
+    ) {
+        let connection = active.connection
+        let model = SignInModel(connection, token: active.secondStep)
+        let offer = ProviderOffer { offersAccounts ? try await connection.signInProviders() : [] }
+        self.init(active, offersAccounts: offersAccounts, texts: texts, model: model, offer: offer, remedy: remedy)
+    }
+
+    /// For tests, which bring a server of their own.
+    init(
+        _ active: Connections.Active, offersAccounts: Bool, texts: SignInTexts, model: SignInModel,
+        offer: ProviderOffer, patience: Duration = .seconds(2), remedy: @escaping (Failure, String) -> Remedy?
     ) {
         connection = active.connection
         hasEnded = active.hasEnded
         self.offersAccounts = offersAccounts
         self.texts = texts
         findRemedy = remedy
-        _model = State(initialValue: SignInModel(active.connection))
+        self.patience = patience
+        _model = State(initialValue: model)
+        _offer = State(initialValue: offer)
     }
 
     public var body: some View {
+        // The second step takes the place of the first. After a visit to a provider, a page that is pushed gets a back
+        // button beside "Cancel", although the page hides it.
         NavigationStack {
-            StartPage {
-                ActionForm(error: model.needsCode ? nil : model.failure?.text, focus: focus) {
-                    PageHeader(.Start.signIn, text: texts.intro)
-                    if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
-                    Section { ServerRow(connection.endpoint) }
-                    Section { credentials }
-                    if offersAccounts && !hasRoom {
-                        Section {
-                            forgotPassword
-                            createAccount
-                        }
-                        .listRowBackground(Color.brandSurface)
-                    }
-                } action: {
-                    VStack(spacing: 4) {
-                        MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
-                            .disabled(!model.canSignIn && !model.isBusy)
-                        if offersAccounts && hasRoom { links }
-                    }
-                }
+            if model.needsCode {
+                SecondStepScreen(model)
+                    .environment(\.isCovered, isBehind)
+                    .transition(.move(edge: .trailing))
+            } else {
+                firstStep.transition(.move(edge: .leading))
             }
-            // It would be empty, and the keyboard leaves little room.
-            .toolbarVisibility(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: needsCode) { SecondStepScreen(model) }
         }
+        .animation(.default, value: model.needsCode)
         .sheet(item: $request, onDismiss: showAnswer) { request in
             switch request {
             case .newPassword: ForgotPasswordSheet(connection, email: model.email) { answer = .resetLinkSent }
@@ -108,21 +119,82 @@ public struct SignInScreen<Remedy: View>: View {
             $0.message
         }
         .onAppear {
+            start = start ?? .now
             if hasEnded { LocalizedStringResource.Common.errorExpired.announce() }
         }
-        .onChange(of: isCovered, initial: true) {
-            if !isCovered { type() }
+        // The system ends a request some time after the app has left the screen.
+        .task(id: scenePhase == .background) {
+            if scenePhase != .background { await offer.follow() }
         }
+        .insists(on: $wish, in: page)
+        .onChange(of: canType) {
+            if !canType { wish = nil }
+        }
+        .onChange(of: offer.providers) {
+            // The answer can take a while. It does not take the keyboard away from a field that the person has tapped,
+            // and after some time nobody expects that the keyboard opens by itself.
+            guard let start, .now - start < patience, wish == nil, !hasKeyboard else { return }
+            withAnimation { begin() }
+        }
+        .onChange(of: isCovered) { begin() }
         .onChange(of: model.isBusy) {
-            if !model.isBusy, !model.needsCode { type() }
+            if !model.isBusy, !model.needsCode, model.way == .password { type() }
         }
-        .onChange(of: refusals) { focus = nextField }
+        .onChange(of: refusals) { typeNext() }
         .onChange(of: model.needsCode) {
-            if !model.needsCode { type() }
+            if !model.needsCode { begin() }
         }
     }
 
     // MARK: Parts
+
+    private var firstStep: some View {
+        StartPage {
+            ActionForm(error: failure?.text, focus: focus) {
+                PageHeader(.Start.signIn, text: texts.intro)
+                if hasEnded { Section { NoticeRow(.Common.errorExpired) } }
+                // At a very large text size, the server alone fills the screen of a small iPhone.
+                if typeSize.isAccessibilitySize { providers }
+                Section { ServerRow(connection.endpoint) }
+                if !typeSize.isAccessibilitySize { providers }
+                if model.providerStep == nil { form }
+            } action: {
+                if model.providerStep == nil {
+                    VStack(spacing: 4) {
+                        MainButton(.Start.signIn, isBusy: model.isBusy, action: model.signIn)
+                            .disabled(!model.canSignIn && !model.isBusy)
+                        if offersAccounts && hasRoom { links }
+                    }
+                }
+            }
+        }
+        // It would be empty, and the keyboard leaves little room.
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder private var providers: some View {
+        if let step = model.providerStep {
+            Section { ProviderProgress(step: step, cancel: model.cancelProvider) }
+        } else if let providers = offer.providers, !providers.isEmpty {
+            Section {
+                ProviderButtons(providers: providers, isBusy: model.isBusy, signIn: signIn)
+                    .allowsHitTesting(offer.takesTaps)
+            }
+            // The buttons have no card that it could be a part of. Below a field, the row needs no space at the top.
+            if let failure, model.way == .provider { Section { ErrorRow(failure.text).padding(.top, 12) } }
+        }
+    }
+
+    @ViewBuilder private var form: some View {
+        Section { credentials }
+        if offersAccounts && !hasRoom {
+            Section {
+                forgotPassword
+                createAccount
+            }
+            .listRowBackground(Color.brandSurface)
+        }
+    }
 
     @ViewBuilder private var credentials: some View {
         FieldRow(texts.email, text: $model.email, focus: $focus, .email, next: .password)
@@ -135,9 +207,7 @@ public struct SignInScreen<Remedy: View>: View {
             .textContentType(.password)
             .submitLabel(.go)
             .onSubmit(submit)
-        if let failure = model.failure, !model.needsCode {
-            ErrorRow(failure.text) { remedy }
-        }
+        if let failure, model.way == .password { ErrorRow(failure.text) { remedy } }
     }
 
     private var links: some View {
@@ -172,25 +242,29 @@ public struct SignInScreen<Remedy: View>: View {
 
     /// What helps against the refusal on the screen.
     private var remedy: Remedy? {
-        guard !model.needsCode, let failure = model.failure else { return nil }
+        guard let failure else { return nil }
         return findRemedy(failure, model.email.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private var needsCode: Binding<Bool> {
-        Binding { model.needsCode } set: { if !$0 { model.cancelSecondStep() } }
-    }
+    /// The second step shows its own.
+    private var failure: Failure? { model.needsCode ? nil : model.failure }
 
     private var isNoticeShown: Binding<Bool> {
         Binding { notice != nil } set: { isShown in
             guard !isShown else { return }
             notice = nil
-            type()
+            begin()
         }
     }
 
     private func showAnswer() {
         (notice, answer) = (answer, nil)
-        if notice == nil { type() }
+        if notice == nil { begin() }
+    }
+
+    private func signIn(with provider: SignInProvider) {
+        focus = nil
+        model.signIn(with: provider, in: web)
     }
 
     /// Return takes the focus away, also when nothing was sent because a field is empty.
@@ -199,18 +273,47 @@ public struct SignInScreen<Remedy: View>: View {
         if !model.isBusy { refusals += 1 }
     }
 
-    /// Puts the cursor where the next text goes, unless there is a remedy. The keyboard would cover it.
-    private func type() {
-        focus = remedy == nil ? nextField : nil
+    /// Opens the keyboard when no provider is known, or an email is there already. Otherwise it could hide the buttons
+    /// of the providers. A request for the providers that has failed counts as none.
+    private func begin() {
+        if !model.email.isBlank || offer.providers?.isEmpty == true { type() }
     }
 
-    private var nextField: Field { model.email.isBlank ? .email : .password }
+    /// Whether something is in front of both steps. A field would take the keyboard away from there.
+    private var isBehind: Bool { isCovered || request != nil || notice != nil }
+
+    private var canType: Bool { !isBehind && !model.needsCode && !model.isBusy }
+
+    /// Whether a field of this page has the keyboard. The focus follows a tap only later, so the window has to say it.
+    /// The field of the page that goes can still have the keyboard, and it does not count.
+    private var hasKeyboard: Bool { UIApplication.shared.keyboardMarks.contains { $0.page == page } }
+
+    /// Puts the cursor where the next text goes, unless there is a remedy. The keyboard would cover it.
+    private func type() {
+        if remedy == nil { typeNext() } else { (focus, wish) = (nil, nil) }
+    }
+
+    private func typeNext() {
+        guard canType else { return }
+        let field = model.email.isBlank ? Field.email : .password
+        (focus, wish) = (field, field)
+    }
 }
 
 extension SignInScreen where Remedy == EmptyView {
     /// The sign-in of a user of the inventories.
     init(_ active: Connections.Active) {
         self.init(active, offersAccounts: true, texts: .inventory) { _, _ in nil }
+    }
+
+    /// For tests, which bring a server of their own.
+    init(
+        _ active: Connections.Active, offersAccounts: Bool, model: SignInModel, offer: ProviderOffer,
+        patience: Duration = .seconds(2)
+    ) {
+        self.init(
+            active, offersAccounts: offersAccounts, texts: .inventory, model: model, offer: offer, patience: patience
+        ) { _, _ in nil }
     }
 }
 

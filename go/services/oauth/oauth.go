@@ -61,6 +61,10 @@ type Provider interface {
 	// of the models.OAuthProvider* constants.
 	Name() models.OAuthProvider
 
+	// RedirectURL returns the callback address of this server that the
+	// provider sends the browser back to.
+	RedirectURL() string
+
 	// AuthCodeURL returns the URL the browser should be redirected to in
 	// order to start the authorization-code flow. The implementation
 	// MUST include the codeChallenge as a PKCE S256 challenge so the

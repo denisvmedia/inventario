@@ -15,12 +15,12 @@ final class SignInTests: AppTestCase {
         seeFocus(password)
         password.typeText(StubInventario.password + "\n")
 
-        see("Made-up Person")
+        seeInventory()
         wait("The keyboard stays") { !self.app.keyboards.firstMatch.exists }
         app.terminate()
         app.launchArguments = []
         app.launch()
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testAWrongPasswordIsCleared() {
@@ -31,7 +31,7 @@ final class SignInTests: AppTestCase {
         seeFocus(password)
         password.typeText(StubInventario.password)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testThePasswordCanBeShownWhileItIsTyped() {
@@ -44,39 +44,42 @@ final class SignInTests: AppTestCase {
         press(button("show-password"))
         see(password)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheSecondStep() {
         signIn(with: StubInventario.passwordWithSecondStep)
         seeFocus(field("code"))
         field("code").typeText("12ab")
-        XCTAssertEqual(field("code").value as? String, "12")
+        wait("The code has a letter") { self.field("code").value as? String == "12" }
         field("code").typeText("0000")
         see(error)
         seeFocus(field("code"))
+        press(button("switch-code"))
         press(button("cancel"))
-        see(field("email"))
+        seeFocus(password)
         XCTAssertEqual(field("email").value as? String, StubInventario.email)
 
-        type(StubInventario.passwordWithSecondStep, into: password)
+        password.typeText(StubInventario.passwordWithSecondStep)
         press(button("main-action"))
         seeFocus(field("code"))
         // The last digit sends it.
         field("code").typeText(StubInventario.code)
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheTabKeyGoesToThePassword() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The keyboard of an iPhone has no Tab key.")
         type(StubInventario.email, into: field("email"))
+        let isSmall = min(app.frame.width, app.frame.height) < 800
+        try XCTSkipIf(isSmall, "The keyboard of an iPad mini has no Tab key.")
         press(app.keyboards.buttons["tab"])
         seeFocus(password)
         password.typeText(StubInventario.password)
         // The key writes a tab, which must not get into the password.
         press(app.keyboards.buttons["tab"])
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
     }
 
     func testTheWholeFormForAnAccountIsInSight() throws {
@@ -90,7 +93,7 @@ final class SignInTests: AppTestCase {
         press(button("create-account"))
         type(String(repeating: "n", count: 98), into: field("new-name"))
         field("new-name").typeText("ame")
-        XCTAssertEqual((field("new-name").value as? String)?.count, 100)
+        wait("The name is too long") { (self.field("new-name").value as? String)?.count == 100 }
     }
 
     func testABackupCode() {
@@ -100,7 +103,22 @@ final class SignInTests: AppTestCase {
         seeFocus(field("code"))
         field("code").typeText(StubInventario.backupCode)
         press(button("main-action"))
-        see("Made-up Person")
+        seeInventory()
+    }
+
+    func testTheAnswerOfASignInLeavesTheKeyboardToASheet() {
+        // The answer waits for this also after a failure.
+        addTeardownBlock { StubInventario.refuse() }
+        signIn(with: StubInventario.heldWrongPassword)
+        press(button("forgot-password"))
+        seeFocus(field("reset-email"))
+
+        StubInventario.refuse()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
+
+        seeFocus(field("reset-email"))
+        press(button("cancel"))
+        see(error)
     }
 
     func testAForgottenPassword() {
@@ -127,14 +145,33 @@ final class SignInTests: AppTestCase {
         XCTAssertTrue(server.targets.contains("POST /api/v1/forgot-password"))
     }
 
+    func testARefusedPasswordOfANewAccount() {
+        press(button("create-account"))
+        seeFocus(field("new-name"))
+        field("new-name").typeText("active\n")
+        seeFocus(field("new-email"))
+        field("new-email").typeText("new@example.org\n")
+        typeNewPassword("short")
+        app.typeText("\n")
+        seeFocus(field("invitation"))
+        seeError("Use at least 8 characters.")
+        let create = app.buttons.matching(identifier: "main-action").element(boundBy: 1)
+        XCTAssertFalse(create.isEnabled)
+
+        replaceText(of: newPassword, with: StubInventario.commonPassword)
+        press(create)
+
+        seeError("This is one of the most common passwords")
+        XCTAssertEqual(field("new-email").value as? String, "new@example.org")
+    }
+
     func testASheetStaysWhileItsRequestIsUnderWay() {
         press(button("create-account"))
         seeFocus(field("new-name"))
         field("new-name").typeText(StubInventario.patientPerson + "\n")
         seeFocus(field("new-email"))
         field("new-email").typeText("new@example.org\n")
-        seeFocus(newPassword)
-        app.typeText("Password3")
+        typeNewPassword("Password3")
 
         press(app.buttons.matching(identifier: "main-action").element(boundBy: 1))
 
@@ -150,8 +187,8 @@ final class SignInTests: AppTestCase {
         field("new-name").typeText("active\n")
         seeFocus(field("new-email"))
         field("new-email").typeText("new@example.org\n")
-        seeFocus(newPassword)
-        app.typeText("Password3\n")
+        typeNewPassword("Password3")
+        app.typeText("\n")
         seeFocus(field("invitation"))
         field("invitation").typeText("https://other.example/invite/\(StubInventario.invitation)")
         seeError("This is not an invitation from this server")

@@ -17,6 +17,7 @@ public struct AdminRootView: View {
         } root: { active, account in
             OfficeView(active, account) { try await connections.signOut(of: active) }
         }
+        .chosenTheme()
     }
 }
 

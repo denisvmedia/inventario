@@ -1,7 +1,7 @@
 /// A file that the server keeps.
-public struct Attachment: Sendable, Hashable, Identifiable {
+public struct Attachment: Sendable, Hashable, Codable, Identifiable {
     /// What a file is attached to.
-    public struct Link: Sendable, Hashable, Identifiable {
+    public struct Link: Sendable, Hashable, Codable, Identifiable {
         public let id: String
         /// "commodity", "area", "location" or "export".
         public let entityType: String
@@ -14,13 +14,30 @@ public struct Attachment: Sendable, Hashable, Identifiable {
     public let mimeType: String
     /// Nil for a kind that this version does not know.
     public let kind: FileKind?
+    /// How many bytes it has. Nil when the server does not know it.
+    public let size: Int?
     public let links: [Link]
+    /// Where to read it. Nil when the answer did not say it, and then the server is asked before a download.
+    private(set) var addresses: FileLinks?
+
+    /// The addresses are not stored. Whoever has one may read the file, and it is good for some minutes only.
+    private enum CodingKeys: CodingKey {
+        case id, title, mimeType, kind, size, links
+    }
+
+    public var isPhoto: Bool { mimeType.hasPrefix("image/") }
+
+    /// Its picture for a list. Nil for a file that the server makes no pictures of.
+    public var preview: ItemCover? {
+        guard isPhoto, addresses?.thumbnails.isEmpty != true else { return nil }
+        return ItemCover(fileID: id, thumbnails: addresses?.thumbnails)
+    }
 
     /// The server attaches no backup to an item and keeps none in Trash.
     public var isBackup: Bool { links.contains { $0.entityType == "export" } }
 }
 
-public enum FileKind: String, CaseIterable, Sendable {
+public enum FileKind: String, CaseIterable, Codable, Sendable {
     case images, documents, other
 }
 
@@ -29,18 +46,28 @@ extension Attachment: WireModel {
         case title, path, links
         case mimeType = "mime_type"
         case kind = "category"
+        case size = "size_bytes"
     }
 
     static let schemas = [WireSchema("models.FileEntity", Field.allCases)] + Link.schemas
 
-    /// Some answers have the fields of a file in the row itself.
-    init(_ row: JSONValue) throws(Failure) {
+    /// The files of a list, each with the links to it.
+    static func list(in answer: JSONValue) throws(Failure) -> [Attachment] {
+        var files: [Attachment] = []
+        for row in try answer.rows() { files.append(try Attachment(row, in: answer)) }
+        return files
+    }
+
+    /// Some answers have the fields of a file in the row itself. The links are in `answer`, next to the rows.
+    init(_ row: JSONValue, in answer: JSONValue = .null) throws(Failure) {
         let data = row["attributes"].isNull ? row : row["attributes"]
         id = try row.needed("id")
         title = data[Field.title].text.isBlank ? data[Field.path].text : data[Field.title].text
         mimeType = data[Field.mimeType].text
         kind = FileKind(rawValue: data[Field.kind].text)
+        size = data[Field.size].int.flatMap { $0 > 0 ? $0 : nil }
         links = data[Field.links].list.map(Link.init)
+        addresses = FileLinks.of(id, in: answer)
     }
 }
 

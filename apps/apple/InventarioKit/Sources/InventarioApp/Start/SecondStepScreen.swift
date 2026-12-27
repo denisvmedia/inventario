@@ -7,7 +7,11 @@ struct SecondStepScreen: View {
     }
 
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.isCovered) private var isCovered
     @FocusState private var focus: Field?
+    /// The field that is about to get the keyboard.
+    @State private var wish: Field?
+    @Namespace private var page
     @Bindable private var model: SignInModel
 
     init(_ model: SignInModel) {
@@ -33,7 +37,6 @@ struct SecondStepScreen: View {
         }
         .navigationTitle(isLow ? Text(.Start.mfaTitle) : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(.Common.cancel, role: .cancel, action: model.cancelSecondStep)
@@ -41,8 +44,10 @@ struct SecondStepScreen: View {
                     .accessibilityIdentifier("cancel")
             }
         }
-        .onChange(of: field, initial: true) { focus = field }
-        .onChange(of: model.isBusy) { focus = field }
+        .insists(on: $wish, in: page)
+        .onChange(of: field, initial: true) { type() }
+        .onChange(of: model.isBusy) { type() }
+        .onChange(of: isCovered) { type() }
     }
 
     private var code: some View {
@@ -65,6 +70,12 @@ struct SecondStepScreen: View {
     private var isLow: Bool { height == .compact }
 
     private var field: Field { model.isBackup ? .backupCode : .code }
+
+    /// Puts the cursor into the field, unless the page goes or something in front of it needs the keyboard.
+    private func type() {
+        guard !isCovered, model.needsCode else { return wish = nil }
+        (focus, wish) = (field, field)
+    }
 
     /// On an iPad the number pad floats above the page, and the first tap outside only closes it.
     private var digits: UIKeyboardType {

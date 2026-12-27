@@ -10,12 +10,18 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
 
     private enum Target { case error, focus }
 
-    /// What has to stay in sight, and in how much room.
+    /// What has to stay in sight, and in how much room. The height of all rows changes when one comes or goes, and that
+    /// moves the ones below it.
     private struct Sight: Equatable {
         let focus: ID?
         let error: String?
         let isErrorCovered: Bool
         let room: CGFloat
+        let height: CGFloat
+    }
+
+    private var sight: Sight {
+        Sight(focus: focus, error: errorText, isErrorCovered: isErrorCovered, room: room, height: fieldsHeight)
     }
 
     @Environment(\.horizontalSizeClass) private var width
@@ -48,6 +54,7 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     public var body: some View {
         ScrollViewReader { scroll in
             Form { fields.environment(\.errorPlace, place) }
+                .background { WindowFinder(place: place) }
                 .formStyle(.grouped)
                 .listSectionSpacing(.compact)
                 .contentMargins(.top, 8, for: .scrollContent)
@@ -67,27 +74,25 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
                 } action: { _, new in
                     room = new
                     target = target ?? .focus
-                    show(in: scroll)
+                    Task { show(in: scroll) }
                 }
                 .onChange(of: focus) {
                     // A focus that moves together with a new error belongs to it: it goes to the field that is wrong.
                     if isAtRest { target = .focus }
-                    withAnimation { show(in: scroll) }
+                    Task { show(in: scroll, .default) }
                 }
                 .onChange(of: errorText, initial: true) { place.text = errorText }
                 .onChange(of: errorText) {
                     target = .error
                     isAtRest = false
                     error?.announce()
-                    withAnimation { show(in: scroll) }
+                    Task { show(in: scroll, .default) }
                 }
                 // The person says what is in sight, until something else changes.
                 .onScrollPhaseChange { _, phase in if phase == .interacting { target = nil } }
                 // A new row, the keyboard and a turn of the device get their final size only after an animation. With
                 // the keyboard, the system also moves the list to the text field, and the error behind the button.
-                .task(id: Sight(focus: focus, error: errorText, isErrorCovered: isErrorCovered, room: room)) {
-                    await settle(in: scroll)
-                }
+                .task(id: sight) { await settle(in: scroll) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             action
@@ -133,13 +138,25 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
         for _ in 0..<5 {
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
             isAtRest = true
-            withAnimation { show(in: scroll) }
+            show(in: scroll, .default)
             if !isErrorCovered { return }
         }
     }
 
-    private func show(in scroll: ScrollViewProxy) {
-        if let errorText, target == .error {
+    /// The list of iOS 26 ends the app when it has to scroll to a row that it does not have yet, or no longer has. The
+    /// rows and the scroll both wait for the next frame, and something can change until then. So the window first gets
+    /// the rows of this moment, and then carries out the scroll. It cannot do that during a change of the form, so
+    /// that calls this in a task.
+    private func show(in scroll: ScrollViewProxy, _ animation: Animation? = nil) {
+        guard let window = place.window else { return }
+        window.layoutIfNeeded()
+        withAnimation(animation) { move(scroll) }
+        window.layoutIfNeeded()
+    }
+
+    /// `place` knows the error of this moment. A task that has waited can still have an old one.
+    private func move(_ scroll: ScrollViewProxy) {
+        if let errorText = place.text, target == .error {
             // Without an anchor, the list does not move for a row that is in sight only in part. An error in large text
             // can be higher than the room, and then its first line matters.
             let isTooHigh = place.height > room
@@ -159,7 +176,10 @@ final class ErrorPlace {
     /// The error to look at, and the places of all errors by their texts.
     @ObservationIgnored var text: String? { didSet { compare() } }
     @ObservationIgnored var frames: [String: CGRect] = [:] { didSet { compare() } }
+    @ObservationIgnored fileprivate weak var finder: UIView?
     @ObservationIgnored var limit = CGFloat.infinity { didSet { compare() } }
+
+    var window: UIWindow? { finder?.window }
 
     private var frame: CGRect? { text.flatMap { frames[$0] } }
 
@@ -167,6 +187,19 @@ final class ErrorPlace {
         let isCovered = frame.map { $0.maxY > limit } ?? false
         if isCovered != self.isCovered { self.isCovered = isCovered }
     }
+}
+
+/// An empty view behind the form, which knows its window.
+private struct WindowFinder: UIViewRepresentable {
+    let place: ErrorPlace
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { place.finder = view }
 }
 
 extension EnvironmentValues {

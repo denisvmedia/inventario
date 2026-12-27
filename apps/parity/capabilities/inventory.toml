@@ -8,6 +8,7 @@ android.evidence = ["InventorySettings.kt#InventorySettingsScreen"]
 android.routes = ["inventory"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["inventory"]
 
 [[capability]]
 id = "inventory.sections"
@@ -49,6 +50,7 @@ android.evidence = ["InventorySettings.kt#StorageScreen"]
 android.routes = ["storage"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["storage"]
 
 [[capability]]
 id = "inventory.failed-jobs"
@@ -60,6 +62,7 @@ android.evidence = ["InventorySettings.kt#FailedJobsScreen"]
 android.routes = ["failed-jobs"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["failedJobs"]
 
 [[capability]]
 id = "inventory.collection-set"
@@ -75,3 +78,4 @@ android.evidence = ["InventorySettings.kt#CollectionScreen"]
 android.routes = ["collection"]
 apple.status = "pending"
 apple.issue = 3499
+apple.routes = ["collectionSet"]

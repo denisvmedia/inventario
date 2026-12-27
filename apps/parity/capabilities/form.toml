@@ -8,6 +8,7 @@ android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
 android.routes = ["new"]
 apple.status = "pending"
 apple.issue = 3489
+apple.routes = ["newItem"]
 
 [[capability]]
 id = "form.edit"
@@ -19,6 +20,7 @@ android.evidence = ["EditUi.kt#ItemEditor", "WireModels.kt#Wire"]
 android.routes = ["edit/{id}"]
 apple.status = "pending"
 apple.issue = 3489
+apple.routes = ["editItem"]
 
 [[capability]]
 id = "form.fields"
@@ -87,6 +89,7 @@ android.evidence = ["EditUi.kt#ItemEditor", "InventoryApi.kt#InventoryApi"]
 android.routes = ["draft/{id}"]
 apple.status = "pending"
 apple.issue = 3489
+apple.routes = ["draft"]
 
 [[capability]]
 id = "form.keeps-state"

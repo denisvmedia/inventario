@@ -13,6 +13,7 @@ android.evidence = ["Organize.kt#TagsScreen"]
 android.routes = ["tags"]
 apple.status = "pending"
 apple.issue = 3496
+apple.routes = ["tags"]
 
 [[capability]]
 id = "organize.sellers"
@@ -29,6 +30,7 @@ android.evidence = ["Organize.kt#SellersScreen"]
 android.routes = ["sellers"]
 apple.status = "pending"
 apple.issue = 3496
+apple.routes = ["sellers"]
 
 [[capability]]
 id = "organize.item-types"
@@ -45,6 +47,7 @@ android.evidence = ["Organize.kt#ItemTypesScreen", "Organize.kt#TypeSheet"]
 android.routes = ["types"]
 apple.status = "pending"
 apple.issue = 3496
+apple.routes = ["itemTypes"]
 
 [[capability]]
 id = "organize.custom-fields"
@@ -62,6 +65,7 @@ android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#keepOptions"]
 android.routes = ["fields"]
 apple.status = "pending"
 apple.issue = 3496
+apple.routes = ["customFields"]
 
 [[capability]]
 id = "organize.saved-views"
@@ -78,3 +82,4 @@ android.evidence = ["Organize.kt#SavedViewsScreen", "Organize.kt#ViewForm"]
 android.routes = ["views"]
 apple.status = "pending"
 apple.issue = 3496
+apple.routes = ["savedViews"]

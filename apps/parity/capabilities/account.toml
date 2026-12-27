@@ -6,8 +6,9 @@ operations = ["GET /auth/me", "PUT /auth/me"]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen"]
 android.routes = ["account"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["ProfileSheet.swift#ProfileSheet", "AccountScreen.swift#AccountScreen"]
+apple.routes = ["account"]
 
 [[capability]]
 id = "account.avatar"
@@ -20,18 +21,18 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen", "Account.kt#sendAvatar"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AccountScreen.swift#PhotoHeader", "AccountPhoto.swift#AccountPhoto"]
 
 [[capability]]
 id = "account.password"
-title = "Change the password; other devices are signed out and this one signs in again by itself"
+title = "Change the password; every device is signed out, and this one signs in again by itself unless two-step sign-in asks for a code"
 apps = ["inventory"]
 operations = ["POST /auth/change-password", "POST /auth/login"]
 android.status = "done"
 android.evidence = ["Account.kt#AccountScreen"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["PasswordSheet.swift#PasswordSheet", "Connection.swift#signInAgain"]
 
 [[capability]]
 id = "account.two-step"
@@ -47,8 +48,9 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#TwoStepScreen"]
 android.routes = ["two-step"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["TwoStepScreen.swift#TwoStepScreen", "TwoStepSetupModel.swift#TwoStepSetupModel"]
+apple.routes = ["twoStep"]
 
 [[capability]]
 id = "account.sessions"
@@ -63,8 +65,9 @@ vectors = ["device-names.json"]
 android.status = "done"
 android.evidence = ["Account.kt#SessionsScreen", "Account.kt#deviceName"]
 android.routes = ["sessions"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["DevicesScreen.swift#DevicesScreen", "Device.swift#DeviceName"]
+apple.routes = ["devices"]
 
 [[capability]]
 id = "account.login-history"
@@ -74,8 +77,9 @@ operations = ["GET /users/me/login-history"]
 android.status = "done"
 android.evidence = ["Account.kt#LoginHistoryScreen"]
 android.routes = ["login-history"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["SignInHistoryScreen.swift#SignInHistoryScreen"]
+apple.routes = ["signInHistory"]
 
 [[capability]]
 id = "account.api-tokens"
@@ -89,8 +93,9 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#ApiTokensScreen", "Delivery.kt#TokenSheet"]
 android.routes = ["api-tokens"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["AccessTokensScreen.swift#AccessTokensScreen", "TokenSheet.swift#TokenSheet"]
+apple.routes = ["accessTokens"]
 
 [[capability]]
 id = "account.personal-export"
@@ -105,8 +110,9 @@ operations = [
 android.status = "done"
 android.evidence = ["Account.kt#PersonalExportScreen"]
 android.routes = ["personal-export"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.evidence = ["PersonalExportScreen.swift#PersonalExportScreen", "CopyDownloads.swift#CopyDownloads"]
+apple.routes = ["personalExport"]
 
 [[capability]]
 id = "account.delete"
@@ -114,19 +120,16 @@ title = "Delete the account from Settings; the confirmation counts the files not
 apps = ["inventory"]
 operations = ["GET /auth/me", "DELETE /auth/me"]
 android.status = "done"
-android.evidence = ["SettingsScreen.kt#SettingsScreen", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3497
+android.evidence = ["SettingsScreen.kt#DeleteAccountSheet", "InventoryApi.kt#InventoryApi"]
+apple.status = "done"
+apple.evidence = ["DeleteAccountSheet.swift#DeleteAccountSheet"]
 
 [[capability]]
 id = "account.delete-without-password"
 title = "An account without a password, which signs in through a provider, can delete itself without being asked for one"
 apps = ["inventory"]
 operations = ["GET /auth/me", "DELETE /auth/me"]
-android.status = "exception"
-android.kind = "deferred"
-android.reason = "The Android app asks every account for a password before it deletes it."
-android.issue = 3510
-android.expires = 2027-06-30
-apple.status = "pending"
-apple.issue = 3497
+android.status = "done"
+android.evidence = ["SettingsScreen.kt#DeleteAccountSheet", "InventoryApi.kt#InventoryApi"]
+apple.status = "done"
+apple.evidence = ["DeleteAccountSheet.swift#DeleteAccountSheet", "AccountProfile.swift#deleteAccount"]

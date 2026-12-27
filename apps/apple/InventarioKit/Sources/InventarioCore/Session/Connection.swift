@@ -5,6 +5,8 @@ protocol SessionKeeper: AnyObject, Sendable {
     /// Forgets the stored session. The server is about to replace it, so it must not be used once more.
     func refreshStarts(of connection: Connection) async throws
     func sessionChanged(of connection: Connection, to session: Session?) async throws
+    /// The session is over, and the person goes on with the code of the second step. `token` stands for the password.
+    func sessionEnded(of connection: Connection, needing code: Secret) async throws
 }
 
 /// The session on one server, and everything that is sent there.
@@ -17,9 +19,10 @@ public actor Connection {
     }
 
     /// A session and the sign-in that it goes back to. A renewal gives another session of the same sign-in.
-    private struct SignedIn: Equatable {
+    struct SignedIn: Equatable {
         let session: Session
-        /// Counts the sign-ins on this connection.
+        /// Counts the sign-ins on this connection. The one after a change of the password does not count, because the
+        /// same person goes on.
         let signIn: Int
     }
 
@@ -38,7 +41,7 @@ public actor Connection {
 
     public nonisolated let endpoint: Endpoint
     public nonisolated let plane: Plane
-    private let transport: Transport
+    let transport: Transport
     private let now: @Sendable () -> Date
     /// Strong until `close`: a renewal whose result nobody stores would leave a used token in the store.
     private var keeper: (any SessionKeeper)?
@@ -47,7 +50,7 @@ public actor Connection {
     /// False when the last attempt to store the session has failed.
     private var isStored = true
     private var phase = Phase.open
-    private var calls = CallsUnderWay()
+    var calls = CallsUnderWay()
     /// The renewal that is under way. It is one for all calls, and it goes on when they are canceled.
     private var renewal: Renewal?
     /// Lets one sign-in or renewal through at once. The answer to one of them would otherwise replace the session of
@@ -88,24 +91,21 @@ extension Connection {
         return try await json(Call(method: operation.method, url: url, body: body.map(Call.Body.json) ?? .empty)).value
     }
 
-    public func login(email: String, password: Secret) async throws -> SignInResult {
-        try await signIn(plane.login, ["email": .text(email), "password": .text(password.value)])
-    }
-
-    /// Sends the code of the second step. `token` is the one of `SignInResult.needsCode`.
-    public func verify(_ token: Secret, code: Secret, isBackup: Bool) async throws -> SignInResult {
-        do {
-            let field = isBackup ? "backup_code" : "totp_code"
-            return try await signIn(plane.verify, ["mfa_token": .text(token.value), field: .text(code.value.trimmed)])
-        } catch Failure.credentials {
-            throw Failure.wrongCode
-        }
-    }
-
-    private func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
-        let url = try endpoint.api(operation)
+    /// Sends what proves who the person is. The server takes some proofs only once, so this is a call for `settled`.
+    func signIn(_ operation: APIOperation, _ body: JSONValue) async throws -> SignInResult {
+        calls.begin()
+        defer { calls.end() }
         guard await turn.enter() else { throw CancellationError() }
         defer { await turn.leave() }
+        return try await signInNow(operation, body)
+    }
+
+    /// The caller has its turn. `former` is the session that the new one takes the place of, when the app signs in by
+    /// itself. The calls of that session go on with the new one, if both belong to the same account.
+    private func signInNow(
+        _ operation: APIOperation, _ body: JSONValue, after former: SignedIn? = nil
+    ) async throws -> SignInResult {
+        let url = try endpoint.api(operation)
         guard phase == .open else { throw CancellationError() }
         let (value, response) = try await json(
             Call(method: operation.method, url: url, body: .json(body), patience: .session)
@@ -115,8 +115,14 @@ extension Connection {
         }
         let session = try Session(value, response, on: plane, of: endpoint, now: now())
         guard phase == .open else { throw CancellationError() }
-        signIns += 1
-        let (old, new) = (signedIn, SignedIn(session: session, signIn: signIns))
+        let number: Int
+        if let former, former.session.account.id == session.account.id {
+            number = former.signIn
+        } else {
+            signIns += 1
+            number = signIns
+        }
+        let (old, new) = (signedIn, SignedIn(session: session, signIn: number))
         signedIn = new
         do {
             try await keeper?.sessionChanged(of: self, to: session)
@@ -126,6 +132,63 @@ extension Connection {
         }
         isStored = true
         return .signedIn(session.account)
+    }
+}
+
+// MARK: - A new sign-in of the same person
+
+extension Connection {
+    /// Sends a change that ends every session of the account, and signs in with `password` after it. The connection has
+    /// a new session then. If the account has a second step or the sign-in fails, it has none.
+    ///
+    /// Both happen in one turn. A renewal in between would send the token that the server has just ended, and the
+    /// server would then end the new session, too. When the caller is canceled, the work goes on: the change can be on
+    /// its way already. `unfit` is the failure when the server refuses what the person has entered.
+    func signInAgain(
+        with password: Secret, after change: APIOperation, body: JSONValue, unfit: Failure
+    ) async throws {
+        let start = try current()
+        let url = try endpoint.api(change)
+        let work = Task {
+            try await authorized(as: start) { session in
+                guard await turn.enter() else { throw CancellationError() }
+                defer { await turn.leave() }
+                // During the wait, a renewal can have replaced the session. The change then goes with the new one.
+                guard phase == .open, let signedIn, signedIn.session == session else { throw Failure.credentials }
+                do {
+                    _ = try await json(Call(method: change.method, url: url, body: .json(body)), as: session)
+                } catch Failure.invalidFields {
+                    throw unfit
+                }
+                try await signInNow(after: signedIn, with: password)
+            }
+        }
+        try await work.value
+    }
+
+    /// The server has ended the session `former`, so there is none when this does not bring another.
+    private func signInNow(after former: SignedIn, with password: Secret) async throws {
+        let body: JSONValue = ["email": .text(former.session.account.email), "password": .text(password.value)]
+        let result = try? await signInNow(plane.login, body, after: former)
+        if case .signedIn = result { return }
+        guard phase == .open else { return }
+        signedIn = nil
+        if case .needsCode(let token) = result {
+            try await keeper?.sessionEnded(of: self, needing: token)
+        } else {
+            try await store(nil)
+        }
+    }
+
+    /// Keeps a new name with the session. During a renewal or a sign-in there is nothing to do, because their answer
+    /// has the name.
+    func rename(_ account: Account, since start: SignedIn) async {
+        guard await turn.enterNow() else { return }
+        defer { await turn.leave() }
+        guard renewal == nil, phase == .open, let present = signedIn, present.signIn == start.signIn else { return }
+        let session = present.session.with(account)
+        signedIn = SignedIn(session: session, signIn: present.signIn)
+        try? await store(session)
     }
 }
 
@@ -143,47 +206,14 @@ extension Connection {
         return try await authorized { try await self.json(call, as: $0).value }
     }
 
-    /// Sends files as a form. `recognizes` is for an operation that lets a model look at them.
-    ///
-    /// `starts` runs right before each attempt to send them. From then on the server can have the files, whatever the
-    /// upload ends with. An error in it stops the upload.
-    public func upload(
-        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false,
-        starts: @Sendable () async throws -> Void = {}
-    ) async throws -> JSONValue {
-        let url = try endpoint.api(operation, parameters)
-        // Copying the files takes a while, and somebody else can sign in until it is done.
-        let start = try current()
-        let form = try await MultipartForm.write(files)
-        defer { form.remove() }
-        let call = Call(
-            method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
-        )
-        return try await authorized(as: start) { session in
-            try await starts()
-            return try await self.json(call, as: session).value
-        }
+    /// The number of the sign-in that is open, or nil when nobody is signed in. Work that takes a while outside of the
+    /// app finds out with it whether it is still about the same person.
+    func presentSignIn() throws -> Int? {
+        guard phase == .open else { throw CancellationError() }
+        return signedIn?.signIn
     }
 
-    /// Saves the content of an address that the server gave out, and returns its type, such as `image/jpeg`. The
-    /// address has to be one of `operation`. More bytes than `limit` are `Failure.tooLarge`, and nothing is saved.
-    ///
-    /// A signed link is bound to the refresh token it was made for, so it gets no other session than the present one,
-    /// and no access token. `Failure.credentials` then means that a new link is needed.
-    @discardableResult
-    public func fetch(
-        _ operation: APIOperation, at address: String, to file: URL, limit: Int? = nil
-    ) async throws -> String? {
-        guard operation.method == .get, let link = endpoint.api(link: address), operation.matches(link.path) else {
-            throw Failure.unexpected
-        }
-        let call = Call(method: .get, url: link.url, patience: .transfer)
-        let target = Target(file: file, limit: limit)
-        if link.isSigned { return try await save(call, to: target, as: try current().session, bearer: false) }
-        return try await authorized { try await self.save(call, to: target, as: $0) }
-    }
-
-    private func current() throws -> SignedIn {
+    func current() throws -> SignedIn {
         guard phase == .open else { throw CancellationError() }
         guard let signedIn else { throw Failure.expired }
         return signedIn
@@ -191,7 +221,8 @@ extension Connection {
 
     /// What `old` has become, because another call can have renewed it. After the end of a sign-in somebody can sign in
     /// here again, and their session is not for a call of before.
-    private func latest(of old: SignedIn) throws -> SignedIn {
+    @discardableResult
+    func latest(of old: SignedIn) throws -> SignedIn {
         let present = try current()
         guard present.signIn == old.signIn else { throw Failure.expired }
         return present
@@ -199,7 +230,7 @@ extension Connection {
 
     /// Does `work` with the session, and once more with a new one when the server refuses it. `start` is the session
     /// that the call has begun with, when that was earlier.
-    private func authorized<Result: Sendable>(
+    func authorized<Result: Sendable>(
         as start: SignedIn? = nil, _ work: (Session) async throws -> Result
     ) async throws -> Result {
         let start = try start ?? current()
@@ -224,7 +255,8 @@ extension Connection {
     /// Waits for the renewal that is under way.
     func renewalEnds() async { _ = await renewal?.task.result }
 
-    /// Waits until no call with the session and no renewal is under way. The answer to a call can lead to a renewal.
+    /// Waits until no sign-in, no call with the session and no renewal is under way. The answer to a call can lead to a
+    /// renewal.
     func settled() async {
         while !calls.isEmpty || renewal != nil {
             await renewalEnds()
@@ -253,8 +285,9 @@ extension Connection {
         guard await turn.enter() else { throw CancellationError() }
         defer { await turn.leave() }
         try expectOpen()
-        // Another sign-in can have had its turn before.
-        guard signedIn == old else { throw Failure.expired }
+        // Another sign-in can have had its turn before. The session of a silent one takes the place of this renewal.
+        guard let present = signedIn, present.signIn == old.signIn else { throw Failure.expired }
+        guard present == old else { return present }
         guard old.session.refresh != nil else {
             try await end()
             throw Failure.expired
@@ -346,55 +379,5 @@ extension Connection {
         call.headers = headers(for: call.method, as: session)
         // Nobody would notice that it was lost on a dead connection.
         _ = try await transport.sendAlone(call)
-    }
-}
-
-// MARK: - Sending
-
-extension Connection {
-    private func json(
-        _ call: Call, as session: Session? = nil
-    ) async throws -> (value: JSONValue, response: HTTPURLResponse) {
-        var call = call
-        call.headers = headers(for: call.method, as: session)
-        let answer = try await send(call)
-        return (try answer.content(), answer.response)
-    }
-
-    private func save(
-        _ call: Call, to target: Target, as session: Session, bearer: Bool = true
-    ) async throws -> String? {
-        var call = call
-        call.headers = headers(for: call.method, as: session, bearer: bearer)
-        call.headers["Accept"] = nil
-        let answer = try await send(call, to: target)
-        guard answer.isSuccess else { throw answer.failure }
-        return answer.mimeType
-    }
-
-    private func send(_ call: Call, to target: Target? = nil) async throws -> Answer {
-        do {
-            return if let target {
-                try await transport.download(call, to: target)
-            } else {
-                try await transport.send(call)
-            }
-        } catch Unanswered.failed(let failure, _) {
-            throw failure
-        } catch {
-            throw CancellationError()
-        }
-    }
-
-    /// The cookie goes with reads, too: the server binds the links to files that it gives out to the refresh token.
-    private func headers(for method: HTTPMethod, as session: Session?, bearer: Bool = true) -> [String: String] {
-        var headers = ["Accept": "application/json"]
-        guard let session else { return headers }
-        if bearer { headers["Authorization"] = "Bearer \(session.access.value)" }
-        if let refresh = session.refresh { headers["Cookie"] = "\(plane.cookie)=\(refresh.value)" }
-        if method != .get, let csrf = session.csrf { headers["X-CSRF-Token"] = csrf.value }
-        // The server renews the session of an operator only for a request that names its own address.
-        if plane == .operator { headers["Origin"] = endpoint.origin }
-        return headers
     }
 }

@@ -66,7 +66,7 @@ func (e *groupMoveEnv) group(c *qt.C, name string, currency models.Currency, sta
 	c.Assert(err, qt.IsNil)
 	g, err := e.fs.LocationGroupRegistry.Create(ctx, models.LocationGroup{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: e.user.TenantID},
-		Name:                name, Slug: slug, Status: status, CreatedBy: e.user.ID, GroupCurrency: currency,
+		Name:                name, Slug: slug, Status: models.LocationGroupStatusActive, CreatedBy: e.user.ID, GroupCurrency: currency,
 	})
 	c.Assert(err, qt.IsNil)
 	if role != "" {
@@ -76,6 +76,9 @@ func (e *groupMoveEnv) group(c *qt.C, name string, currency models.Currency, sta
 		})
 		c.Assert(err, qt.IsNil)
 	}
+	g.Status = status
+	g, err = e.fs.LocationGroupRegistry.Update(ctx, *g)
+	c.Assert(err, qt.IsNil)
 	return g
 }
 

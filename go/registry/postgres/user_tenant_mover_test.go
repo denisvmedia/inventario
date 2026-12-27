@@ -373,8 +373,9 @@ func TestUserPurger_Postgres_DeletesAMovedUserWithInviteAudit(t *testing.T) {
 	_, err = f.move(user)
 	c.Assert(err, qt.IsNil)
 
-	c.Assert(f.fs.UserPurger.PurgeUserDependents(f.ctx, f.to, user.ID), qt.IsNil)
-	c.Assert(f.fs.UserRegistry.Delete(f.ctx, user.ID), qt.IsNil)
+	c.Assert(f.fs.UserPurger.DeleteUser(f.ctx, f.to, user.ID), qt.IsNil)
+	_, err = f.fs.UserRegistry.Get(f.ctx, user.ID)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
 
 // A personal data export requested in the old tenant goes with the move, so
@@ -401,8 +402,9 @@ func TestUserTenantMover_Postgres_MovedUserWithAPersonalDataExportCanBeDeleted(t
 	c.Assert(err, qt.IsNil)
 	c.Assert(left, qt.HasLen, 0)
 
-	c.Assert(f.fs.UserPurger.PurgeUserDependents(f.ctx, f.to, user.ID), qt.IsNil)
-	c.Assert(f.fs.UserRegistry.Delete(f.ctx, user.ID), qt.IsNil)
+	c.Assert(f.fs.UserPurger.DeleteUser(f.ctx, f.to, user.ID), qt.IsNil)
+	_, err = f.fs.UserRegistry.Get(f.ctx, user.ID)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }
 
 // A move refuses a user whose photo is not the one the caller read and copied,

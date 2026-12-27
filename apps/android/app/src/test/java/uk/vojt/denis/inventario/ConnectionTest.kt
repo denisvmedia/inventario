@@ -147,6 +147,7 @@ class ConnectionTest {
         }
     }
 
+    // parity:S13
     @Test fun switchingSameHostPortsCancelsUploadAndDoesNotTransferSession() = runBlocking {
         servers { a, b ->
             val start = endpoint(a)
@@ -399,6 +400,80 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aRefusedPasswordChangeSaysWhichPasswordIsWrong() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val common = """{"errors":[{"status":"Bad Request","code":"validation_password_common"}]}"""
+            for ((status, body, expected) in listOf(
+                Triple(422, "Current password is incorrect", Failure.WrongPassword), Triple(400, common, Failure.PasswordCommon),
+            )) {
+                a.enqueue(MockResponse().setResponseCode(status).setBody(body))
+                assertEquals(expected, failure { changePassword(InventoryApi(connection), "member@example.org", passwords) })
+            }
+        }
+    }
+
+    /** The server ends every session of the account together with the second step. */
+    @Test fun turningTwoStepOffEndsWithASignIn() = runBlocking {
+        for ((code, field) in listOf("123 456" to "totp_code", "123-456" to "totp_code", "abcde-fghij" to "backup_code", "ABC234" to "backup_code")) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connection = Connections(store).active.value!!.connection
+            a.enqueue(response("{}"))
+            a.enqueue(loginReply("New"))
+            turnTwoStepOff(InventoryApi(connection), "member@example.org", "old password ", code)
+
+            val off = nextRequest(a)
+            assertEquals("/api/v1/auth/mfa/disable", off.path)
+            JSONObject(off.body.readUtf8()).let {
+                assertEquals(setOf("password", field), it.keys().asSequence().toSet())
+                assertEquals("old password ", it.getString("password"))
+                assertEquals(code, it.getString(field))
+            }
+            val login = nextRequest(a)
+            assertEquals("/api/v1/auth/login", login.path)
+            JSONObject(login.body.readUtf8()).let {
+                assertEquals("member@example.org", it.getString("email"))
+                assertEquals("old password ", it.getString("password"))
+            }
+            assertEquals("refresh-New", store.read()?.session?.refresh)
+        }
+    }
+
+    @Test fun twoStepThatStaysOnSaysWhyAndKeepsTheSession() = runBlocking {
+        for ((body, expected) in listOf("Invalid credentials\n" to Failure.WrongPassword, "Invalid code\n" to Failure.WrongCode)) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connection = Connections(store).active.value!!.connection
+            a.enqueue(MockResponse().setResponseCode(422).setBody(body))
+            assertEquals(expected, failure { turnTwoStepOff(InventoryApi(connection), "member@example.org", "password", "123456") })
+            assertEquals("no sign-in follows", 1, a.requestCount)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+        }
+    }
+
+    @Test fun aProfileWithoutAnInventoryToOpenFirstDoesNotMentionIt() = runBlocking {
+        servers { a, _ ->
+            val api = InventoryApi(Connection(endpoint(a), session("A")))
+            for ((chosen, expected) in listOf("" to setOf("name"), "home" to setOf("name", "default_group_id"))) {
+                a.enqueue(response("{}"))
+                saveProfile(api, mapOf("name" to "Member", "default_group_id" to chosen))
+                assertEquals(expected, JSONObject(nextRequest(a).body.readUtf8()).keys().asSequence().toSet())
+            }
+        }
+    }
+
+    @Test fun aRefusedAccountSaysWhy() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val long = "ä".repeat(256)
+            val form = mapOf("name" to " Person ", "email" to " person@example.org ", "password" to "$long ")
+            a.enqueue(MockResponse().setResponseCode(403).setBody("Registrations are currently closed"))
+            assertEquals(Failure.RegistrationClosed, failure { createAccount(connection, form) })
+            assertEquals("nothing cuts a password", "$long ", JSONObject(a.takeRequest().body.readUtf8()).getString("password"))
+            a.enqueue(MockResponse().setResponseCode(400).setBody("""{"errors":[{"code":"validation_password_personal"}]}"""))
+            assertEquals(Failure.PasswordPersonal, failure { createAccount(connection, form) })
+        }
+    }
+
     private val passwords = mapOf("current_password" to "old", "new_password" to "new")
 
     /** The answer to the change is slow, the session ends meanwhile, and somebody signs in: another person or the same one. */
@@ -429,6 +504,46 @@ class ConnectionTest {
             change.await()
             assertEquals(later, connections.active.value!!.account?.id)
             assertEquals("the later session stays", 1, signIns.get())
+        }
+    }
+
+    /** The renewal of the session before can be refused while the server answers the change, or never be asked for. */
+    @Test fun aPasswordChangeWithASecondStepLeavesOnlyTheCode() = runBlocking {
+        for (endsEarly in listOf(false, true)) servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connections = Connections(store)
+            val connection = connections.active.value!!.connection
+            val arrived = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/api/v1/auth/login" -> response("""{"mfa_required":true,"mfa_token":"challenge"}""")
+                    "/api/v1/auth/login/mfa" -> loginReply("A")
+                    "/api/v1/auth/change-password" -> {
+                        arrived.countDown()
+                        release.await(PATIENCE, TimeUnit.SECONDS)
+                        response("{}")
+                    }
+                    else -> MockResponse().setResponseCode(401)
+                }
+            }
+            val change = async(Dispatchers.IO) { changePassword(InventoryApi(connection), "member@example.org", passwords) }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { arrived.await(PATIENCE, TimeUnit.SECONDS) })
+                if (endsEarly) assertEquals(Failure.Expired, failure { connection.api("groups") })
+            } finally { release.countDown() }
+            change.await()
+            assertEquals("challenge", connection.begun.value)
+            assertNull(connections.active.value!!.account)
+            assertNull(store.read()!!.session)
+            assertTrue("the next start says that the session is over", store.read()!!.ended)
+            val requests = a.requestCount
+            assertEquals(Failure.Expired, failure { connection.api("groups") })
+            assertEquals("nothing goes out with the old session", requests, a.requestCount)
+
+            assertTrue(connection.verify(connection.begun.value, "123456", backup = false) is LoginResult.Accepted)
+            assertEquals("", connection.begun.value)
+            assertEquals("refresh-A", store.read()?.session?.refresh)
         }
     }
 
@@ -566,6 +681,7 @@ class ConnectionTest {
             a.enqueue(response("""{"mfa_required":true,"mfa_token":"challenge"}"""))
             val connection = Connection(endpoint(a))
             assertEquals(LoginResult.Challenge("challenge"), connection.login("member@example.org", "fixture"))
+            assertEquals("the person has begun it", "", connection.begun.value)
             a.enqueue(loginReply("A").addHeader("Set-Cookie", "refresh_token=; Path=/api/v1/auth; Max-Age=0"))
             assertTrue(connection.verify("challenge", "123456", backup = false) is LoginResult.Accepted)
             a.takeRequest(2, TimeUnit.SECONDS)!!
@@ -717,6 +833,14 @@ class ConnectionTest {
             assertEquals("/api/v1/auth/me", request.path)
             assertEquals("fixture-password", JSONObject(request.body.readUtf8()).getString("password"))
             assertEquals("csrf-A", request.getHeader("X-CSRF-Token"))
+        }
+    }
+
+    @Test fun anAccountWithoutAPasswordIsDeletedWithoutOne() = runBlocking {
+        servers { a, _ ->
+            a.enqueue(MockResponse().setResponseCode(204))
+            InventoryApi(Connection(endpoint(a), session("A"))).deleteAccount(null)
+            assertEquals("{}", nextRequest(a).body.readUtf8())
         }
     }
 

@@ -1,0 +1,3 @@
+# The build of the iOS 26 simulator runtime that tools/ios26-simulators.sh installs. This is iOS 26.0, the oldest
+# system the apps run on.
+23A343

@@ -14,8 +14,8 @@ android.evidence = [
   "Catalog.kt#Catalog",
 ]
 android.routes = ["items"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemListContent.swift#ItemListContent", "ItemViews.swift#ItemRow", "Catalog.swift#Catalog"]
 
 [[capability]]
 id = "items.search"
@@ -25,8 +25,8 @@ operations = ["GET /g/{groupSlug}/commodities"]
 vectors = ["catalog-query.json"]
 android.status = "done"
 android.evidence = ["ItemsScreen.kt#ItemsScreen", "Chrome.kt#SearchPill"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemsScreen.swift#ItemListPage", "ListPage.swift#SearchField", "ItemList.swift#ItemList"]
 
 [[capability]]
 id = "items.filters"
@@ -36,8 +36,8 @@ operations = ["GET /g/{groupSlug}/commodities"]
 vectors = ["catalog-query.json"]
 android.status = "done"
 android.evidence = ["CatalogOptions.kt#CatalogFilters", "Catalog.kt#CatalogQuery"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["FilterSheet.swift#FilterSheet", "CatalogQuery.swift#CatalogQuery"]
 
 [[capability]]
 id = "items.filter-chips"
@@ -45,8 +45,8 @@ title = "Chosen filters and Reset stay in sight while the list scrolls; quick fi
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemsScreen.kt#FilterRow"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["FilterRow.swift#FilterRow"]
 
 [[capability]]
 id = "items.sort"
@@ -56,8 +56,8 @@ operations = ["GET /g/{groupSlug}/commodities"]
 vectors = ["catalog-query.json"]
 android.status = "done"
 android.evidence = ["CatalogOptions.kt#sortings"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["FilterSheet.swift#FilterSheet", "ItemList.swift#ItemOrder"]
 
 [[capability]]
 id = "items.view-shape"
@@ -65,8 +65,8 @@ title = "Switch between list and tiles; the device remembers the choice for ever
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["InventoryLayout.kt#ListShape", "Chrome.kt#ListMenu"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemForms.swift#ListShape", "ItemListContent.swift#ListForm"]
 
 [[capability]]
 id = "items.saved-view-apply"
@@ -75,8 +75,8 @@ apps = ["inventory"]
 vectors = ["catalog-query.json"]
 android.status = "done"
 android.evidence = ["ItemsScreen.kt#FilterRow", "Catalog.kt#CatalogQuery"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["FilterRow.swift#FilterRow", "CatalogQuery.swift#fits"]
 
 [[capability]]
 id = "items.archive"
@@ -86,8 +86,8 @@ operations = ["GET /g/{groupSlug}/commodities"]
 vectors = ["catalog-query.json"]
 android.status = "done"
 android.evidence = ["ItemsScreen.kt#ArchiveRow", "Catalog.kt#CatalogQuery"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemListContent.swift#ArchiveRow", "CatalogQuery.swift#CatalogQuery"]
 
 [[capability]]
 id = "items.opened-list"
@@ -96,8 +96,9 @@ apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Catalog.kt#ItemList", "Catalog.kt#OpenedList"]
 android.routes = ["list/{id}"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemList.swift#ItemList", "CatalogQuery.swift#within"]
+apple.routes = ["items"]
 
 [[capability]]
 id = "items.tab-retap"
@@ -105,8 +106,8 @@ title = "A tap on the open Items tab returns to its first page, then clears sear
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AppUi.kt#InventoryWorkspace"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemList.swift#returnToStart", "Navigator.swift#choose"]
 
 [[capability]]
 id = "items.empty-states"
@@ -118,5 +119,5 @@ android.evidence = [
   "Chrome.kt#SkeletonRows",
   "Chrome.kt#LoadMoreRow",
 ]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.evidence = ["ItemListContent.swift#ItemListContent"]

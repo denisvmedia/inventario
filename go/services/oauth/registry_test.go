@@ -14,10 +14,12 @@ import (
 // stubProvider lets tests exercise the Registry without going near
 // httptest.Server / the OAuth2 dance.
 type stubProvider struct {
-	name models.OAuthProvider
+	name        models.OAuthProvider
+	redirectURL string
 }
 
 func (s *stubProvider) Name() models.OAuthProvider   { return s.name }
+func (s *stubProvider) RedirectURL() string          { return s.redirectURL }
 func (*stubProvider) AuthCodeURL(_, _ string) string { return "" }
 func (*stubProvider) Exchange(_ context.Context, _, _ string) (oauth.Profile, error) {
 	return oauth.Profile{}, errors.New("stub")

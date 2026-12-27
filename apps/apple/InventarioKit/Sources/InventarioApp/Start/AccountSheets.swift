@@ -9,47 +9,6 @@ protocol AccountService: Sendable {
 
 extension Connection: AccountService {}
 
-/// A form in a sheet. It cannot be lost to a swipe while a request is under way or something is in it.
-private struct SheetPage<ID: Hashable, Fields: View, Action: View>: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.verticalSizeClass) private var height
-    let title: LocalizedStringResource
-    let isBusy: Bool
-    let isEdited: Bool
-    let error: LocalizedStringResource?
-    let focus: ID?
-    @ViewBuilder let fields: Fields
-    @ViewBuilder let action: Action
-
-    var body: some View {
-        NavigationStack {
-            ActionForm(error: error, focus: focus) {
-                fields
-            } action: {
-                if !isLow { action }
-            }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .background { Color.brandBackground.ignoresSafeArea() }
-                .navigationTitle(Text(title))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(.Common.cancel, role: .cancel) { dismiss() }
-                            .disabled(isBusy)
-                            .accessibilityIdentifier("cancel")
-                    }
-                    if isLow {
-                        ToolbarItem(placement: .confirmationAction) { action.environment(\.isInBar, true) }
-                    }
-                }
-        }
-        .interactiveDismissDisabled(isBusy || isEdited)
-    }
-
-    /// Whether the navigation bar, a button below the form and the keyboard would leave no room for a field.
-    private var isLow: Bool { height == .compact }
-}
-
 /// Asks the server for an email with a link to set a new password.
 struct ForgotPasswordSheet: View {
     private enum Field {
@@ -138,26 +97,41 @@ struct NewAccountSheet: View {
                 invitation
                 if let invitationError { ErrorRow(invitationError) }
             }
-            if let failure = submission.failure { Section { ErrorRow(failure.text) } }
+            if let failure = submission.failure, refused == nil { Section { ErrorRow(failure.text) } }
         } action: {
             MainButton(.Start.createAccount, isBusy: submission.isBusy, action: create)
                 .disabled(form.account == nil && !submission.isBusy)
         }
         .onAppear { focus = .name }
-        .onChange(of: focus) { problems = form.problems }
+        .onChange(of: focus) { problems = form.problems(in: focus) }
+        .onChange(of: refused) { if let refused { focus = refused } }
         .task(id: form) { await typed() }
     }
 
     /// The error to show. The one of the field that has the focus comes first, because the person is correcting it.
     private var error: LocalizedStringResource? {
-        if focus == .invitation, let invitationError { return invitationError }
-        return emailError ?? invitationError ?? submission.failure?.text
+        let ofFocus = switch focus {
+        case .email: emailError
+        case .password: passwordError
+        case .invitation: invitationError
+        default: LocalizedStringResource?.none
+        }
+        return ofFocus ?? emailError ?? passwordError ?? invitationError ?? submission.failure?.text
     }
+
+    /// The field that the server has refused.
+    private var refused: Field? { NewAccountForm.field(of: submission.failure) }
 
     private var emailError: LocalizedStringResource? { problems.contains(.email) ? .Common.emailError : nil }
 
+    private var passwordError: LocalizedStringResource? {
+        if problems.contains(.password), let problem = form.passwordProblem { return problem.text }
+        return refused == .password ? submission.failure?.text : nil
+    }
+
     private var invitationError: LocalizedStringResource? {
-        problems.contains(.invitation) ? .Common.inviteLinkError : nil
+        if problems.contains(.invitation) { return .Common.inviteLinkError }
+        return refused == .invitation ? submission.failure?.text : nil
     }
 
     @ViewBuilder private var person: some View {
@@ -173,8 +147,12 @@ struct NewAccountSheet: View {
             .autocorrectionDisabled()
             .accessibilityIdentifier("new-email")
         if let emailError { ErrorRow(emailError) }
-        PasswordRow($form.password, hint: .Common.passwordRules, focus: $focus, .password, next: .invitation)
-            .textContentType(.newPassword)
+        PasswordRow(
+            $form.password, hint: passwordError == nil ? .Common.passwordRules : nil, focus: $focus, .password,
+            next: .invitation
+        )
+        .textContentType(.newPassword)
+        if let passwordError { ErrorRow(passwordError) }
     }
 
     private var invitation: some View {
@@ -195,7 +173,7 @@ struct NewAccountSheet: View {
         submission.reset()
         problems.formIntersection(form.problems)
         guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-        problems = form.problems
+        problems = form.problems(in: focus)
     }
 
     private func create() {

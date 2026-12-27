@@ -10,6 +10,11 @@ public struct Session: Sendable, Equatable {
     /// brings another.
     let csrf: Secret?
     let expiresAt: Date
+
+    /// The same session with other facts about its person.
+    func with(_ account: Account) -> Session {
+        Session(account: account, access: access, refresh: refresh, csrf: csrf, expiresAt: expiresAt)
+    }
 }
 
 /// The answer to a password or a code.

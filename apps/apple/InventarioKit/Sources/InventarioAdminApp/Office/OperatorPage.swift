@@ -44,7 +44,7 @@ struct OperatorPage: View {
         }
         .readableRows()
         .scrollContentBackground(.hidden)
-        .background { Color.brandBackground.ignoresSafeArea() }
+        .pageBackground()
         .onChange(of: leaving.failure) { leaving.failure?.text.announce() }
         .alert(Text(.Shared.signOut), isPresented: $isAskedToLeave) {
             Button(.Shared.cancel, role: .cancel) {}
@@ -56,7 +56,7 @@ struct OperatorPage: View {
 
     private var person: some View {
         HStack(spacing: 16) {
-            InitialsCircle(account)
+            InitialsBadge(account: account, size: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: account.displayName).font(.headline)
                 if account.displayName != account.email {

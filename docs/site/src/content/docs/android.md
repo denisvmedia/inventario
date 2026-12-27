@@ -3,8 +3,10 @@ title: Android
 description: Use your whole inventory from an Android phone or tablet.
 ---
 
-[Download Inventario for Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
-to use your inventory on a phone or tablet with Android 8 or later.
+Use your inventory on a phone or tablet with Android 8 or later. Open the newest
+[Android release](https://github.com/denisvmedia/inventario/releases?q=android)
+and download the file whose name starts with `inventario-v` and ends with
+`-testing.apk`.
 
 1. Enter the address you use to open Inventario, such as
    `inventory.example.org`, and tap **Connect**. A port, a path, and a full API
@@ -20,8 +22,9 @@ compatibility tests run against Inventario v0.8.0.
 
 Inventario for Android uses the [PolyForm Strict License 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
 Open **About and licenses** on the connection screen or in **Settings** to read
-the license and third-party notices offline. The Android v0.1.0 release linked
-above was published under MIT.
+the license and third-party notices offline. The first release,
+[Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0),
+was published under MIT.
 
 ## Sign in with a provider
 
@@ -99,7 +102,7 @@ Tap the photo at the top of an item to see it on the whole screen. Swipe to the
 next photo or document, pinch or double-tap to zoom, and swipe down to close.
 A zoomed photo moves in every direction under your finger. PDF and text files
 open in the app too. From there you can share a file, save it
-to the phone, or open it in another app.
+to the device, or open it in another app.
 
 To photograph a receipt, a warranty card, or a manual, tap **Add** on the item
 and choose **Photograph a document**. The picture goes to the documents instead
@@ -115,7 +118,7 @@ Tap **Upload file** to add a file. In a file's menu, choose
 **Scan for items** to have its contents recognized. The results appear in
 **Inbox**.
 
-You can add photos and files without a connection. They wait on the phone, even
+You can add photos and files without a connection. They wait on the device, even
 after you close the app, and upload when the server can be reached again. Until
 then, the item and **Files** show how many are waiting, with **Try again** and
 **Delete**. When the server answers with an error, the open app tries a photo or
@@ -123,10 +126,10 @@ file again by itself three times over about 10 minutes. After that, the file wai
 until you tap **Try again**, start the app again, or sign in again.
 
 When your session ends, the sign-in page says so and shows how many files wait on
-the phone. They upload after you sign in to the same account.
+the device. They upload after you sign in to the same account.
 
-If another account signs in on the phone before these files are uploaded, the app
-asks whether to delete them and says how many there are. Tap **Cancel** to keep
+If another account signs in on the device before these files are uploaded, the
+app asks whether to delete them and says how many there are. Tap **Cancel** to keep
 them, and sign in with the account they belong to. **Delete and sign in** goes
 on without them.
 
@@ -161,21 +164,30 @@ same tab. The menu also adds a new inventory and joins one with an invitation.
 opens **Settings** at once. On a tablet, both are in the navigation on the left.
 In **Settings** you can invite members, choose notifications, edit tags, item
 types, sellers and custom fields, view reports, print area labels, back up and
-restore, open Trash, and manage your account. When you change your password
-there, your other devices are signed out and the phone signs in again by itself.
+restore, open Trash, and manage your account.
+
+When you change your password there, every device is signed out and your access
+tokens stop working. The device in your hands signs in again by itself. With
+two-step sign-in, it asks for a code. Turning two-step sign-in off does the same
+to your devices and tokens, and the device signs in again by itself.
+The server asks for your password first, so an account that signs in through
+another service has to set one with **Change password** before that.
+The app shows the backup codes of two-step sign-in once, so it asks whether you
+saved them before you leave the page. A new access token is shown once too, and
+the app asks before you leave without copying it.
 
 ### Theme and language
 
-**Settings → Theme** makes the app light, dark, or the same as the phone. On
+**Settings → Theme** makes the app light, dark, or the same as the device. On
 Android 12 and later, **Wallpaper colors** takes the colors from your
 wallpaper. On Android 13 and later, **Language** sets the language of this app:
 English, Czech, or Russian. On older versions the app uses the language of the
-phone.
+device.
 
 ## Lock the app {#app-lock}
 
 The app lock keeps your inventory closed when somebody else, such as a child,
-has your unlocked phone in their hands.
+has your unlocked device in their hands.
 
 1. Open **Settings → App lock** and tap **Set a PIN**.
 2. Enter 4 to 8 digits and repeat them. Easy ones such as `1234` are refused.
@@ -188,10 +200,10 @@ wrong PINs you have to wait before the next try, and each further mistake makes
 the wait longer.
 
 If you turn on the fingerprint and somebody then adds a new fingerprint to the
-phone, the app asks for the PIN until you turn the fingerprint on again.
+device, the app asks for the PIN until you turn the fingerprint on again.
 
 If you forget the PIN, tap **Forgot PIN?** and sign out. This removes the PIN,
-unsaved edits, and downloaded files from the phone. Your inventory on the
+unsaved edits, and downloaded files from the device. Your inventory on the
 server does not change. Sign in again with your password.
 
 ## Change servers or fix a connection
@@ -200,13 +212,18 @@ The Android package ID is `uk.vojt.denis.inventario`. Android installs this
 version next to the APK from `android/v0.1.0`. In the new installation, connect
 to your server and sign in again.
 
+The testing APKs of each release are signed with a temporary key, so Android does
+not install one over another. Remove the app before you install a later one, and
+sign in again. Your inventory stays on the server. Photos and files that wait for
+their upload are only on the device, so let them finish first.
+
 Tap **Settings → Server**, or **Change server** on the sign-in screen. The app
 keeps the previous connection until you confirm the new one. The change ends the
 session on the previous server too, if it can be reached, and you sign in again.
 
 - **Enter an HTTPS server address** — check the host, port, and `https://` prefix.
 - **Could not reach the server** — check Wi-Fi or VPN access and try opening your
-  Inventario site in the phone's browser.
+  Inventario site in the browser of the device.
 - **The server certificate could not be verified** — check that your server uses
   a certificate trusted by Android and that it matches the hostname.
 
@@ -221,7 +238,7 @@ advertising SDK. Opening a linked document hands its address to the browser you
 choose.
 
 Session details are protected by Android Keystore. The app lock PIN stays on the
-phone and is stored so that it cannot be read back. The app does not see your
+device and is stored so that it cannot be read back. The app does not see your
 fingerprint or face: Android only tells it whether they matched. Selected photos
 and files are staged in app-private storage while you work with them and until the server
 has them. Signing out
@@ -230,8 +247,12 @@ it. When you open a downloaded file, Android grants the viewing app access
 to that file. You can clear the app's local data in Android Settings.
 
 The server operator controls server-side storage and retention. Use
-**Settings → Delete account** to request deletion on the selected server, or
+**Settings → Delete account** to delete your account on the selected server, or
 follow [the web account instructions](../settings-and-account/#your-profile).
-Contact the server operator if an account owns inventory that has to be
-transferred first. For questions about the Android client, see the
+The server deletes it at once, together with every inventory in which you are
+the only member, and this cannot be undone. To keep a copy, open **Copy of my
+data** there and save the copy first, because the server deletes it with the
+account. The app asks for your password only if your account has one. If you are
+the only owner of an inventory with other members, make somebody else an owner
+first. For questions about the Android client, see the
 [Inventario project](https://github.com/denisvmedia/inventario).

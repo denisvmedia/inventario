@@ -7,9 +7,7 @@
   },
   "catalog-query.json": {
     "android": "done",
-    "apple": {
-      "pending": 3485
-    }
+    "apple": "done"
   },
   "csv.json": {
     "android": "done",
@@ -31,9 +29,7 @@
   },
   "device-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3497
-    }
+    "apple": "done"
   },
   "download-urls.json": {
     "android": "done",
@@ -79,9 +75,11 @@
   },
   "oauth-return.json": {
     "android": "done",
-    "apple": {
-      "pending": 3498
-    }
+    "apple": "done"
+  },
+  "passwords.json": {
+    "android": "done",
+    "apple": "done"
   },
   "roles.json": {
     "android": "done",
@@ -101,9 +99,7 @@
   },
   "warranty.json": {
     "android": "done",
-    "apple": {
-      "pending": 3485
-    }
+    "apple": "done"
   },
   "wire.json": {
     "android": "done",

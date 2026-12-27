@@ -1,0 +1,179 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import InventarioApp
+@testable import InventarioCore
+
+/// Runs inside the app, because a list scrolls only in a window. All pictures are on the device already, so no server
+/// is asked.
+///
+/// One after the other, because a warning about the memory reaches the caches of all tests.
+@MainActor
+@Suite(.serialized)
+struct CoverImageTests {
+    private final class Weak {
+        weak var picture: CGImage?
+
+        init(_ picture: CGImage?) { self.picture = picture }
+    }
+
+    @Observable
+    final class Position {
+        var row = 0
+    }
+
+    private struct Rows: View {
+        let covers: [ItemCover]
+        let position: Position
+
+        var body: some View {
+            ScrollViewReader { reader in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(covers, id: \.fileID) { cover in
+                            CoverImage(cover, size: .row, symbol: "shippingbox").frame(height: 60).id(cover.fileID)
+                        }
+                    }
+                }
+                .onChange(of: position.row) { reader.scrollTo(covers[position.row].fileID, anchor: .top) }
+            }
+        }
+    }
+
+    private let folder = URL.cachesDirectory.appending(path: "CoverImageTests-\(UUID().uuidString)")
+    private let cache: FileCache
+
+    init() throws {
+        let client = AppClient(app: AppInfo(infoDictionary: [:]), device: .iPhone, system: OperatingSystemVersion())
+        let connection = Connection(to: try Endpoint("https://inventory.invalid"), on: .inventory, client: client)
+        cache = FileCache(in: folder, for: "home", from: connection, memory: 256 << 20)
+    }
+
+    private func cover(_ fileID: String) -> ItemCover { ItemCover(fileID: fileID, thumbnails: nil) }
+
+    /// Puts a picture on the device.
+    private func store(_ fileID: String, _ size: CoverSize = .row, _ color: UIColor = .red) throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 150, height: 100), format: format).jpegData(
+            withCompressionQuality: 0.9
+        ) { context in
+            color.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 150, height: 100))
+        }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try picture.write(to: folder.appending(path: "\(fileID)-\(size.rawValue)"))
+    }
+
+    private func wait(_ message: @autoclosure () -> String, _ isMet: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(20)
+        while !isMet() {
+            try #require(ContinuousClock.now < end, "\(message())")
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// Whether the middle of a view is red when it is drawn for the first time.
+    private func startsRed(_ view: some View) throws -> Bool {
+        let renderer = ImageRenderer(content: view.environment(\.files, cache).frame(width: 60, height: 60))
+        return Self.color(of: try #require(renderer.cgImage)) == .red
+    }
+
+    @Test
+    func aPictureInMemoryIsThereInTheFirstFrame() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try store("photo", .detail)
+        #expect(try !startsRed(CoverImage(cover("photo"), size: .row, symbol: "shippingbox")))
+
+        _ = try await cache.picture(of: cover("photo"), .detail)
+
+        // The size that is there stands in for the one that is not.
+        #expect(try startsRed(CoverImage(cover("photo"), size: .row, symbol: "shippingbox")))
+        #expect(try !startsRed(CoverImage(cover("other"), size: .row, symbol: "shippingbox")))
+        #expect(try !startsRed(CoverImage(nil, size: .row, symbol: "shippingbox")))
+    }
+
+    @Test
+    func aLongListHoldsOnlyThePicturesOnTheScreen() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let covers = (0..<150).map { cover("photo-\($0)") }
+        for cover in covers.dropFirst() { try store(cover.fileID) }
+        try store(covers[0].fileID, .row, .blue)
+        let position = Position()
+        let window = try show(Rows(covers: covers, position: position))
+        defer { window.isHidden = true }
+
+        for row in stride(from: 0, to: covers.count, by: 5) {
+            position.row = row
+            try await wait("Row \(row) has no picture") {
+                covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
+            }
+        }
+        let pictures = covers.map { Weak(cache.cached($0.fileID, .row)) }
+        #expect(pictures.count { $0.picture != nil } == covers.count)
+        // The memory of the cache is empty then, and only the views hold pictures.
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+
+        try await wait("\(pictures.count { $0.picture != nil }) pictures are still held") {
+            pictures.count { $0.picture != nil } < 40
+        }
+        #expect(pictures[145].picture != nil)
+
+        position.row = 0
+        try await wait("The first row has no picture") { Self.color(of: window) == .blue }
+    }
+
+    @Test
+    func aPictureInAnotherSizeStaysWhenTheMemoryRunsLow() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try store("photo", .detail)
+        _ = try await cache.picture(of: cover("photo"), .detail)
+        // The server is not there, so the right size never comes.
+        let window = try show(CoverImage(cover("photo"), size: .row, symbol: "shippingbox"))
+        defer { window.isHidden = true }
+        try await wait("There is no picture") { Self.color(of: window) == .red }
+        // The first frame has the picture of the cache, and the view takes it over right after that.
+        try await Task.sleep(for: .milliseconds(200))
+
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
+        try await wait("The cache still has the picture") { cache.cached("photo", .row) == nil }
+        window.frame.size.height = 500
+        window.layoutIfNeeded()
+
+        #expect(Self.color(of: window, afterUpdates: true) == .red)
+    }
+
+    private func show(_ view: some View) throws -> UIWindow {
+        let window = try HostedWindow(view.files(cache)).window
+        window.frame = CGRect(x: 0, y: 0, width: 300, height: 600)
+        return window
+    }
+
+    private enum Color { case red, blue }
+
+    /// The color in the middle of the first row on the screen.
+    private static func color(of window: UIWindow, afterUpdates: Bool = false) -> Color? {
+        let area = CGRect(x: window.bounds.midX, y: window.safeAreaInsets.top + 30, width: 1, height: 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(bounds: area, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: afterUpdates)
+        }
+        return picture.cgImage.flatMap(color)
+    }
+
+    private static func color(of picture: CGImage) -> Color? {
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let context = CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )
+        context?.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return switch (pixel[0], pixel[1], pixel[2]) {
+        case (201..., ..<60, ..<60): .red
+        case (..<60, ..<60, 201...): .blue
+        default: nil
+        }
+    }
+}

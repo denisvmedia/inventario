@@ -14,8 +14,9 @@ android.evidence = [
   "AuthUi.kt#SignIn",
   "Connection.kt#Connection",
 ]
-apple.status = "pending"
-apple.issue = 3498
+apple.status = "done"
+apple.evidence = ["Connection+Provider.swift#authorize", "ProviderOffer.swift#ProviderOffer", "SignInScreen.swift#SignInScreen"]
+apple.tests = ["ProviderSignInTests.swift#aRefusedGrantHasAReason", "ProviderSignInModelTests.swift#theSecondStepFollowsAProvider"]
 
 [[capability]]
 id = "sso.connect"
@@ -36,6 +37,7 @@ android.evidence = [
 android.routes = ["connected"]
 apple.status = "pending"
 apple.issue = 3498
+apple.routes = ["connectedAccounts"]
 
 [[capability]]
 id = "sso.disconnect"

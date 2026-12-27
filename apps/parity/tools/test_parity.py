@@ -27,7 +27,7 @@ from checker.facts import Facts, gather  # noqa: E402
 from checker.problem import Problem, ToolError  # noqa: E402
 from checker.rules import check, closed_issues, ending, release  # noqa: E402
 from checker.texts import normal, unescape  # noqa: E402
-from checker.tree import CONFIG, MANIFEST, STRINGS, SWAGGER, VECTORS, Tree  # noqa: E402
+from checker.tree import CONFIG, MANIFEST, ORACLE, SCENARIOS, STRINGS, SWAGGER, VECTORS, Tree  # noqa: E402
 from checker.vectors import layout  # noqa: E402
 
 REPOSITORY = Path(__file__).resolve().parent / "testdata/repo"
@@ -52,6 +52,7 @@ ADMIN = "apps/parity/capabilities/admin.toml"
 AMOUNTS = f"{VECTORS}/amounts.json"
 ENUMS = f"{VECTORS}/enums.json"
 KOTLIN_TESTS = "apps/android/app/src/test/java/sample/ItemsTest.kt"
+SWIFT_TESTS = "apps/apple/InventarioKit/Tests/ItemsTests.swift"
 SWIFT_VECTORS = "apps/apple/InventarioKit/Tests/ItemVectors.swift"
 
 
@@ -60,9 +61,9 @@ def without(tree: Tree, start: str) -> Tree:
 
 
 def pending_on_apple(tree: Tree) -> Tree:
-    """The catalog and the manifest as they are before the first Apple screen."""
+    """The catalog, the manifest and the scenarios as they are before the first Apple screen."""
     changes = {name: re.sub(r"apple\.status = .*(\napple\..*)*", 'apple.status = "pending"\napple.issue = 9', text)
-               for name, text in tree.files.items() if name in (ITEMS, ADMIN)}
+               for name, text in tree.files.items() if name in (ITEMS, ADMIN, SCENARIOS)}
     android_only = re.search(r"\[\[android_only\]\]\n(?:.+\n)+", tree.files[STRINGS]).group()
     return waiting_vectors(tree).edited(changes | {STRINGS: android_only})
 
@@ -825,21 +826,74 @@ class Vectors(Case):
         self.expect(self.replaced(ENUMS, '["all"]', '"all"'), ("E-ENUM", "also has all"), ("E-FORMAT", '"unused" has to be a list of texts'))
 
 
+class Scenarios(Case):
+    def test_done_without_a_marker(self) -> None:
+        self.expect(self.replaced(KOTLIN_TESTS, "// parity:S01", "// the items"),
+                    ("E-SCENARIO", "S01 is done on android, and no ItemsTest.kt in the tests of android has the comment // parity:S01."))
+        self.expect(self.replaced(KOTLIN_TESTS, "// parity:A01", "// the tenants"), ("E-SCENARIO", "A01 is unit on android, and no sample/ItemsTest.kt"))
+        self.expect(self.replaced(SWIFT_TESTS, "// parity:S01", "// the items"), ("E-SCENARIO", "S01 is done on apple"))
+
+    def test_done_without_a_test(self) -> None:
+        self.expect(self.replaced(SCENARIOS, 'android.tests = ["ItemsTest.kt"]\n', ""),
+                    ("E-SCENARIO", "S01 is done on android and does not name this file"), ("E-SCENARIO", "S01 is done on android without a test"))
+
+    def test_a_marker_in_another_file(self) -> None:
+        self.expect(self.added(SWIFT_VECTORS, "// parity:S01"), ("E-SCENARIO", "S01 is done on apple and does not name this file"))
+
+    def test_a_marker_of_no_scenario(self) -> None:
+        self.expect(self.added(SWIFT_TESTS, "// parity:S99"), ("E-SCENARIO", f"{SCENARIOS} has no scenario S99"))
+
+    def test_a_scenario_that_waits(self) -> None:
+        done = 'apple.status = "done"\napple.tests = ["ItemsTests.swift"]\n\n'
+        waits = self.replaced(SCENARIOS, done, 'apple.status = "pending"\napple.issue = 9\n\n')
+        self.expect(waits, ("E-SCENARIO", "S01 is pending on apple and does not name this file"))
+        self.tree = TREE.edited(self.replaced(SWIFT_TESTS, "// parity:S01", "//"))
+        self.expect(waits)
+        self.expect(waits | APPLE_COMPLETE, ("E-PENDING", "S01 is pending on apple, and apple is complete"))
+        self.expect(self.replaced(SCENARIOS, done, 'apple.status = "pending"\n\n'), ("E-PENDING", "S01 is pending on apple without an issue"))
+
+    def test_a_scenario_that_nobody_checks_on_the_server(self) -> None:
+        self.expect(self.replaced(ORACLE, "check_A01 = ", "check_A02 = "), ("E-SCENARIO", f"{ORACLE} does not check A01."))
+        self.tree = without(TREE, ORACLE)
+        self.expect({}, ("E-SCENARIO", "does not check S01"), ("E-SCENARIO", "does not check A01"))
+
+    def test_the_ids(self) -> None:
+        self.expect(self.added(SCENARIOS, self.tree.files[SCENARIOS].split("\n\n")[0]), ("E-SCENARIO", "The id S01 is taken by line 1"))
+        self.expect(self.added(SCENARIOS, self.tree.files[SCENARIOS].split("\n\n")[0].replace("S01", "S1")),
+                    *[("E-SCENARIO", part) for part in ('"S1" is not the id', "does not check S1", "S1 is done on android", "S1 is done on apple")])
+
+    def test_a_capability_that_lists_no_scenario(self) -> None:
+        self.expect(self.replaced(ITEMS, 'vectors = ["amounts.json"]', 'vectors = ["amounts.json"]\nscenarios = ["S01", "S11"]'),
+                    ("E-SCENARIO", "lists the scenario S11"))
+
+    def test_mistakes_in_the_fields(self) -> None:
+        for old, new, part in (
+            ('app = "admin"', 'app = "web"', '"app" names the app'),
+            ('steps = ["Open the list."]', "steps = []", "it has no steps"),
+            ('leaves = "A sign-in of the operator."\n', "", '"leaves" has to be a text'),
+            ('android.status = "unit"', 'android.status = "later"', 'the status is "later"'),
+            ('android.status = "unit"', 'android.status = "unit"\nandroid.issue = 9', 'there is no field "issue"'),
+        ):
+            with self.subTest(new=new):
+                self.assertIn(part, "\n".join(str(p) for p in check(self.facts(self.replaced(SCENARIOS, old, new))) if p.code == "E-FORMAT"))
+
+
 class Options(Case):
     def test_release(self) -> None:
         self.assertEqual(release(self.facts(), "apple"), [])
         self.tree = pending_on_apple(TREE)
         problem, = release(self.facts(), "apple")
-        self.assertIn("apple has 6 pending entries", problem.found)
+        self.assertIn("apple has 8 pending entries", problem.found)
         self.assertIn("items.edit (#9)", problem.found)
         self.assertIn(f"amounts.json (#9)  {MANIFEST}:2", problem.found)
+        self.assertIn(f"A01 (#9)  {SCENARIOS}:12", problem.found)
 
     def test_online(self) -> None:
         self.tree = pending_on_apple(TREE)
         self.assertEqual(closed_issues(self.facts(), lambda numbers: dict.fromkeys(numbers, "open")), [])
         problems = closed_issues(self.facts(), lambda numbers: dict.fromkeys(numbers, "closed"))
         self.assertEqual({p.code for p in problems}, {"E-ISSUE-CLOSED"})
-        self.assertEqual(len(problems), 6)
+        self.assertEqual(len(problems), 8)
         self.assertEqual([p.line for p in problems if p.path == MANIFEST], [2, 8])
 
     def test_the_question_to_github(self) -> None:
@@ -885,6 +939,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("| items | 3 | 3 | 0 | 0 | 2 | 0 | 1 |", printed)
         self.assertIn("| **Total** | **4** |", printed)
         self.assertIn("| amounts.json | 2 | done | done |", printed)
+        self.assertIn("| A01 Look at the tenants | unit | done |", printed)
 
     def test_operations(self) -> None:
         for platform in ("android", "apple"):
@@ -966,7 +1021,7 @@ class CommandLine(unittest.TestCase):
     def test_selftest(self) -> None:
         code, printed = self.run_in(REPOSITORY, "selftest")
         self.assertEqual(code, 0, printed)
-        self.assertIn("21 changes made, 0 skipped", printed)
+        self.assertIn("23 changes made, 0 skipped", printed)
 
 
 if __name__ == "__main__":

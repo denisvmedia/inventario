@@ -71,6 +71,21 @@ struct ConnectionsTests {
         #expect(try await start().active?.hasEnded == false)
     }
 
+    /// Otherwise the first renewal of an operator who acts as a person would write into the settings of that person.
+    @Test
+    func aRenewalKeepsTheMarkOfABorrowedSession() async throws {
+        var active = try #require(await Connections.sample(StubServer()).active)
+        active.isBorrowed = true
+
+        let renewed = active.after(.sample("B"), hasEnded: false)
+        let ended = active.after(nil, hasEnded: true)
+
+        #expect(renewed == active)
+        #expect(ended.isBorrowed)
+        #expect(ended.hasEnded)
+        #expect(ended.account == nil)
+    }
+
     @Test
     func aStoreThatCannotBeReadIsNotTakenForAnEmptyOne() async throws {
         let store = LockedStore()

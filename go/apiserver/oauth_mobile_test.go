@@ -213,7 +213,7 @@ func TestOAuthMobileProviderCancellationAndExpiredGrant(t *testing.T) {
 		Provider: "oidc", Tenant: oauthTestTenantID, Challenge: pkce.Challenge,
 		AppState: appState, ExpiresAt: time.Now().Add(-time.Minute).Unix(),
 	}
-	grant, err := f.stateSigner.SealMobileGrant(expired, "provider-issued-code")
+	grant, err := f.stateSigner.SealMobileGrant(expired, "provider-issued-code", f.providers)
 	c.Assert(err, qt.IsNil)
 	c.Assert(mobileExchange(f, grant, pkce.Verifier).Code, qt.Equals, http.StatusUnauthorized)
 	c.Assert(provider.redeemed.Load(), qt.IsFalse)

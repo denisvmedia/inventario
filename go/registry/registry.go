@@ -2922,12 +2922,15 @@ type BackofficeRefreshTokenRegistry interface {
 	// Revoke marks a single token row as revoked by id, gated on the
 	// supplied backofficeUserID so a stolen id can't be used to revoke
 	// a session that belongs to a different back-office user. Idempotent:
-	// re-revoking an already-revoked row is a no-op success.
+	// re-revoking an already-revoked row is a no-op success. It sets
+	// SessionEnded on the token it revokes and leaves a revoked one as it
+	// is.
 	Revoke(ctx context.Context, backofficeUserID, id string) error
 
 	// Consume revokes the token id of backofficeUserID when it is not
 	// revoked yet, in one step, and reports whether this call revoked it,
-	// as RefreshTokenRegistry.ConsumeByID does for a tenant user's token.
+	// as RefreshTokenRegistry.ConsumeByID does for a tenant user's token. It
+	// leaves SessionEnded false, too.
 	Consume(ctx context.Context, backofficeUserID, id string) (bool, error)
 
 	// BumpLastUsedAt sets the last_used_at column on a single token row
@@ -2954,7 +2957,9 @@ type BackofficeRefreshTokenRegistry interface {
 	// logout-all scenarios. It does not overlap a Create of a token for the
 	// user: a token stored meanwhile is either revoked, or stored after the
 	// revocation, so a read of another of the user's tokens made after the
-	// Create returned sees the revocation.
+	// Create returned sees the revocation. It sets SessionEnded on all of
+	// them, the exchanged ones too, as RefreshTokenRegistry.RevokeByUserID
+	// does.
 	RevokeByBackofficeUserID(ctx context.Context, backofficeUserID string) error
 
 	// DeleteExpired removes all rows whose expires_at is in the past.
@@ -3367,8 +3372,24 @@ type AdminGroupDetail struct {
 }
 
 // GroupMembershipRegistry manages user memberships in location groups.
+//
+// Create and CreateUnderCap add a member only to an active group. They read
+// the status of the group under the lock ClaimPrivateGroups takes, and return
+// ErrGroupNotActive for a group that is being deleted and ErrNotFound for one
+// that is gone.
 type GroupMembershipRegistry interface {
 	Registry[models.GroupMembership]
+
+	// ClaimPrivateGroups moves the groups to pending_deletion, all of them or
+	// none, before they are deleted with the account of userID. It counts
+	// their members under the lock of each group, and returns
+	// ErrGroupHasOtherMembers, with nothing changed, when a group has a member
+	// other than userID; RefusedGroupID returns that group. Nobody becomes a
+	// member of a claimed group, so what is deleted with it was the user's
+	// alone. The group purge worker deletes a claimed group the caller does
+	// not get to. A group that is already pending_deletion can be claimed
+	// again, and one that is gone is skipped.
+	ClaimPrivateGroups(ctx context.Context, tenantID, userID string, groupIDs []string) error
 
 	// GetByGroupAndUser returns a membership for a specific user in a specific group.
 	GetByGroupAndUser(ctx context.Context, groupID, userID string) (*models.GroupMembership, error)
@@ -3776,6 +3797,17 @@ type AdminUserListItem struct {
 	GroupMembershipCount int
 }
 
+// RefreshTokenRegistry stores the refresh tokens of tenant users.
+//
+// A token is revoked once, for one of two reasons. RevokeByUserID, RevokeByID
+// and RevokeAllExceptID end its session and set SessionEnded. ConsumeByID
+// exchanges it for a newer token and leaves SessionEnded false. The refresh
+// handler tells the two apart: only an exchanged token that comes back ends
+// every session of the user.
+//
+// The first of the two decides, with one exception: RevokeByUserID ends every
+// session of the user, so the newer tokens of an exchanged one are revoked as
+// well, and it marks the exchanged one as ended.
 type RefreshTokenRegistry interface {
 	Registry[models.RefreshToken]
 
@@ -3799,6 +3831,10 @@ type RefreshTokenRegistry interface {
 	// meanwhile is either revoked, or stored after the revocation, so a read
 	// of another of the user's tokens made after the Create returned sees
 	// the revocation. RevokeAllExceptID gives the same guarantee.
+	//
+	// It sets SessionEnded on a token that was exchanged before, too, and
+	// keeps the time of the exchange. RevokeAllExceptID does not: the token
+	// it keeps can be the newer one of an exchanged token.
 	RevokeByUserID(ctx context.Context, userID string) error
 
 	// RevokeByID atomically revokes a single refresh token by id but
@@ -3811,9 +3847,9 @@ type RefreshTokenRegistry interface {
 	// revoked yet, in one step, and reports whether this call revoked it.
 	// Of several calls for one token at the same moment exactly one reports
 	// true. A token that is revoked already, does not exist or belongs to
-	// another user reports false. A refresh revokes the token it rotates
-	// from this way before it hands out the new session, so one token
-	// rotates once.
+	// another user reports false and stays as it is. A refresh revokes the
+	// token it rotates from this way before it hands out the new session, so
+	// one token rotates once.
 	ConsumeByID(ctx context.Context, userID, id string) (bool, error)
 
 	// RevokeAllExceptID marks every refresh token for a user as revoked
@@ -4215,35 +4251,34 @@ type FailedJobRegistry interface {
 	DiscardFailed(ctx context.Context, jobType models.WorkerType, scope FailedJobScope, now time.Time) (int, error)
 }
 
-// UserPurger clears what references a single user before the users row itself
-// is dropped by the orchestration layer (#2116). A bare DELETE FROM users is
-// rejected by the many NO ACTION child FKs pointing at users(id), so the purge
-// deletes the user's auth / identity and personal rows (memberships, invites,
-// reminders, drafts, saved views, ...) and hands the group rows the user
-// created (tags, sellers, item history, loans, service records, maintenance,
-// item types, ...) to another member of their group. Each group whose rows
-// were handed over gets one audit row with AuditActionAccountDeletionHandOver.
-//
-// PRECONDITION: the user must no longer OWN shared content (items, files,
-// places, exports, groups). Those rows carry a NOT NULL
-// created_by column and are the user's own, so this purger deliberately does
-// not touch them; the final DELETE FROM users will fail loudly with an FK
-// violation if any remain. The users row itself is
-// NOT touched here — the caller (services.admin DeleteUser) drops it after the
-// dependents are gone.
+// UserPurger deletes a single user (#2116). A bare DELETE FROM users is
+// rejected by the many NO ACTION child FKs pointing at users(id), so the
+// deletion removes the user's auth / identity and personal rows (memberships,
+// invites, reminders, drafts, saved views, ...) and hands the group rows the
+// user created (tags, sellers, item history, loans, service records,
+// maintenance, item types, ...) to another member of their group. Each group
+// whose rows were handed over gets one audit row with
+// AuditActionAccountDeletionHandOver.
 type UserPurger interface {
-	// PurgeUserDependents deletes all auth/identity dependent rows for the
-	// given tenant/user pair. Implementations must be idempotent — a second
-	// call on the same user after a partial failure must succeed and leave the
-	// database in the same state.
+	// DeleteUser deletes the user and every row that names them, in one
+	// transaction: when it returns an error, nothing has changed. A row that
+	// another request writes for the user meanwhile is either deleted or
+	// handed over too, or refused, because its user is gone.
 	//
-	// It returns ErrLastOwner and changes nothing when the user is the only
-	// owner of a group that has other members. The owners are counted under
-	// the locks that DeleteWithMemberInvariants and
-	// UpdateRoleWithMemberInvariants take, so an owner who leaves meanwhile
-	// counts. A group the user is alone in does not stop the purge, and stays
-	// without members.
-	PurgeUserDependents(ctx context.Context, tenantID, userID string) error
+	// It returns ErrUserOwnsContent when the user still owns content (items,
+	// files, places, exports, or a group row nobody is there to take). The
+	// caller asks UserContentOwnershipChecker first, before it changes
+	// anything else.
+	//
+	// A deletion never leaves a group without an owner or without members. It
+	// returns ErrLastOwner when the user is the only owner of a group that
+	// has other members, and ErrLastMember when the user is the only member
+	// of a group, which the caller deletes first. When both hold, it returns
+	// ErrLastOwner. The members are counted under the locks that
+	// DeleteWithMemberInvariants and UpdateRoleWithMemberInvariants take, so
+	// a member who leaves meanwhile counts. RefusedGroupID returns the group
+	// of either error.
+	DeleteUser(ctx context.Context, tenantID, userID string) error
 }
 
 // AuditActionAccountDeletionHandOver is the audit action of the row a user
@@ -4255,9 +4290,9 @@ const AuditActionAccountDeletionHandOver = "account_deletion_handover"
 // UserContentOwnershipChecker answers, without mutating anything, whether a user
 // still OWNS content that survives a self-service account deletion (#2147). It
 // is the read-only pre-check the account-deletion orchestration runs BEFORE any
-// purge, so the "you still own shared content" rejection aborts cleanly instead
-// of being discovered at the final DELETE FROM users (which would leave a
-// half-erased account).
+// purge, so the "you still own shared content" rejection comes while the user's
+// private groups are still there, and not from UserPurger.DeleteUser after they
+// are deleted.
 //
 // "Owned content" means a row that carries a NOT NULL FK to users(id) and that
 // UserPurger can neither delete nor hand over, in a group that is NOT being

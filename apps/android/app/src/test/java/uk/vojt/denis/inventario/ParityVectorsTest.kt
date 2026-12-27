@@ -62,6 +62,8 @@ class ParityVectorsTest {
         }
     }
 
+    @Test fun passwords() = cases("passwords.json").check { newPasswordProblem(text("text").repeat(number("times").toInt()))?.name }
+
     @Test fun enums() = cases("enums.json").check {
         when (text("list")) {
             "item statuses" -> ItemStatus.entries.map(ItemStatus::code)
@@ -169,7 +171,8 @@ class ParityVectorsTest {
     }
 
     @Test fun oauthReturn() = cases("oauth-return.json").check {
-        when (val found = parseMobileReturn(text("address").replace("{app}", BuildConfig.APPLICATION_ID), textOrNull("state"))) {
+        val server = Endpoint.parse(text("server", otherwise = "https://inventario.example.test"))
+        when (val found = parseMobileReturn(text("address").replace("{app}", BuildConfig.APPLICATION_ID), textOrNull("state"), server)) {
             is MobileReturn.Grant -> mapOf("grant" to found.value)
             is MobileReturn.Error -> mapOf("failure" to found.failure.name)
             null -> null

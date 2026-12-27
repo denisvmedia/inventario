@@ -23,6 +23,7 @@ android.evidence = ["PlacePage.kt#PlacePage", "PlacePage.kt#NoPlacePage"]
 android.routes = ["place/{kind}/{id}"]
 apple.status = "pending"
 apple.issue = 3491
+apple.routes = ["place"]
 
 [[capability]]
 id = "places.edit"

@@ -12,6 +12,7 @@ android.evidence = [
 android.routes = ["viewer"]
 apple.status = "pending"
 apple.issue = 3487
+apple.routes = ["viewer"]
 
 [[capability]]
 id = "viewer.pdf"

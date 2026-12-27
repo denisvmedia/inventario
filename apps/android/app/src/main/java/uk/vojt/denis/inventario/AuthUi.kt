@@ -39,6 +39,17 @@ internal fun Failure.message(): Int = when (this) {
     Failure.Unexpected -> R.string.error_unexpected
     Failure.Credentials -> R.string.error_credentials
     Failure.WrongCode -> R.string.error_wrong_code
+    Failure.PasswordShort -> R.string.error_password_short
+    Failure.PasswordLong -> R.string.error_password_long
+    Failure.PasswordCommon -> R.string.error_password_common
+    Failure.PasswordPersonal -> R.string.error_password_personal
+    Failure.PasswordPattern -> R.string.error_password_pattern
+    Failure.WrongPassword -> R.string.error_wrong_password
+    Failure.RegistrationClosed -> R.string.error_registration_closed
+    Failure.SoleOwner -> R.string.error_sole_owner
+    Failure.OwnsContent -> R.string.error_owns_content
+    Failure.TokenLimit -> R.string.error_token_limit
+    Failure.TokenInventory -> R.string.error_token_inventory
     Failure.Expired -> R.string.error_expired
     Failure.Forbidden -> R.string.error_forbidden
     Failure.RateLimited -> R.string.error_rate
@@ -235,12 +246,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     val scope = rememberCoroutineScope()
     val mobileChallenge = (mobileStatus as? MobileSignInStatus.Challenge)
         ?.takeIf { it.connection === active.connection }
-    val mfaToken = mobileChallenge?.token ?: challenge
+    val begun by active.connection.begun.collectAsStateWithLifecycle()
+    val mfaToken = mobileChallenge?.token ?: challenge.ifEmpty { begun }
     val mfa = mfaToken.isNotBlank()
     val mobileFailure = (mobileStatus as? MobileSignInStatus.Failed)?.failure
     var asking by rememberSaveable { mutableStateOf("") }
     var answer by rememberSaveable { mutableStateOf<Int?>(null) }
     BackHandler(enabled = waiting) { mobileSignIn.cancel() }
+    fun forgetChallenge() { challenge = ""; active.connection.begun.value = "" }
     fun submit() {
         if (!mfa) mobileSignIn.cancel()
         failure = null
@@ -255,14 +268,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                     if (result is LoginResult.Challenge) challenge = result.token
                     else mobileSignIn.cancel()
                     // The server takes the token of the second step only once.
-                    if (result == LoginResult.Declined) challenge = ""
+                    if (result == LoginResult.Declined) forgetChallenge()
                 }
             } finally { busy = false }
         }
     }
     val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
-        SessionEnded(active)
+        if (begun.isEmpty()) SessionEnded(active) else Notice(Glyph.Check, stringResource(R.string.password_changed), modifier = Modifier)
         ServerRow(active.connection.endpoint, !busy) { mobileSignIn.cancel(); changeServer() }
         if (waiting || exchanging) {
             Text(
@@ -301,7 +314,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
         }
         if (mfa) TextButton(enabled = !busy, onClick = {
-            challenge = ""
+            forgetChallenge()
             code = ""
             failure = null
             mobileSignIn.cancel()
@@ -343,11 +356,11 @@ internal fun CodeFields(code: String, change: (String) -> Unit, backup: Boolean,
     TextButton(onClick = { changeKind(!backup) }) { Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup)) }
 }
 
-private const val CODE_LENGTH = 6
+internal const val CODE_LENGTH = 6
 
 /** An account without its invitation is of no use to the person, so a link that has none is an error. */
 internal fun invitationLine(endpoint: Endpoint) = FormLine("invite", R.string.invite_link, Input.Url, limit = 2048,
-    hint = R.string.invite_link_optional, sample = endpoint.invitationSample,
+    hint = R.string.invite_link_optional, sample = endpoint.invitationSample, refused = setOf(Failure.RegistrationClosed),
     check = { if (endpoint.invitation(it) == null) R.string.invite_link_error else null })
 
 /** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
@@ -357,23 +370,30 @@ private fun AskSheet(register: Boolean, connection: Connection, email: String, c
     val address = FormLine("email", R.string.email, Input.Email, required = true, limit = 254)
     FormSheet(stringResource(if (register) R.string.create_account else R.string.forgot_password), if (register) listOf(
         FormLine("name", R.string.your_name, required = true, limit = 100), address,
-        FormLine("password", R.string.password, Input.Password, required = true, hint = R.string.password_rules),
+        newPasswordLine("password", R.string.password),
         invitationLine(connection.endpoint),
     ) else listOf(address), mapOf("email" to email.trim()), mutation, close, if (register) R.string.create_account else R.string.send,
         if (register) null else stringResource(R.string.forgot_password_hint)) { values ->
         var answer = R.string.reset_link_sent
         mutation.run({ done(answer) }) {
             if (!register) connection.ask("forgot-password", obj("email" to values["email"]?.trim()))
-            else {
-                val token = values["invite"].orEmpty().takeIf(String::isNotBlank)?.let(connection.endpoint::invitation)
-                val reply = connection.ask("register", obj("name" to values["name"]?.trim(), "email" to values["email"]?.trim(),
-                    "password" to values["password"], "invite_token" to token))
-                answer = when (reply.text("status")) {
-                    "active" -> R.string.account_ready
-                    "approval_required" -> R.string.account_needs_approval
-                    else -> R.string.account_needs_email
-                }
-            }
+            else answer = createAccount(connection, values)
         }
+    }
+}
+
+/** The text says what the new account waits for. */
+internal suspend fun createAccount(connection: Connection, values: Map<String, String>): Int {
+    val token = values["invite"].orEmpty().takeIf(String::isNotBlank)?.let(connection.endpoint::invitation)
+    val reply = try {
+        connection.ask("register", obj("name" to values["name"]?.trim(), "email" to values["email"]?.trim(),
+            "password" to values["password"], "invite_token" to token))
+    } catch (error: AppError) {
+        throw if (error.failure == Failure.Forbidden) AppError(Failure.RegistrationClosed, error.status) else error
+    }
+    return when (reply.text("status")) {
+        "active" -> R.string.account_ready
+        "approval_required" -> R.string.account_needs_approval
+        else -> R.string.account_needs_email
     }
 }

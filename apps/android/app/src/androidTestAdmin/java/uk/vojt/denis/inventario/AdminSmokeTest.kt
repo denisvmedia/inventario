@@ -8,6 +8,7 @@ import org.junit.runner.RunWith
 class AdminSmokeTest : SmokeTest() {
     @Test fun openATenantAndUseTheAppAsItsUser() {
         val address = server()
+        // parity:A01
         fill("Server address", address)
         click("Connect")
         waitFor("Operator email")

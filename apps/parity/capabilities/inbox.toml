@@ -33,3 +33,4 @@ android.evidence = ["BatchReview.kt#BatchReview", "InventoryApi.kt#InventoryApi"
 android.routes = ["batch/{id}"]
 apple.status = "pending"
 apple.issue = 3494
+apple.routes = ["batch"]

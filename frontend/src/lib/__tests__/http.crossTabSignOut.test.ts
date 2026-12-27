@@ -88,8 +88,9 @@ function gate() {
 // token on the blacklist, revokes the refresh-token row the request carried,
 // and deletes the cookie in its response. `logoutPause` is where the logout
 // waits: between the blacklist and the revoke, or between the revoke and the
-// response. A refresh with a revoked row is reuse detection, which on the real
-// server revokes every session of the user.
+// response. A refresh with a revoked row counts as reuse, whatever revoked it.
+// The real server is less strict: it revokes every session of the user only for
+// a row that a refresh exchanged, and refuses one that a logout revoked.
 function fakeServer(plane: Plane, logoutPause: "before-revoke" | "after-revoke" | "none") {
   const prefix = plane === "tenant" ? "/auth" : "/backoffice/auth"
   const state = {
