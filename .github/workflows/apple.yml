@@ -408,14 +408,25 @@ jobs:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
         run: |
+          # Ends a command after a number of seconds, with status 142.
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # macOS can mount a new runtime once more, up to 20 minutes after its installation. That shuts down the
           # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
+          # A simulator that loses its runtime while it starts stays in that state, and bootstatus waits for it without
+          # an end. A new service of the simulators lets it start from the beginning.
+          reset() {
+            limit 60 xcrun simctl shutdown "ios26-$DEVICE" || true
+            killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          }
           tests() {
             # While the runtime is being mounted, the simulator is missing. The list can still have it for a moment, so
             # it counts only when it has started.
             for _ in {1..30}; do
-              if perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null; then break; fi
+              booted=0
+              limit 600 xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
+              if ((booted == 0)); then break; fi
+              if ((booted == 142)); then reset; fi
               sleep 10
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
@@ -430,6 +441,7 @@ jobs:
           echo "repeated=true" >> "$GITHUB_OUTPUT"
           mkdir -p apps/apple/build/results/first
           mv apps/apple/build/results/*-"$DEVICE"-* apps/apple/build/results/first/ || true
+          reset
           tests
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
