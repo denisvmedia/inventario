@@ -29,6 +29,7 @@ struct LongFieldRow<ID: Hashable>: View {
             focus.wrappedValue = id
         } field: {
             TextField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""), axis: .vertical)
+                .fieldName(String(localized: name))
                 .lineLimit(lines...)
                 .focused(focus, equals: id)
                 .focusMark(id)

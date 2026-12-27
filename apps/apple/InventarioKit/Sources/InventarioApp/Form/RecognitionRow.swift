@@ -62,11 +62,26 @@ struct SuggestionMark: View {
             .font(.footnote)
             .foregroundStyle(.tint)
             .accessibilityLabel(Text(.Camera.suggested))
-            .accessibilityIdentifier("suggested")
     }
 }
 
 extension EnvironmentValues {
     /// Whether the value of a field is a suggestion. The row shows it next to the name.
     @Entry var isSuggested = false
+}
+
+extension View {
+    /// Gives a field its name for VoiceOver, which also says whether the value is a suggestion.
+    func fieldName(_ name: String) -> some View { modifier(SpokenName(name: name)) }
+}
+
+private struct SpokenName: ViewModifier {
+    @Environment(\.isSuggested) private var isSuggested
+    let name: String
+
+    func body(content: Content) -> some View {
+        content.accessibilityLabel(
+            Text(verbatim: isSuggested ? "\(name), \(String(localized: .Camera.suggested))" : name)
+        )
+    }
 }

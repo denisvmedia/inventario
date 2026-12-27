@@ -66,7 +66,7 @@ struct NamedRow<Field: View>: View {
                     .foregroundStyle(.brandMuted)
                     // The field has the same name.
                     .accessibilityHidden(true)
-                if isSuggested { SuggestionMark() }
+                if isSuggested { SuggestionMark().accessibilityHidden(true) }
             }
             field
             if let hint {
@@ -113,6 +113,7 @@ public struct FieldRow<ID: Hashable>: View {
             focus.wrappedValue = id
         } field: {
             TextField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: prompt))
+                .fieldName(String(localized: name))
                 .focused(focus, equals: id)
                 .focusMark(id)
         }

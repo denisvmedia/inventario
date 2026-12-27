@@ -270,7 +270,6 @@ struct SideBySide<First: View, Second: View>: View {
 
 /// Looks like the text fields around it, and opens a choice.
 struct PickRow: View {
-    @Environment(\.isSuggested) private var isSuggested
     let name: String
     let value: String
     var symbol: String?
@@ -282,9 +281,8 @@ struct PickRow: View {
         }
         .buttonStyle(.plain)
         .listRowBackground(Color.brandSurface)
-        .accessibilityLabel(Text(verbatim: name))
+        .fieldName(name)
         .accessibilityValue(Text(verbatim: value))
-        .accessibilityHint(isSuggested ? Text(.Camera.suggested) : Text(verbatim: ""))
     }
 }
 
@@ -301,7 +299,7 @@ struct PickLabel: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(verbatim: name).font(.fieldName).foregroundStyle(.brandMuted)
-                    if isSuggested { SuggestionMark() }
+                    if isSuggested { SuggestionMark().accessibilityHidden(true) }
                 }
                 HStack(spacing: 8) {
                     if let symbol { Image(systemName: symbol).foregroundStyle(.tint).imageScale(.small) }
@@ -370,9 +368,8 @@ struct DayRow: View {
                 PickLabel(name: name, value: shown, symbol: "calendar", arrow: isOpen ? "chevron.up" : "chevron.down")
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: name))
+            .fieldName(name)
             .accessibilityValue(Text(verbatim: shown))
-            .accessibilityHint(rows.model.isSuggested(field) ? Text(.Camera.suggested) : Text(verbatim: ""))
             .accessibilityIdentifier(identifier)
             if !text.isBlank {
                 Button {

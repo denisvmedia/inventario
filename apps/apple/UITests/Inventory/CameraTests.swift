@@ -66,7 +66,8 @@ final class CameraTests: AppTestCase {
         press(products.element(boundBy: 1))
         wait("The form has another product") { self.field("form-name").value as? String == "Light bulb" }
         XCTAssertEqual(formFiles.count, 2)
-        XCTAssertGreaterThan(app.images.matching(identifier: "suggested").count, 0)
+        XCTAssertEqual(field("form-name").label, "Item name, Suggested from the photo")
+        XCTAssertEqual(field("form-brand").label, "Brand")
         keepPicture("C04-suggestions")
         press(button("choose-product"))
         press(app.buttons["Add all 2 products"].firstMatch)
