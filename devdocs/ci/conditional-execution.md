@@ -163,9 +163,13 @@ under `dorny/paths-filter`'s default semantics.
   gives up, and the UI tests of both apps take too long for one job. All
   jobs call `apps/apple/tools/test.sh`, which runs the same checks on a
   developer's Mac.
+- A push to `master` runs `checks` and one of the four, the inventory app on the
+  iPhone. Its pull request has run them all, so this is for two changes that do
+  not fit together, and there are few macOS runners for the pull requests that
+  wait. The night runs the rest.
 - `device` tests with the latest released server, which is the first version in
   `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
-  `server` builds it once for macOS on an Ubuntu runner, and all four jobs use that
+  `server` builds it once for macOS on an Ubuntu runner, and all jobs use that
   one. The prefilter names the Go files behind the few operations that the Apple
   apps call, and grows with them; `test_route_ci.py` fails when a handler is
   missing. A pull request for another part of the backend starts no macOS runner.
