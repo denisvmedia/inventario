@@ -9,6 +9,7 @@ struct ItemScreen: View {
     @State private var model = Once<ItemModel>()
     @State private var acts = Once<ItemActs>()
     @State private var attaching = Attaching()
+    @State private var care = Once<CareActs>()
     /// Whether the name has moved up behind the navigation bar, which shows it then.
     @State private var isNameHidden = false
     private let workspace: Workspace
@@ -27,7 +28,8 @@ struct ItemScreen: View {
             )
         }
         let acts = acts.value { ItemActs(id, in: workspace, banners: banners) }
-        content(model, acts)
+        let care = care.value { CareActs(in: workspace, banners: banners) }
+        content(model, acts, care)
             .navigationTitle(Text(verbatim: model.summary?.name ?? ""))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,6 +64,7 @@ struct ItemScreen: View {
             }
             .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? "", workspace: workspace))
             .attaches(attaching, to: workspace.target(id), in: workspace)
+            .modifier(CareLayer(acts: care, workspace: workspace))
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
@@ -69,7 +72,7 @@ struct ItemScreen: View {
             }
     }
 
-    @ViewBuilder private func content(_ model: ItemModel, _ acts: ItemActs) -> some View {
+    @ViewBuilder private func content(_ model: ItemModel, _ acts: ItemActs, _ care: CareActs) -> some View {
         if model.isGone {
             GonePage()
         } else if let summary = model.summary {
@@ -77,6 +80,7 @@ struct ItemScreen: View {
                 let insets = place.safeAreaInsets
                 ItemContent(
                     model: model, summary: summary, workspace: workspace, acts: acts, attaching: attaching,
+                    care: care,
                     size: CGSize(
                         width: place.size.width + insets.leading + insets.trailing,
                         height: place.size.height + insets.top + insets.bottom

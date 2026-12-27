@@ -149,17 +149,22 @@ public struct PasswordRow<ID: Hashable>: View {
     @State private var isShown = false
     /// Whether the field that comes has to take over the keyboard of the one that goes.
     @State private var isTakingOver = false
+    private let name: LocalizedStringResource
+    private let identifier: String
     private let hint: LocalizedStringResource?
     private let id: ID
     private let next: ID?
     private let focus: FocusState<ID?>.Binding
     private let entry: Entry
 
-    /// `next` is the field that Return and Tab go to.
+    /// A form with two passwords gives each a `name` and an `identifier` of its own. `next` is the field that Return
+    /// and Tab go to.
     public init(
-        _ password: Binding<String>, hint: LocalizedStringResource? = nil, focus: FocusState<ID?>.Binding, _ id: ID,
-        next: ID? = nil
+        _ password: Binding<String>, name: LocalizedStringResource? = nil, identifier: String = "password",
+        hint: LocalizedStringResource? = nil, focus: FocusState<ID?>.Binding, _ id: ID, next: ID? = nil
     ) {
+        self.name = name ?? .Common.password
+        self.identifier = identifier
         self.hint = hint
         self.id = id
         self.next = next
@@ -168,13 +173,13 @@ public struct PasswordRow<ID: Hashable>: View {
     }
 
     public var body: some View {
-        NamedRow(name: .Common.password, hint: hint) {
+        NamedRow(name: name, hint: hint) {
             focus.wrappedValue = id
         } field: {
             HStack {
                 field
                     .focused(focus, equals: id)
-                    .accessibilityIdentifier("password")
+                    .accessibilityIdentifier(identifier)
                     .focusMark(id)
                 Button(
                     isShown ? .Common.hidePassword : .Common.showPassword, systemImage: isShown ? "eye.slash" : "eye",
@@ -201,11 +206,11 @@ public struct PasswordRow<ID: Hashable>: View {
 
     @ViewBuilder private var field: some View {
         if isShown {
-            TextField(.Common.password, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
+            TextField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         } else {
-            SecureField(.Common.password, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
+            SecureField(name, text: entry.shown(tab: goOn), prompt: Text(verbatim: ""))
         }
     }
 

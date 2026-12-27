@@ -69,6 +69,18 @@ struct NavigatorTests {
         #expect(navigator.path(of: .items) == [.item(id: "1"), .item(id: "2")])
     }
 
+    /// The viewer of the files of a place also names this place.
+    @Test
+    func thePageBelowACoverDoesNotOpenAgain() {
+        navigator.open(.place(.area, id: "1"), after: root)
+        navigator.open(.viewer(files: [], start: 0, item: nil), after: page(1))
+
+        navigator.open(.place(.area, id: "1"), after: modal)
+
+        #expect(navigator.modal == nil)
+        #expect(navigator.path(of: .items) == [.place(.area, id: "1")])
+    }
+
     /// The system refuses a form while the camera is still on the screen.
     @Test
     func aFormWaitsUntilTheCameraIsGone() {
@@ -294,16 +306,20 @@ struct NavigatorTests {
 
         #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
     }
+}
 
-    // MARK: - What a page keeps
+// MARK: - What a page keeps
 
+extension NavigatorTests {
     private final class List: KeptPage {
         let kept: String?
 
         init(_ kept: String?) { self.kept = kept }
     }
 
-    private let list = Navigator.Page.step(.items, Navigator.Step(depth: 1, route: .items(query: "tag=a")))
+    private var list: Navigator.Page {
+        .step(.items, Navigator.Step(depth: 1, route: .items(query: "tag=a")))
+    }
 
     @Test
     func aPageGetsBackWhatItHasKept() throws {

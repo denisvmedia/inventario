@@ -93,6 +93,7 @@ targetTemplates:
       - InventarioKit/Tests/InventarioCoreTests/Support/StubForms.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/TestIdentity.swift
       - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
+      - InventarioKit/Tests/InventarioAppTests/Viewer/FileContents.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -141,11 +142,16 @@ targets:
     platform: iOS
     sources:
       - HostedTests
-      # The made-up inventories, items and uploads of the app tests.
+      # The made-up inventories, items, places and uploads of the app tests.
       - InventarioKit/Tests/InventarioAppTests/Item/ItemPageSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Shell/Samples.swift
       - InventarioKit/Tests/InventarioAppTests/Items/ItemSamples.swift
+      - InventarioKit/Tests/InventarioAppTests/Places/PlaceSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Uploads/UploadSamples.swift
+      - InventarioKit/Tests/InventarioAppTests/Viewer/ViewerSamples.swift
+      - InventarioKit/Tests/InventarioAppTests/Viewer/FileContents.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/StubServer.swift
+      - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
       - InventarioKit/Tests/InventarioAppTests/Form/FormSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Camera/CameraSamples.swift
     settings:

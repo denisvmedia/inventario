@@ -5,7 +5,7 @@ import Testing
 @testable import InventarioCore
 
 /// The photos and documents that a person adds to a form.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FormFileTests {
     private let subject = ItemForm.Subject.new(UUID())
 

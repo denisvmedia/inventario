@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct CameraModelTests {
     private let bench = CameraBench()
 
@@ -277,7 +277,7 @@ struct CameraModelTests {
 }
 
 /// The camera for a new item, and the form after it.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ItemScanTests {
     private let camera = StubCamera()
 

@@ -61,7 +61,7 @@ actor Transport {
         defer { Task { [gate] in await gate.leave() } }
         let part = target.file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).part")
         defer { try? FileManager.default.removeItem(at: part) }
-        let answer = try await read(call, to: Target(file: part, limit: target.limit))
+        let answer = try await read(call, to: Target(file: part, limit: target.limit, progress: target.progress))
         if answer.isSuccess, rename(part.path(percentEncoded: false), target.file.path(percentEncoded: false)) != 0 {
             throw .failed(.storage, left: true)
         }
@@ -322,6 +322,7 @@ final class Exchange: NSObject, URLSessionDataDelegate, Sendable {
             }
             do {
                 try output.write(contentsOf: data)
+                target?.progress?(state.written)
                 return true
             } catch {
                 state.ending = .failed(.storage)

@@ -7,12 +7,12 @@ extension View {
     ///
     /// SwiftUI can drop a focus that is set while a page takes the place of another one, and it does not tell. So this
     /// looks at the window, and gives the keyboard to the field itself. The focus follows, as it does after a tap. It
-    /// knows the fields inside of this view by their `focusMark`.
-    func insists<ID: Hashable>(on wish: Binding<ID?>) -> some View {
-        modifier(FocusWish(wish: wish))
+    /// knows the fields inside of this view by their `focusMark`, and `page` tells them from those of a page that goes.
+    func insists<ID: Hashable>(on wish: Binding<ID?>, in page: Namespace.ID) -> some View {
+        modifier(FocusWish(wish: wish, page: page))
     }
 
-    /// Lets `insists(on:)` find this text field. Every row with a field has a mark.
+    /// Lets `insists(on:in:)` find this text field. Every row with a field has a mark.
     func focusMark<ID: Hashable>(_ id: ID) -> some View {
         background { FocusMark(id: id).accessibilityHidden(true) }
     }
@@ -20,8 +20,7 @@ extension View {
 
 private struct FocusWish<ID: Hashable>: ViewModifier {
     @Binding var wish: ID?
-    /// Tells the fields of this page from those of a page that goes.
-    @Namespace private var page
+    let page: Namespace.ID
 
     func body(content: Content) -> some View {
         content
@@ -107,6 +106,7 @@ private struct FocusMark: UIViewRepresentable {
 
 final class FocusMarkView: UIView {
     fileprivate(set) var id: AnyHashable?
+    /// The one that `insists(on:in:)` got.
     fileprivate(set) var page: Namespace.ID?
 }
 

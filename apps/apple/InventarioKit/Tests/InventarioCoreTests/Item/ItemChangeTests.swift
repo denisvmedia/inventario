@@ -213,4 +213,65 @@ struct ItemChangeTests {
                 == ["url": "https://papers.example/17", "title": "Receipt"]
         )
     }
+
+    @Test
+    func aPhotoBecomesTheCover() async throws {
+        let server = try await StubServer { _ in .json("{}") }
+
+        try await Connection.sample(server).setCover("p2", of: "1", in: home)
+
+        #expect(server.targets == ["PATCH /api/v1/g/home/commodities/1/cover"])
+        #expect(
+            try JSONValue(json: server.requests[0].body)
+                == ["data": ["type": "commodity_cover", "attributes": ["file_id": "p2"]]]
+        )
+    }
+
+    /// Each link has its number, the kind of its owner, and the id of it, such as "1 commodity 7".
+    private func file(linkedTo links: String...) throws -> InventarioCore.Attachment {
+        let links = links.map { link -> JSONValue in
+            let parts = link.split(separator: " ").map(String.init)
+            return ["id": .text("l\(parts[0])"), "entity_type": .text(parts[1]), "entity_id": .text(parts[2])]
+        }
+        return try InventarioCore.Attachment(["id": "f1", "attributes": ["title": "Receipt", "links": .list(links)]])
+    }
+
+    /// Somebody else can have removed one of them.
+    @Test
+    func aFileLosesEveryLinkToTheItemAndNoOther() async throws {
+        let server = try await StubServer { $0.target.hasSuffix("/l1") ? .status(404) : .json("{}") }
+        let file = try file(linkedTo: "1 commodity 1", "2 commodity 2", "3 area 1", "4 commodity 1")
+
+        try await Connection.sample(server).unlink(file, from: "1", in: home)
+
+        #expect(
+            server.targets == ["DELETE /api/v1/g/home/files/f1/links/l1", "DELETE /api/v1/g/home/files/f1/links/l4"]
+        )
+    }
+
+    @Test
+    func aLinkThatStaysIsAFailure() async throws {
+        let server = try await StubServer { _ in .status(422) }
+        let file = try file(linkedTo: "1 commodity 1")
+
+        await #expect(throws: Failure.self) { try await Connection.sample(server).unlink(file, from: "1", in: home) }
+    }
+
+    /// The server refuses every other file.
+    @Test(arguments: [
+        ("image/jpeg", "images", "images", "1", true), ("image/jpeg", "documents", "images", "1", false),
+        ("image/jpeg", "images", "documents", "1", false), ("application/pdf", "images", "images", "1", false),
+        ("image/jpeg", "images", "images", "2", false)
+    ])
+    func onlyAPhotoOfTheItemCanBeItsCover(
+        type: String, category: String, bucket: String, item: String, isTaken: Bool
+    ) throws {
+        let link: JSONValue = [
+            "id": "l1", "entity_type": "commodity", "entity_id": .text(item), "meta": .text(bucket)
+        ]
+        let file = try InventarioCore.Attachment([
+            "id": "f1", "attributes": ["mime_type": .text(type), "category": .text(category), "links": .list([link])]
+        ])
+        #expect(file.canBeCover(of: "1") == isTaken)
+    }
 }

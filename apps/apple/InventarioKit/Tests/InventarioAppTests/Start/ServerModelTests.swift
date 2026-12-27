@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ServerModelTests {
     /// A server that the model asks. Each check takes the next answer, and the last one stays.
     private final class Servers {

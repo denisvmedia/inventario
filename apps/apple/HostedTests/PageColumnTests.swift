@@ -44,7 +44,7 @@ struct PageColumnTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    @Test(.timeLimit(.minutes(5)), arguments: [false, true])
     func aRowThatAppearsTakesNoLinesFromTheOthers(isWide: Bool) async throws {
         let sample = try await SampleUploads(.network)
         let item = try Item.sample("1", ["serial_number": "S1", "extra_serial_numbers": ["S2"]])

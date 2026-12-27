@@ -33,7 +33,7 @@ public struct AboutView: View {
             .listRowBackground(Color.brandSurface)
         }
         .scrollContentBackground(.hidden)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .navigationTitle(Text(.About.aboutAndLicenses))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -73,7 +73,7 @@ private struct LegalTextView: View {
                 .frame(maxWidth: .infinity)
                 .padding()
         }
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .navigationTitle(Text(text.title))
         .navigationBarTitleDisplayMode(.inline)
     }

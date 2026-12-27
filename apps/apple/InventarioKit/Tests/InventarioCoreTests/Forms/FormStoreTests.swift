@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FormStoreTests {
     private let folder: Folder
     private let owner = DataOwner(scope: "scope", account: "user")

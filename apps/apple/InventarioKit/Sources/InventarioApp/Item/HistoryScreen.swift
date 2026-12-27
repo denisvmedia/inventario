@@ -150,7 +150,7 @@ struct HistoryScreen: View {
         }
         .contentMargins(.top, 8, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .overlay {
             if model.events?.isEmpty == true, model.failure == nil {
                 EmptyState(Text(.Item.historyEmpty), symbol: "clock.arrow.circlepath")

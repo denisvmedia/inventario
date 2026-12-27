@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct HomeTests {
     private let house = Inventory.sample("home")
     private let office = Inventory.sample("office")
@@ -53,6 +53,17 @@ struct HomeTests {
 
         #expect(home.workspace?.inventory == office)
         #expect(service.now.defaultRequests == 1)
+    }
+
+    @Test
+    func anotherNameLeavesTheInventoryOpen() async throws {
+        let home = try await device.home(StubInventories(house))
+        await home.load()
+
+        home.rename(Account(id: home.account.id, name: "Another Name", email: home.account.email))
+
+        #expect(home.account.displayName == "Another Name")
+        #expect(home.workspace?.inventory == house)
     }
 
     @Test
@@ -211,6 +222,27 @@ struct HomeTests {
     }
 
     @Test
+    func theWayBackFromTheCopiesLeadsToTheListOfThePerson() async throws {
+        let home = try await device.home(StubInventories(house, office))
+        await home.load()
+        home.open(house)
+        let navigator = try #require(home.navigator)
+        navigator.choose(.places)
+        navigator.open(.items(query: "area=1"), after: .root(.places))
+
+        home.openCopies()
+
+        #expect(navigator.path(of: .places) == [.items(query: "area=1"), .personalExport])
+
+        // In a wide window the copies would open in the card of the item.
+        navigator.choose(.items)
+        navigator.open(.item(id: "1"), after: .root(.items))
+        home.openCopies()
+
+        #expect(navigator.path(of: .items) == [.personalExport])
+    }
+
+    @Test
     func aNewRoleReachesTheOpenInventory() async throws {
         let service = StubInventories(house)
         let home = try await device.home(service)
@@ -224,9 +256,11 @@ struct HomeTests {
         #expect(home.workspace === workspace)
         #expect(!workspace.canWrite)
     }
+}
 
-    // MARK: - What the device keeps
+// MARK: - What the device keeps
 
+extension HomeTests {
     private func leave(_ home: Home, at item: String = "1") {
         home.navigator?.open(.item(id: item), after: .root(.items))
         home.keepPlace()

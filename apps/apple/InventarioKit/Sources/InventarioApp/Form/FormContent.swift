@@ -5,6 +5,7 @@ import SwiftUI
 struct FormContent: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var height
+    @Namespace private var page
     @FocusState private var focus: FormField?
     /// The day whose calendar is open.
     @State private var openDay: FormField?
@@ -51,7 +52,7 @@ struct FormContent: View {
                 Color.clear.frame(height: 0)
             }
         }
-        .insists(on: $model.wish)
+        .insists(on: $model.wish, in: page)
         .onChange(of: model.wish) { if let wish = model.wish { focus = wish } }
         .onChange(of: focus) { old, new in
             if let new, new != .name { isAtStart = false }

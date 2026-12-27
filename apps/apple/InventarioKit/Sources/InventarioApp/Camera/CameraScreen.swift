@@ -31,7 +31,7 @@ struct CameraScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(.black, ignoresSafeAreaEdges: .all)
+        .background { Color.black.ignoresSafeArea() }
         .preferredColorScheme(.dark)
         .tint(.accentColor)
         .task(id: tries) { await model.run() }

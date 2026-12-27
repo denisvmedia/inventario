@@ -16,8 +16,8 @@ android.evidence = [
   "InventoryApi.kt#InventoryApi",
 ]
 android.routes = ["activity"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["ActivityScreen.swift#ActivityScreen", "ActivityBoard.swift#ActivityBoard", "ActivityEntry.swift#ActivityEntry"]
 
 [[capability]]
 id = "activity.act"
@@ -25,5 +25,5 @@ title = "From Activity: open the item, finish a record, or add a record after pi
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ActivityScreen.kt#ActivityScreen", "EditUi.kt#ItemPickSheet"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["ActivityScreen.swift#ActivityScreen", "ActivityRow.swift#ActivityRow", "NewCareSheet.swift#NewCareSheet"]

@@ -20,7 +20,7 @@ struct ProductSheet: View {
             }
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .safeAreaBar(edge: .bottom) {
                 if model.canReviewAll {
                     MainButton(.Camera.addAllProducts(products.count), isBusy: false, action: model.reviewAll)

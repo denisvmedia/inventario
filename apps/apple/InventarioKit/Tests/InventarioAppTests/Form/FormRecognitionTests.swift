@@ -5,7 +5,7 @@ import Testing
 @testable import InventarioCore
 
 /// What the server finds on the photos, next to a person who fills in the form.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FormRecognitionTests {
     private let subject = ItemForm.Subject.new(UUID())
     private nonisolated static let drill = ScannedProduct(

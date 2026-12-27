@@ -14,7 +14,8 @@ public nonisolated struct ChangeServerAction: Sendable {
 extension EnvironmentValues {
     /// Lets the person choose another server. The present one and its session stay until the person has confirmed.
     @Entry public internal(set) var changeServer = ChangeServerAction {}
-    /// Whether the server screen is in front of the view. A field that gets the focus behind it does not keep it.
+    /// Whether the server screen or a sheet is in front of the view. A field that gets the focus behind it does not
+    /// keep it, or takes the keyboard away from there.
     @Entry var isCovered = false
 }
 
@@ -48,7 +49,7 @@ public struct ServerGate<SignIn: View, Root: View>: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { Color.brandBackground.ignoresSafeArea() }
+            .pageBackground()
             .environment(\.changeServer, ChangeServerAction { (isChangingServer, isCovered) = (true, true) })
             .environment(\.isCovered, isCovered)
             .fullScreenCover(isPresented: $isChangingServer) {
@@ -91,8 +92,8 @@ public struct ServerGate<SignIn: View, Root: View>: View {
         if case .ready(let active) = model.stage { active.connection.endpoint } else { nil }
     }
 
-    /// The system suspends the app soon after it leaves the screen. A renewal of the session that is under way gets the
-    /// time to end, because without its answer the person would have to sign in again.
+    /// The system suspends the app soon after it leaves the screen. A sign-in or a renewal of the session that is under
+    /// way gets the time to end, because without its answer the person would have to sign in again.
     private func finishInBackground() {
         let time = BackgroundTime()
         Task {

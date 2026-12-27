@@ -12,6 +12,12 @@ reason = "iOS gives apps no colors of the wallpaper, so the switch does not exis
 issue = 3451
 expires = 2027-12-01
 
+[[android_only]]
+key = "sso_browser"
+reason = "The system of Apple shows the page of the provider itself, so no browser can be missing."
+issue = 3498
+expires = 2027-12-01
+
 [[apple_only]]
 key = "changed_elsewhere"
 reason = "The Android app asks the person to open the item again, which loses what they have entered."
@@ -52,6 +58,12 @@ expires = 2027-12-01
 key = "open_item"
 reason = "A long press on an item opens a menu on iOS, and its first entry opens the item. On Android it starts a selection."
 issue = 3485
+expires = 2027-12-01
+
+[[apple_only]]
+key = "parent_location"
+reason = "The Android form for an area shows the locations next to each other. On iOS they are a row with a menu, and the row needs a name."
+issue = 3491
 expires = 2027-12-01
 
 [[apple_only]]
@@ -96,12 +108,109 @@ reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
 expires = 2027-12-01
 
+[[apple_only]]
+key = "copy_downloaded"
+reason = "The Android app asks where to save the archive before it downloads it, so nothing is left to do after the person has left the page."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "last_opened"
+reason = "The picker of iOS needs a name for having no choice, which an account has until the first one is made."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_feedback_closed"
+reason = "The Android app says that the server has a problem."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_missing"
+reason = "The Android app has no text for a picture that it cannot read."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_refused"
+reason = "The Android app shows the text about the values of a form."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "token_last_day"
+reason = "Only the date picker of iOS has a name of its own, next to the switch."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "unknown_device"
+reason = "The Android app shows nothing in the place of the name."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_inventory_deleted"
+reason = "The Android app shows the text about the values of a form."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "confirm_name_hint"
+reason = "The Android app does not say that the name has to be typed."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "delete_needs_password"
+reason = "The Android app asks an account without a password for one, and the server refuses it."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_deleted"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "inventory_left"
+reason = "The Android app leads to the list of the inventories without a message."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "invite_once"
+reason = "The Android app does not say that one invitation is for one person."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "collection_remove_confirmation"
+reason = "The Android app does not ask before it removes the types."
+issue = 3499
+expires = 2027-12-01
+
+[[apple_only]]
+key = "notify_all_inventories"
+reason = "The Android app does not say that the settings are those of the account."
+issue = 3499
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
 issue = 3481
 expires = 2027-12-01
 android_sha = "121f6ca5"
+
+[[wording]]
+key = "sso_waiting"
+reason = "The page of the provider opens in a sheet over the app and not in a browser."
+issue = 3498
+expires = 2027-12-01
+android_sha = "28f5ad8a"
 
 [[wording]]
 key = "sign_out_confirmation"
@@ -123,3 +232,24 @@ reason = "The Czech and Russian verbs of the Android text fit one file only."
 issue = 3488
 expires = 2027-12-01
 android_sha = "b1147401"
+
+[[wording]]
+key = "lock_summary_off"
+reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
+issue = 3497
+expires = 2027-12-01
+android_sha = "c1cfd5b4"
+
+[[wording]]
+key = "days_before_hint"
+reason = "The Android text does not tell the limit of the server, and that a blank field is allowed."
+issue = 3499
+expires = 2027-12-01
+android_sha = "5b28d338"
+
+[[wording]]
+key = "days_before_list_hint"
+reason = "The Android text does not tell the limits of the server, and that a blank field is allowed."
+issue = 3499
+expires = 2027-12-01
+android_sha = "828bbb23"

@@ -21,6 +21,7 @@ final class UploadScenarioTests: ScenarioTestCase {
 
         goBackToTheItems()
         press(button("account"))
+        scroll(to: button("change-server"))
         press(button("change-server"))
         replaceText(of: field("address"), with: server)
         press(button("main-action"))

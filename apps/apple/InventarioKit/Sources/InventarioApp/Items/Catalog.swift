@@ -47,7 +47,7 @@ final class Catalog {
     /// How many rows before the end the next page is asked for.
     private static let margin = 10
     /// A long list that loads again asks for this many of its pages at once.
-    private static let bundle = 3
+    static let bundle = 3
 
     /// `pages` is how much of the list was there before the app has left the memory.
     init(_ inventory: Inventory, service: any ItemService, pages: Int = 1) {
@@ -115,7 +115,11 @@ final class Catalog {
         defer { if turnOfMore == own { turnOfMore = nil } }
         nextFailure = nil
         do {
-            let page = try await service.items(of: inventory, query, page: pages + 1, size: PageSize.scrolled)
+            // The rows that a page brings can end the task that asked for the next one, and nobody would ask again.
+            let work = Task { [service, inventory, number = pages + 1] in
+                try await service.items(of: inventory, query, page: number, size: PageSize.scrolled)
+            }
+            let page = try await work.value
             guard own == turn else { return false }
             pages += 1
             show((rows ?? []) + page.entries, page)

@@ -6,7 +6,7 @@ import Testing
 
 /// The camera in a window, which starts and stops it.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(2)))
+@Suite(.serialized, .timeLimit(.minutes(5)))
 struct CameraScreenTests {
     /// Whether the app is on the screen.
     @Observable

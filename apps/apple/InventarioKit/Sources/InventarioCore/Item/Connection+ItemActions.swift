@@ -50,6 +50,28 @@ extension Connection {
         _ = try await api(OneItem.trash, inventory.slug, item)
     }
 
+    /// Makes a photo of an item its cover. The server takes only a file that is filed under the photos of the item.
+    public func setCover(_ photo: Attachment.ID, of item: Item.ID, in inventory: Inventory) async throws {
+        _ = try await api(
+            OneItem.cover, inventory.slug, item,
+            body: ["data": ["type": "commodity_cover", "attributes": ["file_id": .text(photo)]]]
+        )
+    }
+
+    /// Takes a file away from an item. The file itself stays. It can be attached more than once, and somebody else can
+    /// be faster.
+    public func unlink(_ file: Attachment, from item: Item.ID, in inventory: Inventory) async throws {
+        try await remove(file.links(to: item), of: file, in: inventory)
+    }
+
+    func remove(_ links: [Attachment.Link], of file: Attachment, in inventory: Inventory) async throws {
+        for link in links {
+            do {
+                _ = try await api(Files.removeLink, inventory.slug, file.id, link.id)
+            } catch Failure.missing {}
+        }
+    }
+
     /// Links a document in another system. The server makes a title from the address when `title` is blank.
     public func linkDocument(
         _ address: String, title: String, to item: Item.ID, in inventory: Inventory

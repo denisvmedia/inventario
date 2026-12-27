@@ -28,7 +28,7 @@ final class Home {
     var isChoosing = false
 
     let active: Connections.Active
-    let account: Account
+    private(set) var account: Account
     let service: any InventoryService
     @ObservationIgnored private let owner: DataOwner
     @ObservationIgnored private let remembered: LocalCopy<RememberedInventories>
@@ -150,6 +150,35 @@ final class Home {
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
     }
 
+    // MARK: - Changes in the settings
+
+    /// `new` is what the server has said after a change. A list from before it would bring the old state back.
+    func changed(_ new: Inventory) {
+        request += 1
+        inventories = inventories.map { $0.id == new.id ? new : $0 }
+        if let workspace, workspace.inventory.id == new.id { workspace.update(new, among: inventories) }
+        remember()
+    }
+
+    /// The person has left or deleted an inventory. It goes away at once, also when the server is out of reach by now.
+    func lost(_ id: Inventory.ID) {
+        request += 1
+        inventories.removeAll { $0.id == id }
+        if workspace?.inventory.id == id {
+            if case .open(let other) = Opening(inventories, last: id, preferred: .some(nil)) {
+                show(other)
+            } else {
+                stage = .choosing
+            }
+        }
+        remember()
+    }
+
+    /// The same person has another name now.
+    func rename(_ account: Account) {
+        self.account = account
+    }
+
     // MARK: - Opening
 
     /// Opens another inventory at the same tab.
@@ -164,6 +193,15 @@ final class Home {
     /// they are no part of it.
     func openSettings() {
         if let navigator { navigator.open(.settings, after: .root(navigator.tab)) }
+    }
+
+    /// Leads to the copies of the personal data from wherever the person is. The way back leads there, but an item goes
+    /// away as it does for the settings.
+    func openCopies() {
+        guard let navigator else { return }
+        let tab = navigator.tab
+        let last = navigator.steps(of: tab, to: navigator.itemBesideList(of: tab)).last
+        navigator.open(.personalExport, after: last.map { .step(tab, $0) } ?? .root(tab))
     }
 
     private func show(_ inventory: Inventory) {

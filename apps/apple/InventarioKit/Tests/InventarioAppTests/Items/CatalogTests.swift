@@ -136,6 +136,24 @@ struct CatalogTests {
         #expect(catalog.pages == 2)
     }
 
+    /// The task of a view ends when the rows change, and the next one finds a page on its way.
+    @Test
+    func aPageArrivesAlsoWhenNobodyWaitsForIt() async throws {
+        let catalog = catalog()
+        await catalog.load(query)
+        let gate = Gate()
+        service.change { $0.before = { await gate.wait() } }
+        let more = Task { await catalog.loadMore() }
+        try await wait { service.now.requests.count == 2 }
+
+        more.cancel()
+        gate.open()
+
+        #expect(await more.value)
+        #expect(catalog.rows?.count == 60)
+        #expect(catalog.nextFailure == nil)
+    }
+
     @Test
     func anItemThatMovesToTheNextPageAppearsOnce() async {
         let catalog = catalog()

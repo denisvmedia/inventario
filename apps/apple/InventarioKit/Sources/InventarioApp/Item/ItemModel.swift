@@ -6,6 +6,7 @@ protocol ItemPageService: Sendable {
     func item(_ id: Item.ID, in inventory: Inventory) async throws -> Item
     func files(ofItem id: Item.ID, in inventory: Inventory, page: Int) async throws -> Page<Attachment>
     func documents(ofItem id: Item.ID, in inventory: Inventory) async throws -> [LinkedDocument]
+    func care(ofItem id: Item.ID, in inventory: Inventory) async throws -> [CareRecord]
 }
 
 extension Connection: ItemPageService {}
@@ -27,6 +28,9 @@ final class ItemModel {
     /// Nil before the first answer, and on a server that knows no such links.
     private(set) var documents: [LinkedDocument]?
     private(set) var documentsFailure: Failure?
+    /// Its loans, service records, reminders and so on. Nil before the first answer.
+    private(set) var care: [CareRecord]?
+    private(set) var careFailure: Failure?
 
     /// The version of the workspace that the last load was for, once it has ended.
     @ObservationIgnored private var settled = -1
@@ -58,18 +62,27 @@ final class ItemModel {
     /// The photos in the order of the strip.
     var photos: [ItemPhoto] { ItemPhoto.all(summary?.cover, in: files) }
 
+    /// The same for the loans, service records, reminders and so on.
+    var careFailureToShow: Failure? { failure == nil ? careFailure : nil }
+
     /// Whether the files can still come with this load.
     var isWaitingForFiles: Bool { files == nil && filesFailure == nil }
+    var isWaitingForCare: Bool { care == nil && careFailure == nil }
+
+    /// The records that have not ended. The others are in the history.
+    var openCare: [CareRecord] { (care ?? []).filter(\.isOpen) }
 
     /// Loads the page for a version of the workspace, unless it is here already: a page that another one has covered
     /// comes back as it was.
     func load(_ version: Int) async {
-        guard version != settled || failure != nil || filesFailure != nil || documentsFailure != nil else { return }
+        let failures = [failure, filesFailure, documentsFailure, careFailure]
+        guard version != settled || failures.contains(where: { $0 != nil }) else { return }
         settled = -1
         async let item: Void = loadItem()
         async let files: Void = loadFiles()
         async let documents: Void = loadDocuments()
-        _ = await (item, files, documents)
+        async let care: Void = loadCare()
+        _ = await (item, files, documents, care)
         if !Task.isCancelled { settled = version }
     }
 
@@ -128,6 +141,16 @@ final class ItemModel {
             documents = nil
         } catch {
             documentsFailure = note(error)
+        }
+    }
+
+    private func loadCare() async {
+        careFailure = nil
+        do {
+            let care = try await service.care(ofItem: id, in: inventory)
+            if !Task.isCancelled { self.care = care }
+        } catch {
+            careFailure = note(error)
         }
     }
 
