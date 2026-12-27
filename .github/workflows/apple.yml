@@ -2,8 +2,9 @@ name: Apple
 
 # Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
 #
-# A pull request and a push test with the latest released server, or with the server of the change when that matters to
-# the apps. Every night the server of master, an older release and iOS 26 have their turn.
+# A pull request tests with the latest released server, or with the server of the change when that matters to the apps.
+# A push to master tests the inventory app on an iPhone only. Every night the server of master, an older release and
+# iOS 26 have their turn.
 
 on:
   pull_request:
@@ -230,6 +231,8 @@ jobs:
       run: ${{ steps.route.outputs.run }}
       server: ${{ steps.route.outputs.server }}
       servers: ${{ steps.route.outputs.servers }}
+      devices: ${{ steps.route.outputs.devices }}
+      apps: ${{ steps.route.outputs.apps }}
       ios26: ${{ steps.route.outputs.ios26 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -261,8 +264,18 @@ jobs:
               ios26=true
             fi
           fi
-          echo "servers=$(jq -cnR '[inputs]' <<< "$servers")" >> "$GITHUB_OUTPUT"
-          echo "ios26=$ios26" >> "$GITHUB_OUTPUT"
+          devices='["iphone","ipad"]' apps='["inventory","admin"]'
+          if [[ "$EVENT" == push ]]; then
+            # The pull request has tested the rest. This is for two changes that do not fit together, and there are few
+            # Macs for the pull requests that wait.
+            devices='["iphone"]' apps='["inventory"]'
+          fi
+          {
+            echo "devices=$devices"
+            echo "apps=$apps"
+            echo "servers=$(jq -cnR '[inputs]' <<< "$servers")"
+            echo "ios26=$ios26"
+          } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   checks:
@@ -307,7 +320,9 @@ jobs:
 
   # Each device has a runner of its own, because two simulators at once are too much for one.
   device:
-    name: Test ${{ matrix.title }} on ${{ matrix.name }} (server ${{ matrix.server }})
+    name: >-
+      Test ${{ matrix.app == 'admin' && 'Inventario Admin' || 'Inventario' }} on
+      ${{ matrix.device == 'ipad' && 'iPad' || 'iPhone' }} (server ${{ matrix.server }})
     needs: [changes, server]
     # The server job is skipped when a released server is used. When it fails, there is nothing to test with.
     if: >-
@@ -318,19 +333,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, ipad]
+        device: ${{ fromJSON(needs.changes.outputs.devices) }}
         # Each app has jobs of its own, because the UI tests of both take too long for one.
-        app: [inventory, admin]
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
         server: ${{ fromJSON(needs.changes.outputs.servers) }}
-        include:
-          - device: iphone
-            name: iPhone
-          - device: ipad
-            name: iPad
-          - app: inventory
-            title: Inventario
-          - app: admin
-            title: Inventario Admin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install XcodeGen and SwiftLint
@@ -393,7 +399,7 @@ jobs:
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    timeout-minutes: 240
+    timeout-minutes: 270
     strategy:
       fail-fast: false
       matrix:
@@ -429,7 +435,7 @@ jobs:
           xcrun simctl runtime list
           df -h /
       - name: Install iOS 26 and create the simulator
-        timeout-minutes: 40
+        timeout-minutes: 60
         env:
           DEVICE: ${{ matrix.device }}
         run: apps/apple/tools/ios26-simulators.sh "$DEVICE"
@@ -440,29 +446,50 @@ jobs:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
         run: |
-          # macOS can mount a new runtime once more, up to 20 minutes after its installation. That shuts down the
-          # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
+          # Ends a command after a number of seconds, with status 142.
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          # When macOS mounts the runtime again, the simulator that runs on it shuts down, so the tests start again. They
+          # also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
+          # A simulator that loses its runtime while it starts stays in that state, and bootstatus waits for it without
+          # an end. A new service of the simulators lets it start from the beginning.
+          reset() {
+            limit 60 xcrun simctl shutdown "ios26-$DEVICE" || true
+            killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          }
           tests() {
             # While the runtime is being mounted, the simulator is missing. The list can still have it for a moment, so
             # it counts only when it has started.
+            local booted hung=0
             for _ in {1..30}; do
-              if perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null; then break; fi
+              booted=0
+              # A start that is only slow gets five minutes more each time.
+              limit $((300 * (hung + 1))) xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
+              if ((booted == 0)); then break; fi
+              if ((booted == 142)); then
+                hung=$((hung + 1))
+                if ((hung == 4)); then return 124; fi
+                reset
+              fi
               sleep 10
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
-          before="$(losses)"
-          status=0
-          tests || status=$?
-          if ((status == 0)); then exit 0; fi
-          after="$(losses)"
-          if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
-          echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
-          echo "repeated=true" >> "$GITHUB_OUTPUT"
-          mkdir -p apps/apple/build/results/first
-          mv apps/apple/build/results/*-"$DEVICE"-* apps/apple/build/results/first/ || true
-          tests
+          for try in 1 2 3; do
+            before="$(losses)"
+            status=0
+            tests || status=$?
+            if ((status == 0)); then exit 0; fi
+            after="$(losses)"
+            # A lost runtime makes tests fail, too. One that fails for another reason does so in the next try as well.
+            if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
+            if ((try == 3)); then exit 1; fi
+            echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
+            echo "repeated=true" >> "$GITHUB_OUTPUT"
+            mkdir -p "apps/apple/build/results/try-$try"
+            mv apps/apple/build/results/*-"$DEVICE"-* "apps/apple/build/results/try-$try/" || true
+            reset
+          done
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -470,15 +497,19 @@ jobs:
           name: inventario-apple-screenshots-ios26-${{ matrix.device }}
           path: apps/apple/build/results/screenshots/
           if-no-files-found: ignore
+      # Also when a later try has passed, because the ones before it say what went wrong.
       - name: Collect the state of the simulators
-        if: failure()
+        if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         run: |
           mkdir -p apps/apple/build/results
           xcrun simctl runtime list --json > apps/apple/build/results/runtimes.json || true
           cp ~/Library/Logs/CoreSimulator/CoreSimulator.log apps/apple/build/results/ || true
           # What happened to the runtimes, in the log of the job.
           grep -iE 'runtime|mount' ~/Library/Logs/CoreSimulator/CoreSimulator.log | cut -c1-300 | tail -200 || true
-      # Also when the second try has passed, because the first one says what went wrong.
+          # Why macOS has unmounted one.
+          log show --last 4h --style compact --info --predicate 'process == "simdiskimaged"' |
+            cut -c1-500 | tail -400 > apps/apple/build/results/simdiskimaged.log || true
+          grep -i mount apps/apple/build/results/simdiskimaged.log | tail -60 || true
       - name: Upload the result bundles and the logs
         if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

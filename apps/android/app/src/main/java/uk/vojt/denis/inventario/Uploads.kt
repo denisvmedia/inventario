@@ -403,7 +403,7 @@ internal fun SessionEnded(current: Active) {
     Notice(Glyph.Info, if (files == 0) ended else ended + "\n" + pluralStringResource(R.plurals.files_wait_for_sign_in, files, files), modifier = Modifier)
 }
 
-/** A paragraph about what signing out does to the files that are not on the server yet, or nothing when there are none. */
+/** A paragraph about [count] files that are deleted before they were on the server, or nothing when there are none. */
 @Composable
-internal fun unsentText(queue: UploadQueue): String =
-    if (queue.size == 0) "" else "\n\n" + pluralStringResource(R.plurals.unsent_files_deleted, queue.size, queue.size)
+internal fun unsentText(count: Int): String =
+    if (count == 0) "" else "\n\n" + pluralStringResource(R.plurals.unsent_files_deleted, count, count)

@@ -30,19 +30,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sdílená kontrola se změnila. Zkontrolujte aktuální výběr a už vytvořené koncepty."
+            "value" : "Výběr se změnil. Zkontrolujte ho i koncepty, které už vznikly."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The shared review changed. Check the current selection and any drafts already created."
+            "value" : "The selection has changed. Check it, and the drafts that are already there."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Результаты общей проверки изменились. Проверьте текущий выбор и уже созданные черновики."
+            "value" : "Выбор изменился. Проверьте его и уже созданные черновики."
           }
         }
       }
@@ -283,19 +283,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Položka se na serveru změnila. Před další úpravou ji znovu otevřete."
+            "value" : "Položka se mezitím změnila. Otevřete ji znovu a změnu zopakujte."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This item changed on the server. Reopen it before making another edit."
+            "value" : "This item has changed in the meantime. Open it again and repeat your change."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предмет изменился на сервере. Откройте его заново перед редактированием."
+            "value" : "Этот предмет успел измениться. Откройте его снова и повторите правку."
           }
         }
       }
@@ -306,19 +306,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server nepřijal vaše přihlašovací údaje."
+            "value" : "E-mail nebo heslo není správné."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server did not accept your sign-in details."
+            "value" : "The email or the password is wrong."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер не принял данные для входа."
+            "value" : "Неверная почта или пароль."
           }
         }
       }
@@ -461,6 +461,29 @@
         }
       }
     },
+    "error_inventories_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaše inventáře se během mazání účtu změnily. Zkuste to znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your inventories changed while the account was being deleted. Try again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши инвентари изменились, пока аккаунт удалялся. Попробуйте ещё раз."
+          }
+        }
+      }
+    },
     "error_inventory_deleted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -480,6 +503,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Этот инвентарь удаляется, поэтому к нему нельзя присоединиться и его нельзя менять."
+          }
+        }
+      }
+    },
+    "error_invited_address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato pozvánka je pro jinou e-mailovou adresu. Přihlaste se k účtu, který ji má."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This invitation is for another email address. Sign in with the account that has it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это приглашение для другого адреса почты. Войдите в аккаунт с этим адресом."
           }
         }
       }

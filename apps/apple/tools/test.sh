@@ -39,7 +39,8 @@ Without a part it runs all of them:
 
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which tests that write
-nothing are ended, and then this script ends, too, with the status 124. Without it there is no limit.
+nothing are ended, and then this script ends, too, with the status 124, or with 1 when a test had
+failed before. Without it there is no limit.
 EOF
 }
 
@@ -192,6 +193,11 @@ run_tests() {
     if ((status == 124)); then
       echo "$scheme on $device: xcodebuild wrote nothing for $INVENTARIO_TEST_SILENCE seconds, so the tests end." >&2
       xcrun simctl shutdown "$udid" || true
+      # Whoever starts the tests again after a hang must not lose a test that has failed before it.
+      if [[ -n "$failed" ]]; then
+        echo "Failed before that:$failed" >&2
+        exit 1
+      fi
       exit 124
     fi
     print_unstable "$bundle" >&2
@@ -360,7 +366,7 @@ if [[ -n "$unit$ui" ]]; then
       # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
       echo "== Start the $device"
       tools/password-autofill-off.sh "$udid"
-      xcrun simctl bootstatus "$udid" -b >/dev/null
+      unless_silent xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
     if [[ -n "$ui" ]]; then start_servers "$device"; fi
     for app in "${apps[@]}"; do

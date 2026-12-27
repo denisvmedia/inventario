@@ -76,10 +76,11 @@ pid=$!
 for ((second = 0; ; second++)); do
   kill -0 "$pid" 2>/dev/null || give_up "The server has ended:"
   if curl --silent --fail --max-time 5 --output /dev/null "http://127.0.0.1:$((port + 1))/readyz"; then break; fi
-  ((second < 60)) || give_up "The server is not ready after a minute:"
+  ((second < 300)) || give_up "The server is not ready after five minutes:"
   sleep 1
 done
-curl --silent --show-error --fail --max-time 60 --output /dev/null --request POST "http://127.0.0.1:$port/api/v1/seed" ||
+# A runner on which a simulator has just started needs more than a minute for the passwords of the seeded people.
+curl --silent --show-error --fail --max-time 300 --output /dev/null --request POST "http://127.0.0.1:$port/api/v1/seed" ||
   give_up "The server could not be seeded:"
 if [[ -n "$ready" ]]; then touch "$ready"; fi
 echo "Inventario runs on http://127.0.0.1:$port"

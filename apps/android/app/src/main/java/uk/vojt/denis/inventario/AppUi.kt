@@ -162,7 +162,8 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
         group != null -> key(group.slug) {
             CompositionLocalProvider(LocalPortrait provides portrait) {
                 InventoryWorkspace(current, group, groups.orEmpty(), several, api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
-                    openTab, { openTab = it }, refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
+                    openTab, { openTab = it }, refreshGroups = { retry++ },
+                    lost = { groups = groups?.filter { it.id != group.id }; groupSlug = ""; retry++ },
                     signOut = signOut) { openSettings ->
                     if (choosing) InventorySheet(groups.orEmpty(), group.slug, current.account, failure, { retry++ }, { choosing = false },
                         choose = { choosing = false; groupSlug = it }, create = { choosing = false; creating = true },
@@ -249,7 +250,7 @@ private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
 @Composable
 private fun InventoryWorkspace(
     active: Active, group: Group, groups: List<Group>, several: Boolean, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    openTab: String, keepTab: (String) -> Unit, refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
+    openTab: String, keepTab: (String) -> Unit, refreshGroups: () -> Unit, lost: () -> Unit, signOut: suspend () -> Unit,
     chooser: @Composable (openSettings: (() -> Unit)?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -613,7 +614,7 @@ private fun InventoryWorkspace(
                     }
                     composable(SETTINGS) {
                         Pane {
-                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, chooseGroup, signOut) { page ->
+                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, chooseGroup, refreshGroups, signOut) { page ->
                                 if (page == "labels") {
                                     taskItems = emptyList()
                                     labelAreas = areas.orEmpty().map(Area::id)
@@ -663,7 +664,10 @@ private fun InventoryWorkspace(
                     }
                     composable("inventory") {
                         Pane {
-                            InventorySettingsScreen(group, api, message, { nav.popBackStack() }, { nav.navigate(it) }, refreshGroups) { openGroup("") }
+                            InventorySettingsScreen(group, api, message, uploads.size, { nav.popBackStack() }, { nav.navigate(it) }, refreshGroups) {
+                                queue.discard(uploads)
+                                lost()
+                            }
                         }
                     }
                     composable("currency") {
@@ -671,11 +675,11 @@ private fun InventoryWorkspace(
                     }
                     composable("storage") { Pane { StorageScreen(group, api) { nav.popBackStack() } } }
                     composable("recognition") { Pane { RecognitionScreen(group, api, message) { nav.popBackStack() } } }
-                    composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
+                    composable("collection") { Pane { CollectionScreen(group, api, message, { nav.popBackStack() }) { reload++ } } }
                     composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
                     composable("app-lock") { Pane { AppLockScreen(context.appLock, message) { nav.popBackStack() } } }
                     composable("delivery") { Pane { DeliveryScreen(group, api, message, { held = it }) { nav.popBackStack() } } }
-                    composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
+                    composable("notifications") { Pane { NotificationsScreen(group, several, api) { nav.popBackStack() } } }
                     composable("backups") {
                         Pane {
                             BackupsScreen(active, group, api, places.orEmpty(), uploads.filter { it.target.backup }, { nav.popBackStack() }) { nav.navigate("backup/${encodeRoute(it)}") }

@@ -19,7 +19,7 @@ internal const val BULK_PART = 100
 
 internal class InventoryApi(val connection: Connection) {
     suspend fun call(
-        vararg path: String, method: String = "GET", body: JSONObject? = null, query: Map<String, String> = emptyMap(),
+        vararg path: String, method: String = "GET", body: Any? = null, query: Map<String, String> = emptyMap(),
         repeatedQuery: List<Pair<String, String>> = emptyList(),
     ): JSONObject = connection.api(*path, method = method, body = body, query = query, repeatedQuery = repeatedQuery)
 
@@ -89,6 +89,9 @@ internal class InventoryApi(val connection: Connection) {
         connection.api("g", group, if (area) "areas" else "locations", id,
             method = "DELETE", query = mapOf("strategy" to "unlink"))
     }
+
+    suspend fun failedJobs(group: String): List<Record> =
+        pages(group, "failed-jobs", "total").map(Record::of)
 
     private suspend fun pages(group: String, path: String, countKey: String): List<JSONObject> = buildList {
         var page = 1
