@@ -119,7 +119,8 @@ private struct FormFileTile: View {
     }
 }
 
-private struct RemoveButton: View {
+/// The cross in the corner of a picture.
+struct RemoveButton: View {
     let action: () -> Void
 
     var body: some View {

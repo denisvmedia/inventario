@@ -5,6 +5,7 @@ import SwiftUI
 struct FormPage: View {
     @Environment(\.open) private var open
     @Environment(\.close) private var close
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(Banners.self) private var banners: Banners?
     @State private var made = Once<FormModel>()
     @State private var asksToDiscard = false
@@ -48,6 +49,7 @@ struct FormPage: View {
             // The usual sheet of an iPad shows a third of the form.
             .presentationSizing(.page)
             .task { await model.run() }
+            .onChange(of: scenePhase) { if scenePhase == .active { model.returned() } }
             .task {
                 for await end in Observations({ model.end }) {
                     if let end { return show(end, model) }
@@ -92,6 +94,8 @@ struct FormPage: View {
         case .draft:
             close(for: .inbox)
             banners?.show(.Form.draftSaved)
+        case .review:
+            close(for: .inbox)
         }
         model.workspace.reload()
     }

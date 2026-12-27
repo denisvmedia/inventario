@@ -4,6 +4,8 @@ public struct FormView: Sendable, Equatable, Codable {
     /// A sheet over the form.
     public enum Sheet: Sendable, Hashable, Codable {
         case type, area, tags, seller
+        /// The products that were found on the photos.
+        case products
         /// The item that a custom field leads to.
         case link(CustomField.ID)
     }

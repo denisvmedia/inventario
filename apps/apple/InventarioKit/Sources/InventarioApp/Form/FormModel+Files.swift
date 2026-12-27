@@ -14,8 +14,12 @@ extension FormModel {
         copies = Task { [before = copies] in
             await before?.value
             for (id, file) in zip(ids, files) { await add(file, as: id) }
-            // The form was discarded in the meantime.
-            if isOver { copy.remove() }
+            if isOver {
+                // The form was discarded in the meantime.
+                copy.remove()
+            } else {
+                recognizeNewFiles()
+            }
             time.end()
         }
     }
@@ -31,7 +35,10 @@ extension FormModel {
             return
         }
         switch result {
-        case .success(let staged): form?.files.append(FormFile(id: id, staged))
+        case .success(let staged):
+            form?.files.append(FormFile(id: id, staged))
+            // The original can go when the form on the device has the copy.
+            if let form, (try? await copy.store(form, view)) != nil { file.taken() }
         case .failure(let error): fileFailure = error as? Failure ?? .storage
         }
         copying.removeAll { $0 == id }
@@ -58,12 +65,6 @@ extension FormModel {
         copy.remove(file)
         submission.reset()
         if case .file = refusal { refusal = nil }
-    }
-}
-
-extension PickedFile {
-    /// A picture that the camera of the app has taken. It leaves the folder of the camera.
-    static func captured(_ name: String, in folder: URL) -> PickedFile {
-        .photo { (folder.appending(path: name), name) }
+        if form?.files.contains(where: \.isScannable) == false { stopRecognition() }
     }
 }

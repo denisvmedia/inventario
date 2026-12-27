@@ -72,8 +72,8 @@ struct NavigatorTests {
     /// The system refuses a form while the camera is still on the screen.
     @Test
     func aFormWaitsUntilTheCameraIsGone() {
-        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
-        navigator.open(.scan, after: root)
+        let form = Route.newItem(NewItem(area: "a1"))
+        navigator.open(.scan(area: nil), after: root)
 
         navigator.open(form, after: modal)
         #expect(navigator.modal == nil)
@@ -138,7 +138,7 @@ struct NavigatorTests {
 
         navigator.open(.history(item: "1"), after: page(1))
         navigator.open(.items(query: "a"), after: root)
-        navigator.open(.scan, after: page(1))
+        navigator.open(.scan(area: nil), after: page(1))
 
         #expect(navigator.modal?.route == form)
         #expect(navigator.path(of: .items) == [.item(id: "1")])
@@ -147,8 +147,8 @@ struct NavigatorTests {
     /// Between two of them there is a moment without any.
     @Test
     func aPageDoesNotTakeThePlaceOfAFormThatWaits() {
-        let form = Route.newItem(NewItem(photos: ["1.jpeg"]))
-        navigator.open(.scan, after: root)
+        let form = Route.newItem(NewItem(area: "a1"))
+        navigator.open(.scan(area: nil), after: root)
         navigator.open(form, after: modal)
 
         navigator.open(.item(id: "1"), after: root)
@@ -288,7 +288,7 @@ struct NavigatorTests {
         let path: [Route] = [
             .items(query: "tag=a"), .item(id: "1"), .place(.location, id: "2"), .labels(.areas(["3"])),
             .insurance(.location("4")), .batch(id: "5"), .draft(id: "6"), .settings,
-            .newItem(NewItem(photos: ["a.jpeg"]))
+            .newItem(NewItem(area: "a1", files: Handover([.sample()])))
         ]
         let place = Navigator.Place(inventory: "home", tab: .places, paths: [.places: path])
 

@@ -56,14 +56,18 @@ struct NamedRow<Field: View>: View {
     let hint: LocalizedStringResource?
     let startTyping: () -> Void
     @ViewBuilder let field: Field
+    @Environment(\.isSuggested) private var isSuggested
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name)
-                .font(.fieldName)
-                .foregroundStyle(.brandMuted)
-                // The field has the same name.
-                .accessibilityHidden(true)
+            HStack(spacing: 6) {
+                Text(name)
+                    .font(.fieldName)
+                    .foregroundStyle(.brandMuted)
+                    // The field has the same name.
+                    .accessibilityHidden(true)
+                if isSuggested { SuggestionMark() }
+            }
             field
             if let hint {
                 Text(hint)

@@ -71,7 +71,11 @@ struct PurchaseSection: View {
                     FormTextRow(.warrantyNotes, .Form.warrantyNotes, rows.binding(\.warrantyNotes), in: rows)
                 }
             } label: {
-                SectionLabel(title: .Form.purchaseAndWarranty, symbol: "creditcard").accessibilityIdentifier("purchase")
+                SectionLabel(
+                    title: .Form.purchaseAndWarranty, symbol: "creditcard",
+                    isMarked: !model.view.isPurchaseOpen && model.isSuggested(in: FormField.purchase)
+                )
+                .accessibilityIdentifier("purchase")
             }
             .listRowBackground(Color.brandSurface)
         }
@@ -104,7 +108,11 @@ struct MoreSection: View {
                     in: rows
                 )
             } label: {
-                SectionLabel(title: .Form.moreFields, symbol: "list.bullet.rectangle").accessibilityIdentifier("more")
+                SectionLabel(
+                    title: .Form.moreFields, symbol: "list.bullet.rectangle",
+                    isMarked: !model.view.isMoreOpen && model.isSuggested(in: FormField.more)
+                )
+                .accessibilityIdentifier("more")
             }
             .listRowBackground(Color.brandSurface)
         }
@@ -114,9 +122,16 @@ struct MoreSection: View {
 private struct SectionLabel: View {
     let title: LocalizedStringResource
     let symbol: String
+    /// Whether a suggestion is in the section while it is closed.
+    let isMarked: Bool
 
     var body: some View {
-        Label(title, systemImage: symbol).foregroundStyle(Color.primary).padding(.vertical, 8)
+        HStack {
+            Label(title, systemImage: symbol).foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
+            if isMarked { SuggestionMark() }
+        }
+        .padding(.vertical, 8)
     }
 }
 

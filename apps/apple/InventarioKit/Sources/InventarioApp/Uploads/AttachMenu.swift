@@ -5,6 +5,16 @@ import SwiftUI
 /// The way to new files that a person has begun. Each page with an `AttachMenu` has one.
 @Observable
 final class Attaching {
+    /// What covers the page while the person takes photos.
+    enum Cover: String, Identifiable {
+        case photos, documents
+        /// The scanner of the system for documents.
+        case scanner
+
+        var id: Self { self }
+    }
+
+    var cover: Cover?
     var isChoosingPhotos = false
     var isChoosingDocuments = false
     var isChoosingExisting = false
@@ -13,18 +23,19 @@ final class Attaching {
     fileprivate(set) var samples = 0
     #endif
 
+    var isActive: Bool { cover != nil || isChoosingPhotos || isChoosingDocuments || isChoosingExisting }
+
     func choosePhotos() {
         #if DEBUG
         if SamplePhoto.isWanted { return samples += 1 }
         #endif
         isChoosingPhotos = true
     }
+
+    func photographDocument() { cover = DocumentScanner.isUsable ? .scanner : .documents }
 }
 
 /// The ways to add files to an item or a place. The page shows what they open with `attaches`.
-///
-/// The camera connects here (#3490): Take a photo and Photograph a document are the first two entries on a device that
-/// has a camera.
 struct AttachMenu<Title: View>: View {
     let attaching: Attaching
     @ViewBuilder let title: Title
@@ -32,6 +43,11 @@ struct AttachMenu<Title: View>: View {
     var body: some View {
         Menu {
             Section(.Uploads.addPhotosAndDocuments) {
+                Button(.Camera.takePhoto, systemImage: "camera") { attaching.cover = .photos }
+                Button(action: attaching.photographDocument) {
+                    Label(.Camera.photographDocument, systemImage: "document.viewfinder")
+                    Text(.Camera.photographDocumentHint)
+                }
                 Button(.Uploads.pickPhoto, systemImage: "photo.on.rectangle", action: attaching.choosePhotos)
                 Button(.Uploads.pickDocument, systemImage: "doc") { attaching.isChoosingDocuments = true }
                 Button(.Uploads.attachExistingFile, systemImage: "paperclip") { attaching.isChoosingExisting = true }
@@ -45,35 +61,54 @@ struct AttachMenu<Title: View>: View {
 }
 
 extension View {
-    /// Shows what an `AttachMenu` opens, and sends what the person picks there to `target`.
-    func attaches(_ attaching: Attaching, to target: UploadTarget, in workspace: Workspace) -> some View {
-        modifier(AttachLayer(attaching: attaching, target: target, workspace: workspace))
+    /// Shows what an `AttachMenu` opens, and sends what the person picks there to `target`. `captures` is for tests.
+    func attaches(
+        _ attaching: Attaching, to target: UploadTarget, in workspace: Workspace, captures: CaptureStore? = nil
+    ) -> some View {
+        let captures = captures ?? .ofThisApp(workspace)
+        return modifier(
+            AttachLayer(
+                attaching: attaching, captures: captures.folder(for: target), target: target, workspace: workspace
+            )
+        )
     }
 
-    /// Shows the pickers for photos and for documents. `take` gets what the person has picked.
+    /// Shows the camera and the pickers for photos and for documents. `take` gets what the person has added. The
+    /// camera keeps its photos in `captures` until then.
     func picksFiles(
-        _ attaching: Attaching, onFailure: @escaping (Failure) -> Void, take: @escaping ([PickedFile]) -> Void
+        _ attaching: Attaching, captures: CaptureFolder, onFailure: @escaping (Failure) -> Void,
+        take: @escaping ([PickedFile]) -> Void
     ) -> some View {
         modifier(FilePickers(attaching: attaching, onFailure: onFailure, take: take))
+            .modifier(CameraCover(attaching: attaching, captures: captures, onFailure: onFailure, take: take))
     }
 }
 
 private struct AttachLayer: ViewModifier {
     @Environment(Banners.self) private var banners: Banners?
     @Environment(Uploads.self) private var uploads: Uploads?
+    @State private var hasLookedForPhotos = false
     @Bindable var attaching: Attaching
+    /// Where the camera keeps its photos for the target.
+    let captures: CaptureFolder
     let target: UploadTarget
     let workspace: Workspace
 
     func body(content: Content) -> some View {
         content
-            .picksFiles(attaching) {
+            .picksFiles(attaching, captures: captures) {
                 tell($0)
             } take: {
                 uploads?.take($0, to: target, onFailure: tell)
             }
             .sheet(isPresented: $attaching.isChoosingExisting) {
                 ExistingFilePicker(target: target, workspace: workspace)
+            }
+            .onAppear {
+                // The app has ended while the camera was open here. Its photos are for this item or place.
+                guard !hasLookedForPhotos, uploads != nil else { return }
+                hasLookedForPhotos = true
+                uploads?.take(captures.shots().map(PickedFile.shot), to: target, onFailure: tell)
             }
     }
 

@@ -20,7 +20,7 @@ struct RouteView: View {
         case .newItem(let start): NewItemScreen(workspace, start: start)
         case .editItem(let id): EditItemScreen(workspace, id: id)
         case .draft(let id): DraftScreen(workspace, id: id)
-        case .scan: ScanScreen(workspace)
+        case .scan(let area): ScanScreen(workspace, area: area)
         case .batch(let id): BatchScreen(workspace, id: id)
         case .place(let kind, let id): PlaceScreen(workspace, kind: kind, id: id)
         case .viewer(let files, let start, let item):

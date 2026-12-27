@@ -14,6 +14,11 @@ nonisolated final class StubForm: ItemFormService {
         var delay = Duration.zero
         /// Runs for each save, and can keep the form as a step of a real one does.
         var save: @Sendable (ItemForm, FormErrand) async throws -> Item.ID = { _, _ in "item-1" }
+        /// What is on the photos.
+        var products: @Sendable (ItemForm) async throws -> [ScannedProduct] = { _ in throw Failure.scanUnavailable }
+        var review: Result<String, Failure> = .success("review")
+        /// The forms whose photos somebody wanted to recognize.
+        var recognized: [ItemForm] = []
         /// The forms that somebody wanted to save.
         var saved: [ItemForm] = []
         var drafts: [ItemForm] = []
@@ -48,6 +53,16 @@ nonisolated final class StubForm: ItemFormService {
     }
 
     func item(_ id: Item.ID, in inventory: Inventory) async throws -> Item { throw Failure.missing }
+
+    func recognize(_ form: ItemForm, _ errand: FormErrand) async throws -> [ScannedProduct] {
+        let products = answers.withLock { answers in
+            answers.recognized.append(form)
+            return answers.products
+        }
+        return try await products(form)
+    }
+
+    func startReview(of form: ItemForm, _ errand: FormErrand) async throws -> String { try now.review.get() }
 }
 
 extension ItemType {
@@ -65,6 +80,7 @@ struct FormDevice {
     let inventories: StubInventories
     let workspace: Workspace
     let store: FormStore
+    let captures: CaptureStore
 
     init(
         _ inventories: StubInventories = StubInventories(), types: [ItemType] = ItemType.samples
@@ -75,11 +91,12 @@ struct FormDevice {
         await workspace.loadLists()
         let folder = URL.temporaryDirectory.appending(path: "form-tests-\(UUID().uuidString)")
         store = FormStore(borrowedIn: folder)
+        captures = CaptureStore(borrowedIn: folder.appending(path: "captures"))
     }
 
     /// The page of a form, as it is made when the form opens or comes back.
     func open(_ subject: ItemForm.Subject, start: NewItem? = nil) -> FormModel {
-        FormModel(subject, start: start, in: workspace, service: service, store: store)
+        FormModel(subject, start: start, in: workspace, service: service, store: store, captures: captures)
     }
 
     static func item(_ record: JSONObject) throws -> ItemForm {
