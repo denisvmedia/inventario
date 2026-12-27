@@ -34,3 +34,10 @@ custom_rules:
     regex: '\bimport\s+(\w+\s+)?(UIKit|SwiftUI|SwiftUICore|AppKit)\b'
     excluded_match_kinds: [comment, doccomment, string]
     severity: error
+  # A color with ignoresSafeAreaEdges does not go behind the keyboard, and a page can keep that room after a turn.
+  page_background:
+    name: Page background with a gap
+    message: Give a page its color with pageBackground().
+    regex: '\bignoresSafeAreaEdges\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error

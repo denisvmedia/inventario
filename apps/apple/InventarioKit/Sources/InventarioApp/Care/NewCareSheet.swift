@@ -73,7 +73,7 @@ struct NewCareSheet: View {
             ScrollView { content().padding(.vertical, 24) }
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+                .pageBackground()
                 .navigationTitle(Text(kind.addLabel))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

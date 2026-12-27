@@ -27,7 +27,7 @@ struct ItemListContent<Header: View>: View {
         }
         .id(form.arrangement)
         .scrollContentBackground(.hidden)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .refreshable {
             workspace.reload()
             await list.finish(workspace.version)

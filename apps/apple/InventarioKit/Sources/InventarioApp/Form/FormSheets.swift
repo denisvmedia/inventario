@@ -159,7 +159,7 @@ private struct TagSheet: View {
             }
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .navigationTitle(Text(.Items.webTags))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: search, prompt: Text(.Form.findOrAddTag))

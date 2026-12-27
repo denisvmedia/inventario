@@ -31,7 +31,7 @@ struct PlaceholderPage<Extra: View>: View {
             extra.listRowBackground(Color.brandSurface)
         }
         .scrollContentBackground(.hidden)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .navigationTitle(title)
         .toolbarTitleDisplayMode(depth == 0 && !isModal ? .large : .inline)
     }
