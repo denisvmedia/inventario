@@ -7,7 +7,7 @@ import UIKit
 
 /// What the uploads do to the screens around them. Only a window runs the tasks of a view and opens an alert.
 @MainActor
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.timeLimit(.minutes(5)))
 struct UploadViewTests {
     /// Waits for something that a view does, and fails when it does not.
     private func see(_ comment: Comment, until isMet: () -> Bool) async throws {

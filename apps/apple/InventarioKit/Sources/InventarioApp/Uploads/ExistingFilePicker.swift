@@ -19,7 +19,7 @@ struct ExistingFilePicker: View {
         NavigationStack {
             list(of: choices)
                 .scrollContentBackground(.hidden)
-                .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+                .pageBackground()
                 .navigationTitle(Text(.Uploads.attachExistingFile))
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(
