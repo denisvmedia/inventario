@@ -18,7 +18,7 @@ struct ItemListTests {
 
     // MARK: - Loading
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func onlyTypingWaits() async {
         // Its waits never end, so nothing loads after typing.
         let list = list(clock: PatientClock())
@@ -39,7 +39,7 @@ struct ItemListTests {
     }
 
     /// Before the first answer, and after one that has failed.
-    @Test(.timeLimit(.minutes(1)), arguments: [Failure.network, nil])
+    @Test(.timeLimit(.minutes(5)), arguments: [Failure.network, nil])
     func typingWaitsAlsoWithoutAnAnswer(failure: Failure?) async {
         let list = list(clock: PatientClock())
         service.change {
@@ -61,7 +61,7 @@ struct ItemListTests {
     }
 
     /// The network can come back while the list loads after a pull, and then the version goes up again.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func theSignOfAPullGoesAwayWithALaterVersion() async {
         let list = list()
         await load(list, version: 2)

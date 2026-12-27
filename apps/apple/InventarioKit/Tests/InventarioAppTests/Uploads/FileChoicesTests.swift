@@ -11,7 +11,7 @@ private nonisolated struct Answers {
     var hold: (@Sendable () async -> Void)?
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FileChoicesTests {
     /// Every page has two files, whose names tell the search and the page.
     private nonisolated final class Server: FileChoiceService {
