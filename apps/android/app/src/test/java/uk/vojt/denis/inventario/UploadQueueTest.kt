@@ -263,6 +263,7 @@ class UploadQueueTest {
         queue.resume()
         until { queue.of(target.account).single().failure == Failure.Storage }
         assertEquals("nothing was sent after the first try", 1, server.requestCount)
+        assertFalse("the photo that has no record is gone", java.io.File(temporary.root, "converted").exists())
 
         val kept = open().of(target.account).single().file!!
         assertEquals(listOf("Bike.heic", "image/heic", "picture"), listOf(kept.title, kept.mime, kept.file.readText()))

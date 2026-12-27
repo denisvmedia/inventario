@@ -254,7 +254,7 @@ internal class UploadQueue(
         // It can be discarded in the meantime.
         if (upload !in entries) { staged.file.delete(); throw AppError(Failure.Storage) }
         upload.tried = 0
-        keep(upload, staged)
+        try { keep(upload, staged) } catch (error: Exception) { staged.file.delete(); throw error }
     }
 
     private suspend fun send(connection: Connection, upload: Upload) {

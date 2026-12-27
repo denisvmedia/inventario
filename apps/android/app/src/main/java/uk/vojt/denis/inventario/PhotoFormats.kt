@@ -27,7 +27,10 @@ internal fun isRefusedPicture(head: ByteArray, mime: String): Boolean {
         text.startsWith("RIFF") && text.startsWith("WEBP", 8)
     // Another app can call a document a photo.
     val document = text.startsWith("%PDF") || text.startsWith("PK\u0003\u0004")
-    return !taken && !document && (mime.startsWith("image/") || text.startsWith("ftyp", 4) && text.drop(8).take(4) in heifBrands)
+    val heif = text.startsWith("ftyp", 4) && text.drop(8).take(4) in heifBrands
+    // A text can begin with these two letters, too, but it has no zeros.
+    val bitmap = text.startsWith("BM") && text.drop(6).take(4) == "\u0000".repeat(4)
+    return !taken && !document && (mime.startsWith("image/") || heif || bitmap)
 }
 
 /** The bytes of memory that the app in front can have in any case, because Android ends other apps for it. */

@@ -18,6 +18,7 @@ class PhotoFormatsTest {
     @Test fun aHeicIsKnownWithoutItsType() {
         assertEquals(true, refused("\u0000\u0000\u0000\u0024ftypheic", "application/octet-stream"))
         assertEquals(true, refused("\u0000\u0000\u0000\u0020ftypavif", "application/octet-stream"))
+        assertEquals("a BMP", true, refused("BM\u0036\u0012\u0000\u0000\u0000\u0000\u0000\u0000", "application/octet-stream"))
     }
 
     @Test fun whatIsNoPictureStaysAsItIs() {
