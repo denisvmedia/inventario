@@ -111,8 +111,10 @@ final class OperatorTests: AppTestCase {
         let command = app.staticTexts["command"].firstMatch
         XCTAssertEqual(command.label, "inventario backoffice mfa setup --email \(StubOffice.email)")
         seeCopyAboveTheButton()
-        // It takes two lines on both devices. With its padding, one line is 50 points high and two are 72.
-        XCTAssertGreaterThan(command.frame.height, 60, "The command is cut")
+        // It takes two lines on every device. With its padding, one line is 50 points high and two are 72. iOS 26
+        // leaves the padding out, and then they are 20 and 40.
+        let twoLines: CGFloat = if #available(iOS 27, *) { 60 } else { 35 }
+        XCTAssertGreaterThan(command.frame.height, twoLines, "The command is cut")
         press(button("copy"))
         XCTAssertEqual(button("copy").label, "Copied")
 
