@@ -107,7 +107,7 @@ extension View {
 extension View {
     /// Puts the page color behind everything, also behind the keyboard. After a sheet with a keyboard, the system can
     /// leave the room of that keyboard out of the pages below it, and they would be black or white there.
-    func pageBackground() -> some View {
+    public func pageBackground() -> some View {
         background { Color.brandBackground.ignoresSafeArea() }
     }
 }

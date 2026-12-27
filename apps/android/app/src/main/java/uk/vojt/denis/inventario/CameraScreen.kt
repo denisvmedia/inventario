@@ -190,9 +190,12 @@ internal fun CameraScreen(
         busy = true
         scope.launch {
             try {
-                attempt({ problem = it }) {
-                    if (label) openLabel(readQr(context, scopeName, uris.first()))
-                    else done(shots + uris.map { stageFile(context, scopeName, it, asPhoto = photos) })
+                if (label) attempt({ problem = it }) { openLabel(readQr(context, scopeName, uris.first())) }
+                else {
+                    var refused: Failure? = null
+                    shots += stageFiles(context, scopeName, uris, photos) { refused = it }
+                    // The text about a refused file is on this screen, so it stays open then.
+                    if (refused == null) done(shots.toList()) else problem = refused
                 }
             } finally { busy = false }
         }

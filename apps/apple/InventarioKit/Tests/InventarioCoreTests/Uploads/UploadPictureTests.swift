@@ -85,6 +85,14 @@ struct UploadPictureTests {
         #expect(jpeg.starts(with: [0xFF, 0xD8, 0xFF]))
     }
 
+    /// The server would refuse it later, when the person has gone on.
+    @Test
+    func aDamagedPhotoIsRefusedAtOnce() async throws {
+        let heic = try #require(Data(base64Encoded: Self.heic, options: .ignoreUnknownCharacters))
+        let half = heic.prefix(heic.count / 2)
+        await #expect(throws: Failure.photoUnreadable) { try await staged("IMG_0111.HEIC", half) }
+    }
+
     /// Whatever the server takes keeps every byte, and so does what is no picture.
     @Test(arguments: [UTType.jpeg, .png, .gif, .pdf])
     func anAcceptedFileStaysAsItIs(type: UTType) async throws {

@@ -90,6 +90,8 @@
     <string name="error_conflict">Položka se na serveru změnila. Před další úpravou ji znovu otevřete.</string>
     <string name="error_fields">Zkontrolujte hodnoty a zkuste to znovu.</string>
     <string name="error_size">Soubor překračuje limit pro nahrávání.</string>
+    <string name="upload_refused">Server tento soubor nepřijímá.</string>
+    <string name="photo_unreadable">Toto zařízení nedokáže fotku přečíst. Uložte ji jako JPEG a přidejte ji znovu.</string>
     <string name="error_storage">Inventario nemohlo uložit data v tomto zařízení.</string>
     <string name="error_camera">Fotoaparát není dostupný. Můžete vybrat snímek.</string>
     <string name="error_label">Kód neodkazuje na položku ani oblast na vašem aktuálním serveru Inventaria.</string>

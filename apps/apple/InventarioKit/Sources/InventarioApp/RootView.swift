@@ -16,7 +16,7 @@ public struct RootView: View {
 
     public var body: some View {
         ServerGate(connections, texts: .inventory, hasArtwork: true) { active in
-            SignInScreen(active, offersAccounts: true)
+            SignInScreen(active)
                 .onAppear { banners.bottom = nil }
                 .modifier(OtherAccountQuestion(asker: otherAccount))
         } root: { active, account in
