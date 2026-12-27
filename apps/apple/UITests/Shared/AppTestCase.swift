@@ -161,7 +161,7 @@ class AppTestCase: XCTestCase {
     /// the test. Returns whether there was a question.
     @discardableResult
     func savePasswordLater() -> Bool {
-        let notNow = app.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Не сейчас"])).firstMatch
+        let notNow = app.systemButton("Not Now", "Не сейчас")
         guard notNow.exists else { return false }
         notNow.tap()
         return true
@@ -298,5 +298,13 @@ class AppTestCase: XCTestCase {
         // The field shows a dot for each character.
         wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
         password.typeText("\n")
+    }
+}
+
+extension XCUIElement {
+    /// A button of the system, which speaks the language of the device and not of the test. `names` has what it says in
+    /// English and in the language of the iPad that the tests run on.
+    func systemButton(_ names: String...) -> XCUIElement {
+        buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
     }
 }
