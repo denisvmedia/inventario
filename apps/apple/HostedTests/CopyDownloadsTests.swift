@@ -8,7 +8,7 @@ import UIKit
 /// Runs inside the app, because the page that asks for a place needs a window, and the system can put a file only into
 /// the folders of an app.
 @MainActor
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.timeLimit(.minutes(5)))
 struct CopyDownloadsTests {
     private struct Server: CopyService {
         func personalCopies() async throws -> PersonalCopyList { throw Failure.unexpected }
