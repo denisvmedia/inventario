@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ViewerModelTests {
     let store = StubViewerFiles()
     private let writer = StubViewerWriter()

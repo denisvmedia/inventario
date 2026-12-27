@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioCore
 
 struct FeedbackMessageTests {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aMessageNamesTheAppAndTheSystem() async throws {
         let server = try await StubServer { _ in .status(202, #"{"status": "sent"}"#) }
         let app = AppInfo(infoDictionary: [

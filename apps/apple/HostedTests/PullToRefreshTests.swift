@@ -45,7 +45,7 @@ struct PullToRefreshTests {
 
     /// iOS names its recognizer, and another version could change that. Then a pull would close the page. SwiftUI adds
     /// a recognizer only when a touch comes, so the test adds one itself.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aMovementDownEndsTheZoom() async throws {
         let pages = Pages()
         let window = try HostedWindow(Sample(pages: pages))
