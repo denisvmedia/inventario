@@ -40,7 +40,7 @@ struct InventoriesSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .refreshable { await home.load() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

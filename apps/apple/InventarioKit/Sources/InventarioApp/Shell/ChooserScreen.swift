@@ -40,7 +40,7 @@ struct ChooserScreen: View {
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .refreshable { await home.load() }
             // Without a list, the first row says what is wrong.
             .navigationTitle(home.inventories.isEmpty ? Text(verbatim: "") : Text(.Shell.chooseGroup))
