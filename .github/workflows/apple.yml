@@ -422,11 +422,17 @@ jobs:
           tests() {
             # While the runtime is being mounted, the simulator is missing. The list can still have it for a moment, so
             # it counts only when it has started.
+            local booted hung=0
             for _ in {1..30}; do
               booted=0
               limit 600 xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
               if ((booted == 0)); then break; fi
-              if ((booted == 142)); then reset; fi
+              if ((booted == 142)); then
+                hung=$((hung + 1))
+                if ((hung == 4)); then return 124; fi
+                # A start that is only slow gets twenty minutes before it has to begin again.
+                if ((hung == 2)); then reset; fi
+              fi
               sleep 10
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad

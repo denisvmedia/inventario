@@ -342,7 +342,7 @@ if [[ -n "$unit$ui" ]]; then
       # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
       echo "== Start the $device"
       tools/password-autofill-off.sh "$udid"
-      xcrun simctl bootstatus "$udid" -b >/dev/null
+      unless_silent xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
     if [[ -n "$ui" ]]; then start_server "$device"; fi
     for app in "${apps[@]}"; do
