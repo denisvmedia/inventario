@@ -370,9 +370,10 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has.
-`StubAccount.swift` has the pages of the account. Elements are found by accessibility
-identifiers, which are the same in every language. After a
+with one made-up account, and the password says which inventories it has. "Home" and
+"Library" have the items of `UITests/Shared/StubItems.swift`, and `StubAccount.swift` has
+the pages of the account. Elements are found by accessibility identifiers, which are the
+same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
@@ -403,8 +404,15 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   several a list of them. Another inventory opens at the same tab.
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
-  buttons, so it is always in sight. A list on a later page has the bar of the system
-  with the field under it. `ListPage` does all of this.
+  buttons, so it is always in sight. On an iPad on its side, the field is in the row of
+  the tabs from the start, and only the title goes away. A list on a later page has the
+  bar of the system with the field under it. `ListPage` does all of this. It can also
+  hold a row of chips below the field.
+- **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
+  place, VoiceOver takes the one that comes last in the order, which would be the item.
+  `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
+  field, and the order still starts with it. On iOS 26 the order starts with the items,
+  whatever their priority is.
 - **Wide window.** A list fills the window. An item that opens from an item list stands
   in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
   the size of the window counts, at any time: 700 points make it wide. An iPhone on its
@@ -479,8 +487,49 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
   leaves the screen and taken once at the start. A path of another inventory is
   dropped, and only its tab stays. There is no `SceneStorage`, because the system
   decides where that is kept, and the app has one window.
+- A page can put a text of its own into this copy, such as its filters. It is a
+  `KeptPage`, calls `open.keep(_:)` once, and finds the text in `open.kept` when it
+  begins. Leaving the page drops the text.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
+
+## Item list
+
+`ItemList` is the model of a list, `Catalog` has its rows, and `CatalogQuery` in the core
+is what it looks for. A query is written and read as the parameters of the server, so a
+saved view or a report opens as `Route.items(query:)`.
+
+- **Subject.** A list that opens for one place, type, seller, tag or for the archive keeps
+  that: `ItemList.start`. Several conditions at once are filters that a person can
+  remove.
+- **In another page.** `ItemListContent` is the list without its head. Its `header` moves
+  with the items.
+- **Choosing one item.** `ItemPicker` is a sheet that gives back an item, or nil for "No
+  value".
+- **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
+  when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
+  rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
+  of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
+  first.
+- **Place.** `ListSight` knows the items in sight without telling a view. All cells
+  disappear when another page or tab covers the list, so the last ones in sight stay
+  there. `ListPlace.held` is the item that the list was moved to. It counts as the first
+  one until the person scrolls, or the list would move a bit further with each new form
+  or width. The `List` of iOS 26 counts rows under the bar as in sight, so `RowScroll`
+  looks there which cell is the first one below it. A `ScrollPosition` of iOS 26 does
+  nothing when it goes to the item that it has already, so the grid needs the anchor of
+  `scrollPosition(_:anchor:)` to keep that item at the top.
+- **Width.** A window gets a new width, and the list gets the form for it, one after the
+  other and in either order. In between, tiles of the wrong size are on the screen. So the
+  grid goes back to its item at both, and `ListSight` counts nothing until the item is in
+  sight. SwiftUI lays out the list several times in one frame then, and
+  `onScrollVisibilityChange` loses reports for good, as does
+  `onScrollTargetVisibilityChange`. So a view of its own in each cell reports, the
+  `SightMark`, and all of them are renewed when the list is at rest.
+- **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
+  shows, so a new page does not draw the rows around it again. No `@State` changes while
+  the list moves. `HostedTests/ItemListTests.swift` counts this.
+- **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
 ## Settings and account
 

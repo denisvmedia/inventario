@@ -10,6 +10,8 @@ enum StubInventario {
     static let passwordWithTwoInventories = "Password3"
     /// Signs in a person who has no inventory.
     static let passwordWithoutInventory = "Password4"
+    /// Signs in a person who may only look at their inventory, "Library".
+    static let passwordOfViewer = "Password6"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
     /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
@@ -86,6 +88,7 @@ enum StubInventario {
         case password, passwordOfAProvider: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
+        case passwordOfViewer: session(of: world, with: ["Library"])
         case passwordWithSecondStep: secondStep
         default: .status(401, "Invalid credentials")
         }
@@ -112,10 +115,21 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        // Each list of an inventory is empty.
-        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return .json(#"{"data": [], "meta": {}}"#)
+        case ("GET", let path) where path.hasPrefix("/api/v1/files/download/"):
+            let item = path.split(separator: "/").dropLast().last.flatMap { Int($0) } ?? 0
+            return .whole(200, StubCovers.jpeg(item), headers: ["Content-Type: image/jpeg"])
+        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return list(of: path, request.target)
         default: return .status(404)
         }
+    }
+
+    /// "Home" and "Library" have items. Each list of another inventory is empty.
+    private static func list(of path: String, _ target: String) -> Reply {
+        let parts = path.split(separator: "/").dropFirst(3)
+        let query = URLComponents(string: target)?.queryItems ?? []
+        let hasItems = ["home", "library"].contains(parts.first)
+        let answer = hasItems ? StubItems.answer(parts.dropFirst().joined(separator: "/"), query) : nil
+        return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
 
     private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
@@ -124,7 +138,8 @@ enum StubInventario {
     private static func group(_ name: String) -> String {
         """
         {"id": "\(name)", "type": "groups", "attributes": {
-          "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR", "current_user_role": "owner"}}
+          "name": "\(name)", "slug": "\(name.lowercased())", "group_currency": "EUR",
+          "current_user_role": "\(name == "Library" ? "viewer" : "owner")"}}
         """
     }
 

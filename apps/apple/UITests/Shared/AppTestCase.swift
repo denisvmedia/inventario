@@ -41,6 +41,12 @@ class AppTestCase: XCTestCase {
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
     func field(_ id: String) -> XCUIElement { app.textFields[id].firstMatch }
+    /// The search field of a list. SwiftUI makes it a search field for VoiceOver.
+    var search: XCUIElement { app.searchFields["search"].firstMatch }
+    /// An item in a list. The name comes first in its label.
+    func item(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "item").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
     /// A tab by its title, because SwiftUI gives the bar no identifiers at the start of the app. An iPad has the tabs
     /// in a row of plain buttons.
     func tab(_ title: String) -> XCUIElement {
@@ -103,7 +109,7 @@ class AppTestCase: XCTestCase {
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
     /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
     @discardableResult
-    private func refuseToSavePassword() -> Bool {
+    func savePasswordLater() -> Bool {
         let notNow = app.buttons["Not Now"].firstMatch
         guard notNow.exists else { return false }
         notNow.tap()
@@ -111,7 +117,7 @@ class AppTestCase: XCTestCase {
     }
 
     /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
-    private func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         waitForTheKeyboard()
         var place = CGRect.null
@@ -119,7 +125,7 @@ class AppTestCase: XCTestCase {
             let old = place
             place = element.exists ? element.frame : .null
             if element.isEnabled && element.isHittable { return place == old }
-            self.refuseToSavePassword()
+            self.savePasswordLater()
             return false
         }
     }
@@ -160,7 +166,7 @@ class AppTestCase: XCTestCase {
     func scroll(to element: XCUIElement) {
         for _ in 0..<12 {
             if element.exists && element.isHittable { return }
-            refuseToSavePassword()
+            savePasswordLater()
             app.swipeUp()
         }
     }
@@ -179,7 +185,7 @@ class AppTestCase: XCTestCase {
         press(app.navigationBars.buttons.firstMatch)
         wait("The page \(title) stays") {
             if self.app.navigationBars.firstMatch.identifier != title { return true }
-            if self.refuseToSavePassword() { self.press(self.app.navigationBars.buttons.firstMatch) }
+            if self.savePasswordLater() { self.press(self.app.navigationBars.buttons.firstMatch) }
             return false
         }
     }

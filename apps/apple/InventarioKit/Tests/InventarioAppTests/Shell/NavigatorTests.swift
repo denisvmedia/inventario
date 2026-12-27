@@ -269,4 +269,56 @@ struct NavigatorTests {
 
         #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
     }
+
+    // MARK: - What a page keeps
+
+    private final class List: KeptPage {
+        let kept: String?
+
+        init(_ kept: String?) { self.kept = kept }
+    }
+
+    private let list = Navigator.Page.step(.items, Navigator.Step(depth: 1, route: .items(query: "tag=a")))
+
+    @Test
+    func aPageGetsBackWhatItHasKept() throws {
+        let (keeper, silent) = (List("query"), List(nil))
+        navigator.open(.items(query: "tag=a"), after: root)
+        navigator.keep(keeper, of: list)
+        navigator.keep(silent, of: root)
+        let place = navigator.place(in: "home")
+        #expect(place.kept == [.items: [1: "query"]])
+        #expect(try JSONDecoder().decode(Navigator.Place.self, from: JSONEncoder().encode(place)) == place)
+
+        let next = Navigator(place, in: "home")
+        // A page that nobody has opened yet keeps what it has.
+        #expect(next.place(in: "home").kept == place.kept)
+        #expect(next.takeKept(of: list) == "query")
+        #expect(next.takeKept(of: list) == nil)
+    }
+
+    @Test
+    func anotherPageInTheSamePlaceStartsNew() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [.items: [.items(query: "tag=a")]], sheet: nil,
+            kept: [.items: [0: "root", 1: "query"]]
+        )
+        let navigator = Navigator(place, in: "home")
+        let keeper = List("query")
+        navigator.keep(keeper, of: list)
+
+        navigator.open(.items(query: "tag=b"), after: root)
+
+        #expect(navigator.takeKept(of: .step(.items, navigator.steps(of: .items)[0])) == nil)
+        #expect(navigator.place(in: "home").kept == [.items: [0: "root"]])
+        #expect(navigator.takeKept(of: root) == "root")
+    }
+
+    @Test
+    func theListsOfAnotherInventoryAreForgotten() {
+        let place = Navigator.Place(
+            inventory: "home", tab: .items, paths: [:], sheet: nil, kept: [.items: [0: "root"]]
+        )
+        #expect(Navigator(place, in: "office").takeKept(of: root) == nil)
+    }
 }

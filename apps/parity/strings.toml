@@ -19,6 +19,12 @@ issue = 3498
 expires = 2027-12-01
 
 [[apple_only]]
+key = "open_item"
+reason = "A long press on an item opens a menu on iOS, and its first entry opens the item. On Android it starts a selection."
+issue = 3485
+expires = 2027-12-01
+
+[[apple_only]]
 key = "error_local_network"
 reason = "Android has no permission for the local network, so nothing there can be refused."
 issue = 3481

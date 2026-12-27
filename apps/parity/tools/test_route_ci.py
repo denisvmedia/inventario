@@ -159,6 +159,7 @@ class ChangedFiles(unittest.TestCase):
             "go/services/token_blacklist.go",
         ], (True, True), "apple")
         self.expect([
+            "go/apiserver/commodities.go",
             "go/apiserver/files.go",
             "go/apiserver/signed_url_middleware.go",
             "go/jsonapi/groups.go",
@@ -168,7 +169,7 @@ class ChangedFiles(unittest.TestCase):
             "go/services/file_signing_service.go",
             "go/services/inbox_checks.go",
         ], (True, True), "apple")
-        self.expect(["go/apiserver/commodities.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
+        self.expect(["go/apiserver/trash.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
 
     def test_a_change_of_the_seeded_data_uses_the_changed_server(self) -> None:
         for app in router.APPS:

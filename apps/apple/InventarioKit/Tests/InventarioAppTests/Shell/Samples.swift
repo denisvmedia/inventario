@@ -56,6 +56,7 @@ final class Device: Sendable {
 }
 
 /// Waits until `isMet`. The time limit of the test ends it, too.
+@MainActor
 func wait(until isMet: () -> Bool) async throws {
     while !isMet() { try await Task.sleep(for: .milliseconds(1)) }
 }
