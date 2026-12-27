@@ -430,7 +430,9 @@
       "name": "the text of SsoBrowser",
       "rule": "text",
       "input": {"failure": "SsoBrowser"},
-      "expect": "sso_browser"
+      "expect": "sso_browser",
+      "platforms": ["android"],
+      "reason": "The system of Apple shows the page of the provider itself, so no browser can be missing."
     },
     {
       "name": "the text of SsoLinkRequired",

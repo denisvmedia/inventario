@@ -17,7 +17,7 @@ final class ItemList {
     /// How long the person has to stop typing before the list looks for the text.
     static let pause = Duration.milliseconds(250)
     /// A list that was longer than this starts at its top after the app has left the memory.
-    static let longest = 20
+    static let longest = 7 * Catalog.bundle
 
     let catalog: Catalog
     /// What the list was opened for. It is the subject of the page, so it is no filter that the person can take away.

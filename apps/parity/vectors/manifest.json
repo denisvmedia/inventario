@@ -73,9 +73,7 @@
   },
   "oauth-return.json": {
     "android": "done",
-    "apple": {
-      "pending": 3498
-    }
+    "apple": "done"
   },
   "passwords.json": {
     "android": "done",
