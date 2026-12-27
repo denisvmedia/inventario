@@ -32,6 +32,7 @@ public struct AboutView: View {
             }
             .listRowBackground(Color.brandSurface)
         }
+        .readableRows()
         .scrollContentBackground(.hidden)
         .pageBackground()
         .navigationTitle(Text(.About.aboutAndLicenses))

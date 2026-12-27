@@ -22,33 +22,11 @@ struct SecretRow: View {
                     .accessibilityIdentifier("secret")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            CopySecretButton(secret: secret)
+            CopyButton(secret: secret).buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
         .hiddenInAppSwitcher()
         .listRowBackground(Color.brandSurface)
-    }
-}
-
-private struct CopySecretButton: View {
-    @State private var isCopied = false
-    let secret: String
-
-    var body: some View {
-        Button {
-            UIPasteboard.general.setSecret(secret)
-            isCopied = true
-            LocalizedStringResource.Common.copied.announce()
-        } label: {
-            // In a form, a label puts its symbol in a column of its own, and large text runs into it.
-            HStack(spacing: 6) {
-                Image(systemName: isCopied ? "checkmark" : "doc.on.doc").accessibilityHidden(true)
-                Text(isCopied ? .Common.copied : .Common.copy).multilineTextAlignment(.leading)
-            }
-        }
-        .buttonStyle(.borderless)
-        .onChange(of: secret) { isCopied = false }
-        .accessibilityIdentifier("copy")
     }
 }
 
