@@ -131,6 +131,8 @@ internal fun ItemEditor(
     var purchaseOpen by rememberSaveable { mutableStateOf(false) }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // While the chosen files are copied and converted. Without them the item is not saved.
+    var staging by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Failure?>(null) }
     val clientKey = rememberSaveable { UUID.randomUUID().toString() }
     val promotionKey = rememberSaveable { UUID.randomUUID().toString() }
@@ -415,7 +417,7 @@ internal fun ItemEditor(
                         asked = Asked(problem)
                     }
                 },
-                modifier = Modifier.padding(end = 12.dp), enabled = enabled && (itemTypes.isNotEmpty() || problem != "type"),
+                modifier = Modifier.padding(end = 12.dp), enabled = enabled && !staging && (itemTypes.isNotEmpty() || problem != "type"),
             ) {
                 Text(stringResource(if (busy) R.string.saving else if (partialSave || promotionPending) R.string.retry else R.string.save))
             }
@@ -430,13 +432,13 @@ internal fun ItemEditor(
         CompositionLocalProvider(LocalAsked provides asked, scrollAbove(padding.calculateBottomPadding())) { Column(
             Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy || staging) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(
                 Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FileStrip(files, enabled, ::remove) { picking = "file" }
+                FileStrip(files, enabled && !staging, ::remove) { picking = "file" }
                 RecognitionNotice(recognition, recognitionFailure, products.size, { recognition = Recognition.Running }) { picking = "product" }
                 if (error != null) Column(Modifier.padding(horizontal = 16.dp)) {
                     if (promotionPending) Text(stringResource(R.string.promotion_retry))
@@ -483,7 +485,7 @@ internal fun ItemEditor(
                     { picking = "seller" }, ::edit)
                 MoreSection(moreOpen, { moreOpen = !moreOpen }, form, editable, addressesValid, ::edit)
                 if (savedItemId.isBlank() && !promotionPending) OutlinedButton(
-                    onClick = ::saveDraft, enabled = enabled && quantity > 0 && form.type.isNotBlank(),
+                    onClick = ::saveDraft, enabled = enabled && !staging && quantity > 0 && form.type.isNotBlank(),
                     modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                 ) { Text(stringResource(R.string.save_draft)) }
             }
@@ -518,7 +520,14 @@ internal fun ItemEditor(
     AttachMenu(
         picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, if (savedItemId.isBlank()) "draft" else "commodity",
         camera = { document -> takePhotos(10) { shots -> add(shots.map { it.copy(document = document) }) } }, picked = { chosen, photo ->
-            scope.launch { attempt({ error = it }) { add(chosen.map { stageFile(context, connectionScope, it, photo).copy(document = !photo) }) } }
+            scope.launch {
+                staging = true
+                var refused: Failure? = null
+                val staged = stageFiles(context, connectionScope, chosen, photo) { refused = it }
+                if (staged.isNotEmpty()) add(staged.map { it.copy(document = !photo) })
+                error = refused
+                staging = false
+            }
         },
         existing = { file ->
             files = files + FormFile("", file.title, file.mime, file.id, document = !file.isPicture)

@@ -133,6 +133,17 @@ struct KeychainSessionStoreTests {
         #expect(try store().read() == (try saved(hasEnded: true)))
     }
 
+    @Test
+    func theStoreOfAnOperatorErasesASessionInAnotherForm() throws {
+        try store(.operator).write(saved())
+        let item = #"{"endpoint":"https://example.org/api/v1","scope":"scope","session":{"access":"token"}}"#
+        try vault.write(Data(item.utf8), as: "operator")
+
+        #expect(try OperatorStore(store(.operator)).read() == (try saved(hasEnded: true)))
+
+        #expect(try !vault.text("operator").contains("token"))
+    }
+
     @Test(arguments: [#","session":null"#, "", #","hasEnded":1"#])
     func anItemWithoutASessionTellsNothingAboutItsEnd(rest: String) throws {
         try store().write(saved())
