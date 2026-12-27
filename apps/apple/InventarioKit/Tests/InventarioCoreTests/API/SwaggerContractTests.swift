@@ -65,6 +65,7 @@ struct SwaggerContractTests {
         ItemPrices.self,
         ItemFields.self,
         NewAccount.Status.self,
+        OperatorProfile.self,
         Location.self,
         Area.self,
         ItemTag.self,
@@ -87,8 +88,7 @@ struct SwaggerContractTests {
         SignInEvent.self,
         AccessToken.self,
         PersonalCopy.self,
-        PersonalCopyList.self,
-        OperatorProfile.self
+        PersonalCopyList.self
     ]
 
     @Test
