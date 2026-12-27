@@ -117,7 +117,7 @@ extension Connection: ItemWriting {}
 /// an entry by its title, because the system drops the identifier of an entry in a section.
 ///
 /// Its other entries belong here: Print label and Item report (#3502) after the link to share, and Move to another
-/// inventory (#3495) before Trash. Edit (#3489) is a button next to the menu.
+/// inventory (#3495) before Trash.
 struct ItemPageMenu: View {
     let acts: ItemActs
     let item: Item?

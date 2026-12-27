@@ -7,12 +7,12 @@ extension View {
     ///
     /// SwiftUI can drop a focus that is set while a page takes the place of another one, and it does not tell. So this
     /// looks at the window, and gives the keyboard to the field itself. The focus follows, as it does after a tap. It
-    /// knows the fields inside of this view by their `focusMark`.
-    func insists<ID: Hashable>(on wish: Binding<ID?>) -> some View {
-        modifier(FocusWish(wish: wish))
+    /// knows the fields inside of this view by their `focusMark`, and `page` tells them from those of a page that goes.
+    func insists<ID: Hashable>(on wish: Binding<ID?>, in page: Namespace.ID) -> some View {
+        modifier(FocusWish(wish: wish, page: page))
     }
 
-    /// Lets `insists(on:)` find this text field. Every row with a field has a mark.
+    /// Lets `insists(on:in:)` find this text field. Every row with a field has a mark.
     func focusMark<ID: Hashable>(_ id: ID) -> some View {
         background { FocusMark(id: id).accessibilityHidden(true) }
     }
@@ -20,8 +20,7 @@ extension View {
 
 private struct FocusWish<ID: Hashable>: ViewModifier {
     @Binding var wish: ID?
-    /// Tells the fields of this page from those of a page that goes.
-    @Namespace private var page
+    let page: Namespace.ID
 
     func body(content: Content) -> some View {
         content
@@ -33,7 +32,8 @@ private struct FocusWish<ID: Hashable>: ViewModifier {
 
     private func insist(on field: ID) async {
         var course = FocusCourse(to: field, from: holder)
-        while (try? await Task.sleep(for: .milliseconds(100))) != nil {
+        // The next wish can be there some time before SwiftUI ends the task of this one.
+        while (try? await Task.sleep(for: .milliseconds(100))) != nil, wish == field {
             switch course.next(holder: holder) {
             case .wait: break
             // A focus in SwiftUI changes only some time later, and could take the keyboard from a field that the person
@@ -74,7 +74,8 @@ struct FocusCourse<ID: Equatable> {
         successes = holder == field ? successes + 1 : 0
         // The page that goes can still take the keyboard away. A field that never comes does not keep the app busy.
         if successes == 2 || looks == 50 { return .end }
-        if let holder, holder == old { return .wait }
+        // SwiftUI drops a focus for a field that the list has to scroll to first, and the old one keeps the keyboard.
+        if let holder, holder == old { return looks > 5 ? .take : .wait }
         // The field before has lost the keyboard. If it gets it once more, the person has gone back to it.
         old = nil
         guard let holder else { return .take }
@@ -105,6 +106,7 @@ private struct FocusMark: UIViewRepresentable {
 
 final class FocusMarkView: UIView {
     fileprivate(set) var id: AnyHashable?
+    /// The one that `insists(on:in:)` got.
     fileprivate(set) var page: Namespace.ID?
 }
 
@@ -123,9 +125,14 @@ extension UIApplication {
 }
 
 extension UIView {
-    /// The view that has the keyboard, if it is this one or inside of it.
+    /// The view that has the keyboard, if it is this one or inside of it. A lazy sequence would look into each view
+    /// twice, and so twice as often with each level: a form in a sheet has so many that one look took seconds.
     fileprivate var firstResponder: UIView? {
-        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
+        if isFirstResponder { return self }
+        for view in subviews {
+            if let found = view.firstResponder { return found }
+        }
+        return nil
     }
 
     fileprivate var textFields: [UIView] {

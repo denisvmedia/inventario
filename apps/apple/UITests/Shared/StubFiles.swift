@@ -27,6 +27,13 @@ final class StubFiles: Sendable {
         files.withLock { $0.filter { $0.items.contains(item) }.map(\.name) }
     }
 
+    /// A draft has become an item, which has its files from now on.
+    func move(from draft: String, to item: String) {
+        files.withLock { files in
+            for index in files.indices where files[index].items.remove(draft) != nil { files[index].items.insert(item) }
+        }
+    }
+
     /// Nil for a request that is not about files. `path` has no query.
     func answer(_ request: StubServer.Request, _ path: String) -> Reply? {
         let parts = path.split(separator: "/").map(String.init)
@@ -38,8 +45,8 @@ final class StubFiles: Sendable {
         case ("POST", _) where parts.last == "links": return .status(201, attach(parts[5], request.body))
         case ("GET", "files"):
             if let item = value("linked_entity_id") {
-                let more = files.withLock { $0.filter { $0.items.contains(item) && $0.id != "14" } }
-                return .json(StubItemPage.files(of: item, more: more.map(row)) ?? list(more))
+                let more = files.withLock { $0.filter { $0.items.contains(item) && $0.id != "14" } }.map(row)
+                return .json(StubItemPage.files(of: item, more: more))
             }
             let search = value("search") ?? ""
             let found = files.withLock { $0.filter { search.isEmpty || $0.name.localizedStandardContains(search) } }
@@ -94,9 +101,10 @@ final class StubFiles: Sendable {
     }
 
     private func row(_ file: File) -> String {
-        // The id of an item is a number, and the one of an area is a word.
+        // The id of an item is a number, or begins with "item-" when a test has added it. The one of an area is a word.
         let links = file.items.map { item in
-            ["id": "\(file.id)-\(item)", "entity_type": Int(item) == nil ? "area" : "commodity", "entity_id": item]
+            let isItem = Int(item) != nil || item.hasPrefix("item-")
+            return ["id": "\(file.id)-\(item)", "entity_type": isItem ? "commodity" : "area", "entity_id": item]
         }
         let attributes: [String: Any] = [
             "title": file.name, "mime_type": file.type, "category": file.group, "size_bytes": 182_133,

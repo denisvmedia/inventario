@@ -44,6 +44,8 @@ struct ConfidentialTests {
         expectHidden(ScannedProduct(values: ["name": "hidden"]))
         expectHidden(Call(method: .post, url: url, body: .json(["password": "hidden"]), headers: ["Cookie": "hidden"]))
         expectHidden(Answer(response: response, body: Data("hidden".utf8)))
+        expectHidden(Member(account: account, role: .owner))
+        expectHidden(SentInvitation(id: "1", token: "hidden", email: "hidden@example.org", role: .user, expires: nil))
     }
 
     @Test

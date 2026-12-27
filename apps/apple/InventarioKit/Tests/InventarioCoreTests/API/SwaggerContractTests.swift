@@ -56,9 +56,12 @@ struct SwaggerContractTests {
     private let models: [any WireModel.Type] = [
         Account.self, Session.self, Inventory.self, ItemType.self, Attachment.self, Attachment.Link.self,
         FileLinks.self, ItemCover.self, ItemPrices.self, ItemFields.self, NewAccount.Status.self, Location.self,
-        Area.self, ItemTag.self, Seller.self, CustomField.self, SavedView.self, Invitation.self,
-        ListedItem.self, Item.self, Item.Linked.self, LinkedDocument.self, ItemEvent.self, ArrivedFile.self,
-        PlaceTotal.self
+        Area.self, ItemTag.self, Seller.self, CustomField.self, SavedView.self, Invitation.self, ListedItem.self,
+        Item.self, Item.Linked.self, LinkedDocument.self, ItemEvent.self, ArrivedFile.self, PlaceTotal.self,
+        SignInProvider.self, AccountProfile.self, TwoStepStatus.self, TwoStepSetup.self, BackupCodes.self,
+        Device.self, SignInEvent.self, AccessToken.self, PersonalCopy.self, PersonalCopyList.self, Member.self,
+        SentInvitation.self, EmailSettings.self, StorageUse.self, CollectionSet.self, FailedJob.self, ItemDraft.self,
+        CareRecord.self, ActivityEntry.self, ActivityEntry.Subject.self
     ]
 
     @Test

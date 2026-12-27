@@ -67,7 +67,8 @@ struct ItemPicker: View {
         } else if let failure = list.catalog.nextFailure {
             FailureRow(failure) { Task { _ = await list.catalog.loadMore() } }
         } else if list.catalog.hasMore || list.catalog.rows == nil {
-            ProgressLine()
+            // The last items can be among the excluded ones, and then none of the rows asks for the next page.
+            ProgressLine().task(id: list.catalog.rows?.count ?? -1) { _ = await list.catalog.loadMore() }
         } else if isEmpty, !list.catalog.isLoading {
             EmptyState(Text(list.query.search.isEmpty ? .Items.noItemsHere : .Items.noItems), symbol: "shippingbox")
         }

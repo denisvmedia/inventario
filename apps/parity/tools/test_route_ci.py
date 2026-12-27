@@ -160,6 +160,7 @@ class ChangedFiles(unittest.TestCase):
         ], (True, True), "apple")
         self.expect([
             "go/apiserver/commodities.go",
+            "go/apiserver/commodity_drafts.go",
             "go/apiserver/files.go",
             "go/apiserver/signed_url_middleware.go",
             "go/jsonapi/groups.go",
@@ -169,6 +170,7 @@ class ChangedFiles(unittest.TestCase):
             "go/apiserver/values.go",
             "go/internal/valuation/valuation.go",
             "go/services/entity_service.go",
+            "go/services/commodity_quantity_guard.go",
             "go/services/file_signing_service.go",
             "go/services/inbox_checks.go",
         ], (True, True), "apple")

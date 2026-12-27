@@ -10,8 +10,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Members.kt#MembersScreen"]
 android.routes = ["members"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["MembersScreen.swift#MembersScreen", "MemberSheet.swift#MemberSheet"]
 apple.routes = ["members"]
 
 [[capability]]
@@ -26,5 +26,5 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["Members.kt#MembersScreen"]
-apple.status = "pending"
-apple.issue = 3499
+apple.status = "done"
+apple.evidence = ["InviteSheet.swift#InviteSheet", "MembersScreen.swift#MembersScreen"]

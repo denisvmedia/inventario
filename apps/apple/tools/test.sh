@@ -20,8 +20,8 @@ Without a part it runs all of them:
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
   --ui      the UI tests of the apps, on the same simulators. A test that fails runs one more
-            time. The scenario tests get a new Inventario server on each simulator, and
-            apps/parity/tools/oracle.py checks what they left on it.
+            time. The scenario tests get two new Inventario servers on each simulator, and
+            apps/parity/tools/oracle.py checks what they left there.
 
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
@@ -34,7 +34,8 @@ Without a part it runs all of them:
             the server for --ui: the version of a release, such as v0.11.0, or a program for this
             Mac. The default is the first version in tools/fixture.txt.
   --port PORT
-            the port of this server, 33460 without this option. The port after it is used, too.
+            the port of the first server, 33460 without this option. The three ports after it are
+            used, too.
 
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which tests that write
@@ -213,28 +214,40 @@ run_tests() {
   done
 }
 
-server_pid=""
-# Starts a new server for the scenario tests on DEVICE. They get its address as INVENTARIO_SERVER.
+# The second server is for S13, which wants one that got no upload.
+quiet_port=$((port + 2))
+server_pids=()
+# Starts a new server with the log LOG on PORT.
 start_server() {
-  local ready="$build/server-ready"
+  local log="$1" on="$2" ready="$build/server-ready-$2" pid
   mkdir -p "$results"
   rm -f "$ready"
-  tools/smoke-server.sh --port "$port" --log "$results/server-$1.log" --ready "$ready" "$server" &
-  server_pid=$!
+  tools/smoke-server.sh --port "$on" --log "$results/$log.log" --ready "$ready" "$server" &
+  pid=$!
+  server_pids+=("$pid")
   until [[ -e "$ready" ]]; do
-    kill -0 "$server_pid" 2>/dev/null || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
     sleep 1
   done
-  export TEST_RUNNER_INVENTARIO_SERVER="http://127.0.0.1:$port"
 }
 
-stop_server() {
-  if [[ -z "$server_pid" ]]; then return; fi
-  kill "$server_pid" 2>/dev/null || true
-  wait "$server_pid" 2>/dev/null || true
-  server_pid=""
+# Starts the servers for the scenario tests on DEVICE. They get the addresses from the environment.
+start_servers() {
+  start_server "server-$1" "$port"
+  start_server "quiet-server-$1" "$quiet_port"
+  export TEST_RUNNER_INVENTARIO_SERVER="http://127.0.0.1:$port"
+  export TEST_RUNNER_INVENTARIO_QUIET_SERVER="http://127.0.0.1:$quiet_port"
 }
-trap stop_server EXIT
+
+stop_servers() {
+  local pid
+  for pid in ${server_pids[@]+"${server_pids[@]}"}; do
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  server_pids=()
+}
+trap stop_servers EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -280,7 +293,12 @@ check_scenarios() {
   done
   if [[ -z "$missing" ]]; then echo "Each scenario has a test that passed: ${finished//$'\n'/ }"; fi
   echo "== What they left on $server"
-  python3 -B ../parity/tools/oracle.py check "${which[@]}" --server "http://127.0.0.1:$port" || return 1
+  # shellcheck disable=SC2046 # Each id is an argument.
+  python3 -B ../parity/tools/oracle.py check $(grep -vx S13 <<< "$finished") --server "http://127.0.0.1:$port" ||
+    return 1
+  if grep -qx S13 <<< "$finished"; then
+    python3 -B ../parity/tools/oracle.py check S13 --server "http://127.0.0.1:$quiet_port" || return 1
+  fi
   [[ -z "$missing" ]]
 }
 
@@ -341,9 +359,10 @@ if [[ -n "$unit$ui" ]]; then
     if [[ -n "${CI:-}" ]]; then
       # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
       echo "== Start the $device"
+      tools/password-autofill-off.sh "$udid"
       xcrun simctl bootstatus "$udid" -b >/dev/null
     fi
-    if [[ -n "$ui" ]]; then start_server "$device"; fi
+    if [[ -n "$ui" ]]; then start_servers "$device"; fi
     for app in "${apps[@]}"; do
       if [[ -n "$unit" ]]; then
         case "$app" in
@@ -361,7 +380,7 @@ if [[ -n "$unit$ui" ]]; then
         export_pictures "$device" "$results/Inventario-$device-ui.xcresult" || failed="$failed $device-pictures"
       fi
       check_scenarios "$device" || failed="$failed $device-scenarios"
-      stop_server
+      stop_servers
     fi
     if [[ -n "${CI:-}" ]]; then
       # Two simulators at once are too much for a runner.

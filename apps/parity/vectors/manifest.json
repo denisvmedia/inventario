@@ -1,9 +1,7 @@
 {
   "amounts.json": {
     "android": "done",
-    "apple": {
-      "pending": 3489
-    }
+    "apple": "done"
   },
   "catalog-query.json": {
     "android": "done",
@@ -17,9 +15,7 @@
   },
   "custom-fields.json": {
     "android": "done",
-    "apple": {
-      "pending": 3489
-    }
+    "apple": "done"
   },
   "dates.json": {
     "android": "done",
@@ -27,9 +23,7 @@
   },
   "device-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3497
-    }
+    "apple": "done"
   },
   "download-urls.json": {
     "android": "done",
@@ -53,9 +47,7 @@
   },
   "form-rules.json": {
     "android": "done",
-    "apple": {
-      "pending": 3489
-    }
+    "apple": "done"
   },
   "invitations.json": {
     "android": "done",
@@ -73,9 +65,7 @@
   },
   "oauth-return.json": {
     "android": "done",
-    "apple": {
-      "pending": 3498
-    }
+    "apple": "done"
   },
   "passwords.json": {
     "android": "done",

@@ -2,6 +2,11 @@
 public struct UploadTarget: Sendable, Hashable, Codable {
     public enum Kind: String, Sendable, Codable {
         case commodity, area, location
+        /// An unfinished item. Its files go to the item that it becomes.
+        case draft
+
+        /// Whether the server keeps documents apart from the photos there.
+        var hasDocuments: Bool { self == .commodity || self == .draft }
     }
 
     /// The account that has added the file. It goes to nobody else.

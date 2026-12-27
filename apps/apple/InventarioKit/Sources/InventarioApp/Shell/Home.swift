@@ -28,11 +28,13 @@ final class Home {
     var isChoosing = false
 
     let active: Connections.Active
-    let account: Account
+    private(set) var account: Account
     let service: any InventoryService
     @ObservationIgnored private let owner: DataOwner
     @ObservationIgnored private let remembered: LocalCopy<RememberedInventories>
     @ObservationIgnored private let place: LocalCopy<Navigator.Place>
+    /// Nil for an operator who acts as the person.
+    @ObservationIgnored private let forms: FormStore?
     /// The one that was open last on this device.
     @ObservationIgnored private var last: Inventory.ID?
     /// Counts the requests for the list. An answer that a later request has overtaken could lack a new inventory.
@@ -49,6 +51,7 @@ final class Home {
         owner = DataOwner(scope: active.scope, account: account.id)
         remembered = LocalCopy("inventories", of: owner, in: folders)
         place = LocalCopy("place", of: owner, in: folders)
+        forms = active.isBorrowed ? nil : FormStore(folders, of: owner)
         guard !active.isBorrowed, let known = remembered.read() else { return }
         inventories = known.inventories
         last = known.last
@@ -147,6 +150,35 @@ final class Home {
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
     }
 
+    // MARK: - Changes in the settings
+
+    /// `new` is what the server has said after a change. A list from before it would bring the old state back.
+    func changed(_ new: Inventory) {
+        request += 1
+        inventories = inventories.map { $0.id == new.id ? new : $0 }
+        if let workspace, workspace.inventory.id == new.id { workspace.update(new, among: inventories) }
+        remember()
+    }
+
+    /// The person has left or deleted an inventory. It goes away at once, also when the server is out of reach by now.
+    func lost(_ id: Inventory.ID) {
+        request += 1
+        inventories.removeAll { $0.id == id }
+        if workspace?.inventory.id == id {
+            if case .open(let other) = Opening(inventories, last: id, preferred: .some(nil)) {
+                show(other)
+            } else {
+                stage = .choosing
+            }
+        }
+        remember()
+    }
+
+    /// The same person has another name now.
+    func rename(_ account: Account) {
+        self.account = account
+    }
+
     // MARK: - Opening
 
     /// Opens another inventory at the same tab.
@@ -163,6 +195,15 @@ final class Home {
         if let navigator { navigator.open(.settings, after: .root(navigator.tab)) }
     }
 
+    /// Leads to the copies of the personal data from wherever the person is. The way back leads there, but an item goes
+    /// away as it does for the settings.
+    func openCopies() {
+        guard let navigator else { return }
+        let tab = navigator.tab
+        let last = navigator.steps(of: tab, to: navigator.itemBesideList(of: tab)).last
+        navigator.open(.personalExport, after: last.map { .step(tab, $0) } ?? .root(tab))
+    }
+
     private func show(_ inventory: Inventory) {
         let place: Navigator.Place? = if case .open(let workspace, let navigator) = stage {
             navigator.place(in: workspace.inventory.id)
@@ -170,9 +211,19 @@ final class Home {
             takePlace()
         }
         let workspace = Workspace(inventory, among: inventories, active: active, owner: owner, service: service)
-        stage = .open(workspace, Navigator(place, in: inventory.id))
+        stage = .open(workspace, Navigator(place, in: inventory.id, form: openForm(in: inventory)))
         last = inventory.id
         isChoosing = false
+    }
+
+    /// The form that was open in an inventory when the app, the session or the inventory went away.
+    private func openForm(in inventory: Inventory) -> Route? {
+        guard inventory.canWrite, let form = forms?.reopened(in: inventory.id) else { return nil }
+        return switch form {
+        case .new(let id): .newItem(NewItem(id: id))
+        case .item(let id): .editItem(id: id)
+        case .draft(let id): .draft(id: id)
+        }
     }
 
     // MARK: - The memory of the device

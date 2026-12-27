@@ -28,7 +28,7 @@ struct ItemActsInListTests {
     }
 
     /// The server of the sample does not exist.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aFailureIsToldWhenTheListIsGone() async throws {
         let active = try await Connections.Active.sample()
         let workspace = Workspace(

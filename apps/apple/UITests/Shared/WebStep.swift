@@ -27,29 +27,62 @@ struct WebStep {
         headers["X-CSRF-Token"] = answer["csrf_token"] as? String
     }
 
-    /// Moves the Bicycle to the first area and gives its photo another title. Returns the names of both.
-    static func s05(_ server: String) async throws -> (area: String, photo: String) {
+    /// What a step on the web has changed.
+    struct Change {
+        /// The names of the item, of its area and of its photo.
+        let item: String
+        let area: String
+        let photo: String
+    }
+
+    /// The items that S04 adds have this in their names. The oracle looks for it, too.
+    static let drill = "smoke drill"
+
+    /// Moves an item to the first area and gives its photo another title. It is the item that S04 has added last, or a
+    /// seeded one when that test did not run.
+    static func s05(_ server: String) async throws -> Change {
         let web = try await WebStep(server)
         let place = try await web.inventory().place
         let area = try first(try await web.rows("\(place)/areas"))
-        let bicycle = try await web.item("Bicycle", in: place)
-        let item = "\(place)/commodities/\(bicycle.id)"
+        let shown = try await web.itemWithPhoto(in: place)
+        let name = attributes(shown.row)["name"] as? String ?? ""
+        let item = "\(place)/commodities/\(shown.id)"
         let found = try await web.send("GET", item)["data"] as? [String: Any] ?? [:]
         var fields = attributes(found)
         fields["area_id"] = area.id
         _ = try await web.send(
-            "PUT", item, ["data": ["id": bicycle.id, "type": "commodities", "attributes": fields]]
+            "PUT", item, ["data": ["id": shown.id, "type": "commodities", "attributes": fields]]
         )
 
-        let files = try await web.rows("\(place)/files?linked_entity_type=commodity&linked_entity_id=\(bicycle.id)")
-        let photo = try first(files.filter { (file($0)["mime_type"] as? String)?.hasPrefix("image/") == true })
-        let title = "Bicycle attachment"
+        let photo = try first(try await web.photos(of: shown.id, in: place))
+        let title = "\(name) attachment"
         var new: [String: Any] = ["title": title]
         for name in ["description", "tags", "category"] { new[name] = file(photo.row)[name] }
         _ = try await web.send(
             "PUT", "\(place)/files/\(photo.id)", ["data": ["id": photo.id, "type": "files", "attributes": new]]
         )
-        return (attributes(area.row)["name"] as? String ?? "", title)
+        return Change(item: name, area: attributes(area.row)["name"] as? String ?? "", photo: title)
+    }
+
+    /// The name of the item of `s05`.
+    static func shownItem(on server: String) async throws -> String {
+        let web = try await WebStep(server)
+        return attributes(try await web.itemWithPhoto(in: try await web.inventory().place).row)["name"] as? String ?? ""
+    }
+
+    private func photos(of item: String, in place: String) async throws -> [[String: Any]] {
+        try await rows("\(place)/files?linked_entity_type=commodity&linked_entity_id=\(item)")
+            .filter { (Self.file($0)["mime_type"] as? String)?.hasPrefix("image/") == true }
+    }
+
+    private func itemWithPhoto(in place: String) async throws -> (id: String, row: [String: Any]) {
+        let search = Self.drill.replacing(" ", with: "%20")
+        func number(_ row: [String: Any]) -> Int { Self.attributes(row)["asset_number"] as? Int ?? 0 }
+        for row in try await rows("\(place)/commodities?q=\(search)").sorted(by: { number($0) > number($1) }) {
+            let id = row["id"] as? String ?? ""
+            if try await !photos(of: id, in: place).isEmpty { return (id, row) }
+        }
+        return try await item("Bicycle", in: place)
     }
 
     /// The slug of the inventory of the owner and the id of its Bicycle.

@@ -13,6 +13,7 @@ struct ItemContent: View {
     let workspace: Workspace
     let acts: ItemActs
     let attaching: Attaching
+    let care: CareActs
     /// The size of the page with everything that the bars cover.
     let size: CGSize
     let insets: EdgeInsets
@@ -102,7 +103,7 @@ struct ItemContent: View {
 
     private static let uploads = "uploads"
 
-    /// What the item is. What it is lent out or in service for (#3492) belongs right before the warranty.
+    /// What the item is.
     @ViewBuilder private var facts: some View {
         ItemHead(summary: summary, item: model.item, workspace: workspace)
             .onGeometryChange(for: Bool.self) { [top = insets.top] in
@@ -117,6 +118,9 @@ struct ItemContent: View {
             PageSection { UploadsRow(files).accessibilityFocused($isAtUploads) }.id(Self.uploads)
         }
         if summary.isDraft, workspace.canWrite { ReviewSection(acts: acts) }
+        CareSummary(
+            model: model, status: summary.status, acts: workspace.canWrite ? care : nil, retry: workspace.reload
+        )
         WarrantySection(summary: summary, notes: model.item?.warrantyNotes ?? "")
         if let item = model.item {
             let facts = ItemFact.all(of: item, in: workspace)
@@ -133,9 +137,10 @@ struct ItemContent: View {
         }
     }
 
-    /// What belongs to the item. Its reminders, maintenance and supplies (#3492) come first.
+    /// What belongs to the item.
     @ViewBuilder private func papers(_ photos: [ItemPhoto], in page: ScrollViewProxy) -> some View {
         let failures = model.partFailures
+        CareSection(model: model, acts: workspace.canWrite ? care : nil)
         ItemFilesSection(
             files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
             uploads: files, showUploads: { showUploads(in: page) },

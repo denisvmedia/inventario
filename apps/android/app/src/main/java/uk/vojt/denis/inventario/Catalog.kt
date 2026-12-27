@@ -29,8 +29,17 @@ internal data class CatalogQuery(
 
     fun withoutFilters(start: CatalogQuery = CatalogQuery()) = start.copy(search = search, sort = sort)
 
-    /** The same query, still limited to what the list was opened for. */
-    fun within(start: CatalogQuery) = if (start == CatalogQuery()) this else copy(
+    /**
+     * The same query, still limited to what the list was opened for. A filter that is set takes the place of what a saved view asks for in
+     * [other] under the same name. The server would show the items of both.
+     */
+    fun within(start: CatalogQuery): CatalogQuery {
+        val limited = limited(start)
+        val set = limited.controls().map { it.first }.toSet()
+        return limited.copy(other = limited.other.filter { it.first !in set })
+    }
+
+    private fun limited(start: CatalogQuery) = if (start == CatalogQuery()) this else copy(
         area = start.area.ifEmpty { area }, place = start.place.ifEmpty { place }, type = start.type.ifEmpty { type },
         seller = start.seller.ifEmpty { seller }, tags = (start.tags + tags).distinct(),
         unassigned = unassigned && start.area.isEmpty() && start.place.isEmpty(), archived = start.archived || archived,
@@ -75,7 +84,13 @@ internal data class CatalogQuery(
         else -> null
     }
 
-    fun parameters(): List<Pair<String, String>> = buildList {
+    fun parameters(): List<Pair<String, String>> {
+        val (order, conditions) = controls().partition { it.first == "sort" }
+        return conditions + other + order
+    }
+
+    /** The conditions that this screen has a control for. */
+    private fun controls(): List<Pair<String, String>> = buildList {
         fun put(key: String, value: String) { if (value.isNotBlank()) add(key to value) }
         put("q", search.trim())
         put("area_id", area)
@@ -89,7 +104,6 @@ internal data class CatalogQuery(
         if (lent) add("lent_out" to "true")
         if (active) add("include_inactive" to "false")
         missing.sorted().forEach { add(it to "true") }
-        addAll(other)
         put("sort", sort)
     }
 

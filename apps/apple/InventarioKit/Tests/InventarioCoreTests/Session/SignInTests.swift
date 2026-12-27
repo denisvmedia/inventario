@@ -141,6 +141,36 @@ struct SignInTests {
         #expect(try server.sent(1)["X-CSRF-Token"] == nil)
     }
 
+    /// The person can leave the app as soon as the page of a provider is closed.
+    @Test(arguments: [false, true])
+    func theAppCanWaitForASignIn(hasGrant: Bool) async throws {
+        let held = Latch()
+        let server = try await StubServer { _ in
+            await held.wait()
+            return .signedIn("A")
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, session: nil, store: store)
+        let connection = try await connections.connection
+        let signIn = Task {
+            guard hasGrant else {
+                return try await connection.login(email: "person@example.org", password: Secret("password"))
+            }
+            return try await connection.signIn(with: ProviderGrant(Secret("grant"), verifier: Secret("verifier")))
+        }
+        try await server.request(0)
+        let waiting = Task.immediate {
+            await connections.settled()
+            return store.read()?.session
+        }
+        // The actor has taken up the wait when it answers this.
+        #expect(await connections.active?.account == nil)
+        held.open()
+
+        #expect(await waiting.value?.access == Secret("access-A"))
+        #expect(try await signIn.limitedValue == .signedIn(.sample))
+    }
+
     @Test
     func aRequestBeforeSigningInCarriesNoSession() async throws {
         let server = try await StubServer()

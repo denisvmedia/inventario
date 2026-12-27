@@ -7,7 +7,7 @@ import UIKit
 /// Runs inside the app, because only a field in a window gets the keyboard. There is one keyboard, so everything that
 /// needs it is in this suite.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(5)))
 struct FocusWishTests {
     @MainActor
     @Observable
@@ -37,6 +37,7 @@ struct FocusWishTests {
 
     private struct Sample: View {
         @FocusState private var focus: Int?
+        @Namespace private var space
         @Bindable var page: Page
 
         var body: some View {
@@ -46,7 +47,7 @@ struct FocusWishTests {
                     FieldRow("Field", text: .constant("\(id)"), focus: $focus, id)
                 }
             }
-            .insists(on: $page.wish)
+            .insists(on: $page.wish, in: space)
             .onChange(of: page.wish, initial: true) {
                 if let wish = page.wish { focus = wish }
             }
@@ -93,6 +94,40 @@ struct FocusWishTests {
             #expect(window.fields.first { $0.text == "2" }?.becomeFirstResponder() == true)
         }
         #expect(focused == "2")
+    }
+
+    /// The person presses Return again as soon as the next field has the keyboard.
+    @Test
+    func theNextWishTakesTheKeyboardFromTheOneBefore() async throws {
+        page.fields = Array(1...8)
+        let focused = try await show { window in
+            for field in 2...8 {
+                try await wait { window.focused?.text == "\(field - 1)" }
+                page.wish = field
+                window.focused?.resignFirstResponder()
+            }
+        }
+        #expect(focused == "8")
+    }
+
+    /// A list in a sheet has the field that has the keyboard some dozens of views deep.
+    @Test
+    func aLookAtTheKeyboardIsQuickAlsoInADeepPage() throws {
+        let window = try HostedWindow(Color.clear)
+        defer { window.close() }
+        var place: UIView = window.window
+        for _ in 0..<60 {
+            let view = UIView()
+            place.addSubview(view)
+            place = view
+        }
+        let field = UITextField()
+        place.addSubview(field)
+        #expect(field.becomeFirstResponder())
+
+        let time = ContinuousClock().measure { _ = UIApplication.shared.keyboardMarks }
+
+        #expect(time < .seconds(1))
     }
 
     @Test

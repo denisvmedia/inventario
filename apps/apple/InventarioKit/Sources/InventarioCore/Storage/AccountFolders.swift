@@ -148,7 +148,7 @@ public final class AccountFolders: Sendable {
 
     /// The name of the folder for an id. An id comes from a server, which could send "../..", and two ids that differ
     /// in the case of a letter would be one folder on some file systems.
-    private static func folderName(_ id: String) -> String {
+    static func folderName(_ id: String) -> String {
         SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

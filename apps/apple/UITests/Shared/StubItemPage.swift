@@ -64,16 +64,14 @@ enum StubItemPage {
 
     private static let deposit: [String: any Sendable] = ["amount": 50, "currency": "EUR"]
 
-    /// `more` are files that somebody has attached in the meantime.
-    static func files(of id: String, more: [String]) -> String? {
-        item(id).map { files(of: $0, more: more) }
-    }
+    /// `more` are files that somebody has attached in the meantime. An item that a test has added has no others.
+    static func files(of id: String, more: [String]) -> String { files(of: item(id), more: more) }
 
     private static func files(of item: StubItems.Item) -> String { files(of: item, more: []) }
 
-    private static func files(of item: StubItems.Item, more: [String]) -> String {
-        let files = StubContents.of(item)
-        let rows = files.map { file($0, of: item) } + more
+    private static func files(of item: StubItems.Item?, more: [String]) -> String {
+        let files = item.map(StubContents.of) ?? []
+        let rows = (item.map { item in files.map { file($0, of: item) } } ?? []) + more
         let links = files.map { file in
             let thumbnails = file.type == "image/jpeg" ? thumbnails(file.id) : "{}"
             return #""\#(file.id)": {"url": "/api/v1/files/download/files/\#(file.id)", "thumbnails": \#(thumbnails)}"#

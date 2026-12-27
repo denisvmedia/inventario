@@ -150,7 +150,13 @@ struct ListPlaceTests {
         try await show(narrow, 21..<32)
         // The cards have left the screen.
         for item in 20..<30 { wide.leave(String(item)) }
-        #expect(place.beginning(of: cards, in: rows, opened: nil) == .offset(1420))
+        let beginning = place.beginning(of: cards, in: rows, opened: nil)
+        #expect(beginning == .offset(1420, first: "20"))
+
+        // Another form comes before the cards have told what is in sight.
+        place.settle(ListSight(cards), at: beginning)
+        #expect(place.first(of: rows) == "20")
+        #expect(place.beginning(of: tiles, in: rows, opened: nil) == .item("20"))
     }
 
     @Test

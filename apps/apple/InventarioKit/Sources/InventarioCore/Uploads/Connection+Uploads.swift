@@ -107,7 +107,7 @@ extension Connection {
             // The item or the place is gone. There is nothing that a person could correct.
             throw UploadProblem(failure: .missing, status: problem.status)
         }
-        guard target.kind != .commodity, upload.isPhoto, upload.isDocument else { return }
+        guard !target.kind.hasDocuments, upload.isPhoto, upload.isDocument else { return }
         do {
             _ = try await step(
                 UploadCalls.change, [target.inventory, file], as: start,

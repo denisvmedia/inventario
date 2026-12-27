@@ -72,6 +72,7 @@ struct NewInventorySheet: View {
                     Text(.Shell.collectionSet)
                     Text(.Shell.collectionSetHint).foregroundStyle(.brandMuted)
                 }
+                .tint(Color.accentColor)
                 .accessibilityIdentifier("collection-set")
             }
             .listRowBackground(Color.brandSurface)
