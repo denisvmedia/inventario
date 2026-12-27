@@ -24,31 +24,12 @@ installed() {
     jq -er --arg build "$build" '.runtimes[] | select(.isAvailable and .buildversion == $build).identifier'
 }
 
-# Turns off that iOS fills in passwords. While it does, a new password that is typed on the simulator of iOS 26.0 keeps
-# only its first letter, also in a form that has nothing but the fields. An iPad with iOS 26.7 does not have this fault.
-turn_password_autofill_off() {
-  local setting=restrictedBool.allowPasswordAutoFill.value file changed=0
-  # The first start writes the files with the settings. macOS can mount the runtime again during it, which shuts the
-  # simulator down.
-  for _ in 1 2 3; do
-    if xcrun simctl bootstatus "$1" -b >/dev/null; then break; fi
-    sleep 30
-  done
-  xcrun simctl shutdown "$1" || true
-  while read -r file; do
-    if plutil -extract "$setting" raw "$file" &>/dev/null; then
-      plutil -replace "$setting" -bool NO "$file"
-      changed=$((changed + 1))
-    fi
-  done < <(find "$HOME/Library/Developer/CoreSimulator/Devices/$1/data" -name '*UserSettings.plist')
-  ((changed > 0)) || give_up "The simulator $1 has no setting for filling in passwords."
-}
-
 # Creates a simulator: name, device.
 create() {
   if [[ -n "$only" && "ios26-$only" != "$1" ]]; then return; fi
   echo "== Create $1"
-  turn_password_autofill_off "$(xcrun simctl create "$1" "$2" "$runtime")"
+  tools/password-autofill-off.sh "$(xcrun simctl create "$1" "$2" "$runtime")" ||
+    give_up "The simulator $1 is not ready."
   echo "Runtime ${runtime##*.} ($build) on: $2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
