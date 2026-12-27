@@ -12,6 +12,8 @@ enum StubInventario {
     static let passwordWithoutInventory = "Password4"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
+    static let passwordOfAProvider = "Password7"
     /// Is refused only after `refuse()`.
     static let heldWrongPassword = "Password5"
     /// Too easy for a new account.
@@ -31,11 +33,11 @@ enum StubInventario {
     /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step.
     static func start(delay: Duration = .zero, offersProvider: Bool = false) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
-        let world = World()
+        let (world, account) = (World(), StubAccount())
         return try await StubServer { request in
             try? await Task.sleep(for: delay)
             if offersProvider, let answer = providerAnswer(request) { return answer }
-            return await answer(request, in: world)
+            return await answer(request, in: world, account)
         }
     }
 
@@ -57,18 +59,22 @@ enum StubInventario {
         }
     }
 
-    private static func answer(_ request: StubServer.Request, in world: World) async -> Reply {
+    private static func answer(
+        _ request: StubServer.Request, in world: World, _ account: StubAccount
+    ) async -> Reply {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
-        case "/api/v1/auth/login": return await signIn(body["password"] as? String, to: world)
+        case "/api/v1/auth/login":
+            if body["password"] as? String == passwordOfAProvider { account.loseThePassword() }
+            return await signIn(body["password"] as? String, to: world)
         case "/api/v1/auth/login/mfa":
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
             return isRight ? session(of: world, with: ["Home"]) : .status(401, "Invalid code")
         case "/api/v1/auth/logout": return .status(204)
         case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
-        default: return inventoryAnswer(request, body, in: world)
+        default: return account.answer(request, body) ?? inventoryAnswer(request, body, in: world)
         }
     }
 
@@ -77,7 +83,7 @@ enum StubInventario {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return switch secret {
-        case password: session(of: world, with: ["Home"])
+        case password, passwordOfAProvider: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
         case passwordWithSecondStep: secondStep
@@ -90,7 +96,6 @@ enum StubInventario {
     ) -> Reply {
         let path = request.target.prefix { $0 != "?" }
         switch (request.method, String(path)) {
-        case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
         case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
         case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
         case ("GET", "/api/v1/groups"):

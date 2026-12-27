@@ -69,6 +69,7 @@ final class TestKeeper: SessionKeeper {
     enum Event: Equatable {
         case starts
         case changed(Session?)
+        case ended(code: Secret)
     }
 
     private let log = Watched<[Event]>([])
@@ -98,6 +99,10 @@ final class TestKeeper: SessionKeeper {
     func sessionChanged(of connection: Connection, to session: Session?) async {
         log.change { $0.append(.changed(session)) }
         await onChange()
+    }
+
+    func sessionEnded(of connection: Connection, needing code: Secret) async {
+        log.change { $0.append(.ended(code: code)) }
     }
 }
 
@@ -134,12 +139,14 @@ final class TestStore: SessionStore {
 
 extension Reply {
     /// The answer to a sign-in or a renewal, with tokens that have `name` at their end.
-    static func signedIn(_ name: String, cookies: [String]? = nil, lifetime: Int = 900) -> Reply {
+    static func signedIn(
+        _ name: String, cookies: [String]? = nil, lifetime: Int = 900, account: String = "user"
+    ) -> Reply {
         let cookies = cookies ?? ["refresh_token=refresh-\(name); Path=/api/v1; HttpOnly"]
         return .json(
             """
             {"access_token": "access-\(name)", "csrf_token": "csrf-\(name)", "expires_in": \(lifetime),
-             "token_type": "Bearer", "user": {"id": "user", "name": "Person", "email": "person@example.org"}}
+             "token_type": "Bearer", "user": {"id": "\(account)", "name": "Person", "email": "person@example.org"}}
             """,
             headers: cookies.map { "Set-Cookie: \($0)" }
         )

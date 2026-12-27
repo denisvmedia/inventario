@@ -54,6 +54,48 @@ reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
 expires = 2027-12-01
 
+[[apple_only]]
+key = "copy_downloaded"
+reason = "The Android app asks where to save the archive before it downloads it, so nothing is left to do after the person has left the page."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "last_opened"
+reason = "The picker of iOS needs a name for having no choice, which an account has until the first one is made."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_feedback_closed"
+reason = "The Android app says that the server has a problem."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_missing"
+reason = "The Android app has no text for a picture that it cannot read."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "error_photo_refused"
+reason = "The Android app shows the text about the values of a form."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "token_last_day"
+reason = "Only the date picker of iOS has a name of its own, next to the switch."
+issue = 3497
+expires = 2027-12-01
+
+[[apple_only]]
+key = "unknown_device"
+reason = "The Android app shows nothing in the place of the name."
+issue = 3497
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
@@ -74,3 +116,10 @@ reason = "The Apple text is that of the Android inventory app. The Android admin
 issue = 3483
 expires = 2027-12-01
 android_sha = "516d1d0d"
+
+[[wording]]
+key = "lock_summary_off"
+reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
+issue = 3497
+expires = 2027-12-01
+android_sha = "c1cfd5b4"

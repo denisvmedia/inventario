@@ -31,9 +31,7 @@
   },
   "device-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3497
-    }
+    "apple": "done"
   },
   "download-urls.json": {
     "android": "done",
