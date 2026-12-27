@@ -71,7 +71,7 @@ private final class SignInPage {
 
 private struct SignInSample: View {
     @Bindable var page: SignInPage
-    let screen: () -> SignInScreen
+    let screen: () -> SignInScreen<EmptyView>
 
     var body: some View {
         if page.isThere {
