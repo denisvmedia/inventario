@@ -1,3 +1,5 @@
+import Foundation
+
 /// Where the settings of the recognition come from.
 public enum RecognitionMode: String, CaseIterable, Sendable {
     case inherit, custom, off
@@ -16,10 +18,18 @@ public enum ScanLimit {
 }
 
 /// One product that the recognition found, with the suggested value of each field.
-public struct ScannedProduct: Sendable {
+public struct ScannedProduct: Sendable, Equatable, Codable {
     public let values: JSONObject
 
     public var name: String { values["name"]?.text ?? "" }
+    public var brand: String { values["brand"]?.text ?? "" }
+    /// The slug of an item type. The inventory can lack it.
+    public var type: String { values["type"]?.text ?? "" }
+    /// The currency can be blank.
+    public var price: (amount: Decimal, currency: String)? {
+        guard let amount = JSONNumber(text: values["original_price"]?.text ?? "")?.decimal else { return nil }
+        return (amount, values["original_price_currency"]?.text.uppercased() ?? "")
+    }
 
     /// The products in an answer, without the fields that were not found.
     public static func products(in answer: JSONValue) -> [ScannedProduct] {

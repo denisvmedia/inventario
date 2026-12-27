@@ -30,6 +30,10 @@ public struct ItemForm: Sendable, Equatable, Codable {
     public var files: [FormFile] = []
     /// The type whose values the custom fields have got.
     var filledFor: String?
+    /// What was found on the photos. Nil while nobody has asked the server for it.
+    public var recognized: RecognizedPhotos?
+    /// The fields that the person has changed, so that no suggestion takes their place.
+    var written: Set<FormField>?
 
     var draftKey = UUID().uuidString
     var itemKey = UUID().uuidString
@@ -224,7 +228,7 @@ extension ItemForm {
     }
 
     /// The database has as much room for these as for the amounts of custom fields. The server rounds the decimals.
-    private static func problem(inAmount text: String, isDrafted: Bool) -> FormProblem? {
+    static func problem(inAmount text: String, isDrafted: Bool) -> FormProblem? {
         guard !text.isBlank else { return nil }
         guard let amount = Amount(text, isDrafted: isDrafted), let number = PlainDecimal(amount.sent) else {
             return .value(.amount)

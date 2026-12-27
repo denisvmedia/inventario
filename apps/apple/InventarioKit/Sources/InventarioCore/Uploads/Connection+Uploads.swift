@@ -120,13 +120,14 @@ extension Connection {
         }
     }
 
-    private func step(
+    /// One request of an upload. `recognizes` is for one that lets a model look at the files.
+    func step(
         _ operation: APIOperation, _ parameters: [String], as start: SignedIn, query: [URLQueryItem] = [],
-        body: Call.Body = .empty
+        body: Call.Body = .empty, recognizes: Bool = false
     ) async throws -> JSONValue {
         let url = try endpoint.api(operation, parameters, query: query)
         var call = Call(method: operation.method, url: url, body: body)
-        if case .form = body { call.patience = .upload(recognizes: false) }
+        if case .form = body { call.patience = .upload(recognizes: recognizes) }
         do {
             return try await authorized(as: start) { session in
                 call.headers = headers(for: call.method, as: session)

@@ -40,6 +40,10 @@ final class StubForms: Sendable {
         var mishaps: [(request: String, Mishap)] = []
         /// The items that are lent out.
         var lent: Set<String> = []
+        /// What the recognition finds. Nil while the server has none.
+        var scan: String?
+        /// The files of each review by its key.
+        var reviews: [String: [[String]]] = [:]
         var count = 0
 
         mutating func newID(_ kind: String) -> String {
@@ -110,6 +114,8 @@ final class StubForms: Sendable {
     /// The values of the drafts that are open.
     var drafts: [String] { locked { $0.drafts.filter { $0.item == nil }.map { Self.json($0.values) } } }
     var files: [File] { locked { $0.files } }
+    /// The files that each review reads together.
+    var reviews: [[[String]]] { locked { Array($0.reviews.values) } }
 
     // MARK: - The answers
 
@@ -160,6 +166,9 @@ final class StubForms: Sendable {
         case ("POST", "uploads", 2): return upload(request.body)
         case ("POST", "files", 3): return attach(parts[1], attributes)
         case ("GET", "files", 1): return list(request.target)
+        case ("POST", "commodities", 2) where parts[1] == "scan":
+            return locked { $0.scan }.map { .json($0) } ?? .status(503, "{}")
+        case ("POST", "intake", 2): return startReview(attributes)
         case ("POST", "sellers", 1):
             return .status(201, Self.json(["data": ["id": "seller-new", "attributes": attributes]]))
         default: return nil
@@ -283,6 +292,30 @@ final class StubForms: Sendable {
         return .json(Self.json(["data": rows, "meta": ["total": rows.count]]))
     }
 
+}
+
+// MARK: - Recognition
+
+extension StubForms {
+    /// The server has a recognition from now on, which finds these products. Each one has its fields as JSON, such as
+    /// `"name": {"value": "Drill"}`.
+    func recognizes(_ products: String...) {
+        let items = products.map { "{\"fields\": {\($0)}}" }.joined(separator: ",")
+        let list = products.count > 1 ? ", \"items\": [\(items)]" : ""
+        locked { $0.scan = "{\"data\": {\"attributes\": {\"fields\": {\(products.first ?? "")}\(list)}}}" }
+    }
+
+    /// The same key gives the same review, whatever comes with it.
+    private func startReview(_ attributes: [String: Any]) -> Reply {
+        let key = attributes["client_key"] as? String ?? ""
+        let sources = attributes["sources"] as? [[String: Any]] ?? []
+        locked { state in
+            if state.reviews[key] == nil {
+                state.reviews[key] = sources.map { $0["file_ids"] as? [String] ?? [] }
+            }
+        }
+        return .status(201, Self.json(["data": ["id": "review-\(key)", "type": "intake_sessions"]]))
+    }
 }
 
 // MARK: - JSON

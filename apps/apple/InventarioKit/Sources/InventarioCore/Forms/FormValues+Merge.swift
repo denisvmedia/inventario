@@ -2,13 +2,18 @@ import Foundation
 
 extension FormValues {
     /// The fields with a text, and where each one is.
-    private static let texts: [(field: FormField, path: WritableKeyPath<FormValues, String> & Sendable)] = [
+    static let texts: [(field: FormField, path: WritableKeyPath<FormValues, String> & Sendable)] = [
         (.name, \.name), (.type, \.type), (.quantity, \.quantity), (.area, \.area), (.brand, \.brand),
         (.model, \.model), (.serial, \.serial), (.notes, \.notes), (.price, \.price), (.currency, \.currency),
         (.value, \.value), (.purchased, \.purchased), (.seller, \.seller), (.warranty, \.warranty),
         (.warrantyNotes, \.warrantyNotes), (.shortName, \.shortName), (.moreSerials, \.moreSerials),
         (.partNumbers, \.partNumbers), (.webLinks, \.webLinks)
     ]
+
+    /// Nil for a field that is no text, such as the tags.
+    static func path(of field: FormField) -> WritableKeyPath<FormValues, String>? {
+        texts.first { $0.field == field }?.path
+    }
 
     /// Puts what has changed here since `base` on top of `theirs`, which somebody else has saved in the meantime.
     /// `both` are the fields that both sides have changed, each in another way. They have the value from here.

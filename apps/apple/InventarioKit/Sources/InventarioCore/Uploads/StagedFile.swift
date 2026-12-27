@@ -37,15 +37,28 @@ public struct PickedFile: Sendable {
         }
     }
 
-    /// Whether it comes from the photo library. Everything else is a document, also when it is an image.
+    /// Whether it comes from the camera or the photo library. Such a file can lack a name.
     let isPhoto: Bool
+    /// Whether it belongs to the documents. A photo can do that, too, such as one of a receipt.
+    let isDocument: Bool
     /// Puts a copy of the file at an address of the app. That can take a while: the file can still be in iCloud.
     let copy: @Sendable (URL) async throws -> Label
+    /// Runs when the app has the copy for good, so that the original is no longer needed.
+    public let taken: @Sendable () -> Void
 
-    public init(isPhoto: Bool, copy: @escaping @Sendable (URL) async throws -> Label) {
+    /// Everything that is no photo is a document, also when it is an image.
+    public init(
+        isPhoto: Bool, isDocument: Bool? = nil, copy: @escaping @Sendable (URL) async throws -> Label,
+        taken: @escaping @Sendable () -> Void = {}
+    ) {
         self.isPhoto = isPhoto
+        self.isDocument = isDocument ?? !isPhoto
         self.copy = copy
+        self.taken = taken
     }
+
+    /// The same file, filed under the documents.
+    public var asDocument: PickedFile { PickedFile(isPhoto: isPhoto, isDocument: true, copy: copy, taken: taken) }
 
     /// A file of another app. The access to it begins now and ends with this value.
     public static func document(at url: URL) -> PickedFile {
@@ -70,7 +83,8 @@ public struct PickedFile: Sendable {
         }
     }
 
-    /// Copies the file to `target`. There is nothing at this address after a failure.
+    /// Copies the file to `target`. There is nothing at this address after a failure. The caller calls `taken` when the
+    /// copy is safe.
     public func stage(at target: URL, _ names: FileName.Defaults) async throws -> StagedFile {
         do {
             var label = try await copy(target)
@@ -88,7 +102,7 @@ public struct PickedFile: Sendable {
             let title = FileName.staged(
                 label.name, isPhoto: isPhoto, photo: names.photo(label.mimeType), document: names.document
             )
-            return StagedFile(target, title: title, mimeType: label.mimeType, isDocument: !isPhoto)
+            return StagedFile(target, title: title, mimeType: label.mimeType, isDocument: isDocument)
         } catch {
             try? FileManager.default.removeItem(at: target)
             throw Self.failure(error)
@@ -96,7 +110,7 @@ public struct PickedFile: Sendable {
     }
 
     /// A file that is still in iCloud needs the network. Everything else is about reading and writing files.
-    static func failure(_ error: any Error) -> any Error {
+    public static func failure(_ error: any Error) -> any Error {
         if error is CancellationError || error is Failure { return error }
         let error = error as NSError
         let chain = sequence(state: [error]) { (rest: inout [NSError]) -> NSError? in

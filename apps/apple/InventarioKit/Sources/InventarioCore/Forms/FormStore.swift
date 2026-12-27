@@ -58,14 +58,20 @@ public struct FormStore: Sendable {
 
     /// The copy of a form, which is empty for one that was not open before.
     public func copy(of subject: ItemForm.Subject, in inventory: Inventory.ID) -> FormCopy {
-        let name = switch subject {
+        FormCopy(subject, in: inventory) { [root] in
+            // The id of an item comes from a server.
+            try root().appending(path: AccountFolders.folderName(subject.name), directoryHint: .isDirectory)
+        }
+    }
+}
+
+extension ItemForm.Subject {
+    /// Tells the files of one form from those of another.
+    var name: String {
+        switch self {
         case .new(let id): "new \(id)"
         case .item(let id): "item \(id)"
         case .draft(let id): "draft \(id)"
-        }
-        return FormCopy(subject, in: inventory) { [root] in
-            // The id of an item comes from a server.
-            try root().appending(path: AccountFolders.folderName(name), directoryHint: .isDirectory)
         }
     }
 }

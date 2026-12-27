@@ -186,7 +186,7 @@ extension Connection {
     }
 
     /// Does the same as the upload queue: after a lost answer, it looks for the file on the server first.
-    private func bring(
+    func bring(
         _ file: FormFile, of form: inout ItemForm, to target: UploadTarget, _ errand: FormErrand, as start: SignedIn
     ) async throws {
         let taken = Set(form.files.filter { $0.id != file.id }.compactMap(\.sent))

@@ -6,7 +6,11 @@ extension UploadQueue {
     public func take(
         _ files: [PickedFile], to target: UploadTarget, names: FileName.Defaults
     ) async -> [Failure] {
-        await add(files, to: target) { file, copy in try await file.stage(at: copy, names) }
+        await add(files, to: target) { file, copy in
+            try await file.stage(at: copy, names)
+        } taken: {
+            $0.taken()
+        }
     }
 
     /// Takes over files that the app has already. They change their place.
@@ -22,7 +26,8 @@ extension UploadQueue {
     }
 
     private func add<File: Sendable>(
-        _ files: [File], to target: UploadTarget, stage: @Sendable (File, URL) async throws -> StagedFile
+        _ files: [File], to target: UploadTarget, stage: @Sendable (File, URL) async throws -> StagedFile,
+        taken: (File) -> Void = { _ in }
     ) async -> [Failure] {
         load()
         let first = (entries.map(\.record.number).max() ?? 0) + 1
@@ -39,6 +44,7 @@ extension UploadQueue {
         for (id, file) in zip(ids, files) {
             do {
                 try await take(id, of: target) { try await stage(file, $0) }
+                taken(file)
             } catch {
                 // Nobody waits for a file that was discarded while it was copied.
                 if index(of: id) != nil { failures.append(error as? Failure ?? .storage) }
