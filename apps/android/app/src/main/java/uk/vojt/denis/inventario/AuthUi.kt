@@ -90,6 +90,14 @@ internal fun Failure.message(): Int = when (this) {
     Failure.UserBlocked -> R.string.error_user_blocked
     Failure.TenantStopped -> R.string.error_tenant_stopped
     Failure.SettingsChanged -> R.string.error_settings_changed
+    Failure.InventoryDeleted -> R.string.error_inventory_deleted
+    Failure.InventoriesChanged -> R.string.error_inventories_changed
+    Failure.InvitedAddress -> R.string.error_invited_address
+    Failure.CurrencyChanging -> R.string.currency_changing
+    Failure.CurrencyPreview -> R.string.error_currency_preview
+    Failure.CurrencyLimit -> R.string.error_currency_limit
+    Failure.CurrencyFixed -> R.string.error_currency_fixed
+    Failure.RestoreRunning -> R.string.error_restore_running
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {

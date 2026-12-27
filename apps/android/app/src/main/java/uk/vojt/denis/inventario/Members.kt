@@ -53,9 +53,9 @@ internal fun MembersScreen(
     fun link(record: Record) = endpoint.site("invite", record.text("token")).toString()
     fun close() { chosen = null; invite = null; inviting = false; step = ""; mutation.reset() }
     fun finish(text: Int) { close(); reload(); reloadInvites(); scope.launch { message.showSnackbar(resources.getString(text)) } }
-    // After a refusal the members on the screen may be old.
+    // After a refusal the members and the invitations on the screen may be old.
     fun change(done: Int, action: suspend () -> Unit) = mutation.run({ finish(done) }) {
-        try { action() } catch (error: AppError) { reload(); throw error }
+        try { action() } catch (error: AppError) { reload(); reloadInvites(); throw error }
     }
 
     AppScreen(
@@ -88,7 +88,7 @@ internal fun MembersScreen(
                 ListItem(
                     headlineContent = { Text(record.text("invitee_email").ifBlank { stringResource(R.string.invite_link) }) },
                     supportingContent = {
-                        Text(stringResource(R.string.invite_details, roleName(record.text("role").ifBlank { "user" }), trackingDate(record.text("expires_at"))))
+                        Text(stringResource(R.string.invite_details, roleName(record.text("role").ifBlank { "user" }), momentText(record.text("expires_at"))))
                     },
                     leadingContent = { GlyphTile(Glyph.Mail) },
                     modifier = Modifier.clickable { mutation.reset(); invite = record },
@@ -101,7 +101,7 @@ internal fun MembersScreen(
         inviting -> FormSheet(stringResource(R.string.invite), listOf(
             FormLine("role", R.string.role, Input.Choice, required = true, choices = roleChoices(rolesToInvite), glyph = Glyph.Group),
             FormLine("email", R.string.invite_email, Input.Email, limit = 254, hint = R.string.invite_email_hint),
-        ), mapOf("role" to "user"), mutation, ::close, R.string.create_invite) { values ->
+        ), mapOf("role" to "user"), mutation, ::close, R.string.create_invite, stringResource(R.string.invite_once)) { values ->
             mutation.run({ finish(R.string.invite_created) }) {
                 val fields = obj("role" to values["role"])
                 if (values["email"].orEmpty().isNotBlank()) fields.put("email", values["email"])
@@ -119,7 +119,7 @@ internal fun MembersScreen(
         member != null && step == "remove" -> ConfirmInventoryAction(R.string.remove_member,
             stringResource(R.string.remove_member_confirmation, member.values.optJSONObject("user")?.text("email").orEmpty()),
             mutation.busy, mutation.failure, ::close) {
-            change(R.string.member_removed) { api.remove("groups", group.id, "members", member.text("member_user_id")) }
+            change(R.string.member_removed) { unlessGone { api.remove("groups", group.id, "members", member.text("member_user_id")) } }
         }
         member != null -> AppSheet(::close, member.values.optJSONObject("user")?.text("name"), busy = false) {
             SheetAction(Glyph.Key, stringResource(R.string.change_role), roleName(member.text("role"))) { step = "role" }
@@ -129,10 +129,10 @@ internal fun MembersScreen(
             val record = invite!!
             SheetAction(Glyph.Share, stringResource(R.string.share_link)) { shareText(context, link(record)); close() }
             if (record.text("invitee_email").isNotBlank()) SheetAction(Glyph.Mail, stringResource(R.string.resend_invite), enabled = !mutation.busy) {
-                mutation.run({ finish(R.string.invite_sent) }) { api.call("groups", group.id, "invites", record.id, "resend", method = "POST") }
+                change(R.string.invite_sent) { api.call("groups", group.id, "invites", record.id, "resend", method = "POST") }
             }
             SheetAction(Glyph.Delete, stringResource(R.string.revoke_invite), danger = true, enabled = !mutation.busy) {
-                mutation.run({ finish(R.string.invite_revoked) }) { api.remove("groups", group.id, "invites", record.id) }
+                change(R.string.invite_revoked) { unlessGone { api.remove("groups", group.id, "invites", record.id) } }
             }
             Box(Modifier.padding(horizontal = 24.dp)) { ErrorText(mutation.failure) }
         }

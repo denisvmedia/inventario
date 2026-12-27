@@ -45,8 +45,9 @@ internal enum class Input {
 
 /**
  * One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. [check] gives the text under a wrong
- * value, and [details] what that text names. [sample] is a value that fits, for a line whose [check] wants a form of its own. [refused] has
- * the answers of the server that are about this line. Their text stands under it. [limit] does not cut a password: nobody would notice.
+ * value, and [details] what that text and the [hint] name. [sample] is a value that fits, for a line whose [check] wants a form of its own.
+ * [refused] has the answers of the server that are about this line. Their text stands under it. [limit] does not cut a password: nobody
+ * would notice.
  */
 internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
@@ -220,7 +221,7 @@ internal fun FormLines(
                     isError = problem != null, supportingText = support?.let { { Text(stringResource(it, *line.details.toTypedArray())) } },
                     interactionSource = field, shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
-                        capitalization = if (line.input in setOf(Input.Text, Input.Notes)) KeyboardCapitalization.Sentences
+                        capitalization = if (line.input in setOf(Input.Text, Input.Notes) && line.sample == null) KeyboardCapitalization.Sentences
                         else KeyboardCapitalization.None,
                         keyboardType = when (line.input) {
                             Input.Email -> KeyboardType.Email

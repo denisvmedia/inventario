@@ -204,6 +204,26 @@ class InventorySmokeTest : SmokeTest() {
         }
     }
 
+    /** The server refuses a request that names no types, and days that it does not know, so these go to a real one. */
+    @Test fun theServerTakesWhatTheInventorySettingsSend() = runBlocking {
+        val connection = Connection(Endpoint.parse(server(), allowLocalHttp = true))
+        connection.login("admin@test-org.com", password)
+        val api = InventoryApi(connection)
+        val group = api.groups().single { it.role == "owner" }
+        suspend fun set(method: String) = api.call("groups", group.id, "collection-set", method = method).resource().attributes()
+
+        val added = set("POST")
+        assertEquals(emptyList<String>(), api.removeUnused(group, added))
+        val left = set("GET").run { getJSONArray("item_types").objects() + getJSONArray("custom_fields").objects() }
+        assertEquals(emptyList<String>(), left.filter { it.optBoolean("removable") }.map { it.text("name") })
+        assertTrue("the set has been removed", left.any { it.text("state") == "missing" })
+
+        for (lead in Lead.entries) {
+            assertTrue("${lead.longest} days", api.saveLead(group, lead, listOf(lead.longest)).has(lead.key))
+            assertFalse("the server decides", api.saveLead(group, lead, emptyList()).has(lead.key))
+        }
+    }
+
     private fun configure(address: String) {
         // parity:S01
         click("About and licenses")

@@ -202,10 +202,16 @@ class AppTestCase: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
     }
 
-    /// Moves a list until the element is in sight. A list has no elements for the rows that are far below.
+    /// Moves a list until the element is in sight. A list has no elements for the rows that are far below, and the
+    /// button at the lower edge of a form covers what scrolls behind it.
     func scroll(to element: XCUIElement) {
+        let cover = button("main-action")
         for _ in 0..<12 {
-            if element.exists && element.isHittable { return }
+            if element.exists && element.isHittable {
+                // The button can go away in between, with its sheet.
+                let (frame, covered) = (element.frame, (try? cover.snapshot())?.frame ?? .null)
+                if covered == frame || !covered.intersects(frame) { return }
+            }
             savePasswordLater()
             app.swipeUp()
         }

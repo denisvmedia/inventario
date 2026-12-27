@@ -105,7 +105,7 @@ private fun LockScreen(lock: AppLock, edition: Edition, activity: ComponentActiv
             if (lock.check(pin)) { asking?.cancel(); lock.unlock(); true } else { note = wrong; false }
         }
     }
-    if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text) + unsentText(context.uploads), mutation.busy, mutation.failure,
+    if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text) + unsentText(context.uploads.size), mutation.busy, mutation.failure,
         close = { forgotten = false }) {
         mutation.run({ lock.remove() }) { edition.signOut() }
     }
