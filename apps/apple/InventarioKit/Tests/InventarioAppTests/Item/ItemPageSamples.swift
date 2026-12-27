@@ -17,11 +17,20 @@ extension Item {
 
 extension Attachment {
     static func sample(
-        _ id: String, type: String = "image/jpeg", kind: String = "", title: String = ""
+        _ id: String, type: String = "image/jpeg", kind: String = "", title: String = "",
+        links: [(type: String, id: String)] = []
     ) throws -> Attachment {
-        try Attachment([
+        let links = links.map { link -> JSONValue in
+            [
+                "id": .text("\(link.type)-\(link.id)"), "entity_type": .text(link.type), "entity_id": .text(link.id),
+                "entity_name": .text("Name of \(link.id)"), "meta": .text(kind)
+            ]
+        }
+        return try Attachment([
             "id": .text(id),
-            "attributes": ["title": .text(title), "mime_type": .text(type), "category": .text(kind)]
+            "attributes": [
+                "title": .text(title), "mime_type": .text(type), "category": .text(kind), "links": .list(links)
+            ]
         ])
     }
 }

@@ -9,8 +9,9 @@ public enum Failure: Error, CaseIterable, Sendable {
     case credentials, wrongCode, expired, forbidden, rateLimited, missing, conflict, lastSignIn, invalidFields, tooLarge
     case storage, camera, label
     case passwordShort, passwordLong, passwordCommon, passwordPersonal, passwordPattern
-    case wrongPassword, registrationClosed
-    case ssoCanceled, ssoUnavailable, ssoExpired, ssoBrowser, ssoLinkRequired, ssoTaken, ssoSecondAccount
+    case wrongPassword, registrationClosed, soleOwner, ownsContent
+    case tokenLimit, tokenInventory, feedbackClosed, photoRefused, photoMissing
+    case ssoCanceled, ssoUnavailable, ssoExpired, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
     case lastOwner, lastMember, ownerRole, wrongSlug
@@ -37,6 +38,13 @@ extension Failure {
         case .passwordPattern: "error_password_pattern"
         case .wrongPassword: "error_wrong_password"
         case .registrationClosed: "error_registration_closed"
+        case .soleOwner: "error_sole_owner"
+        case .ownsContent: "error_owns_content"
+        case .tokenLimit: "error_token_limit"
+        case .tokenInventory: "error_token_inventory"
+        case .feedbackClosed: "error_feedback_closed"
+        case .photoRefused: "error_photo_refused"
+        case .photoMissing: "error_photo_missing"
         case .expired: "error_expired"
         case .forbidden: "error_forbidden"
         case .rateLimited: "error_rate"
@@ -51,7 +59,6 @@ extension Failure {
         case .ssoCanceled: "sso_canceled"
         case .ssoUnavailable: "sso_unavailable"
         case .ssoExpired: "sso_expired"
-        case .ssoBrowser: "sso_browser"
         case .ssoLinkRequired: "sso_link_required"
         case .ssoTaken: "sso_taken"
         case .ssoSecondAccount: "sso_second_account"
@@ -89,7 +96,7 @@ extension Failure {
 
     private static func reason(in answer: Data) -> Failure? {
         guard let answer = try? JSONValue(json: answer) else { return nil }
-        return reasons[(answer["errors"].list.first ?? answer)["code"].text]
+        return reasons[(answer["errors"].list.first ?? answer)["code"].text] ?? providerReasons[answer["error"].text]
     }
 
     private static let reasons: [String: Failure] = [
@@ -101,6 +108,14 @@ extension Failure {
         "validation_password_common": .passwordCommon,
         "validation_password_personal": .passwordPersonal,
         "validation_password_pattern": .passwordPattern,
+        "api_token.invalid_password": .wrongPassword,
+        "api_token.invalid_mfa_code": .wrongCode,
+        "api_token.limit_reached": .tokenLimit,
+        "api_token.group_not_allowed": .tokenInventory,
+        "auth.delete.invalid_password": .wrongPassword,
+        "auth.delete.last_owner": .soleOwner,
+        "auth.delete.owns_content": .ownsContent,
+        "feedback.not_configured": .feedbackClosed,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,
         "tenant.slug_taken": .slugTaken,
@@ -113,6 +128,12 @@ extension Failure {
         "admin.impersonate.target_blocked": .userBlocked,
         "tenant.not_active": .tenantStopped,
         "admin.tenant.ai_vision_conflict": .settingsChanged
+    ]
+
+    /// The sign-in with a provider has its reasons in another field.
+    private static let providerReasons: [String: Failure] = [
+        "link_required": .ssoLinkRequired,
+        "pending_approval": .ssoPendingApproval
     ]
 
     private static func meaning(of status: Int) -> Failure {

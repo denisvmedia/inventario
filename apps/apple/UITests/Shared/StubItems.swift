@@ -110,7 +110,8 @@ enum StubItems {
             "status": { statuses.contains(item.status) },
             // The usual list has no archive, unless somebody asks for it.
             "include_inactive": { !statuses.isEmpty || item.status == "in_use" },
-            "warranty_status": { value == "expired" && !item.warranty.isEmpty },
+            // No item is under warranty.
+            "warranty_status": { value == (item.warranty.isEmpty ? "none" : "expired") },
             "seller_id": { item.seller == value },
             "tags": { value.split(separator: ",").allSatisfy { item.tags.contains(String($0)) } },
             "lent_out": { item.isLent },

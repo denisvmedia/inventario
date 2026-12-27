@@ -10,6 +10,11 @@ public struct Session: Sendable, Equatable {
     /// brings another.
     let csrf: Secret?
     let expiresAt: Date
+
+    /// The same session with other facts about its person.
+    func with(_ account: Account) -> Session {
+        Session(account: account, access: access, refresh: refresh, csrf: csrf, expiresAt: expiresAt)
+    }
 }
 
 /// The answer to a password or a code.
@@ -17,6 +22,8 @@ public enum SignInResult: Sendable, Equatable {
     case signedIn(Account)
     /// The account has a second step. The secret goes to `Connection.verify` together with the code.
     case needsCode(Secret)
+    /// The app has not let the account in, for a reason that the person knows. Nobody is signed in.
+    case declined
 }
 
 extension Session: WireModel {

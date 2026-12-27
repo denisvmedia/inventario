@@ -17,6 +17,7 @@ final class FrameTests: AppTestCase {
 
         // The only inventory is open, so the button leads to the settings.
         press(button("account"))
+        press(button("open-inventories"))
         press(button("new-inventory"))
         type("Cabin", into: field("inventory-name"))
         replaceText(of: field("inventory-currency"), with: "CZK")
@@ -37,7 +38,9 @@ final class FrameTests: AppTestCase {
         press(button("account"))
         press(button("inventory-Office"))
         wait("Another tab is open") { self.tab("Files").isSelected }
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") })
+        wait("The other inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") }
+        }
         press(button("account"))
         press(button("inventory-Home"))
         wait("Another tab is open") { self.tab("Files").isSelected }
@@ -65,12 +68,15 @@ final class FrameTests: AppTestCase {
         press(button("main-action"))
 
         seeInventory()
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") })
+        wait("The inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") }
+        }
     }
 
     func testASignOutAsksFirst() {
         signIn()
-        press(button("account"))
+        openSettings()
+        scroll(to: button("sign-out"))
 
         press(button("sign-out"))
         press(app.alerts.buttons["Cancel"].firstMatch)

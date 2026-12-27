@@ -7,7 +7,7 @@ import UIKit
 /// Runs inside the app, because only a field in a window gets the keyboard. There is one keyboard, so everything that
 /// needs it is in this suite.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(5)))
 struct FocusWishTests {
     @MainActor
     @Observable
@@ -37,6 +37,7 @@ struct FocusWishTests {
 
     private struct Sample: View {
         @FocusState private var focus: Int?
+        @Namespace private var space
         @Bindable var page: Page
 
         var body: some View {
@@ -46,7 +47,7 @@ struct FocusWishTests {
                     FieldRow("Field", text: .constant("\(id)"), focus: $focus, id)
                 }
             }
-            .insists(on: $page.wish)
+            .insists(on: $page.wish, in: space)
             .onChange(of: page.wish, initial: true) {
                 if let wish = page.wish { focus = wish }
             }

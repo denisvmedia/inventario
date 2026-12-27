@@ -18,6 +18,9 @@ public actor Connections {
         /// Whether an operator of the server acts as the account. Such a session leaves no trace of the operator in
         /// the settings of the person, and it can neither sign out nor choose another server.
         public internal(set) var isBorrowed = false
+        /// Stands for the password in the second step, when the app has signed in by itself and the server asks for the
+        /// code. A restart of the app forgets it.
+        public internal(set) var secondStep: Secret?
 
         /// The same connection after its session has changed.
         func after(_ session: Session?, hasEnded: Bool) -> Active {
@@ -30,6 +33,7 @@ public actor Connections {
         public static func == (left: Active, right: Active) -> Bool {
             left.connection === right.connection && left.account == right.account && left.scope == right.scope
                 && left.hasEnded == right.hasEnded && left.isBorrowed == right.isBorrowed
+                && left.secondStep == right.secondStep
         }
     }
 
@@ -65,6 +69,8 @@ public actor Connections {
     /// The last change of the server or sign-out. The next one waits for it.
     private var change: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
+    /// Asked before an account signs in.
+    private var admits: @Sendable (DataOwner) async -> Bool = { _ in true }
 
     /// The connections of this app, with the session in the Keychain. There is one for each plane, and later calls
     /// return it, too: two of them would renew one session with the same token, and the server ends every session of an
@@ -73,7 +79,7 @@ public actor Connections {
         stored.withLock { stored in
             if let connections = stored[plane] { return connections }
             // Nothing can be on its way before there are connections.
-            if stored.isEmpty { MultipartForm.removeLeftovers() }
+            if stored.isEmpty { TemporaryFile.removeLeftovers() }
             let connections = Connections(plane: plane, client: client, store: KeychainSessionStore(plane: plane))
             stored[plane] = connections
             return connections
@@ -126,6 +132,13 @@ public actor Connections {
         listeners[id] = nil
     }
 
+    /// `admits` is asked before an account signs in, and can take as long as a person thinks about it. Its task is
+    /// canceled when the sign-in or its server has gone. When the answer is no, the new session ends on the server, and
+    /// the sign-in with `SignInResult.declined`.
+    public func askBeforeSignIn(_ admits: @escaping @Sendable (DataOwner) async -> Bool) {
+        self.admits = admits
+    }
+
     private func open(_ saved: SavedConnection) -> Active {
         let connection = Connection(
             to: saved.endpoint, on: plane, client: client, session: saved.session, keeper: self, clock: clock, now: now
@@ -167,10 +180,11 @@ extension Connections {
         }
     }
 
-    /// Returns when no sign-out, no change of the server and no call that can need a renewal of the session is under
-    /// way. The answer to a renewal is lost when the system suspends the app in the middle of it, and then the person
-    /// has to sign in again. So an app that leaves the screen asks the system for time until this returns. A download
-    /// counts, too: when the server refuses its link, the question for a new one can need a renewal.
+    /// Returns when no sign-in, no sign-out, no change of the server and no call that can need a renewal of the session
+    /// is under way. The answer to a sign-in or a renewal is lost when the system suspends the app in the middle of it,
+    /// and then the person has to sign in again. So an app that leaves the screen asks the system for time until this
+    /// returns. A download counts, too: when the server refuses its link, the question for a new one can need a
+    /// renewal.
     public func settled() async {
         var ended: Task<Void, any Error>?
         repeat {
@@ -224,7 +238,7 @@ extension Connections {
 
 // MARK: - The session of the active connection
 
-extension Connections: SessionKeeper {
+extension Connections: SignInKeeper {
     func refreshStarts(of connection: Connection) throws {
         // When the app ends before the new session is stored, the next start asks for the password.
         try save(nil, of: connection)
@@ -238,6 +252,20 @@ extension Connections: SessionKeeper {
         if session == nil { state = next }
         try save(session, of: connection)
         state = next
+    }
+
+    func sessionEnded(of connection: Connection, needing code: Secret) throws {
+        let scope = try scope(of: connection)
+        guard connection !== leaving else { return }
+        var next = Active(connection: connection, account: nil, scope: scope, hasEnded: true)
+        next.secondStep = code
+        state = .active(next)
+        try save(nil, of: connection)
+    }
+
+    func admits(_ account: Account, to connection: Connection) async -> Bool {
+        guard let scope = try? scope(of: connection) else { return false }
+        return await admits(DataOwner(scope: scope, account: account.id))
     }
 
     private func save(_ session: Session?, of connection: Connection) throws {

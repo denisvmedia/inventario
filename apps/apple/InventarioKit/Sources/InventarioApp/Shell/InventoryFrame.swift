@@ -30,6 +30,7 @@ struct InventoryFrame: View {
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
         .modifier(ModalLayer(workspace: workspace, navigator: navigator))
         .task(id: workspace.version) { await workspace.loadLists() }
+        .modifier(UploadNews(uploads: uploads, workspace: workspace))
         .environment(\.returns, navigator.returns)
     }
 
@@ -46,7 +47,7 @@ struct InventoryFrame: View {
     private func badge(of tab: AppTab) -> Text? {
         switch tab {
         case .inbox: Self.badge(workspace.inboxCount)
-        case .files: Self.badge(uploads.failed)
+        case .files: Self.badge(uploads.failed(in: workspace))
         default: nil
         }
     }
@@ -64,14 +65,18 @@ extension EnvironmentValues {
 
 /// The sheet or the cover of the navigator.
 struct ModalLayer: ViewModifier {
+    @Namespace private var files
     let workspace: Workspace
     let navigator: Navigator
 
     func body(content: Content) -> some View {
         content
+            .environment(\.viewerSpace, space)
             .sheet(item: modal(.sheet), onDismiss: navigator.modalClosed, content: page)
             .fullScreenCover(item: modal(.cover), onDismiss: navigator.modalClosed, content: page)
     }
+
+    private var space: ViewerSpace { ViewerSpace(sources: workspace.items.sources, names: files) }
 
     private func modal(_ presentation: Route.Presentation) -> Binding<Navigator.Modal?> {
         Binding {
@@ -82,7 +87,15 @@ struct ModalLayer: ViewModifier {
     }
 
     private func page(_ modal: Navigator.Modal) -> some View {
-        NavigationStack { RouteView(modal.route, in: workspace) }
-            .actions(of: .modal(modal.id), in: navigator)
+        Group {
+            if case .viewer = modal.route {
+                // Its bars are its own.
+                RouteView(modal.route, in: workspace)
+                    .modifier(ViewerTransition(space: space))
+            } else {
+                NavigationStack { RouteView(modal.route, in: workspace) }
+            }
+        }
+        .actions(of: .modal(modal.id), in: navigator)
     }
 }

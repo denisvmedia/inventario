@@ -144,8 +144,8 @@ steps = [
 leaves = "A sign-out, and at least one session of the owner that an app has started and that is no longer open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
 
 [[scenario]]
 id = "S11"
@@ -187,8 +187,8 @@ steps = [
 leaves = "B has a sign-in, no upload, and no request that it had to refuse, such as one with a credential of A. Check the address of B."
 android.status = "unit"
 android.tests = ["ConnectionTest.kt", "UploadQueueTest.kt"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.tests = ["UploadScenarioTests.swift"]
 
 [[scenario]]
 id = "A01"

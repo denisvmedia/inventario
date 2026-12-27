@@ -21,14 +21,11 @@ struct MultipartForm: Sendable {
     let url: URL
     let contentType: String
 
-    private static let chunk = 1 << 20
-    private static let prefix = "upload-"
-
     /// The caller removes the file after the request.
     @concurrent
     static func write(_ files: [UploadFile]) async throws -> MultipartForm {
         let boundary = UUID().uuidString
-        let url = URL.temporaryDirectory.appending(path: prefix + boundary)
+        let url = TemporaryFile.form.url()
         let form = MultipartForm(url: url, contentType: "multipart/form-data; boundary=\(boundary)")
         do {
             try write(files, to: url, boundary: boundary)
@@ -43,16 +40,6 @@ struct MultipartForm: Sendable {
         try? FileManager.default.removeItem(at: url)
     }
 
-    /// Removes the forms of an app that has ended during an upload. They hold copies of private files, and the system
-    /// empties the folder only when it needs the space. Nothing may be on its way at this moment.
-    static func removeLeftovers(in folder: URL = .temporaryDirectory) {
-        let files = FileManager.default
-        for name in (try? files.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-        where name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil {
-            try? files.removeItem(at: folder.appending(path: name))
-        }
-    }
-
     private static func write(_ files: [UploadFile], to url: URL, boundary: String) throws {
         try Data().write(to: url, options: .withoutOverwriting)
         let output = try FileHandle(forWritingTo: url)
@@ -61,10 +48,7 @@ struct MultipartForm: Sendable {
             try output.write(contentsOf: Data("--\(boundary)\r\n\(head(of: file))\r\n\r\n".utf8))
             let input = try FileHandle(forReadingFrom: file.url)
             defer { try? input.close() }
-            while let data = try input.read(upToCount: chunk), !data.isEmpty {
-                try Task.checkCancellation()
-                try output.write(contentsOf: data)
-            }
+            try input.readPieces { try output.write(contentsOf: $0) }
             try output.write(contentsOf: Data("\r\n".utf8))
         }
         try output.write(contentsOf: Data("--\(boundary)--\r\n".utf8))

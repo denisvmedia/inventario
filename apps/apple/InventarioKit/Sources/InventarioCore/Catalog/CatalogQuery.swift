@@ -149,8 +149,16 @@ extension CatalogQuery {
         return nil
     }
 
-    /// The same query, still limited to what the list was opened for.
+    /// The same query, still limited to what the list was opened for. A control that is set takes the place of what a
+    /// saved view asks for in `other` under the same name. The server would show the items of both.
     public func within(_ start: CatalogQuery) -> CatalogQuery {
+        var result = limited(to: start)
+        let set = Set(result.controls.map(\.name))
+        result.other.removeAll { set.contains($0.name) }
+        return result
+    }
+
+    private func limited(to start: CatalogQuery) -> CatalogQuery {
         guard start != CatalogQuery() else { return self }
         var result = self
         if !start.area.isEmpty { result.area = start.area }

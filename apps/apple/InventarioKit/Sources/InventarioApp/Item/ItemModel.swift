@@ -59,6 +59,9 @@ final class ItemModel {
         failure == nil ? (filesFailure, documentsFailure) : (nil, nil)
     }
 
+    /// The photos in the order of the strip.
+    var photos: [ItemPhoto] { ItemPhoto.all(summary?.cover, in: files) }
+
     /// The same for the loans, service records, reminders and so on.
     var careFailureToShow: Failure? { failure == nil ? careFailure : nil }
 

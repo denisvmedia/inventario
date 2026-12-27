@@ -35,8 +35,8 @@ class AppTestCase: XCTestCase {
         return try XCTUnwrap(result).get()
     }
 
-    func startServer(delay: Duration = .zero) throws -> StubServer {
-        try finish { try await StubInventario.start(delay: delay) }
+    func startServer(delay: Duration = .zero, offersProvider: Bool = false) throws -> StubServer {
+        try finish { try await StubInventario.start(delay: delay, offersProvider: offersProvider) }
     }
 
     func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
@@ -112,13 +112,17 @@ class AppTestCase: XCTestCase {
     }
 
     /// An expectation with a predicate would take a second also when `isMet` is true at once.
+    ///
+    /// It looks at least three times. After a web page has closed, one look can take a minute and find nothing.
     func wait(
         _ message: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line,
         until isMet: () -> Bool
     ) {
         let end = Date(timeIntervalSinceNow: Self.patience)
+        var looks = 1
         while !isMet() {
-            guard Date() < end else { return XCTFail(message(), file: file, line: line) }
+            guard Date() < end || looks < 3 else { return XCTFail(message(), file: file, line: line) }
+            looks += 1
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
     }
@@ -128,9 +132,17 @@ class AppTestCase: XCTestCase {
         element.tap()
     }
 
-    /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
-    /// to it. It is an alert on some devices and a sheet on others.
+    /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
+    @discardableResult
+    func savePasswordLater() -> Bool {
+        let notNow = app.buttons["Not Now"].firstMatch
+        guard notNow.exists else { return false }
+        notNow.tap()
+        return true
+    }
+
+    /// Waits until a tap gets to the element, and until it stays in its place, because a form moves with the keyboard.
     func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         waitForTheKeyboard()
@@ -142,12 +154,6 @@ class AppTestCase: XCTestCase {
             self.savePasswordLater()
             return false
         }
-    }
-
-    /// Answers the question of iOS, if it is there.
-    func savePasswordLater() {
-        let notNow = app.buttons["Not Now"].firstMatch
-        if notNow.exists { notNow.tap() }
     }
 
     /// A real device hides its keyboard while a test types, because the test works like a keyboard on a cable. About
@@ -180,6 +186,34 @@ class AppTestCase: XCTestCase {
         if !hasFocus(element) { element.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap() }
         let old = element.value as? String ?? ""
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+    }
+
+    /// Moves a list until the element is in sight. A list has no elements for the rows that are far below.
+    func scroll(to element: XCUIElement) {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { return }
+            savePasswordLater()
+            app.swipeUp()
+        }
+    }
+
+    /// Opens the settings from the root of a tab, for a person with several inventories through their list.
+    func openSettings() {
+        press(button("account"))
+        wait("Nothing opens") { self.button("settings").exists || self.button("open-account").exists }
+        if button("settings").exists { press(button("settings")) }
+        see(button("open-account"))
+    }
+
+    /// Goes to the page before. The tap gets lost when the question about the password comes at the same moment.
+    func goBack() {
+        let title = app.navigationBars.firstMatch.identifier
+        press(app.navigationBars.buttons.firstMatch)
+        wait("The page \(title) stays") {
+            if self.app.navigationBars.firstMatch.identifier != title { return true }
+            if self.savePasswordLater() { self.press(self.app.navigationBars.buttons.firstMatch) }
+            return false
+        }
     }
 
     /// Opens About and licenses from the first screen, and reads both documents.
@@ -221,7 +255,8 @@ class AppTestCase: XCTestCase {
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
         field("address").typeText("\n")
-        seeFocus(field("email"))
+        // The keyboard opens only when the server is quick, and `type` taps a field that does not have it.
+        see(field("email"))
     }
 
     func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {

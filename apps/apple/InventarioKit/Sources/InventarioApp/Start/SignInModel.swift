@@ -5,15 +5,31 @@ import Observation
 public protocol SignInService: Sendable {
     func login(email: String, password: Secret) async throws -> SignInResult
     func verify(_ token: Secret, code: Secret, isBackup: Bool) async throws -> SignInResult
+    func authorize(
+        with provider: SignInProvider, for purpose: ProviderPurpose, in web: any WebSession
+    ) async throws -> ProviderGrant
+    func signIn(with grant: ProviderGrant) async throws -> SignInResult
 }
 
 extension Connection: SignInService {}
 
-/// A sign-in with a password and, when the account has one, a second step.
+/// A sign-in with a password or a provider and, when the account has one, a second step.
 ///
 /// Nothing tells its owner about the new session: the connection does, through `Connections.updates`.
 @Observable
 public final class SignInModel {
+    enum Way {
+        case password, provider
+    }
+
+    /// How far a sign-in with a provider is.
+    enum ProviderStep {
+        /// The person is on the pages of the provider.
+        case inBrowser
+        /// The server is about to answer. There is no way back from here, because it takes a grant only once.
+        case finishing
+    }
+
     /// The code of an authenticator app is complete with this number of digits.
     static let codeLength = 6
 
@@ -39,6 +55,10 @@ public final class SignInModel {
     }
     public private(set) var failure: Failure?
     public private(set) var isBusy = false
+    /// The way that the person has taken last. A failure belongs to it.
+    private(set) var way = Way.password
+    /// Nil when no sign-in with a provider is under way.
+    private(set) var providerStep: ProviderStep?
     /// Stands for the password in the second step. Nil in the first one.
     private var token: Secret?
     private var entry = ""
@@ -46,8 +66,16 @@ public final class SignInModel {
 
     private let service: any SignInService
 
-    public init(_ service: any SignInService) {
+    /// `token` begins with the second step. The server gives it when the app has signed in by itself after a new
+    /// password.
+    public init(_ service: any SignInService, token: Secret? = nil) {
         self.service = service
+        self.token = token
+    }
+
+    /// The screen that owns the model is gone for good, and nobody can use what a provider answers.
+    isolated deinit {
+        cancelProvider()
     }
 
     public var needsCode: Bool { token != nil }
@@ -57,7 +85,27 @@ public final class SignInModel {
     public func signIn() {
         guard canSignIn else { return }
         let (email, password) = (email.trimmingCharacters(in: .whitespacesAndNewlines), password)
+        way = .password
         run { try await $0.login(email: email, password: Secret(password)) }
+    }
+
+    /// Sends the person to a provider, and signs in with what they come back with. An attempt that is under way goes on
+    /// instead.
+    func signIn(with provider: SignInProvider, in web: any WebSession) {
+        guard !isBusy else { return }
+        password = ""
+        (way, providerStep) = (.provider, .inBrowser)
+        run { [weak self] service in
+            let grant = try await service.authorize(with: provider, for: .signIn, in: web)
+            try Task.checkCancellation()
+            self?.providerStep = .finishing
+            return try await service.signIn(with: grant)
+        }
+    }
+
+    /// Closes the pages of the provider.
+    func cancelProvider() {
+        if providerStep == .inBrowser { work?.cancel() }
     }
 
     public func verify() {
@@ -73,22 +121,33 @@ public final class SignInModel {
         isBackup = false
     }
 
-    private static func digits(of text: String) -> String {
+    /// The digits of a code, also of one that was pasted with a space in it.
+    static func digits(of text: String) -> String {
         String(text.filter { $0.isASCII && $0.isNumber }.prefix(codeLength))
     }
 
     private func run(_ step: @escaping (any SignInService) async throws -> SignInResult) {
         failure = nil
         isBusy = true
-        work = Task {
-            var next = token
-            do {
-                if case .needsCode(let token) = try await step(service) { next = token }
-            } catch {
-                failure = error as? Failure ?? .unexpected
-            }
-            isBusy = false
-            (password, entry, token) = ("", "", next)
+        // The model lives as long as its screen, and not as long as the request.
+        work = Task { [weak self, service] in
+            let result: Result<SignInResult, any Error>
+            do { result = .success(try await step(service)) } catch { result = .failure(error) }
+            self?.finish(result)
         }
+    }
+
+    private func finish(_ result: Result<SignInResult, any Error>) {
+        switch result {
+        case .success(.needsCode(let token)): self.token = token
+        // The person has kept the files of another account. The code of the second step is used up.
+        case .success(.declined): token = nil
+        case .success(.signedIn): break
+        // The person has ended it, or it was about another server.
+        case .failure(is CancellationError): break
+        case .failure(let error): failure = error as? Failure ?? .unexpected
+        }
+        (isBusy, providerStep) = (false, nil)
+        (password, entry) = ("", "")
     }
 }
