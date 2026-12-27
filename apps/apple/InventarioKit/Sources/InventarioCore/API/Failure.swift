@@ -10,7 +10,7 @@ public enum Failure: Error, CaseIterable, Sendable {
     case storage, camera, label
     case passwordShort, passwordLong, passwordCommon, passwordPersonal, passwordPattern
     case wrongPassword, registrationClosed, soleOwner, ownsContent
-    case tokenLimit, tokenInventory, feedbackClosed, photoRefused, photoMissing
+    case tokenLimit, tokenInventory, feedbackClosed, photoRefused, photoMissing, photoUnreadable
     case ssoCanceled, ssoUnavailable, ssoExpired, ssoLinkRequired, ssoTaken, ssoSecondAccount
     case ssoPendingApproval
     case exportChanged, batchChanged, scanUnavailable, scanFailed
@@ -45,6 +45,7 @@ extension Failure {
         case .feedbackClosed: "error_feedback_closed"
         case .photoRefused: "error_photo_refused"
         case .photoMissing: "error_photo_missing"
+        case .photoUnreadable: "photo_unreadable"
         case .expired: "error_expired"
         case .forbidden: "error_forbidden"
         case .rateLimited: "error_rate"

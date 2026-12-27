@@ -1473,6 +1473,29 @@
         }
       }
     },
+    "photo_unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toto zařízení nedokáže fotku přečíst. Uložte ji jako JPEG a přidejte ji znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device cannot read the photo. Save it as JPEG and add it again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это устройство не может прочитать фото. Сохраните его как JPEG и добавьте снова."
+          }
+        }
+      }
+    },
     "retry" : {
       "extractionState" : "manual",
       "localizations" : {

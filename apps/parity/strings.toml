@@ -37,12 +37,6 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
-key = "upload_refused"
-reason = "The Android app shows the text for wrong values in a form when the server refuses a file."
-issue = 3488
-expires = 2027-12-01
-
-[[apple_only]]
 key = "unsent_files_lost"
 reason = "The Android app deletes the files that wait for an account that is gone without a message."
 issue = 3483

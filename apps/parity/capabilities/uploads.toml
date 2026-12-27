@@ -16,8 +16,9 @@ apps = ["inventory"]
 android.status = "done"
 android.evidence = ["PhotoFormats.kt#forServer", "AttachmentFiles.kt#stageFile"]
 android.tests = ["PhotoFormatsTest.kt#theServerTakesFourFormatsOfPictures", "HeicTest.kt#aHeicPhotoBecomesAnUprightJpeg"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["UploadPicture.swift#UploadPicture", "StagedFile.swift#stage"]
+apple.tests = ["UploadPictureTests.swift#aPhotoOfAnIPhoneBecomesAJPEG", "UploadPictureTests.swift#aDamagedPhotoIsRefusedAtOnce"]
 
 [[capability]]
 id = "uploads.no-duplicates"
