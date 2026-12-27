@@ -397,7 +397,7 @@ jobs:
           xcrun simctl runtime list
           df -h /
       - name: Install iOS 26 and create the simulator
-        timeout-minutes: 40
+        timeout-minutes: 60
         env:
           DEVICE: ${{ matrix.device }}
         run: apps/apple/tools/ios26-simulators.sh "$DEVICE"
@@ -437,18 +437,20 @@ jobs:
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
-          before="$(losses)"
-          status=0
-          tests || status=$?
-          if ((status == 0)); then exit 0; fi
-          after="$(losses)"
-          if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
-          echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
-          echo "repeated=true" >> "$GITHUB_OUTPUT"
-          mkdir -p apps/apple/build/results/first
-          mv apps/apple/build/results/*-"$DEVICE"-* apps/apple/build/results/first/ || true
-          reset
-          tests
+          for try in 1 2 3; do
+            before="$(losses)"
+            status=0
+            tests || status=$?
+            if ((status == 0)); then exit 0; fi
+            after="$(losses)"
+            if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
+            if ((try == 3)); then exit 1; fi
+            echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
+            echo "repeated=true" >> "$GITHUB_OUTPUT"
+            mkdir -p "apps/apple/build/results/try-$try"
+            mv apps/apple/build/results/*-"$DEVICE"-* "apps/apple/build/results/try-$try/" || true
+            reset
+          done
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -464,7 +466,11 @@ jobs:
           cp ~/Library/Logs/CoreSimulator/CoreSimulator.log apps/apple/build/results/ || true
           # What happened to the runtimes, in the log of the job.
           grep -iE 'runtime|mount' ~/Library/Logs/CoreSimulator/CoreSimulator.log | cut -c1-300 | tail -200 || true
-      # Also when the second try has passed, because the first one says what went wrong.
+          # Why macOS has unmounted one.
+          log show --last 4h --style compact --info --predicate 'process == "simdiskimaged"' |
+            cut -c1-500 | tail -400 > apps/apple/build/results/simdiskimaged.log || true
+          grep -i mount apps/apple/build/results/simdiskimaged.log | tail -60 || true
+      # Also when a later try has passed, because the ones before it say what went wrong.
       - name: Upload the result bundles and the logs
         if: ${{ failure() || steps.tests.outputs.repeated == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

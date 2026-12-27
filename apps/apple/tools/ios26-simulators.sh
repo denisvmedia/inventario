@@ -46,5 +46,15 @@ for ((second = 0; ; second += 5)); do
   sleep 5
 done
 
+# macOS makes a cache of the libraries of a new runtime. Until it is there, a simulator starts slowly, and the runtime can
+# be unmounted under a simulator that runs. Without the cache the tests can still pass.
+echo "== Make the cache of the runtime"
+for try in 1 2 3; do
+  if xcrun simctl runtime dyld_shared_cache update "$runtime"; then break; fi
+  if ((try == 3)); then echo "The runtime has no cache."; fi
+  sleep 30
+done
+date
+
 create ios26-iphone "$iphone"
 create ios26-ipad "$ipad"
