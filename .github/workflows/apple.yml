@@ -2,8 +2,9 @@ name: Apple
 
 # Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
 #
-# A pull request and a push test with the latest released server, or with the server of the change when that matters to
-# the apps. Every night the server of master, an older release and iOS 26 have their turn.
+# A pull request tests with the latest released server, or with the server of the change when that matters to the apps.
+# A push to master tests the inventory app on an iPhone only. Every night the server of master, an older release and
+# iOS 26 have their turn.
 
 on:
   pull_request:
@@ -200,6 +201,8 @@ jobs:
       run: ${{ steps.route.outputs.run }}
       server: ${{ steps.route.outputs.server }}
       servers: ${{ steps.route.outputs.servers }}
+      devices: ${{ steps.route.outputs.devices }}
+      apps: ${{ steps.route.outputs.apps }}
       ios26: ${{ steps.route.outputs.ios26 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -231,8 +234,18 @@ jobs:
               ios26=true
             fi
           fi
-          echo "servers=$(jq -cnR '[inputs]' <<< "$servers")" >> "$GITHUB_OUTPUT"
-          echo "ios26=$ios26" >> "$GITHUB_OUTPUT"
+          devices='["iphone","ipad"]' apps='["inventory","admin"]'
+          if [[ "$EVENT" == push ]]; then
+            # The pull request has tested the rest. This is for two changes that do not fit together, and there are few
+            # Macs for the pull requests that wait.
+            devices='["iphone"]' apps='["inventory"]'
+          fi
+          {
+            echo "devices=$devices"
+            echo "apps=$apps"
+            echo "servers=$(jq -cnR '[inputs]' <<< "$servers")"
+            echo "ios26=$ios26"
+          } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   checks:
@@ -277,7 +290,9 @@ jobs:
 
   # Each device has a runner of its own, because two simulators at once are too much for one.
   device:
-    name: Test ${{ matrix.title }} on ${{ matrix.name }} (server ${{ matrix.server }})
+    name: >-
+      Test ${{ matrix.app == 'admin' && 'Inventario Admin' || 'Inventario' }} on
+      ${{ matrix.device == 'ipad' && 'iPad' || 'iPhone' }} (server ${{ matrix.server }})
     needs: [changes, server]
     # The server job is skipped when a released server is used. When it fails, there is nothing to test with.
     if: >-
@@ -288,19 +303,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, ipad]
+        device: ${{ fromJSON(needs.changes.outputs.devices) }}
         # Each app has jobs of its own, because the UI tests of both take too long for one.
-        app: [inventory, admin]
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
         server: ${{ fromJSON(needs.changes.outputs.servers) }}
-        include:
-          - device: iphone
-            name: iPhone
-          - device: ipad
-            name: iPad
-          - app: inventory
-            title: Inventario
-          - app: admin
-            title: Inventario Admin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install XcodeGen and SwiftLint
@@ -427,13 +433,13 @@ jobs:
             local booted hung=0
             for _ in {1..30}; do
               booted=0
-              limit 600 xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
+              # A start that is only slow gets five minutes more each time.
+              limit $((300 * (hung + 1))) xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
               if ((booted == 0)); then break; fi
               if ((booted == 142)); then
                 hung=$((hung + 1))
                 if ((hung == 4)); then return 124; fi
-                # A start that is only slow gets twenty minutes before it has to begin again.
-                if ((hung == 2)); then reset; fi
+                reset
               fi
               sleep 10
             done
