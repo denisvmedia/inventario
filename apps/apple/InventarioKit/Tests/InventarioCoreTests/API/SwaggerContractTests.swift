@@ -59,7 +59,7 @@ struct SwaggerContractTests {
         Area.self, ItemTag.self, Seller.self, CustomField.self, SavedView.self, Invitation.self, ListedItem.self,
         Item.self, Item.Linked.self, LinkedDocument.self, ItemEvent.self, SignInProvider.self, AccountProfile.self,
         TwoStepStatus.self, TwoStepSetup.self, BackupCodes.self, Device.self, SignInEvent.self, AccessToken.self,
-        PersonalCopy.self, PersonalCopyList.self
+        PersonalCopy.self, PersonalCopyList.self, OperatorProfile.self
     ]
 
     @Test
@@ -86,6 +86,7 @@ struct SwaggerContractTests {
         (OperatorSession.login, "apiserver.BackofficeLoginResponse"),
         (OperatorSession.verify, "apiserver.BackofficeLoginResponse"),
         (OperatorSession.refresh, "apiserver.BackofficeLoginResponse"),
+        (OperatorSession.profile, "apiserver.BackofficeProfile"),
         (Registration.register, "apiserver.RegisterResponse")
     ])
     func anOperationAnswersWithTheDefinitionThatTheAppReads(operation: APIOperation, definition: String) throws {

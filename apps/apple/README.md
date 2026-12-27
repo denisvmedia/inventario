@@ -206,6 +206,7 @@ simulator. A Release build has none, and `tools/test.sh` checks that.
 | `FileCache` | The pictures and files of one inventory, see [Pictures and files](#pictures-and-files) |
 | `Failure` | What went wrong, with the key of its text |
 | `SessionStore` | Where the server and the session are kept: in the Keychain, or in a `MemorySessionStore` for tests |
+| `OperatorProfile` | The role of an operator and the facts about the sign-in, from `Connection.operatorProfile()` |
 
 The rules, in short:
 
@@ -244,6 +245,9 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
+- **Operators.** The session of an operator is only in memory, because nothing in the app
+  asks who holds the device. `OperatorStore` keeps the server and the scope in the
+  Keychain. It erases a session that it finds there and does not use it.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, and creates
@@ -369,7 +373,9 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
   the links for a forgotten password and a new account and the buttons of the
-  providers, which operators do not have.
+  providers, which operators do not have. Each app passes its own texts, and `remedy`
+  gives what helps against a refusal: the admin app has a command there that sets up the
+  second step on the server. The keyboard stays away while a remedy is on the screen.
 - **Provider.** `Connection.authorize` sends the person to a provider such as Google and
   returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
   which is the sheet of the system in the app and a fake one in tests. The return page
@@ -404,6 +410,12 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
   The code is then the first page of the stack, not one that is pushed.
 
+`OfficeView` is the root view of the admin app. `OperatorModel` has the role of the
+operator: first the one from the sign-in, then the one in the profile, which it asks the
+server for. The role is nil when the app does not know it, and a control that needs a role
+is left out then. `OperatorPage` has no title and no navigation of its own, so another
+page can open it.
+
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
 on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`,
@@ -416,14 +428,16 @@ or white part below, after a sheet with a keyboard.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
-`.Start.connectTitle`.
+`.Start.connectTitle`. The symbols stay inside their module. `SharedTexts.swift` has
+those that the admin module uses, too.
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. "Home" and
 "Library" have the items of `UITests/Shared/StubItems.swift`, and `StubAccount.swift` has
-the pages of the account. Elements are found by accessibility identifiers, which are the
-same in every language. After a
+the pages of the account. `UITests/Admin/StubOffice.swift` is a server with a made-up
+operator. Elements are found by accessibility identifiers, which are the same in every
+language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
