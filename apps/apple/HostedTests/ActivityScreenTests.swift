@@ -34,7 +34,7 @@ struct ActivityScreenTests {
         )
     }
 
-    /// The list, once it has more rows than fit on the screen. The height of the others is a guess of the system, and it
+    /// The list, once it has more rows than fit on the screen. The height of the others is a guess of the system, which
     /// differs from one run to the next.
     private func scrollView(in view: UIView) -> UIScrollView? {
         let all = sequence(first: [view]) { views in
