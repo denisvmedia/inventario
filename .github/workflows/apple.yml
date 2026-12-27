@@ -410,8 +410,8 @@ jobs:
         run: |
           # Ends a command after a number of seconds, with status 142.
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          # macOS can mount a new runtime once more, up to 20 minutes after its installation. That shuts down the
-          # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
+          # When macOS mounts the runtime again, the simulator that runs on it shuts down, so the tests start again. They
+          # also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           # A simulator that loses its runtime while it starts stays in that state, and bootstatus waits for it without
           # an end. A new service of the simulators lets it start from the beginning.

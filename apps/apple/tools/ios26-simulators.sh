@@ -28,7 +28,7 @@ installed() {
 create() {
   if [[ -n "$only" && "ios26-$only" != "$1" ]]; then return; fi
   echo "== Create $1"
-  # The runtime can be away for a moment while macOS mounts it again.
+  # The runtime is away for a moment when macOS mounts it again.
   local udid=""
   for _ in {1..12}; do
     if udid="$(xcrun simctl create "$1" "$2" "$runtime")"; then break; fi
@@ -40,11 +40,19 @@ create() {
 }
 
 echo "== Install the iOS runtime $build"
+# macOS mounts a runtime that Xcode has installed anew every ten minutes when it is as old as this one, and that shuts
+# down the simulators on it: it tries a newer way to mount it each time, which fails. The image that simctl adds stays
+# mounted.
+images="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ios26.XXXXXX")"
+trap 'rm -rf "$images"' EXIT
 # The variant for Apple silicon is smaller than the universal one.
-download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64)
+download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64 -exportPath "$images")
 # A long download can break off, so it gets a second try.
 "${download[@]}" || "${download[@]}" ||
   give_up "The iOS runtime $build could not be downloaded."
+image="$(find "$images" -name '*.dmg' -print -quit)"
+[[ -n "$image" ]] || give_up "The download has no disk image, but: $(ls "$images")."
+xcrun simctl runtime add --move "$image" || give_up "The iOS runtime $build could not be added."
 # It takes a moment until a new runtime can be used.
 for ((second = 0; ; second += 5)); do
   if runtime="$(installed)"; then break; fi
@@ -52,8 +60,7 @@ for ((second = 0; ; second += 5)); do
   sleep 5
 done
 
-# macOS makes a cache of the libraries of a new runtime. Until it is there, a simulator starts slowly, and the runtime can
-# be unmounted under a simulator that runs. Without the cache the tests can still pass.
+# macOS makes a cache of the libraries of a new runtime. Until it is there, a simulator starts slowly.
 echo "== Make the cache of the runtime"
 for try in 1 2; do
   # It ends after 20 minutes.
