@@ -90,6 +90,8 @@
     <string name="error_conflict">Предмет изменился на сервере. Откройте его заново перед редактированием.</string>
     <string name="error_fields">Проверьте значения и повторите.</string>
     <string name="error_size">Файл превышает лимит загрузки.</string>
+    <string name="upload_refused">Сервер не принимает этот файл.</string>
+    <string name="photo_unreadable">Это устройство не может прочитать фото. Сохраните его как JPEG и добавьте снова.</string>
     <string name="error_storage">Inventario не удалось сохранить данные на этом устройстве.</string>
     <string name="error_camera">Камера недоступна. Можно выбрать снимок.</string>
     <string name="error_label">Этот код не ведёт к предмету или зоне на текущем сервере Inventario.</string>
