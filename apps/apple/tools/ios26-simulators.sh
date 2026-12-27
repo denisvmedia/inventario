@@ -28,8 +28,14 @@ installed() {
 create() {
   if [[ -n "$only" && "ios26-$only" != "$1" ]]; then return; fi
   echo "== Create $1"
-  tools/password-autofill-off.sh "$(xcrun simctl create "$1" "$2" "$runtime")" ||
-    give_up "The simulator $1 is not ready."
+  # The runtime can be away for a moment while macOS mounts it again.
+  local udid=""
+  for _ in {1..12}; do
+    if udid="$(xcrun simctl create "$1" "$2" "$runtime")"; then break; fi
+    sleep 10
+  done
+  [[ -n "$udid" ]] || give_up "The simulator $1 could not be created."
+  tools/password-autofill-off.sh "$udid" || give_up "The simulator $1 is not ready."
   echo "Runtime ${runtime##*.} ($build) on: $2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
@@ -49,9 +55,10 @@ done
 # macOS makes a cache of the libraries of a new runtime. Until it is there, a simulator starts slowly, and the runtime can
 # be unmounted under a simulator that runs. Without the cache the tests can still pass.
 echo "== Make the cache of the runtime"
-for try in 1 2 3; do
-  if xcrun simctl runtime dyld_shared_cache update "$runtime"; then break; fi
-  if ((try == 3)); then echo "The runtime has no cache."; fi
+for try in 1 2; do
+  # It ends after 20 minutes.
+  if perl -e 'alarm shift; exec @ARGV' 1200 xcrun simctl runtime dyld_shared_cache update "$runtime"; then break; fi
+  if ((try == 2)); then echo "The runtime has no cache."; fi
   sleep 30
 done
 date

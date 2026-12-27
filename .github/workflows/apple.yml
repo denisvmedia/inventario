@@ -361,7 +361,7 @@ jobs:
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    timeout-minutes: 240
+    timeout-minutes: 270
     strategy:
       fail-fast: false
       matrix:
