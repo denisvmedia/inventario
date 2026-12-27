@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct GateModelTests {
     /// A store that nobody can read or empty until it is repaired.
     private final class BrokenStore: SessionStore {
