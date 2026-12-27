@@ -32,8 +32,7 @@ final class ItemActionTests: AppTestCase {
     private func choose(_ entry: String, ofItem name: String) {
         see(item(name))
         wait("The list cannot be pressed") {
-            let notNow = self.button("Not Now")
-            if notNow.exists { notNow.tap() }
+            self.savePasswordLater()
             return self.item(name).isHittable
         }
         item(name).press(forDuration: 1)

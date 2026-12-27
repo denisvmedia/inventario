@@ -128,8 +128,10 @@ class AppTestCase: XCTestCase {
     }
 
     func seeError(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        wait("The error is not “\(text)”", file: file, line: line) {
-            self.error.exists && self.error.label.contains(text)
+        var shown = ""
+        wait("The error is not “\(text)” but “\(shown)”", file: file, line: line) {
+            shown = self.error.exists ? self.error.label : ""
+            return shown.contains(text)
         }
     }
 
@@ -155,10 +157,11 @@ class AppTestCase: XCTestCase {
     }
 
     /// Some time after a sign-in, iOS may offer to save the password. That question covers the app, so the test says no
-    /// to it. It is an alert on some devices and a sheet on others. Returns whether there was a question.
+    /// to it. It is an alert on some devices and a sheet on others, and it speaks the language of the device, not of
+    /// the test. Returns whether there was a question.
     @discardableResult
     func savePasswordLater() -> Bool {
-        let notNow = app.buttons["Not Now"].firstMatch
+        let notNow = app.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Не сейчас"])).firstMatch
         guard notNow.exists else { return false }
         notNow.tap()
         return true
