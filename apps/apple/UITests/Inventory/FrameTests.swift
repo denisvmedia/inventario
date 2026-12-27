@@ -38,7 +38,9 @@ final class FrameTests: AppTestCase {
         press(button("account"))
         press(button("inventory-Office"))
         wait("Another tab is open") { self.tab("Files").isSelected }
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") })
+        wait("The other inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") }
+        }
         press(button("account"))
         press(button("inventory-Home"))
         wait("Another tab is open") { self.tab("Files").isSelected }
@@ -66,7 +68,9 @@ final class FrameTests: AppTestCase {
         press(button("main-action"))
 
         seeInventory()
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") })
+        wait("The inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") }
+        }
     }
 
     func testASignOutAsksFirst() {
@@ -89,19 +93,61 @@ final class FrameTests: AppTestCase {
         see(item("Bicycle"))
         // On iOS 26 the tree has the list first, whatever its priority is.
         if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'item'") }
-        press(item("Bicycle"))
-        press(button("edit"))
-        see(button("close"))
+        openItem("Bicycle")
+        // The system ignores a touch while the page still opens, and the counter needs a moment after a swipe.
+        var lastSwipe = Date.distantPast
+        wait("The second photo is not in sight") {
+            let place = self.photos.value as? String
+            if place == "1 / 5", lastSwipe.timeIntervalSinceNow < -4 {
+                self.photos.swipeLeft()
+                lastSwipe = Date()
+            }
+            return place == "2 / 5"
+        }
+        choose("Change status")
+        press(app.descendants(matching: .any)["status-sold"].firstMatch)
+        type("12", into: field("sale-price"))
 
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
 
-        press(button("close"))
-        see(button("history"))
+        wait("The form has lost the price") { self.field("sale-price").value as? String == "12" }
+        press(button("main-action"))
+        wait("The form stays") { !self.field("sale-price").exists }
+        XCTAssertTrue(server.targets.contains { $0.hasPrefix("PUT /api/v1/g/home/commodities/") })
+        see(app.staticTexts["item-name"].firstMatch)
+        XCTAssertEqual(photos.value as? String, "2 / 5")
         press(tab("Places"))
         press(tab("Items"))
-        see(button("history"))
+        see(app.staticTexts["item-name"].firstMatch)
     }
+
+    /// The page opens out of its cover in the list, and a pull down from the top could also close it.
+    func testAPullLoadsTheItemAgainAndKeepsItsPage() {
+        signIn()
+        openItem("Bicycle")
+        see(photos)
+        let load = "GET /api/v1/g/home/commodities/2"
+        wait("The item does not load") { self.server.targets.contains(load) }
+
+        // The place is a button, and a button takes a touch before the page does.
+        for part in ["item-name", "item-area"] {
+            let before = server.targets.filter { $0 == load }.count
+            // The system ignores a touch while the page still opens. A page that has closed fails the next pull.
+            wait("The pull from \(part) loads nothing") {
+                self.pullItemPage(from: part)
+                return self.server.targets.filter { $0 == load }.count > before
+            }
+            see(app.staticTexts["item-name"].firstMatch)
+        }
+        // It also scrolls up and back down to its beginning.
+        app.swipeUp()
+        app.swipeDown()
+        press(app.navigationBars.buttons.firstMatch)
+        see(item("Armchair"))
+    }
+
+    private var photos: XCUIElement { app.descendants(matching: .any)["photos"].firstMatch }
 
     /// VoiceOver goes through the elements in the order of the tree.
     private func checkOrder(_ marks: String...) {

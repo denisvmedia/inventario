@@ -115,10 +115,19 @@ enum StubInventario {
         case ("POST", "/api/v1/invites/\(invitation)/accept"):
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
-        case ("GET", let path) where path.hasPrefix("/api/v1/files/download/"):
-            let item = path.split(separator: "/").dropLast().last.flatMap { Int($0) } ?? 0
-            return .whole(200, StubCovers.jpeg(item), headers: ["Content-Type: image/jpeg"])
-        case ("GET", let path) where path.hasPrefix("/api/v1/g/"): return list(of: path, request.target)
+        case (let method, let path): return itemAnswer(method, path, request.target)
+        }
+    }
+
+    private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
+        switch method {
+        case "GET" where path.hasPrefix("/api/v1/files/download/"):
+            // The number of a photo is in its path, whether this is the photo or a small picture of it.
+            let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
+            return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
+        case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
+        // A write about an item is taken and changes nothing.
+        case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
         default: return .status(404)
         }
     }
@@ -128,7 +137,8 @@ enum StubInventario {
         let parts = path.split(separator: "/").dropFirst(3)
         let query = URLComponents(string: target)?.queryItems ?? []
         let hasItems = ["home", "library"].contains(parts.first)
-        let answer = hasItems ? StubItems.answer(parts.dropFirst().joined(separator: "/"), query) : nil
+        let path = parts.dropFirst().joined(separator: "/")
+        let answer = hasItems ? StubItemPage.answer(path, query) ?? StubItems.answer(path, query) : nil
         return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
 
@@ -154,11 +164,12 @@ enum StubInventario {
     }
 
     /// Signs in the person, who has `inventories` from now on.
+    /// The session lasts a day, because a test on a real device can take longer than the 15 minutes of a real server.
     private static func session(of world: World, with inventories: [String]) -> Reply {
         world.inventories.withLock { $0 = inventories }
         return .json(
             """
-            {"access_token": "access", "csrf_token": "csrf", "expires_in": 900, "token_type": "Bearer",
+            {"access_token": "access", "csrf_token": "csrf", "expires_in": 86400, "token_type": "Bearer",
              "user": {"id": "user", "name": "Made-up Person", "email": "\(email)"}}
             """,
             headers: ["Set-Cookie: refresh_token=refresh; Path=/api/v1/auth; HttpOnly"]

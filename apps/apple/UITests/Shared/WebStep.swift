@@ -1,0 +1,170 @@
+import Foundation
+
+/// The steps of a test that happen on the web, between two steps in the app. Those of a scenario do what `act` of
+/// apps/parity/tools/oracle.py does. It has calls of its own, because the transport of the app is a part of what the
+/// tests check.
+struct WebStep {
+    private typealias Seed = ScenarioTestCase.Seed
+
+    private struct Refused: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private let server: String
+    // swiftlint:disable:next url_session_outside_transport
+    private let session: URLSession
+    private var headers: [String: String] = [
+        // The oracle tells the sign-ins of an app from those of the web by this name.
+        "User-Agent": "inventario-oracle", "Content-Type": "application/json"
+    ]
+
+    private init(_ server: String) async throws {
+        self.server = server
+        // swiftlint:disable:next url_session_outside_transport
+        session = URLSession(configuration: .ephemeral)
+        let answer = try await send("POST", "/auth/login", ["email": Seed.owner, "password": Seed.password])
+        headers["Authorization"] = "Bearer \(answer["access_token"] as? String ?? "")"
+        headers["X-CSRF-Token"] = answer["csrf_token"] as? String
+    }
+
+    /// Moves the Bicycle to the first area and gives its photo another title. Returns the names of both.
+    static func s05(_ server: String) async throws -> (area: String, photo: String) {
+        let web = try await WebStep(server)
+        let place = try await web.inventory().place
+        let area = try first(try await web.rows("\(place)/areas"))
+        let bicycle = try await web.item("Bicycle", in: place)
+        let item = "\(place)/commodities/\(bicycle.id)"
+        let found = try await web.send("GET", item)["data"] as? [String: Any] ?? [:]
+        var fields = attributes(found)
+        fields["area_id"] = area.id
+        _ = try await web.send(
+            "PUT", item, ["data": ["id": bicycle.id, "type": "commodities", "attributes": fields]]
+        )
+
+        let files = try await web.rows("\(place)/files?linked_entity_type=commodity&linked_entity_id=\(bicycle.id)")
+        let photo = try first(files.filter { (file($0)["mime_type"] as? String)?.hasPrefix("image/") == true })
+        let title = "Bicycle attachment"
+        var new: [String: Any] = ["title": title]
+        for name in ["description", "tags", "category"] { new[name] = file(photo.row)[name] }
+        _ = try await web.send(
+            "PUT", "\(place)/files/\(photo.id)", ["data": ["id": photo.id, "type": "files", "attributes": new]]
+        )
+        return (attributes(area.row)["name"] as? String ?? "", title)
+    }
+
+    /// Makes the teammate a viewer of the inventory of the owner. Returns its name.
+    static func s06(_ server: String) async throws -> String {
+        let web = try await WebStep(server)
+        let inventory = try await web.inventory()
+        let members = "/groups/\(inventory.id)/members"
+        let member = try first(
+            try await web.rows(members).filter {
+                (attributes($0)["user"] as? [String: Any])?["email"] as? String == Seed.teammate
+            }
+        )
+        _ = try await web.send(
+            "PATCH", "\(members)/\(attributes(member.row)["member_user_id"] as? String ?? "")",
+            ["data": ["type": "group_memberships", "attributes": ["role": "viewer"]]]
+        )
+        return inventory.name
+    }
+
+    /// Writes something into every field of an item that a person can fill, and takes it back into use. Returns what
+    /// the server has then, as JSON by the name of the field.
+    static func fill(_ name: String, on server: String) async throws -> [String: String] {
+        let web = try await WebStep(server)
+        let place = try await web.inventory().place
+        let item = try await web.item(name, in: place)
+        var fields = attributes(item.row)
+        fields.merge([
+            "status": "in_use", "status_date": NSNull(), "status_note": "", "sale_price": NSNull(),
+            "brand": "Northwind", "model": "S1", "serial_number": "S-1", "extra_serial_numbers": ["S-2"],
+            "part_numbers": ["P-1"], "urls": ["https://shop.example/a?b=1"], "comments": "Two\nlines",
+            "warranty_expires_at": "2030-01-31", "warranty_notes": "The card is in the box",
+            "custom_fields": [try await web.customField(in: place): 12.5]
+        ]) { $1 }
+        _ = try await web.send(
+            "PUT", "\(place)/commodities/\(item.id)",
+            ["data": ["id": item.id, "type": "commodities", "attributes": fields]]
+        )
+        return try await record(name, on: server)
+    }
+
+    /// What the server has about an item, as JSON by the name of the field.
+    static func record(_ name: String, on server: String) async throws -> [String: String] {
+        let web = try await WebStep(server)
+        let place = try await web.inventory().place
+        let found = try await web.send("GET", "\(place)/commodities/\(try await web.item(name, in: place).id)")
+        return try attributes(found["data"] as? [String: Any] ?? [:]).mapValues {
+            try text(try JSONSerialization.data(withJSONObject: [$0], options: .sortedKeys))
+        }
+    }
+
+    private func item(_ name: String, in place: String) async throws -> (id: String, row: [String: Any]) {
+        try Self.first(
+            try await rows("\(place)/commodities?q=\(name)").filter { Self.attributes($0)["name"] as? String == name }
+        )
+    }
+
+    /// The id of a field for a number, a new one or that of an earlier try.
+    private func customField(in place: String) async throws -> String {
+        let name = "Length"
+        let old = try await rows("\(place)/custom-fields").first { Self.attributes($0)["name"] as? String == name }
+        let body = ["data": ["type": "custom_fields", "attributes": ["name": name, "type": "number"]]]
+        let field = if let old { old } else {
+            try await send("POST", "\(place)/custom-fields", body)["data"] as? [String: Any] ?? [:]
+        }
+        return field["id"] as? String ?? ""
+    }
+
+    private struct Inventory {
+        let id: String
+        let name: String
+        /// Where its calls begin.
+        let place: String
+    }
+
+    /// The inventory that the account owns.
+    private func inventory() async throws -> Inventory {
+        let own = try await rows("/groups").filter { Self.attributes($0)["current_user_role"] as? String == "owner" }
+        let fields = Self.attributes(try Self.first(own).row)
+        return Inventory(
+            id: fields["id"] as? String ?? "", name: fields["name"] as? String ?? "",
+            place: "/g/\(fields["slug"] as? String ?? "")"
+        )
+    }
+
+    private func rows(_ path: String) async throws -> [[String: Any]] {
+        try await send("GET", path)["data"] as? [[String: Any]] ?? []
+    }
+
+    private func send(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> [String: Any] {
+        guard let address = URL(string: "\(server)/api/v1\(path)") else { throw Refused(description: path) }
+        // swiftlint:disable:next url_request_outside_transport
+        var request = URLRequest(url: address)
+        request.httpMethod = method
+        request.allHTTPHeaderFields = headers
+        request.httpBody = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (data, answer) = try await session.data(for: request)
+        let status = (answer as? HTTPURLResponse)?.statusCode
+        guard let status, 200..<300 ~= status else {
+            throw Refused(description: "\(method) \(path) answers \(status.map(String.init) ?? "nothing")")
+        }
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    private static func first(_ rows: [[String: Any]]) throws -> (id: String, row: [String: Any]) {
+        guard let row = rows.first else { throw Refused(description: "The server is not seeded") }
+        return (row["id"] as? String ?? "", row)
+    }
+
+    private static func text(_ json: Data) throws -> String {
+        guard let text = String(bytes: json, encoding: .utf8) else { throw Refused(description: "No text") }
+        return text
+    }
+
+    private static func attributes(_ row: [String: Any]) -> [String: Any] { row["attributes"] as? [String: Any] ?? [:] }
+
+    /// A file has its fields next to its id.
+    private static func file(_ row: [String: Any]) -> [String: Any] { row }
+}

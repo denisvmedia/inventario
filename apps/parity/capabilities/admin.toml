@@ -12,8 +12,14 @@ operations = [
 android.status = "done"
 android.evidence = ["BackOffice.kt#OperatorSignIn"]
 android.shared = ["Connection.kt#Plane"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OperatorSignIn.swift#OperatorSignIn", "OperatorModel.swift#OperatorModel"]
+apple.shared = ["SignInScreen.swift#SignInScreen", "SecondStepScreen.swift#SecondStepScreen", "Plane.swift#Plane"]
+apple.tests = [
+  "OperatorTests.swift#testAMissingSecondStepShowsTheCommand",
+  "OperatorTests.swift#testTheSecondStep",
+  "OperatorSessionsTests.swift#anOperatorSignsInAtTheBackOfficeAndTheSessionIsRenewedThere",
+]
 
 [[capability]]
 id = "admin.stay-signed-in"

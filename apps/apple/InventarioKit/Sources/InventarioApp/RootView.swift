@@ -13,7 +13,7 @@ public struct RootView: View {
 
     public var body: some View {
         ServerGate(connections, texts: .inventory, hasArtwork: true) { active in
-            SignInScreen(active, offersAccounts: true)
+            SignInScreen(active)
                 .onAppear { banners.bottom = nil }
         } root: { active, account in
             HomeView(active, account: account, connections: connections)

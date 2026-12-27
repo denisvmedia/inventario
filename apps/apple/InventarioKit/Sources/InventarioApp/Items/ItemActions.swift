@@ -38,48 +38,45 @@ struct PendingAction: Identifiable {
 /// Shows what an action needs: a question before an item goes to Trash, and a sheet for the others.
 struct ItemActionLayer: ViewModifier {
     @Binding var pending: PendingAction?
-    /// The action whose page is not built yet.
-    @State private var unbuilt: PendingAction?
+    let workspace: Workspace
+    @State private var unwanted: ListedItem?
 
     func body(content: Content) -> some View {
         content
             .alert(
                 Text(.Items.moveToTrash), isPresented: isPending { $0 == .trash }, presenting: pending
             ) { pending in
-                Button(.Items.moveToTrash, role: .destructive) { unbuilt = pending }
+                Button(.Items.moveToTrash, role: .destructive) { unwanted = pending.item }
                     .accessibilityIdentifier("confirm-trash")
                 Button(.Common.cancel, role: .cancel) {}
             } message: { pending in
                 Text(.Items.trashItemConfirmation(pending.item.name))
             }
-            .sheet(isPresented: isPending { $0 != .trash }) { if let pending { sheet(pending) } }
-            .sheet(item: $unbuilt, content: sheet)
+            .sheet(isPresented: isPending { $0 != .trash }) {
+                if let pending {
+                    if pending.action == .status {
+                        LoadedStatusSheet(id: pending.item.id, workspace: workspace)
+                    } else {
+                        unbuilt(pending.action)
+                    }
+                }
+            }
+            .modifier(TrashFromList(item: $unwanted, workspace: workspace))
     }
 
     private func isPending(_ matches: @escaping (ItemAction) -> Bool) -> Binding<Bool> {
         Binding { pending.map { matches($0.action) } ?? false } set: { if !$0 { pending = nil } }
     }
 
-    private func sheet(_ pending: PendingAction) -> some View {
+    /// The actions whose sheets are not built yet.
+    private func unbuilt(_ action: ItemAction) -> some View {
         NavigationStack {
-            switch pending.action {
-            case .status:
-                ModalPlaceholder(
-                    title: Text(.Items.changeStatus), symbol: "checkmark.circle",
-                    text: "Here you will say that an item is sold, lost or given away.", capability: "item.status"
-                )
-            case .area:
+            if action == .area {
                 ModalPlaceholder(
                     title: Text(.Items.moveToArea), symbol: "arrow.right.square",
                     text: "Here you will choose where the item is now.", capability: "bulk.move-area"
                 )
-            case .trash:
-                ModalPlaceholder(
-                    title: Text(.Items.moveToTrash), symbol: "trash",
-                    text: "The item is still in the list. Moving it to Trash is not built yet.",
-                    capability: "item.trash"
-                )
-            case .select:
+            } else {
                 ModalPlaceholder(
                     title: Text(.Items.chooseSeveral), symbol: "checkmark.circle",
                     text: "Here you will select several items and change them together.", capability: "bulk.select"
