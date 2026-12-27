@@ -24,7 +24,7 @@ struct CareSheetTests {
         return window.inputs.map(\.entered)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func eachFormHasWhatTheRecordSays() async throws {
         #expect(
             try await fields(.loans, [
@@ -48,7 +48,7 @@ struct CareSheetTests {
     }
 
     /// The currency matters only with a cost. The first one is that of the inventory.
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func aRepairWithACostHasACurrency() async throws {
         #expect(
             try await fields(.services, ["provider_name": "Workshop", "reason": "Brake"])

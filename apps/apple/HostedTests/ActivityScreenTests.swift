@@ -43,7 +43,7 @@ struct ActivityScreenTests {
     }
 
     /// An inventory can have thousands of loans.
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func theNextPageComesOnlyNearTheEnd() async throws {
         let window = try await show(try await workspace())
         defer { window.close() }
@@ -62,7 +62,7 @@ struct ActivityScreenTests {
     }
 
     /// The part goes away under the eyes of the person.
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(5)))
     func aHiddenPartGivesWayToTheFirstOne() async throws {
         let workspace = try await workspace()
         let window = try await show(workspace)

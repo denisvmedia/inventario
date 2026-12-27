@@ -30,7 +30,7 @@ struct ActivityScreen: View {
             }
             .modifier(BelowBar())
             .safeAreaBar(edge: .top, spacing: 0) { PartsRow(board: board) }
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .rootBar(.Shell.activity)
             .toolbar {
                 if workspace.canWrite, let kind = board.part.newKind {
