@@ -222,6 +222,12 @@ The rules, in short:
 - **Order.** One sign-in or renewal runs at a time. A call belongs to the sign-in it
   was made under: after another sign-in it ends with `Failure.expired`, also for the
   same account.
+- **A changed password.** The server ends every session of the account after a new
+  password, and after the second step was turned off. `changePassword` and
+  `turnOffTwoStep` sign in again before any other call goes out. If the server asks for
+  the code, the session is over and `Active.secondStep` lets the sign-in screen go on with
+  the code. If the sign-in fails, the session has ended like any other. This sign-in is
+  not another one: calls that are under way go on with the new session.
 - **Sign-out and another server.** The device forgets the session first, then the old
   server has 2.5 seconds to end it. If the device cannot store the change, nothing
   is sent and the session goes on. Everything that is kept for a server goes under
@@ -252,9 +258,9 @@ Time is a `TestClock` that a test moves forward.
 ## Pictures and files
 
 `FileCache` has the pictures and files of one inventory, in memory and on the device.
-Make one for each inventory that opens, and hand it down with `.files(cache)`. That also
-trims it, and empties its memory when the device is short of it. Views without a cache
-above them show symbols only.
+`Workspace` has the one of the open inventory, and `HomeView` hands it down with
+`.files(cache)`. That also trims it, and empties its memory when the device is short of
+it. Views without a cache above them show symbols only.
 
 | To get | Use |
 | --- | --- |
@@ -309,26 +315,54 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   refusal, `ServerModel` repeats the check every two seconds and goes on as soon as
   it is allowed. A simulator never asks.
 - **Background.** When the app leaves the screen, it asks iOS for time until
-  `Connections.settled()` returns, so that a renewal of the session can end.
+  `Connections.settled()` returns, so that a sign-in or a renewal of the session can
+  end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
-  the links for a forgotten password and a new account, which operators do not have.
+  the links for a forgotten password and a new account and the buttons of the
+  providers, which operators do not have.
+- **Provider.** `Connection.authorize` sends the person to a provider such as Google and
+  returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
+  which is the sheet of the system in the app and a fake one in tests. The return page
+  of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
+  that address itself, so no build registers the scheme, and a Debug build uses the same
+  one. `ProviderReturn` accepts only what the server writes. A visit whose server or
+  account has changed meanwhile ends with a `CancellationError`, and the sheet closes when
+  the sign-in is gone.
+- **Mark of a grant.** A sign-in ends only at the server it was started on. A grant
+  starts with a hash of the host that made it. `GrantMark` compares it with the host of
+  the connection, and another one ends the attempt as an expired one, without a request.
+  The host is the one in the callback address of the server, so the app has to be
+  connected to that name. A grant of an older server has no mark.
+- **Offer.** `ProviderOffer` asks for the providers until the server has answered. A
+  request that has failed is repeated after 2, 4, 8, 16 and 32 seconds, and then only when
+  the network returns or changes, or when the app comes back to the screen. A 404 is a
+  failure, too, because a proxy gives it while the server behind it is down. The buttons
+  push the fields down when they come, so they take taps only half a second later.
+- **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
+  email is there already. No provider is known as soon as the first request has failed. On
+  a small iPhone the keyboard can hide the buttons of the providers, for example in
+  landscape. An answer that comes more than two seconds after the page opens no keyboard,
+  and a late answer does not move or close one that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
-  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  focus. A page that comes in this way also uses `insists(on:in:)`, which gives the field
   the keyboard itself, as a tap does, until it keeps it. A field of the page that the
-  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
-  `focusMark`, which `FieldRow` and `PasswordRow` have.
+  person has tapped meanwhile keeps the keyboard. `insists(on:in:)` finds a field by
+  its `focusMark`, which every row with a field has.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
+- **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
+  The code is then the first page of the stack, not one that is pushed.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
-on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
-and `PasswordRow` have the name above the text. Both give each key to the owner of the
-text at once, through `Entry`. A row that copies its text in `onChange` loses keys that
-come quickly. `FailureRow` offers to try again,
-`EmptyState` stands in for an empty list, and `Failure.text` is the text of a
-failure. `Brand.swift` has the colors.
+on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`,
+`LongFieldRow` and `PasswordRow` have the name above the text. They give each key to the
+owner of the text at once, through `Entry`. A row that copies its text in `onChange` loses
+keys that come quickly. `FailureRow` offers to try again, `EmptyState` stands in for an
+empty list, and `Failure.text` is the text of a failure. `Brand.swift` has the colors. A page gets its color with `pageBackground()`,
+which goes behind the keyboard. Otherwise a page of an iPad in landscape can have a black
+or white part below, after a sheet with a keyboard.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
@@ -336,13 +370,14 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
-with one made-up account, and the password says which inventories it has. Elements are
-found by accessibility identifiers, which are the same in every language. After a
+with one made-up account, and the password says which inventories it has.
+`StubAccount.swift` has the pages of the account. Elements are found by accessibility
+identifiers, which are the same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
-`AppTestCase.press` says no to it. On a real device, `press` also waits for the keyboard,
-which iOS hides while a test types. Text goes into a field through `AppTestCase.type`,
-which does not tap a field that has the focus. The tap would open the menu of iOS, which
-covers other fields. On an iPad, XCTest sometimes takes
+`AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
+waits for the keyboard, which iOS hides while a test types. Text goes into a field through
+`AppTestCase.type`, which does not tap a field that has the focus. The tap would open the
+menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
@@ -447,6 +482,30 @@ a cache that makes its folder itself. `LocalCopy` keeps one value there as JSON.
 - A session with `Active.isBorrowed` writes none of this. It has no Change server and no
   Sign out.
 
+## Settings and account
+
+`AppSettings` is the section with the theme, the language, the server, the privacy policy
+and the version. Both apps use it, so it knows no inventory: an app says which server can
+be changed, which page of the guide is its own, and what opens the pages. `chosenTheme()`
+belongs to the root view of an app and applies the theme, which is in `UserDefaults`.
+
+- **Person.** `HomeView` puts `Person` into the environment. It has the profile and the
+  photo, so a new photo is in the account button, the settings and the account page at
+  once. `Home.account` has the name, which comes from the session.
+- **Pages.** `AccountPage` shows a list that a `PageLoader` gets from the server: the first
+  load, a failure with Try again, and a pull. `Question` asks before something that cannot
+  be taken back, and shows why it did not work.
+- **Secrets on the screen.** The setup key, the backup codes and a new token are shown
+  once, are only in memory, and disappear while the app is not in front
+  (`hiddenInAppSwitcher()`). They are in sheets, because a tap on a tab takes its pages
+  away, and `OncePage` has no way out but its button. `SecretRow` copies one with
+  `UIPasteboard.setSecret`: it stays on this device and goes away after five minutes.
+- **Copy of the data.** `CopyDownloads` brings the archive into a folder of the account,
+  also while another page is open. Then the page asks where to put it, or a banner
+  leads there. An archive without a place goes at the next start. The system moves the
+  file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
+  copies outside the folder of the account.
+
 ## Layout of the app
 
 `Sources/InventarioApp/` has a folder for each feature:
@@ -467,6 +526,26 @@ Each screen has a file of its own. A screen that is not built yet has a
 `PlaceholderPage`, which says what it will show, with the ID of its capability in
 [`apps/parity`](../parity/README.md). To build it, replace the body and keep the
 initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
+
+## Checks on a device
+
+The tests cannot see some things. Try these on a real iPhone before a release.
+
+**A sign-in with a provider.** It needs a server with a provider, for example single
+sign-on. Go through each of these:
+
+1. Tap "Continue with …" and "Cancel" in the question of iOS. The screen says that the
+   sign-in was canceled.
+2. Tap it again, tap "Continue", and close the sheet. The screen says the same.
+3. Tap it again and sign in at the provider. "Open Inventario" on the last page closes
+   the sheet, and the app is signed in.
+4. Do the same with an account that has a second step in Inventario. The app asks for
+   the code after the sheet has closed.
+
+For a simulator, a server and a provider on the same Mac are enough. The provider for
+the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
+every person is let in at once. `docker-compose.e2e-oauth.yaml` lists the settings of
+the server.
 
 ## Conventions
 

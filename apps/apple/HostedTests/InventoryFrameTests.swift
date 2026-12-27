@@ -182,7 +182,7 @@ struct InventoryFrameTests {
             desk.workspace = try Self.workspace(next, of: active)
             desk.navigator = Navigator(nil, in: next)
             try await wait { sidebar != nil && sidebar !== old }
-            #expect(sidebar !== old)
+            #expect(try #require(sidebar) !== old)
         }
         try await Task.sleep(for: .seconds(1))
     }

@@ -55,6 +55,17 @@ struct HomeTests {
     }
 
     @Test
+    func anotherNameLeavesTheInventoryOpen() async throws {
+        let home = try await device.home(StubInventories(house))
+        await home.load()
+
+        home.rename(Account(id: home.account.id, name: "Another Name", email: home.account.email))
+
+        #expect(home.account.displayName == "Another Name")
+        #expect(home.workspace?.inventory == house)
+    }
+
+    @Test
     func aPersonWithoutInventoriesGetsTheChoice() async throws {
         let home = try await device.home(StubInventories())
 
@@ -207,6 +218,27 @@ struct HomeTests {
         home.openSettings()
 
         #expect(home.navigator?.path(of: .items) == [.settings])
+    }
+
+    @Test
+    func theWayBackFromTheCopiesLeadsToTheListOfThePerson() async throws {
+        let home = try await device.home(StubInventories(house, office))
+        await home.load()
+        home.open(house)
+        let navigator = try #require(home.navigator)
+        navigator.choose(.places)
+        navigator.open(.items(query: "area=1"), after: .root(.places))
+
+        home.openCopies()
+
+        #expect(navigator.path(of: .places) == [.items(query: "area=1"), .personalExport])
+
+        // In a wide window the copies would open in the card of the item.
+        navigator.choose(.items)
+        navigator.open(.item(id: "1"), after: .root(.items))
+        home.openCopies()
+
+        #expect(navigator.path(of: .items) == [.personalExport])
     }
 
     @Test

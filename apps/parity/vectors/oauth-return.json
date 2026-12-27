@@ -149,7 +149,9 @@
         "state": "current",
         "server": "https://inventario.example.test."
       },
-      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"}
+      "expect": {"grant": "h1-zJAFzFmt52ww1O8ndSUME7pjvBZDFTmljUKVE_9TWBAAQvK3pXw8Zc"},
+      "platforms": ["android"],
+      "reason": "The Apple app refuses an address with a dot at the end."
     },
     {
       "name": "a server with letters outside ASCII",
@@ -220,12 +222,16 @@
         "address": "{app}:/oauth2redirect?state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&grant=valid-grant",
         "state": null
       },
-      "expect": {"grant": "valid-grant"}
+      "expect": {"grant": "valid-grant"},
+      "platforms": ["android"],
+      "reason": "The web session of Apple gives the address only to the app that has opened it and still runs."
     },
     {
       "name": "a state after a restart that no app makes",
       "input": {"address": "{app}:/oauth2redirect?state=unknown&grant=valid-grant", "state": null},
-      "expect": null
+      "expect": null,
+      "platforms": ["android"],
+      "reason": "The web session of Apple gives the address only to the app that has opened it and still runs."
     },
     {
       "name": "the person has canceled",

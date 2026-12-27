@@ -20,6 +20,7 @@ public struct RootView: View {
         }
         .environment(banners)
         .modifier(BannerLayer(banners: banners))
+        .chosenTheme()
         .task {
             await Housekeeper(connections, folders: .ofThisApp).run { kept in
                 await Uploads.ofThisApp.keepOnly(kept)

@@ -14,7 +14,10 @@ struct HostedWindow {
         window.makeKeyAndVisible()
     }
 
-    var fields: [UITextField] { Self.fields(in: window) }
+    /// The fields of one line.
+    var fields: [UITextField] { inputs.compactMap { $0 as? UITextField } }
+    /// All fields. One with several lines is a `UITextView`.
+    var inputs: [any UIView & UITextInput] { Self.inputs(in: window) }
     /// The field that has the keyboard.
     var focused: UITextField? { fields.first(where: \.isFirstResponder) }
 
@@ -22,9 +25,14 @@ struct HostedWindow {
         window.isHidden = true
     }
 
-    private static func fields(in view: UIView) -> [UITextField] {
-        (view as? UITextField).map { [$0] } ?? view.subviews.flatMap(fields)
+    private static func inputs(in view: UIView) -> [any UIView & UITextInput] {
+        (view as? any UIView & UITextInput).map { [$0] } ?? view.subviews.flatMap(inputs)
     }
+}
+
+extension UIView {
+    /// What is in a field, whatever its kind.
+    var entered: String { (self as? UITextField)?.text ?? (self as? UITextView)?.text ?? "" }
 }
 
 /// Looks again and again. The time limit of the test ends it.

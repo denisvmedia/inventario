@@ -17,6 +17,7 @@ public struct AdminRootView: View {
         } root: { _, account in
             NotBuiltYet(account.name)
         }
+        .chosenTheme()
     }
 }
 
