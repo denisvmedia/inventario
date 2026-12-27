@@ -131,14 +131,16 @@ both through the server. It pulls to refresh a changed area, opens the photo
 viewer, switches to another inventory and back, and opens the item as a viewer in
 the tablet layout. It also checks that the tile layout survives activity
 recreation and that the activity, places, and settings pages open. Another test
-zooms photos and a PDF page with two fingers. The smoke test of the admin app signs in as a seeded
-operator, finds a user of a tenant, opens the inventory app as that user, and
-comes back to the same page.
+zooms photos and a PDF page with two fingers, and a third one sends the server
+what the settings of an inventory send. The smoke test of the admin app signs in
+as a seeded operator, finds a user of a tenant, opens the inventory app as that
+user, and comes back to the same page.
 
-`AccountPagesTest` brings its own mock server, so it needs no `-e server`. It
-checks what the account pages say when the server refuses something, and that
-the backup codes stay on the screen until they are saved. `HeicTest` needs no
-server either. It adds photos in formats that the server refuses.
+`AccountPagesTest` and `InventoryPagesTest` bring their own mock server, so they
+need no `-e server`. They check what the pages send, what they say when the server
+refuses something, and that the backup codes stay on the screen until they are
+saved. `HeicTest` needs no server either. It adds photos in formats that the server
+refuses.
 
 Every feature of the apps is listed in [`apps/parity`](../parity/README.md),
 which also says what the Apple apps have. After adding or removing a feature, a

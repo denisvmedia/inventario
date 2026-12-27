@@ -57,6 +57,11 @@ internal suspend fun InventoryApi.remove(vararg path: String, query: Map<String,
     call(*path, method = "DELETE", query = query, body = body)
 }
 
+/** Ends or removes something. Somebody else can have done it already, and then there is nothing left to do. */
+internal suspend fun unlessGone(work: suspend () -> Unit) {
+    try { work() } catch (error: AppError) { if (error.failure != Failure.Missing) throw error }
+}
+
 /** What a change of several records at once did. */
 internal data class BulkResult(val changed: List<String>, val failed: List<Pair<String, String>>)
 

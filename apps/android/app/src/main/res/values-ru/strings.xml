@@ -439,11 +439,16 @@
     <string name="leave_codes">Вы сохранили резервные коды?</string>
     <string name="leave_codes_hint">Больше они не будут показаны.</string>
     <string name="collection_add">Добавить набор</string>
+    <string name="collection_kept">Эти уже чем-то используются и поэтому останутся: %1$s.</string>
     <string name="collection_present">Уже добавлено</string>
     <string name="collection_remove">Убрать неиспользуемые типы</string>
+    <string name="collection_remove_confirmation">Эти типы и поля ничем не используются и будут удалены: %1$s.</string>
     <string name="collection_set">Набор «Коллекция»</string>
     <string name="collection_set_hint">Типы и поля для книг, монет, искусства и другого</string>
     <string name="collection_set_intro">Готовые типы предметов со своими полями. Добавление набора не меняет ваши предметы.</string>
+    <string name="collection_taken_field">Не добавлено: это название у другого поля набора</string>
+    <string name="collection_taken_type">Не добавлено: это название у другого типа набора</string>
+    <string name="confirm_name_hint">Чтобы подтвердить, введите: %1$s</string>
     <string name="color">Цвет</string>
     <string name="color_amber">Янтарный</string>
     <string name="color_blue">Синий</string>
@@ -462,8 +467,8 @@
     <string name="currency_hint">Три буквы, например EUR</string>
     <string name="current_password">Текущий пароль</string>
     <string name="days_before">За сколько дней</string>
-    <string name="days_before_hint">Число, например 3</string>
-    <string name="days_before_list_hint">Несколько чисел через запятую, например 30, 7, 1</string>
+    <string name="days_before_hint">Одно целое число от 1 до %1$d. Если оставить поле пустым, решит сервер.</string>
+    <string name="days_before_list_hint">До %1$d целых чисел от 1 до %2$d через запятую. Если оставить поле пустым, решит сервер.</string>
     <string name="default_inventory">Какой инвентарь открывать первым</string>
     <string name="delete">Удалить</string>
     <string name="delete_backup">Удалить копию</string>
@@ -476,6 +481,7 @@
     </plurals>
     <string name="delete_inventory">Удалить инвентарь</string>
     <string name="delete_inventory_confirmation">Удалит «%1$s» со всеми местами, предметами, файлами и копиями для всех участников. Это нельзя отменить.</string>
+    <string name="delete_needs_password">Сначала задайте пароль: сервер спрашивает его, прежде чем удалить инвентарь.</string>
     <string name="delete_loan">Удалить займ</string>
     <string name="delete_maintenance">Удалить обслуживание</string>
     <string name="delete_named_confirmation">Удалить «%1$s»?</string>
@@ -587,6 +593,7 @@
     <string name="invite_email_hint">Оставьте пустым, чтобы отправить ссылку самостоятельно</string>
     <string name="invite_link">Ссылка-приглашение</string>
     <string name="invite_link_error">Это не приглашение с этого сервера</string>
+    <string name="invite_once">Каждое приглашение — для одного человека.</string>
     <string name="invite_revoked">Приглашение отозвано</string>
     <string name="invite_sent">Приглашение отправлено ещё раз</string>
     <string name="invite_spent">Приглашение истекло или уже использовано.</string>
@@ -653,6 +660,7 @@
     <string name="no_value">Без значения</string>
     <string name="notifications">Уведомления</string>
     <string name="notifications_hint">Письма о гарантиях, займах и обслуживании</string>
+    <string name="notify_all_inventories">Эти настройки действуют для всех ваших инвентарей.</string>
     <string name="notify_digest">Сводка за неделю</string>
     <string name="notify_digest_hint">Что предстоит в ближайшие дни</string>
     <string name="notify_email">Присылать на почту</string>
@@ -1077,4 +1085,11 @@
     <string name="error_user_blocked">Аккаунт заблокирован. Сначала разблокируйте его.</string>
     <string name="error_tenant_stopped">Тенант этого пользователя не активен.</string>
     <string name="error_settings_changed">Кто-то только что изменил эти настройки. Проверьте их и попробуйте снова.</string>
+    <string name="error_inventory_deleted">Этот инвентарь удаляется, поэтому к нему нельзя присоединиться и его нельзя менять.</string>
+    <string name="error_inventories_changed">Ваши инвентари изменились, пока аккаунт удалялся. Попробуйте ещё раз.</string>
+    <string name="error_invited_address">Это приглашение для другого адреса почты. Войдите в аккаунт с этим адресом.</string>
+    <string name="error_currency_preview">Цены изменились, или результат показан слишком давно. Покажите его ещё раз.</string>
+    <string name="error_currency_limit">Валюту можно сменить два раза в день. Попробуйте снова завтра.</string>
+    <string name="error_currency_fixed">На этом сервере нельзя сменить валюту инвентаря.</string>
+    <string name="error_restore_running">В этом инвентаре восстанавливается резервная копия. Попробуйте снова после этого.</string>
 </resources>

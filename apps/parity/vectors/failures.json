@@ -20,6 +20,78 @@
       "expect": "OwnerRole"
     },
     {
+      "name": "an inventory that is being deleted",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "group.not_active"}]}},
+      "expect": "InventoryDeleted",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "an invitation for another address",
+      "rule": "refusal",
+      "input": {"status": 422, "answer": {"errors": [{"code": "invite.email_mismatch"}]}},
+      "expect": "InvitedAddress",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about the values of a form."
+    },
+    {
+      "name": "a currency that is being changed",
+      "rule": "refusal",
+      "input": {"status": 423, "answer": {"errors": [{"code": "currency_migration.locked"}]}},
+      "expect": "CurrencyChanging",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "a change of the currency that somebody else has begun",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.migration_in_progress"}]}},
+      "expect": "CurrencyChanging",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "a change of the currency whose result is too old",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.preview_expired"}]}},
+      "expect": "CurrencyPreview",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "a change of the currency after the prices have changed",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.state_changed"}]}},
+      "expect": "CurrencyPreview",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "one change of the currency too many",
+      "rule": "refusal",
+      "input": {"status": 429, "answer": {"errors": [{"code": "currency_migration.daily_cap_reached"}]}},
+      "expect": "CurrencyLimit",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "a server that changes no currencies",
+      "rule": "refusal",
+      "input": {"status": 404, "answer": {"errors": [{"code": "currency_migration.feature_disabled"}]}},
+      "expect": "CurrencyFixed",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
+      "name": "a change of the currency while a backup is restored",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.restore_in_progress"}]}},
+      "expect": "RestoreRunning",
+      "platforms": ["android"],
+      "reason": "The Apple app cannot change the currency yet."
+    },
+    {
       "name": "an operator without the role",
       "rule": "refusal",
       "input": {"status": 403, "answer": {"errors": [{"code": "admin.role_required"}]}},
@@ -173,6 +245,14 @@
       "expect": "FeedbackClosed",
       "platforms": ["apple"],
       "reason": "The Android app shows the text about a problem of the server."
+    },
+    {
+      "name": "deleting an account whose inventories change at the same time",
+      "rule": "refusal",
+      "input": {"status": 409, "answer": {"errors": [{"code": "auth.delete.groups_changed"}]}},
+      "expect": "InventoriesChanged",
+      "platforms": ["android"],
+      "reason": "The Apple app shows the text about an item that has changed."
     },
     {
       "name": "turning two-step sign-in off with a wrong password",
@@ -671,6 +751,70 @@
       "rule": "text",
       "input": {"failure": "SettingsChanged"},
       "expect": "error_settings_changed"
+    },
+    {
+      "name": "the text of InventoryDeleted",
+      "rule": "text",
+      "input": {"failure": "InventoryDeleted"},
+      "expect": "error_inventory_deleted",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of InventoriesChanged",
+      "rule": "text",
+      "input": {"failure": "InventoriesChanged"},
+      "expect": "error_inventories_changed",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of InvitedAddress",
+      "rule": "text",
+      "input": {"failure": "InvitedAddress"},
+      "expect": "error_invited_address",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of CurrencyChanging",
+      "rule": "text",
+      "input": {"failure": "CurrencyChanging"},
+      "expect": "currency_changing",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of CurrencyPreview",
+      "rule": "text",
+      "input": {"failure": "CurrencyPreview"},
+      "expect": "error_currency_preview",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of CurrencyLimit",
+      "rule": "text",
+      "input": {"failure": "CurrencyLimit"},
+      "expect": "error_currency_limit",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of CurrencyFixed",
+      "rule": "text",
+      "input": {"failure": "CurrencyFixed"},
+      "expect": "error_currency_fixed",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
+    },
+    {
+      "name": "the text of RestoreRunning",
+      "rule": "text",
+      "input": {"failure": "RestoreRunning"},
+      "expect": "error_restore_running",
+      "platforms": ["android"],
+      "reason": "The Apple app has no such failure."
     }
   ]
 }
