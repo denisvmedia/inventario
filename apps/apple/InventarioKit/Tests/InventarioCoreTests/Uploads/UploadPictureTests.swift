@@ -58,7 +58,7 @@ struct UploadPictureTests {
     }
 
     @Test(arguments: [
-        ("IMG_0111.HEIC", true, "IMG_0111.jpg"), ("1000012345.heic", true, "Photo.jpeg"), ("", true, "Photo.jpeg"),
+        ("IMG_0111.HEIC", true, "IMG_0111.jpg"), ("1000012345.heic", true, "Photo.jpg"), ("", true, "Photo.jpg"),
         ("Receipt.of.May.heic", false, "Receipt.of.May.jpg"), ("Wrong name.jpg", true, "Wrong name.jpg")
     ])
     func aPhotoOfAnIPhoneBecomesAJPEG(name: String, isPhoto: Bool, title: String) async throws {

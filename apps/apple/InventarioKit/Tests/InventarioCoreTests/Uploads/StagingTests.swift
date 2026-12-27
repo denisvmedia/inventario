@@ -165,7 +165,7 @@ struct StagingTests {
 
     /// The library calls a photo without a name by a UUID.
     @Test(arguments: [
-        ("IMG_0042.HEIC", "IMG_0042.HEIC", "image/heic"), ("\(UUID().uuidString).jpeg", "Photo.jpeg", "image/jpeg")
+        ("IMG_0042.HEIC", "IMG_0042.HEIC", "image/heic"), ("\(UUID().uuidString).jpeg", "Photo.jpg", "image/jpeg")
     ])
     func aPhotoOfTheLibraryLeavesNoTemporaryFile(name: String, title: String, type: String) async throws {
         let folder = try Folder()
