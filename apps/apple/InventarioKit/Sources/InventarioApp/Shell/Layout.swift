@@ -57,6 +57,8 @@ enum BarSize {
     static let button: CGFloat = 44
     static let spacing: CGFloat = 8
     static let margin: CGFloat = 16
+    /// The row that a list can have below the search field.
+    static let chips: CGFloat = 48
 }
 
 extension View {

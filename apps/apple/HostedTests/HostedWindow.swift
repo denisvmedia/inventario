@@ -34,9 +34,3 @@ extension UIView {
     /// What is in a field, whatever its kind.
     var entered: String { (self as? UITextField)?.text ?? (self as? UITextView)?.text ?? "" }
 }
-
-/// Looks again and again. The time limit of the test ends it.
-@MainActor
-func wait(until isMet: () -> Bool) async throws {
-    while !isMet() { try await Task.sleep(for: .milliseconds(10)) }
-}

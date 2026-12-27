@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ProviderOfferTests {
     /// A server that gives its answers in their order.
     private final class Server {

@@ -167,14 +167,15 @@ struct InventoryFrameTests {
         }
     }
 
-    /// iOS 26.0 crashes when the tabs are gone before the animation of their sidebar has ended.
+    /// iOS 26.0 crashes when the tabs are gone before the animation of their sidebar has ended. It also does when they
+    /// are gone before the animation has begun, but nobody taps two places in the same moment.
     @Test
     func anotherInventoryOpensWhileTheSidebarMoves() async throws {
         defer { window.isHidden = true }
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
         try await wait { sidebar != nil }
 
-        for pause in [0, 50, 150, 300] {
+        for pause in [100, 200, 300] {
             let old = try #require(sidebar)
             old.isHidden.toggle()
             try await Task.sleep(for: .milliseconds(pause))

@@ -21,6 +21,7 @@ on:
       - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
+      - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
@@ -76,6 +77,7 @@ on:
       - 'go/registry/**/user_mfa_secrets.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
+      - 'go/services/commodityquery/*.go'
       - 'go/services/csrf_service.go'
       - 'go/services/file_service.go'
       - 'go/services/file_signing_service.go'
@@ -102,6 +104,7 @@ on:
       - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
+      - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
@@ -157,6 +160,7 @@ on:
       - 'go/registry/**/user_mfa_secrets.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
+      - 'go/services/commodityquery/*.go'
       - 'go/services/csrf_service.go'
       - 'go/services/file_service.go'
       - 'go/services/file_signing_service.go'
@@ -408,9 +412,10 @@ jobs:
           # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           tests() {
-            # While the runtime is being mounted, the simulator is missing.
+            # While the runtime is being mounted, the simulator is missing. The list can still have it for a moment, so
+            # it counts only when it has started.
             for _ in {1..30}; do
-              if xcrun simctl list devices available | grep -q "ios26-$DEVICE "; then break; fi
+              if perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null; then break; fi
               sleep 10
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad

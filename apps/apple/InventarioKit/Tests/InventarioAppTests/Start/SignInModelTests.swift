@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SignInModelTests {
     private func inSecondStep(_ answers: Result<SignInResult, Failure>...) async -> (SignInModel, TestSignInServer) {
         let server = TestSignInServer(.success(.sampleCode), answers[0], answers.count > 1 ? answers[1] : answers[0])

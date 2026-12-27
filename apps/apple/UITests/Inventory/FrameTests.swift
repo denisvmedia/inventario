@@ -86,10 +86,10 @@ final class FrameTests: AppTestCase {
 
     func testThePageAndTheSheetStayWhenTheDeviceTurns() {
         signIn()
-        see(app.buttons["Example 2"])
+        see(item("Bicycle"))
         // On iOS 26 the tree has the list first, whatever its priority is.
-        if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'Example 1'") }
-        press(app.buttons["Example 2"])
+        if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'item'") }
+        press(item("Bicycle"))
         press(button("edit"))
         see(button("close"))
 
