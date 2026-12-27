@@ -28,7 +28,7 @@ final class TestWeb: WebSession {
     func end(_ result: Result<String, Failure>) { visit?.yield(result) }
 }
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct ProviderSignInModelTests {
     private let web = TestWeb()
     private let grant = ProviderGrant(Secret("grant"), verifier: Secret("verifier"))

@@ -102,8 +102,8 @@ steps = [
 leaves = "Nothing new. The search of the server finds the seeded Bicycle, and only that."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3485
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
 
 [[scenario]]
 id = "S08"

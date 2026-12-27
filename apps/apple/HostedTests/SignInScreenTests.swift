@@ -136,7 +136,8 @@ extension FocusWishTests {
             #expect(offer.providers == nil)
         }
 
-        /// If nothing is `typed`, the tap comes right after the answer, before the screen has heard of either.
+        /// If nothing is `typed`, the tap comes right after the answer, before the screen has heard of either. A field
+        /// does not take the keyboard while a slow simulator still opens the window.
         @Test(arguments: [(SignInField.email, ""), (.email, "person"), (.password, "")], [false, true])
         func aLateAnswerLeavesTheKeyboardWhereItIs(
             tapped: (field: SignInField, typed: String), hasProvider: Bool
@@ -149,9 +150,9 @@ extension FocusWishTests {
             if tapped.typed.isEmpty {
                 server.providers.come(providers)
                 while !Task.isCancelled, offer.providers == nil { await Task.yield() }
-                #expect(field.becomeFirstResponder())
+                try await wait { field.becomeFirstResponder() }
             } else {
-                #expect(field.becomeFirstResponder())
+                try await wait { field.becomeFirstResponder() }
                 field.insertText(tapped.typed)
                 try await wait { text(in: tapped.field) == tapped.typed }
                 server.providers.come(providers)
