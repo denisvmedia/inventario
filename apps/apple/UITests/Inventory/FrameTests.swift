@@ -38,7 +38,9 @@ final class FrameTests: AppTestCase {
         press(button("account"))
         press(button("inventory-Office"))
         wait("Another tab is open") { self.tab("Files").isSelected }
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") })
+        wait("The other inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") }
+        }
         press(button("account"))
         press(button("inventory-Home"))
         wait("Another tab is open") { self.tab("Files").isSelected }
@@ -66,7 +68,9 @@ final class FrameTests: AppTestCase {
         press(button("main-action"))
 
         seeInventory()
-        XCTAssertTrue(server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") })
+        wait("The inventory does not load") {
+            self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/club/locations") }
+        }
     }
 
     func testASignOutAsksFirst() {

@@ -255,7 +255,8 @@ class AppTestCase: XCTestCase {
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
         field("address").typeText("\n")
-        seeFocus(field("email"))
+        // The keyboard opens only when the server is quick, and `type` taps a field that does not have it.
+        see(field("email"))
     }
 
     func signIn(as email: String = StubInventario.email, with secret: String = StubInventario.password) {
