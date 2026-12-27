@@ -37,6 +37,12 @@ struct WebAddress: Hashable {
 }
 
 extension Attachment {
+    /// Its kind and its size.
+    var details: String {
+        let size = size.map { Int64($0).formatted(.byteCount(style: .file)) }
+        return [kindText, size].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// What kind of file it is, in a word.
     var kindText: String {
         if isPhoto { return String(localized: .Item.photoFileName) }

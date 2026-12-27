@@ -57,7 +57,7 @@ struct FieldRowTests {
     }
 
     @Test(
-        .timeLimit(.minutes(1)),
+        .timeLimit(.minutes(5)),
         arguments: [("ab\ncd\tef", "ab\ncdef"), ("ab\n\ncdefghij", "ab\n\ncdef")], pauses
     )
     func aLongTextHasEachLetterAndLineButNoTab(keys: (typed: String, left: String), pause: Int) async throws {

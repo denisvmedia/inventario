@@ -164,4 +164,21 @@ struct SignInModelTests {
         model.code = "١٢٣456"
         #expect(model.code == "456")
     }
+
+    /// The person has kept the files of another account. That is no error, and the code cannot be used again.
+    @Test
+    func aDeclinedSignInGoesBackToTheEmail() async {
+        let (model, server) = await inSecondStep(.success(.declined))
+        #expect(model.needsCode)
+
+        model.code = "123456"
+        await model.work?.value
+
+        #expect(server.calls.count == 2)
+        #expect(!model.needsCode)
+        #expect(model.failure == nil)
+        #expect(!model.isBusy)
+        #expect(model.email == "person@example.org")
+        #expect(model.password.isEmpty)
+    }
 }

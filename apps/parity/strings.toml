@@ -136,6 +136,20 @@ expires = 2027-12-01
 android_sha = "516d1d0d"
 
 [[wording]]
+key = "upload_again"
+reason = "The Czech and Russian verbs of the Android text fit one file only."
+issue = 3488
+expires = 2027-12-01
+android_sha = "186acb48"
+
+[[wording]]
+key = "upload_waits"
+reason = "The Czech and Russian verbs of the Android text fit one file only."
+issue = 3488
+expires = 2027-12-01
+android_sha = "b1147401"
+
+[[wording]]
 key = "lock_summary_off"
 reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
 issue = 3497

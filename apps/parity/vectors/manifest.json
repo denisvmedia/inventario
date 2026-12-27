@@ -47,9 +47,7 @@
   },
   "file-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3487
-    }
+    "apple": "done"
   },
   "form-rules.json": {
     "android": "done",
@@ -85,15 +83,11 @@
   },
   "staged-names.json": {
     "android": "done",
-    "apple": {
-      "pending": 3488
-    }
+    "apple": "done"
   },
   "upload-match.json": {
     "android": "done",
-    "apple": {
-      "pending": 3488
-    }
+    "apple": "done"
   },
   "warranty.json": {
     "android": "done",

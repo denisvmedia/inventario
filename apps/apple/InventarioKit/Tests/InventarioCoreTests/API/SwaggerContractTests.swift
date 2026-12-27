@@ -78,6 +78,7 @@ struct SwaggerContractTests {
         Item.Linked.self,
         LinkedDocument.self,
         ItemEvent.self,
+        ArrivedFile.self,
         SignInProvider.self,
         AccountProfile.self,
         TwoStepStatus.self,

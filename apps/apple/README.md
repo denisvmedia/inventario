@@ -280,7 +280,8 @@ it. Views without a cache above them show symbols only.
 | The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
 | A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
 | A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
-| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds, so take a copy to share it |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds |
+| The complete file for another app, or for longer | `cache.copy(of: file, in: folder)`. The copy has a readable name, and the caller deletes its folder |
 | Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
 
 - **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
@@ -305,6 +306,87 @@ it. Views without a cache above them show symbols only.
   seconds stays in both cases.
 - **Memory.** Decoded thumbnails take at most a sixty-fourth of the memory of the
   device. An original is not kept: it takes memory as long as its view holds it.
+
+## Uploads
+
+`UploadQueue` in `InventarioCore` sends the files that a person adds. `Uploads` in the
+environment is the queue for the screens. A file stays on the device until the server has
+it or the person deletes it, also when the app ends in between.
+
+| To do | Use |
+| --- | --- |
+| Offer the menu "Add photos and documents" | `AttachMenu(attaching:title:)` for the button, and `.attaches(attaching, to: target, in: workspace)` once on the page |
+| Offer the pickers without a target, as in a form | `.picksFiles(attaching, onFailure:take:)`, which hands over each `PickedFile` |
+| Add picked files | `uploads.take(files, to: target, onFailure:)`. The target is `workspace.target(id, kind)` |
+| Show the files of a page | `UploadsRow(uploads.files(for: target))`, and `UploadsLine` where files are added out of its sight |
+
+- **Before the first request.** A file is copied into the folder `uploads` of the account.
+  It gets a hidden name, then its record, then its final name. A start deletes what has no
+  record and finishes what has one. While a photo or a document still comes from iCloud,
+  the app has no copy, so it is lost when the app ends then.
+- **Pictures.** The server takes JPEG, PNG, GIF and WebP. `UploadPicture` turns every other
+  picture into a JPEG, such as the HEIC photos of an iPhone. All other files stay as they
+  are.
+- **One upload.** The queue stores the departure, sends the file, stores its ID, and
+  attaches it. After a departure without an answer, the next try first looks for a file
+  with the same checksum that the server got since then and that belongs to nothing. A
+  file that has never left is not looked for. `apps/parity/vectors/upload-match.json` has
+  the cases.
+- **Order.** One file goes at a time. One that fails does not stop the others. The rate
+  limit stops them all, because it is for the account.
+- **Trying again.** Every 30 seconds and after each change of the session, the queue tries
+  what the network, the session or the rate limit has stopped. After a 500, 502, 503 or
+  504 it waits 30 seconds, 2 minutes and 8 minutes, and then for the person. A new sign-in
+  starts this anew. A backup is not tried again after such an answer, because nothing
+  tells whether it has arrived.
+- **Accounts.** All requests of a try belong to the sign-in it has begun with. Only files
+  of the signed-in account go. A sign-in to another account asks first when it would
+  delete files. "Cancel" ends the new session and keeps them.
+- **In the background** a transfer goes on for the time that iOS grants, about 30 seconds.
+  After that it fails and starts from the beginning when the app is back.
+- **Tests.** iOS runs its pickers in another process. A Debug build with the argument
+  `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
+
+## The viewer
+
+`Route.viewer(files:start:item:)` shows files over the whole window. A page that opens it
+does this:
+
+- It marks each view that stands for a file with `.viewerSource(.list(file.id))`, and
+  sets `workspace.items.sources.current` to the one that was tapped. The viewer opens out
+  of this view and moves `current` along with the file in sight, so it goes back into
+  another one after a swipe.
+- It passes `item` only when it is the page of this item. Then the menu can change the
+  cover and remove the attachment, and `workspace.items.photos` has the photo that was in
+  sight last. Without an item the menu leads to what the file is attached to.
+
+Each kind of file has its own view, and none of them leaves the person in front of an empty
+page. `FilePage.isLoading` is true until there is something to see, and a file that cannot
+be shown gets the page that says so and offers another app:
+
+| File | View | Something to see | Damaged |
+| --- | --- | --- | --- |
+| Photo | `ZoomView` | The small picture, then the original | ImageIO cannot read it |
+| PDF | `PaperView`, with PDFKit | The document is open | PDFKit cannot open it |
+| Letter, table, slides | `OfficePage`, with WebKit | WebKit has loaded the page | WebKit reports an error |
+| Film, sound | `MediaPage`, with AVKit | The player has a picture, or a sound can start | AVFoundation cannot play it |
+
+WebKit has the same converter for office files as Quick Look. It keeps them away from the
+network, and a web page with the name of a table runs no scripts.
+`QLPreviewController` is not used: it tells neither that a preview is there nor that it has
+failed, and it takes every swipe.
+
+Two rules keep the viewer quick:
+
+- What changes in every frame of a gesture stays in UIKit: the zoom and the drag of
+  `ZoomView`, and the background that fades. SwiftUI gets to know when a photo starts or
+  stops being enlarged or dragged.
+- `FilePage` loads a file when `PagerController` says that its page has come to rest, and
+  not in a `.task`. iOS 26 can leave out the last of several changes that come at once.
+
+The copies of files are in the folder `viewer` of the account, and each one is deleted
+with its page or when the other app has it. The next viewer deletes what the end of the
+app has cut off.
 
 ## Start and sign-in
 

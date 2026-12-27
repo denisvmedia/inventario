@@ -6,8 +6,8 @@ operations = ["POST /g/{groupSlug}/uploads/file"]
 vectors = ["staged-names.json"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["UploadQueue.swift#UploadQueue", "UploadStore.swift#UploadStore", "StagedFile.swift#StagedFile"]
 
 [[capability]]
 id = "uploads.photo-format"
@@ -16,8 +16,9 @@ apps = ["inventory"]
 android.status = "done"
 android.evidence = ["PhotoFormats.kt#forServer", "AttachmentFiles.kt#stageFile"]
 android.tests = ["PhotoFormatsTest.kt#theServerTakesFourFormatsOfPictures", "HeicTest.kt#aHeicPhotoBecomesAnUprightJpeg"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["UploadPicture.swift#UploadPicture", "StagedFile.swift#stage"]
+apple.tests = ["UploadPictureTests.swift#aPhotoOfAnIPhoneBecomesAJPEG", "UploadPictureTests.swift#aDamagedPhotoIsRefusedAtOnce"]
 
 [[capability]]
 id = "uploads.no-duplicates"
@@ -27,8 +28,8 @@ operations = ["GET /g/{groupSlug}/files"]
 vectors = ["upload-match.json"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["ArrivedFile.swift#ArrivedFile", "Connection+Uploads.swift#Connection"]
 
 [[capability]]
 id = "uploads.attach"
@@ -37,8 +38,8 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/files/{fileID}/links", "PUT /g/{groupSlug}/files/{fileID}"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["Connection+Uploads.swift#Connection", "UploadTarget.swift#UploadTarget"]
 
 [[capability]]
 id = "uploads.status"
@@ -46,8 +47,8 @@ title = "A row shows files on their way, or how many did not arrive and why, wit
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadsRow", "Uploads.kt#UploadsLine", "Uploads.kt#ShowNewUploads"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["UploadsRow.swift#UploadsRow", "UploadsRow.swift#UploadsLine", "UploadWork.swift#UploadNews"]
 
 [[capability]]
 id = "uploads.resume"
@@ -55,8 +56,8 @@ title = "Waiting files are tried again every 30 seconds in the foreground and wh
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Uploads.kt#UploadQueue", "AppUi.kt#SignedIn"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["UploadQueue.swift#UploadQueue", "UploadWork.swift#UploadWork"]
 
 [[capability]]
 id = "uploads.attach-menu"
@@ -64,8 +65,8 @@ title = "Add photos and documents: take a photo, photograph a document, choose p
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemFiles.kt#AttachMenu", "AttachmentFiles.kt#stageFile"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["AttachMenu.swift#AttachMenu", "LibraryPhoto.swift#LibraryPhoto"]
 
 [[capability]]
 id = "uploads.attach-existing"
@@ -74,8 +75,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files", "POST /g/{groupSlug}/files/{fileID}/links"]
 android.status = "done"
 android.evidence = ["ExistingFilePicker.kt#ExistingFilePicker"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["ExistingFilePicker.swift#ExistingFilePicker", "Connection+Attachments.swift#Connection"]
 
 [[capability]]
 id = "apple.uploads.background"

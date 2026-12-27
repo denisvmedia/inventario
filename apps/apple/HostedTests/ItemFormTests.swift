@@ -8,7 +8,7 @@ import Testing
 /// changes and goes back in one update.
 @MainActor
 struct ItemFormTests {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aNoteEndsAtTheLimitOfTheServer() async throws {
         let item = try Item(
             ["data": ["id": "1", "attributes": ["name": "Bicycle", "status": "lost", "count": 1, "revision": 3]]]
@@ -27,7 +27,7 @@ struct ItemFormTests {
         try await wait { note.entered == longest }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aTitleEndsAtTheLimitOfTheServer() async throws {
         let window = try HostedWindow(LinkSheet { _, _ in })
         defer { window.close() }

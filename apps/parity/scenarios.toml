@@ -187,8 +187,8 @@ steps = [
 leaves = "B has a sign-in, no upload, and no request that it had to refuse, such as one with a credential of A. Check the address of B."
 android.status = "unit"
 android.tests = ["ConnectionTest.kt", "UploadQueueTest.kt"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.tests = ["UploadScenarioTests.swift"]
 
 [[scenario]]
 id = "A01"

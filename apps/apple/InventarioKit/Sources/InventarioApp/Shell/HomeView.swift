@@ -28,7 +28,7 @@ public struct HomeView: View {
             })
         }
         _exit = State(initialValue: Exit { try await connections.signOut(of: active) })
-        uploads = .ofThisApp
+        uploads = .ofThisApp(connections)
     }
 
     public var body: some View {

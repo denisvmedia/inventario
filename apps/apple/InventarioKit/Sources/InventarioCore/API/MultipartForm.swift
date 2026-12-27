@@ -21,8 +21,6 @@ struct MultipartForm: Sendable {
     let url: URL
     let contentType: String
 
-    private static let chunk = 1 << 20
-
     /// The caller removes the file after the request.
     @concurrent
     static func write(_ files: [UploadFile]) async throws -> MultipartForm {
@@ -50,10 +48,7 @@ struct MultipartForm: Sendable {
             try output.write(contentsOf: Data("--\(boundary)\r\n\(head(of: file))\r\n\r\n".utf8))
             let input = try FileHandle(forReadingFrom: file.url)
             defer { try? input.close() }
-            while let data = try input.read(upToCount: chunk), !data.isEmpty {
-                try Task.checkCancellation()
-                try output.write(contentsOf: data)
-            }
+            try input.readPieces { try output.write(contentsOf: $0) }
             try output.write(contentsOf: Data("\r\n".utf8))
         }
         try output.write(contentsOf: Data("--\(boundary)--\r\n".utf8))

@@ -40,15 +40,13 @@ extension Connection {
     /// A refused link says nothing about the session, so the session is renewed only when the server does not take it
     /// for the question to `source`. From the first request to the last, all of this is one call for `settled`.
     func fetch(
-        _ operation: APIOperation, at known: String?, or source: LinkSource, to file: URL, limit: Int? = nil,
-        since start: SignedIn
+        _ operation: APIOperation, at known: String?, or source: LinkSource, to target: Target, since start: SignedIn
     ) async throws -> Download {
         let start = try latest(of: start)
         calls.begin()
         defer { calls.end() }
         func open(_ address: String, as session: Session) async throws -> Download {
             let call = Call(method: .get, url: try link(address, of: operation).url, patience: .transfer)
-            let target = Target(file: file, limit: limit)
             return Download(mimeType: try await save(call, to: target, as: session, bearer: false), link: address)
         }
         if let known {

@@ -108,7 +108,7 @@ extension Connection {
             let link = $0[PersonalCopyList.link].text
             return link.isBlank ? nil : link
         }
-        _ = try await fetch(PersonalCopies.content, at: nil, or: source, to: file, since: current())
+        _ = try await fetch(PersonalCopies.content, at: nil, or: source, to: Target(file: file), since: current())
         // Not every answer says its length, and the system takes any end of the others for the right one.
         let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
         if size ?? 0 < copy.bytes {

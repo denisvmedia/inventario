@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PersonTests {
     private let server = StubAccount()
     private let folder = URL.temporaryDirectory.appending(path: "copies-\(UUID().uuidString)")

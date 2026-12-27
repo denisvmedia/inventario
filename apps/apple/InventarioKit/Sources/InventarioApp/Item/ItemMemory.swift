@@ -8,4 +8,8 @@ final class ItemMemory {
     @ObservationIgnored var opened: ListedItem?
     /// The photo of an item that was in sight last, on its page or in the viewer. The page shows it when it comes back.
     var photos: [Item.ID: Attachment.ID] = [:]
+    /// The cover of an item whose photos are open in the viewer.
+    var covers: [Item.ID: Attachment.ID] = [:]
+    /// Where the viewer has come from and goes back to.
+    let sources = ViewerSources()
 }

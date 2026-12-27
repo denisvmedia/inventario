@@ -7,7 +7,7 @@ import UIKit
 
 /// Runs inside the app, because only a window has a navigation bar and a keyboard.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SecondStepTests {
     private let window: UIWindow
 

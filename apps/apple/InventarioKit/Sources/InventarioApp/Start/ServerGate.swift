@@ -49,7 +49,7 @@ public struct ServerGate<SignIn: View, Root: View>: View {
     public var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { Color.brandBackground.ignoresSafeArea() }
+            .pageBackground()
             .environment(\.changeServer, ChangeServerAction { (isChangingServer, isCovered) = (true, true) })
             .environment(\.isCovered, isCovered)
             .fullScreenCover(isPresented: $isChangingServer) {
@@ -104,7 +104,7 @@ public struct ServerGate<SignIn: View, Root: View>: View {
 }
 
 /// Keeps the app running after it has left the screen, until `end` or until the system takes the time back.
-private final class BackgroundTime {
+final class BackgroundTime {
     private var task = UIBackgroundTaskIdentifier.invalid
 
     init() {

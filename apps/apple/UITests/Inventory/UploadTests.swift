@@ -1,0 +1,94 @@
+import XCTest
+
+/// How a file gets to an item, also when the server is away.
+final class UploadTests: AppTestCase {
+    /// The name that `SamplePhoto` gives in the app.
+    private let photo = "Sample photo.jpeg"
+
+    func testAPhotoWaitsUntilTheServerIsBack() throws {
+        let world = StubInventario.World()
+        let files = world.files
+        var server = try finish { try await StubInventario.start(in: world) }
+        let port = server.port
+        launch("-inventario-sample-photo")
+        connect(to: server.address)
+        signIn()
+        openItem("Bicycle")
+
+        try finish { [server] in await server.stop() }
+        addPhoto()
+        see(uploads)
+        XCTAssertTrue(uploads.label.contains("1 file is not uploaded yet"), uploads.label)
+        XCTAssertTrue(uploads.label.contains("Kept on this device"), uploads.label)
+        XCTAssertEqual(files.names(of: "2").count, 1)
+
+        // The queue tries again by itself every 30 seconds. So the tap comes right after the start, without a search
+        // for a button that may have gone.
+        let retry = button("retry-uploads")
+        reach(retry)
+        let place = retry.frame
+        server = try finish { try await StubInventario.start(in: world, port: port) }
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+        wait("The card stays") { !self.uploads.exists }
+        XCTAssertEqual(files.names(of: "2").filter { $0 == photo }.count, 1)
+        let tiles = app.descendants(matching: .any).matching(identifier: "photo-tile")
+            .matching(NSPredicate(format: "label == %@", photo))
+        for _ in 0..<6 where !tiles.firstMatch.exists { page.swipeUp() }
+        see(tiles.firstMatch)
+        XCTAssertEqual(tiles.count, 1)
+
+        // The app ends while the next one waits.
+        try finish { [server] in await server.stop() }
+        press(button("add-files"))
+        press(app.buttons["Choose a photo"].firstMatch)
+        see(button("uploads-line"))
+        press(button("uploads-line"))
+        wait("The line does not lead to the card") { self.button("discard-uploads").isHittable }
+        app.terminate()
+        server = try finish { try await StubInventario.start(in: world, port: port) }
+        app.launchArguments = []
+        app.launch()
+        wait("The photo is lost") { files.names(of: "2").filter { $0 == self.photo }.count == 2 }
+    }
+
+    func testAFileOfTheServerIsAttached() throws {
+        let world = StubInventario.World()
+        let files = world.files
+        let server = try finish { try await StubInventario.start(in: world) }
+        launch()
+        connect(to: server.address)
+        signIn()
+        openItem("Bicycle")
+
+        press(button("add-photo"))
+        press(app.buttons["Attach existing file"].firstMatch)
+        let attached = file("Frame number")
+        see(attached)
+        XCTAssertTrue(attached.label.contains("Already attached"), attached.label)
+        XCTAssertFalse(attached.isEnabled)
+        type("invoice", into: app.searchFields.matching(NSPredicate(format: "label == 'Search files'")).firstMatch)
+        wait("The search finds something else") { !attached.exists }
+        press(file("Invoice of the shop.pdf"))
+
+        wait("The file is not attached") { files.names(of: "2").contains("Invoice of the shop.pdf") }
+        let row = app.descendants(matching: .any).matching(identifier: "document")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Invoice of the shop.pdf'")).firstMatch
+        for _ in 0..<6 where !row.exists { page.swipeUp() }
+        see(row)
+    }
+
+    private func addPhoto() {
+        press(button("add-photo"))
+        press(app.buttons["Choose a photo"].firstMatch)
+    }
+
+    /// What the card says.
+    private var uploads: XCUIElement { app.descendants(matching: .any)["uploads-failed"].firstMatch }
+
+    private var page: XCUIElement { app.scrollViews.containing(.any, identifier: "item-name").firstMatch }
+
+    private func file(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "pick-file")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+}

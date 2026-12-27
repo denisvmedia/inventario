@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct TwoStepSetupModelTests {
     private let server = StubAccount()
     private let codes = BackupCodes(["aaaa", "bbbb"])

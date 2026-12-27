@@ -55,6 +55,9 @@ final class ItemModel {
         failure == nil ? (filesFailure, documentsFailure) : (nil, nil)
     }
 
+    /// The photos in the order of the strip.
+    var photos: [ItemPhoto] { ItemPhoto.all(summary?.cover, in: files) }
+
     /// Whether the files can still come with this load.
     var isWaitingForFiles: Bool { files == nil && filesFailure == nil }
 

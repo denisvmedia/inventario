@@ -154,7 +154,9 @@ public final class SignInModel {
     private func finish(_ result: Result<SignInResult, any Error>) {
         switch result {
         case .success(.needsCode(let token)): self.token = token
-        case .success: break
+        // The person has kept the files of another account. The code of the second step is used up.
+        case .success(.declined): token = nil
+        case .success(.signedIn): break
         // The person has ended it, or it was about another server.
         case .failure(is CancellationError): break
         case .failure(let error): failure = error as? Failure ?? .unexpected

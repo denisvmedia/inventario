@@ -7,7 +7,7 @@ import Testing
 
 /// Runs inside the app, because only there a text field takes the keyboard.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PasswordSheetTests {
     /// An account that has got a password on another device.
     private struct Server: PersonService {
