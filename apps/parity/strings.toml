@@ -67,6 +67,18 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
+key = "role_unknown"
+reason = "The Android app shows an operator with any role it does not know as a support agent."
+issue = 3504
+expires = 2027-12-01
+
+[[apple_only]]
+key = "tenants_later"
+reason = "The Android app has the pages for tenants. The text goes when the Apple app has them."
+issue = 3504
+expires = 2027-12-01
+
+[[apple_only]]
 key = "copy_downloaded"
 reason = "The Android app asks where to save the archive before it downloads it, so nothing is left to do after the person has left the page."
 issue = 3497

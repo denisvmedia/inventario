@@ -24,12 +24,17 @@ struct AccountButton: View {
 }
 
 /// The photo of the signed-in person, or their letters in the accent color.
-struct InitialsBadge: View {
+public struct InitialsBadge: View {
     @Environment(Person.self) private var person: Person?
-    let account: Account
-    var size: CGFloat = 34
+    private let account: Account
+    private let size: CGFloat
 
-    var body: some View {
+    public init(account: Account, size: CGFloat = 34) {
+        self.account = account
+        self.size = size
+    }
+
+    public var body: some View {
         picture
             .frame(width: size, height: size)
             .background(.tint, in: .circle)

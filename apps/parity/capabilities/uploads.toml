@@ -10,6 +10,16 @@ apple.status = "done"
 apple.evidence = ["UploadQueue.swift#UploadQueue", "UploadStore.swift#UploadStore", "StagedFile.swift#StagedFile"]
 
 [[capability]]
+id = "uploads.photo-format"
+title = "A photo in a format that the server does not take, such as HEIC, becomes a JPEG before it waits; a photo that the device cannot read is refused when it is added; a file whose type the server refuses says so"
+apps = ["inventory"]
+android.status = "done"
+android.evidence = ["PhotoFormats.kt#forServer", "AttachmentFiles.kt#stageFile"]
+android.tests = ["PhotoFormatsTest.kt#theServerTakesFourFormatsOfPictures", "HeicTest.kt#aHeicPhotoBecomesAnUprightJpeg"]
+apple.status = "pending"
+apple.issue = 3488
+
+[[capability]]
 id = "uploads.no-duplicates"
 title = "A retry after a lost answer finds the file that already arrived and does not add it twice"
 apps = ["inventory"]

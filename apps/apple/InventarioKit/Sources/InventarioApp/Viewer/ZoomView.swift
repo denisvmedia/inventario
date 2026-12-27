@@ -140,7 +140,9 @@ final class ZoomView: UIScrollView {
         // The bounds of a scroll view move with its content.
         let place = CGPoint(x: point.x - bounds.minX, y: point.y - bounds.minY)
         let part = part(at: place)
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3) {
+        // A swipe to the next photo can come before this one is at rest.
+        let duration = UIAccessibility.isReduceMotionEnabled ? 0 : 0.3
+        UIView.animate(withDuration: duration, delay: 0, options: .allowUserInteraction) {
             self.zoomScale = scale
             self.move(part, to: place)
         }
