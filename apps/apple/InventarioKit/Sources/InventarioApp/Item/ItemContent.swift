@@ -40,7 +40,7 @@ struct ItemContent: View {
         .gesture(PullToRefresh())
         .scrollEdgeEffectHidden(!photos.isEmpty && !isWide && !isNameHidden, for: .top)
         .ignoresSafeArea(edges: .top)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
     }
 
     /// In large text two columns leave no room for words.
