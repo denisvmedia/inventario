@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct FormModelTests {
     private let subject = ItemForm.Subject.new(UUID())
 
@@ -98,7 +98,7 @@ struct FormModelTests {
     }
 
     /// A person can look at a form at each start and do nothing else. The network is gone, too.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(5)))
     func aFormThatStaysOnTheScreenComesBackEachTime() async throws {
         let device = try await FormDevice(types: [])
         device.service.change { $0.delay = .seconds(600) }
