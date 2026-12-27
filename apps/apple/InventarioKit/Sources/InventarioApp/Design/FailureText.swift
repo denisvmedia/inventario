@@ -11,7 +11,7 @@ extension Failure {
 
 extension LocalizedStringResource {
     /// Lets VoiceOver read it now. Otherwise the name of the control that has the focus would interrupt it.
-    func announce() {
+    public func announce() {
         var announcement = AttributedString(String(localized: self))
         announcement.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(announcement).post()
@@ -39,50 +39,63 @@ public struct ErrorText: View {
 }
 
 /// The error of an `ActionForm`, as the row below the field that it is about.
-public struct ErrorRow: View {
+public struct ErrorRow<Remedy: View>: View {
     @Environment(\.errorPlace) private var place
     private let text: LocalizedStringResource
+    private let remedy: Remedy
 
-    public init(_ text: LocalizedStringResource) {
+    /// `remedy` is what helps against the error, if there is something to show.
+    public init(_ text: LocalizedStringResource, @ViewBuilder remedy: () -> Remedy = EmptyView.init) {
         self.text = text
+        self.remedy = remedy()
     }
 
     public var body: some View {
-        ErrorText(text)
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frames[name] = $0 })
-            .onDisappear { place?.frames[name] = nil }
-            .listRowBackground(Color.brandSurface)
-            .listRowSeparator(.hidden, edges: .top)
-            .listRowInsets(.top, 0)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            .id(Self.id(name))
+        VStack(alignment: .leading, spacing: 12) {
+            ErrorText(text)
+            remedy
+        }
+        // With the remedy, so the form keeps that above its button, too.
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { place?.frames[name] = $0 })
+        .onDisappear { place?.frames[name] = nil }
+        .listRowBackground(Color.brandSurface)
+        .listRowSeparator(.hidden, edges: .top)
+        .listRowInsets(.top, 0)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .id(ErrorRow<EmptyView>.id(name))
     }
 
     private var name: String { String(localized: text) }
+}
 
-    /// A form can have an error at more than one field.
+extension ErrorRow where Remedy == EmptyView {
+    /// The id of the row in an `ActionForm`, with a remedy or without. A form can have an error at more than one field.
     static func id(_ text: String) -> String { "error: \(text)" }
 }
 
 /// Stands in for something that could not be loaded, and loads it again.
 public struct FailureRow: View {
-    private let failure: Failure
+    private let text: LocalizedStringResource
     private let retry: () -> Void
 
     public init(_ failure: Failure, retry: @escaping () -> Void) {
-        self.failure = failure
+        self.init(failure.text, retry: retry)
+    }
+
+    public init(_ text: LocalizedStringResource, retry: @escaping () -> Void) {
+        self.text = text
         self.retry = retry
     }
 
     public var body: some View {
         VStack(spacing: 12) {
-            ErrorText(failure.text)
+            ErrorText(text)
             Button(.Common.retry, action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("retry")
         }
         .frame(maxWidth: .infinity)
         .padding()
-        .onAppear(perform: failure.text.announce)
+        .onAppear(perform: text.announce)
     }
 }

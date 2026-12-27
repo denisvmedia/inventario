@@ -305,7 +305,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                 ) { Text(stringResource(R.string.sso_continue, provider.label)) }
             }
             if (!providers.value.isNullOrEmpty()) HorizontalDivider()
-            EmailField(email, { email = it }, !busy, stringResource(R.string.email))
+            EmailField(email, { email = it; failure = null }, !busy, stringResource(R.string.email))
             PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
