@@ -69,7 +69,7 @@
     <string name="error_unexpected">The server sent an unexpected response. Check whether this is an Inventario server.</string>
     <string name="error_wrong_code">The code is wrong or has expired. Enter the current one, or cancel and sign in again.</string>
     <string name="error_code_refused">The code is wrong or was already used. Enter the current one.</string>
-    <string name="error_credentials">The server did not accept your sign-in details.</string>
+    <string name="error_credentials">The email or the password is wrong.</string>
     <string name="error_password_short">Use at least 8 characters.</string>
     <string name="error_password_long">This is too long: the limit is 256 characters.</string>
     <string name="error_password_common">This is one of the most common passwords, or one of them with digits or symbols added. Choose another.</string>
@@ -86,9 +86,9 @@
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>
     <string name="error_missing">This record is no longer available.</string>
     <string name="export_changed">Inventory changed while preparing the export. Try again.</string>
-    <string name="batch_changed">The shared review changed. Check the current selection and any drafts already created.</string>
-    <string name="batch_shared_selection">Drafts are created from the current shared selection on the server.</string>
-    <string name="error_conflict">This item changed on the server. Reopen it before making another edit.</string>
+    <string name="batch_changed">Somebody else has changed the selection. Check it, and the drafts that are already there.</string>
+    <string name="batch_shared_selection">The selected items become drafts. Everybody in this inventory shares the selection.</string>
+    <string name="error_conflict">Somebody has changed this item in the meantime. Open it again and repeat your change.</string>
     <string name="error_fields">Check the values and try again.</string>
     <string name="error_size">The file is larger than the upload limit.</string>
     <string name="upload_refused">The server does not accept this file.</string>
@@ -181,8 +181,8 @@
     <string name="save_draft">Save draft</string>
     <string name="draft_saved">Draft saved to Inbox</string>
     <string name="review_batch">Review files</string>
-    <string name="batch_processing">The server is processing this batch. Refresh to check for items to review.</string>
-    <string name="batch_partial">Some drafts could not be created. Try again to finish the batch.</string>
+    <string name="batch_processing">The server is reading the files. This page updates by itself.</string>
+    <string name="batch_partial">Some drafts could not be created. Try again.</string>
     <string name="create_batch_drafts">Create drafts</string>
     <string name="unlink_file">Remove attachment</string>
     <string name="unlink_file_confirmation">Remove this attachment from the item? The file remains available in Files.</string>

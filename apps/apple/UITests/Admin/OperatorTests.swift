@@ -60,7 +60,7 @@ final class OperatorTests: AppTestCase {
         // Return takes the focus away from the field, and the refusal brings it back.
         password.typeText("wrong\n")
 
-        seeError("did not accept your sign-in details")
+        seeError("The email or the password is wrong.")
         seeFocus(password)
         password.typeText(StubOffice.Course.platformAdmin.rawValue + "\n")
         see(row("role"))

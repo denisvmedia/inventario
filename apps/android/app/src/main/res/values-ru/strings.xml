@@ -68,7 +68,7 @@
     <string name="error_unexpected">Сервер вернул неожиданный ответ. Проверьте, что это сервер Inventario.</string>
     <string name="error_wrong_code">Код неверный или устарел. Введите текущий код либо отмените вход и начните заново.</string>
     <string name="error_code_refused">Код неверный или уже был использован. Введите текущий код.</string>
-    <string name="error_credentials">Сервер не принял данные для входа.</string>
+    <string name="error_credentials">Неверная почта или пароль.</string>
     <string name="error_password_short">Введите не меньше 8 символов.</string>
     <string name="error_password_long">Пароль слишком длинный: допускается не больше 256 символов.</string>
     <string name="error_password_common">Это один из самых распространённых паролей или такой пароль с добавленными цифрами или знаками. Выберите другой.</string>
@@ -85,9 +85,9 @@
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>
     <string name="error_missing">Эта запись больше недоступна.</string>
     <string name="export_changed">Инвентарь изменился во время подготовки выгрузки. Повторите попытку.</string>
-    <string name="batch_changed">Результаты общей проверки изменились. Проверьте текущий выбор и уже созданные черновики.</string>
-    <string name="batch_shared_selection">Черновики создаются по текущему общему выбору на сервере.</string>
-    <string name="error_conflict">Предмет изменился на сервере. Откройте его заново перед редактированием.</string>
+    <string name="batch_changed">Кто-то изменил выбор. Проверьте его и уже созданные черновики.</string>
+    <string name="batch_shared_selection">Из выбранного получатся черновики. Выбор общий для всех участников инвентаря.</string>
+    <string name="error_conflict">Кто-то уже изменил этот предмет. Откройте его снова и повторите правку.</string>
     <string name="error_fields">Проверьте значения и повторите.</string>
     <string name="error_size">Файл превышает лимит загрузки.</string>
     <string name="upload_refused">Сервер не принимает этот файл.</string>
@@ -180,8 +180,8 @@
     <string name="save_draft">Сохранить черновик</string>
     <string name="draft_saved">Черновик сохранён во входящих</string>
     <string name="review_batch">Проверить файлы</string>
-    <string name="batch_processing">Сервер обрабатывает файлы. Обновите экран, чтобы увидеть предметы для проверки.</string>
-    <string name="batch_partial">Часть черновиков не удалось создать. Повторите попытку, чтобы закончить обработку.</string>
+    <string name="batch_processing">Сервер распознаёт файлы. Страница обновится сама.</string>
+    <string name="batch_partial">Часть черновиков не удалось создать. Попробуйте ещё раз.</string>
     <string name="create_batch_drafts">Создать черновики</string>
     <string name="unlink_file">Отвязать вложение</string>
     <string name="unlink_file_confirmation">Отвязать вложение от предмета? Файл останется в разделе «Файлы».</string>

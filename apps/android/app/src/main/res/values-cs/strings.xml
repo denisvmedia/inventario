@@ -68,7 +68,7 @@
     <string name="error_unexpected">Server vrátil neočekávanou odpověď. Ověřte, zda jde o server Inventaria.</string>
     <string name="error_wrong_code">Kód je chybný nebo jeho platnost vypršela. Zadejte aktuální kód, nebo přihlášení zrušte a začněte znovu.</string>
     <string name="error_code_refused">Kód je chybný nebo už byl použit. Zadejte aktuální kód.</string>
-    <string name="error_credentials">Server nepřijal vaše přihlašovací údaje.</string>
+    <string name="error_credentials">E-mail nebo heslo není správné.</string>
     <string name="error_password_short">Použijte alespoň 8 znaků.</string>
     <string name="error_password_long">Heslo je příliš dlouhé: smí mít nejvýše 256 znaků.</string>
     <string name="error_password_common">Toto heslo patří k nejběžnějším, nebo je to běžné heslo s přidanými číslicemi či symboly. Zvolte jiné.</string>
@@ -85,9 +85,9 @@
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
     <string name="error_missing">Tento záznam už není dostupný.</string>
     <string name="export_changed">Inventář se během přípravy exportu změnil. Zkuste to znovu.</string>
-    <string name="batch_changed">Sdílená kontrola se změnila. Zkontrolujte aktuální výběr a už vytvořené koncepty.</string>
-    <string name="batch_shared_selection">Koncepty se vytvoří podle aktuálního sdíleného výběru na serveru.</string>
-    <string name="error_conflict">Položka se na serveru změnila. Před další úpravou ji znovu otevřete.</string>
+    <string name="batch_changed">Někdo jiný změnil výběr. Zkontrolujte ho i koncepty, které už vznikly.</string>
+    <string name="batch_shared_selection">Z vybraných položek vzniknou koncepty. Výběr je společný pro všechny členy inventáře.</string>
+    <string name="error_conflict">Někdo tuto položku mezitím změnil. Otevřete ji znovu a změnu zopakujte.</string>
     <string name="error_fields">Zkontrolujte hodnoty a zkuste to znovu.</string>
     <string name="error_size">Soubor překračuje limit pro nahrávání.</string>
     <string name="upload_refused">Server tento soubor nepřijímá.</string>
@@ -180,8 +180,8 @@
     <string name="save_draft">Uložit koncept</string>
     <string name="draft_saved">Koncept byl uložen do doručených</string>
     <string name="review_batch">Zkontrolovat soubory</string>
-    <string name="batch_processing">Server zpracovává tuto dávku. Obnovte seznam položek ke kontrole.</string>
-    <string name="batch_partial">Některé koncepty se nepodařilo vytvořit. Zkuste dávku dokončit znovu.</string>
+    <string name="batch_processing">Server čte soubory. Stránka se aktualizuje sama.</string>
+    <string name="batch_partial">Některé koncepty se nepodařilo vytvořit. Zkuste to znovu.</string>
     <string name="create_batch_drafts">Vytvořit koncepty</string>
     <string name="unlink_file">Odebrat přílohu</string>
     <string name="unlink_file_confirmation">Odebrat přílohu z položky? Soubor zůstane dostupný v Souborech.</string>

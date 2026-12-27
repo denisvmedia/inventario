@@ -30,19 +30,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sdílená kontrola se změnila. Zkontrolujte aktuální výběr a už vytvořené koncepty."
+            "value" : "Někdo jiný změnil výběr. Zkontrolujte ho i koncepty, které už vznikly."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The shared review changed. Check the current selection and any drafts already created."
+            "value" : "Somebody else has changed the selection. Check it, and the drafts that are already there."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Результаты общей проверки изменились. Проверьте текущий выбор и уже созданные черновики."
+            "value" : "Кто-то изменил выбор. Проверьте его и уже созданные черновики."
           }
         }
       }
@@ -283,19 +283,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Položka se na serveru změnila. Před další úpravou ji znovu otevřete."
+            "value" : "Někdo tuto položku mezitím změnil. Otevřete ji znovu a změnu zopakujte."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This item changed on the server. Reopen it before making another edit."
+            "value" : "Somebody has changed this item in the meantime. Open it again and repeat your change."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предмет изменился на сервере. Откройте его заново перед редактированием."
+            "value" : "Кто-то уже изменил этот предмет. Откройте его снова и повторите правку."
           }
         }
       }
@@ -306,19 +306,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server nepřijal vaše přihlašovací údaje."
+            "value" : "E-mail nebo heslo není správné."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server did not accept your sign-in details."
+            "value" : "The email or the password is wrong."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сервер не принял данные для входа."
+            "value" : "Неверная почта или пароль."
           }
         }
       }
