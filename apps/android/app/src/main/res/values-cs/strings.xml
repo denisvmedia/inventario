@@ -85,9 +85,9 @@
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
     <string name="error_missing">Tento záznam už není dostupný.</string>
     <string name="export_changed">Inventář se během přípravy exportu změnil. Zkuste to znovu.</string>
-    <string name="batch_changed">Někdo jiný změnil výběr. Zkontrolujte ho i koncepty, které už vznikly.</string>
+    <string name="batch_changed">Výběr se změnil. Zkontrolujte ho i koncepty, které už vznikly.</string>
     <string name="batch_shared_selection">Z vybraných položek vzniknou koncepty. Výběr je společný pro všechny členy inventáře.</string>
-    <string name="error_conflict">Někdo tuto položku mezitím změnil. Otevřete ji znovu a změnu zopakujte.</string>
+    <string name="error_conflict">Položka se mezitím změnila. Otevřete ji znovu a změnu zopakujte.</string>
     <string name="error_fields">Zkontrolujte hodnoty a zkuste to znovu.</string>
     <string name="error_size">Soubor překračuje limit pro nahrávání.</string>
     <string name="upload_refused">Server tento soubor nepřijímá.</string>

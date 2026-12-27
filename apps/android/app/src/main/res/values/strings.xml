@@ -86,9 +86,9 @@
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>
     <string name="error_missing">This record is no longer available.</string>
     <string name="export_changed">Inventory changed while preparing the export. Try again.</string>
-    <string name="batch_changed">Somebody else has changed the selection. Check it, and the drafts that are already there.</string>
+    <string name="batch_changed">The selection has changed. Check it, and the drafts that are already there.</string>
     <string name="batch_shared_selection">The selected items become drafts. Everybody in this inventory shares the selection.</string>
-    <string name="error_conflict">Somebody has changed this item in the meantime. Open it again and repeat your change.</string>
+    <string name="error_conflict">This item has changed in the meantime. Open it again and repeat your change.</string>
     <string name="error_fields">Check the values and try again.</string>
     <string name="error_size">The file is larger than the upload limit.</string>
     <string name="upload_refused">The server does not accept this file.</string>

@@ -85,9 +85,9 @@
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>
     <string name="error_missing">Эта запись больше недоступна.</string>
     <string name="export_changed">Инвентарь изменился во время подготовки выгрузки. Повторите попытку.</string>
-    <string name="batch_changed">Кто-то изменил выбор. Проверьте его и уже созданные черновики.</string>
+    <string name="batch_changed">Выбор изменился. Проверьте его и уже созданные черновики.</string>
     <string name="batch_shared_selection">Из выбранного получатся черновики. Выбор общий для всех участников инвентаря.</string>
-    <string name="error_conflict">Кто-то уже изменил этот предмет. Откройте его снова и повторите правку.</string>
+    <string name="error_conflict">Этот предмет успел измениться. Откройте его снова и повторите правку.</string>
     <string name="error_fields">Проверьте значения и повторите.</string>
     <string name="error_size">Файл превышает лимит загрузки.</string>
     <string name="upload_refused">Сервер не принимает этот файл.</string>

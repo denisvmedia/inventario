@@ -30,19 +30,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Někdo jiný změnil výběr. Zkontrolujte ho i koncepty, které už vznikly."
+            "value" : "Výběr se změnil. Zkontrolujte ho i koncepty, které už vznikly."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Somebody else has changed the selection. Check it, and the drafts that are already there."
+            "value" : "The selection has changed. Check it, and the drafts that are already there."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кто-то изменил выбор. Проверьте его и уже созданные черновики."
+            "value" : "Выбор изменился. Проверьте его и уже созданные черновики."
           }
         }
       }
@@ -283,19 +283,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Někdo tuto položku mezitím změnil. Otevřete ji znovu a změnu zopakujte."
+            "value" : "Položka se mezitím změnila. Otevřete ji znovu a změnu zopakujte."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Somebody has changed this item in the meantime. Open it again and repeat your change."
+            "value" : "This item has changed in the meantime. Open it again and repeat your change."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кто-то уже изменил этот предмет. Откройте его снова и повторите правку."
+            "value" : "Этот предмет успел измениться. Откройте его снова и повторите правку."
           }
         }
       }
