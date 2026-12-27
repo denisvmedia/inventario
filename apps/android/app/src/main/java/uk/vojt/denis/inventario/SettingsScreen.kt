@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SettingsScreen(
     current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    signOut: suspend () -> Unit, open: (String) -> Unit,
+    refreshGroups: () -> Unit, signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
     val resources = LocalResources.current
@@ -82,7 +82,8 @@ internal fun SettingsScreen(
         scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
     }
     if (leaving) ConfirmSignOut({ leaving = false }, signOut)
-    if (deleting) DeleteAccountSheet(api, { deleting = false }, copy = { deleting = false; open("personal-export") }, signOut)
+    // A refused deletion can already have taken inventories away.
+    if (deleting) DeleteAccountSheet(api, { deleting = false; refreshGroups() }, copy = { deleting = false; open("personal-export") }, signOut)
 }
 
 /**
@@ -113,7 +114,7 @@ internal fun DeleteAccountSheet(api: InventoryApi, close: () -> Unit, copy: () -
                 Text(stringResource(R.string.delete_confirm))
             }
         }) {
-            Text(stringResource(R.string.delete_intro) + unsentText(LocalContext.current.uploads), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.delete_intro) + unsentText(LocalContext.current.uploads.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column {
                 Text(stringResource(R.string.delete_copy_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(copy, enabled = !mutation.busy, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.personal_export)) }
@@ -133,7 +134,7 @@ internal fun DeleteAccountSheet(api: InventoryApi, close: () -> Unit, copy: () -
 @Composable
 internal fun ConfirmSignOut(close: () -> Unit, signOut: suspend () -> Unit) {
     val mutation = rememberMutation()
-    ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation) + unsentText(LocalContext.current.uploads),
+    ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation) + unsentText(LocalContext.current.uploads.size),
         mutation.busy, mutation.failure, close) { mutation.run(close, signOut) }
 }
 
