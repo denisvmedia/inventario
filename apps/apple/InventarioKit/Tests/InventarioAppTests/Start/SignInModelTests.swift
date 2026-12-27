@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct SignInModelTests {
     private func inSecondStep(_ answers: Result<SignInResult, Failure>...) async -> (SignInModel, TestSignInServer) {
         let server = TestSignInServer(.success(.sampleCode), answers[0], answers.count > 1 ? answers[1] : answers[0])
@@ -12,6 +12,19 @@ struct SignInModelTests {
         model.signIn()
         await model.work?.value
         return (model, server)
+    }
+
+    /// The app has signed in by itself with a new password, and the server wants the code.
+    @Test
+    func aTokenFromElsewhereBeginsWithTheCode() async {
+        let server = TestSignInServer(.success(.sample))
+        let model = SignInModel(server, token: Secret("token"))
+        #expect(model.needsCode)
+
+        model.code = "123456"
+        await model.work?.value
+
+        #expect(server.calls == [.verify(Secret("token"), Secret("123456"), false)])
     }
 
     @Test

@@ -144,8 +144,12 @@ the other releases in `tools/fixture.txt`, and a job for each device runs them o
 These jobs download the runtime that `tools/ios26-runtime.txt` names, so they are not
 part of the pull request checks, except for a pull request that changes them, the Xcode of
 the workflow, that file or `tools/ios26-simulators.sh`. To run all of it, start the
-workflow by hand on GitHub. Their simulators do not offer to fill in passwords, because the
-simulator of iOS 26.0 then keeps only the first letter of a new password.
+workflow by hand on GitHub.
+
+`tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
+simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
+test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
+offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.
@@ -226,6 +230,12 @@ The rules, in short:
 - **Order.** One sign-in or renewal runs at a time. A call belongs to the sign-in it
   was made under: after another sign-in it ends with `Failure.expired`, also for the
   same account.
+- **A changed password.** The server ends every session of the account after a new
+  password, and after the second step was turned off. `changePassword` and
+  `turnOffTwoStep` sign in again before any other call goes out. If the server asks for
+  the code, the session is over and `Active.secondStep` lets the sign-in screen go on with
+  the code. If the sign-in fails, the session has ended like any other. This sign-in is
+  not another one: calls that are under way go on with the new session.
 - **Sign-out and another server.** The device forgets the session first, then the old
   server has 2.5 seconds to end it. If the device cannot store the change, nothing
   is sent and the session goes on. Everything that is kept for a server goes under
@@ -431,15 +441,18 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
+- **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
+  The code is then the first page of the stack, not one that is pushed.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
-on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`
-and `PasswordRow` have the name above the text. Both give each key to the owner of the
-text at once, through `Entry`. A row that copies its text in `onChange` loses keys that
-come quickly. `FailureRow` offers to try again,
-`EmptyState` stands in for an empty list, and `Failure.text` is the text of a
-failure. `Brand.swift` has the colors.
+on an iPhone in landscape, the button is in the navigation bar instead. `FieldRow`,
+`LongFieldRow` and `PasswordRow` have the name above the text. They give each key to the
+owner of the text at once, through `Entry`. A row that copies its text in `onChange` loses
+keys that come quickly. `FailureRow` offers to try again, `EmptyState` stands in for an
+empty list, and `Failure.text` is the text of a failure. `Brand.swift` has the colors. A page gets its color with `pageBackground()`,
+which goes behind the keyboard. Otherwise a page of an iPad in landscape can have a black
+or white part below, after a sheet with a keyboard.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
@@ -448,13 +461,14 @@ makes a symbol of each key: `connect_title` in `Start.xcstrings` is
 A UI test starts a Debug build with the argument `-inventario-reset` to get the app
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. "Home" and
-"Library" have the items of `UITests/Shared/StubItems.swift`. Elements are
-found by accessibility identifiers, which are the same in every language. After a
+"Library" have the items of `UITests/Shared/StubItems.swift`, and `StubAccount.swift` has
+the pages of the account. Elements are found by accessibility identifiers, which are the
+same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
-`AppTestCase.press` says no to it. On a real device, `press` also waits for the keyboard,
-which iOS hides while a test types. Text goes into a field through `AppTestCase.type`,
-which does not tap a field that has the focus. The tap would open the menu of iOS, which
-covers other fields. On an iPad, XCTest sometimes takes
+`AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
+waits for the keyboard, which iOS hides while a test types. Text goes into a field through
+`AppTestCase.type`, which does not tap a field that has the focus. The tap would open the
+menu of iOS, which covers other fields. On an iPad, XCTest sometimes takes
 a finished animation for a running one. Each later step of that test then waits a minute.
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
@@ -606,6 +620,30 @@ saved view or a report opens as `Route.items(query:)`.
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.
 - **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
+
+## Settings and account
+
+`AppSettings` is the section with the theme, the language, the server, the privacy policy
+and the version. Both apps use it, so it knows no inventory: an app says which server can
+be changed, which page of the guide is its own, and what opens the pages. `chosenTheme()`
+belongs to the root view of an app and applies the theme, which is in `UserDefaults`.
+
+- **Person.** `HomeView` puts `Person` into the environment. It has the profile and the
+  photo, so a new photo is in the account button, the settings and the account page at
+  once. `Home.account` has the name, which comes from the session.
+- **Pages.** `AccountPage` shows a list that a `PageLoader` gets from the server: the first
+  load, a failure with Try again, and a pull. `Question` asks before something that cannot
+  be taken back, and shows why it did not work.
+- **Secrets on the screen.** The setup key, the backup codes and a new token are shown
+  once, are only in memory, and disappear while the app is not in front
+  (`hiddenInAppSwitcher()`). They are in sheets, because a tap on a tab takes its pages
+  away, and `OncePage` has no way out but its button. `SecretRow` copies one with
+  `UIPasteboard.setSecret`: it stays on this device and goes away after five minutes.
+- **Copy of the data.** `CopyDownloads` brings the archive into a folder of the account,
+  also while another page is open. Then the page asks where to put it, or a banner
+  leads there. An archive without a place goes at the next start. The system moves the
+  file with `fileMover`, and the app deletes what is left. A `fileExporter` would leave
+  copies outside the folder of the account.
 
 ## Layout of the app
 

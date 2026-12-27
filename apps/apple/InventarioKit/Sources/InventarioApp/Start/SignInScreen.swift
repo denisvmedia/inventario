@@ -54,7 +54,8 @@ public struct SignInScreen: View {
     /// `offersAccounts` adds the ways to a new account and to a new password, and the providers.
     public init(_ active: Connections.Active, offersAccounts: Bool) {
         let connection = active.connection
-        self.init(active, offersAccounts: offersAccounts, model: SignInModel(connection), offer: ProviderOffer {
+        let model = SignInModel(connection, token: active.secondStep)
+        self.init(active, offersAccounts: offersAccounts, model: model, offer: ProviderOffer {
             offersAccounts ? try await connection.signInProviders() : []
         })
     }

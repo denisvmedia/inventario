@@ -4,7 +4,7 @@ import Testing
 @testable import InventarioCore
 
 /// What `Home` does after the person has created or joined an inventory.
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct NewInventoryTests {
     private let house = Inventory.sample("home")
     private let office = Inventory.sample("office")

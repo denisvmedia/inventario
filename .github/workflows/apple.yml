@@ -18,6 +18,7 @@ on:
       # apps/parity/tools/route_ci.py takes every other go/ entry as a source of the server: when one of them changes,
       # the apps are tested with a server that is built from the change. The list has what the apps call, and the
       # data that the server is seeded with.
+      - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
       - 'go/**/commodit*.go'
@@ -30,6 +31,7 @@ on:
       - 'go/**/inbox*.go'
       - 'go/**/item_type*.go'
       - 'go/**/location*.go'
+      - 'go/**/personal_data_export*.go'
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/tag*.go'
@@ -37,11 +39,13 @@ on:
       - 'go/apiserver/auth.go'
       - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
+      - 'go/apiserver/avatars.go'
       - 'go/apiserver/backoffice_auth*.go'
       - 'go/apiserver/backoffice_middleware.go'
       - 'go/apiserver/csrf_middleware.go'
       - 'go/apiserver/errors.go'
       - 'go/apiserver/feature_flags.go'
+      - 'go/apiserver/feedback.go'
       - 'go/apiserver/groups.go'
       - 'go/apiserver/internal/downloadutils/*.go'
       - 'go/apiserver/jwt_middleware.go'
@@ -54,6 +58,7 @@ on:
       - 'go/apiserver/signed_url_middleware.go'
       - 'go/apiserver/tenant_context.go'
       - 'go/apiserver/uploads.go'
+      - 'go/apiserver/users_me.go'
       - 'go/appctx/auth_cookie.go'
       - 'go/debug/seeddata/*.go'
       - 'go/jsonapi/auth.go'
@@ -98,6 +103,7 @@ on:
       - 'apps/parity/tools/route_ci.py'
       - 'apps/parity/vectors/**'
       - 'go/docs/swagger.json'
+      - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
       - 'go/**/commodit*.go'
@@ -110,6 +116,7 @@ on:
       - 'go/**/inbox*.go'
       - 'go/**/item_type*.go'
       - 'go/**/location*.go'
+      - 'go/**/personal_data_export*.go'
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/tag*.go'
@@ -117,11 +124,13 @@ on:
       - 'go/apiserver/auth.go'
       - 'go/apiserver/auth_email.go'
       - 'go/apiserver/auth_mfa.go'
+      - 'go/apiserver/avatars.go'
       - 'go/apiserver/backoffice_auth*.go'
       - 'go/apiserver/backoffice_middleware.go'
       - 'go/apiserver/csrf_middleware.go'
       - 'go/apiserver/errors.go'
       - 'go/apiserver/feature_flags.go'
+      - 'go/apiserver/feedback.go'
       - 'go/apiserver/groups.go'
       - 'go/apiserver/internal/downloadutils/*.go'
       - 'go/apiserver/jwt_middleware.go'
@@ -134,6 +143,7 @@ on:
       - 'go/apiserver/signed_url_middleware.go'
       - 'go/apiserver/tenant_context.go'
       - 'go/apiserver/uploads.go'
+      - 'go/apiserver/users_me.go'
       - 'go/appctx/auth_cookie.go'
       - 'go/debug/seeddata/*.go'
       - 'go/jsonapi/auth.go'
@@ -406,9 +416,10 @@ jobs:
           # simulator that runs on it, so the tests start again. They also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           tests() {
-            # While the runtime is being mounted, the simulator is missing.
+            # While the runtime is being mounted, the simulator is missing. The list can still have it for a moment, so
+            # it counts only when it has started.
             for _ in {1..30}; do
-              if xcrun simctl list devices available | grep -q "ios26-$DEVICE "; then break; fi
+              if perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null; then break; fi
               sleep 10
             done
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
