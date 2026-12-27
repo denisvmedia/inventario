@@ -43,8 +43,8 @@ struct ProductSheet: View {
         Button(action: choose) {
             HStack(spacing: 12) {
                 Image(systemName: ItemType.symbol(of: product.type, in: model.context.types))
+                    .font(.system(size: 20))
                     .foregroundStyle(.tint)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {

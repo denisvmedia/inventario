@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The buttons that add something: the library, files, the shutter, and the way on.
 struct CameraControls: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: CameraModel
     let isWide: Bool
     let choosePhotos: () -> Void
@@ -71,7 +72,8 @@ struct CameraControls: View {
                     .foregroundStyle(.brandOnAccent)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.6)
+                    // In the usual sizes two lines are enough. The text would shrink before it takes the second one.
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.6 : 1)
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: 18))
