@@ -15,10 +15,12 @@ It needs Python 3.11 or newer and nothing else.
 - `capabilities/` has one file for each area of the apps. An entry is one thing
   a user can do, with its server operations and its state on each platform.
 - `vectors/` has test cases for the rules that both apps implement.
+- `scenarios.toml` has the ways through the apps that the UI tests of both take
+  with a real server.
 - `strings.toml` has the texts that are meant to differ.
 - `parity.toml` says where the sources are.
-- `tools/` has the checker, and the router that decides when a server change
-  starts the CI of an app.
+- `tools/` has the checker, the oracle that looks at the server after the UI
+  tests, and the router that decides when a server change starts the CI of an app.
 
 ## Record a feature
 
@@ -57,6 +59,7 @@ until that platform has it too.
 | `apps` | `inventory`, `admin`, or both |
 | `operations` | `METHOD /path`, as in `go/docs/swagger.json`. Leave it out when the server is not involved. |
 | `vectors` | Optional: the files in `vectors/` with the rules of this capability |
+| `scenarios` | Optional: the ids of the scenarios that use this capability |
 | `<platform>.status` | `done`, `pending`, or `exception` |
 | `<platform>.evidence` | For `done`: the code that does it, as `File.kt#Symbol` |
 | `<platform>.routes` | The screens it opens, by the name the navigation has for them |
@@ -226,6 +229,75 @@ values by the id of a field. Nobody checks the names inside.
 `check` finds a runner by the name of the file, written as a text in the tests of
 the platform. Do not write that name in another test.
 
+## Scenarios
+
+`scenarios.toml` lists what the UI tests of both apps do with a real server, step
+by step. Each scenario has an id, `S01` and on for the inventory app and `A01` and
+on for the admin app:
+
+```toml
+[[scenario]]
+id = "S08"
+title = "Activity shows the lent item under \"Lent out\""
+app = "inventory"
+steps = [
+  "Open Activity, and there the items that are lent out.",
+  "The seeded Camera Lens is in the list.",
+]
+leaves = "Nothing new. The loan of the Camera Lens is open."
+android.status = "done"
+android.tests = ["InventorySmokeTest.kt"]
+apple.status = "pending"
+apple.issue = 3492
+```
+
+| Field | Meaning |
+| --- | --- |
+| `steps` | What the person does and sees |
+| `leaves` | What is on the server afterwards. The oracle checks it. |
+| `<platform>.status` | `done` when a UI test goes through it, `unit` when unit tests cover it instead, or `pending` |
+| `<platform>.tests` | For `done` and `unit`: the files with the test |
+| `<platform>.issue` | For `pending`: the GitHub issue that adds the test |
+
+The test has the comment `// parity:<id>` above the step or the method that does
+it. `check` fails when a named file lacks the comment, and when the comment is in
+a file that the scenario does not name.
+
+### The oracle
+
+A UI test sees only the app. `tools/oracle.py` looks at the server after the
+tests, through the API and the metrics, and fails when the state is not the one
+that the scenarios leave:
+
+```bash
+python3 apps/parity/tools/oracle.py check S01 S02 --server http://127.0.0.1:33460
+python3 apps/parity/tools/oracle.py check --done android --server http://127.0.0.1:33450
+```
+
+The state does not say whether each test ran, so `apps/apple/tools/test.sh` also wants a
+test that passed for each scenario in `oracle.py list --done apple`. With
+`--app inventory` or `--app admin`, `--done` takes the scenarios of one app.
+
+It also does the steps that happen on the web, between two steps of a test:
+
+```bash
+python3 apps/parity/tools/oracle.py act S05 --server http://127.0.0.1:33460
+```
+
+Use it only with a new server from `apps/apple/tools/smoke-server.sh` or
+`apps/android/tools/start-smoke-server.sh`. Some scenarios leave no data. For
+those the oracle checks that the data they show is there, and that is all it can
+say: only the test itself knows what was on the screen.
+
+### Add a scenario
+
+1. Add the entry to `scenarios.toml`. A platform without the test gets the issue
+   that adds it.
+2. Add `check_<id>` to `tools/oracle.py`, and `act_<id>` if a step happens on the
+   web. A check raises `Wrong` with what it found. Make sure that it fails on a
+   server where nobody did the scenario, or on one that is not seeded.
+3. Write the test on each platform with its comment.
+
 ## Read a failure
 
 A failure has a code, the place, what was found, and what to do.
@@ -243,7 +315,7 @@ A failure has a code, the place, what was found, and what to do.
 | `E-EVIDENCE` | The file or the symbol in `evidence` does not exist, or there is none. |
 | `E-TEST` | The same for `tests`. |
 | `E-ADMIN-LEAK` | Something of the admin app is in the code or the texts of the inventory app, or the other way round. |
-| `E-PENDING` | A pending entry or vector file has no issue, or its platform is `complete`. |
+| `E-PENDING` | A pending entry, vector file or scenario has no issue, or its platform is `complete`. |
 | `E-EXCEPTION` | An exception lacks its kind, reason, issue, or date, or the date is too far away. |
 | `E-EXPIRED` | The date of an exception has passed. |
 | `E-ID` | An id is taken, is written wrong, is in the file of another area, or is under `[removed]` too. |
@@ -251,6 +323,7 @@ A failure has a code, the place, what was found, and what to do.
 | `E-FORMAT` | A catalog or vector file has a mistake in its syntax, a field, or a value, or the manifest has another layout. |
 | `E-VECTOR` | A vector file is done without a runner, or pending with one. Or the directory, the manifest, and the capabilities do not name the same files. |
 | `E-ENUM` | A list of values in the vectors is not the one at the place it names in `swagger.json`. |
+| `E-SCENARIO` | A scenario has no test with its comment, no check in the oracle, or an id that is taken or wrong. Or a comment or a capability names a scenario that does not exist or does not name the file. |
 | `E-TRANSLATION` | A text lacks English, Czech, or Russian. |
 | `E-PLURAL` | A plural has other forms than its language needs. |
 | `E-PLACEHOLDER` | The placeholders of a text differ between languages. |
@@ -260,8 +333,8 @@ A failure has a code, the place, what was found, and what to do.
 | `E-TEXT-UNREADABLE` | A file with texts cannot be read, is in a place that the checker does not read, or has a name twice. A `<string>` and a `<plurals>` cannot share a name. |
 | `E-STRINGS-DEAD` | An entry of `strings.toml` explains a difference that is gone. |
 | `E-FLOOR` | The checker found far fewer calls, texts, or screens than there were. It probably reads the wrong place. |
-| `E-RELEASE` | With `--release <platform>`: the platform has pending entries or vector files. |
-| `E-ISSUE-CLOSED` | With `--online`: the issue of a pending or deferred entry, or of a pending vector file, is closed. CI asks once a night. |
+| `E-RELEASE` | With `--release <platform>`: the platform has pending entries, vector files or scenarios. |
+| `E-ISSUE-CLOSED` | With `--online`: the issue of a pending or deferred entry, or of a pending vector file or scenario, is closed. CI asks once a night. |
 
 Exit code 1 means problems. Exit code 2 means that the tool could not run, for
 example because `parity.toml` has a mistake.
@@ -343,6 +416,7 @@ python3 apps/parity/tools/parity.py check --base origin/master     # also fails 
 python3 apps/parity/tools/parity.py check --online                 # also asks GitHub about the issues, uses gh
 python3 apps/parity/tools/parity.py selftest
 python3 apps/parity/tools/test_parity.py
+python3 apps/parity/tools/test_oracle.py
 ```
 
 `selftest` changes the real tree in memory, one mistake at a time, and fails
@@ -356,15 +430,16 @@ needs all of them.
 `tools/route_ci.py` decides whether a change runs the CI of an app, and whether
 the app is tested with the server of that change. It says yes when
 
-- the app, its workflow, the router, or a file in `vectors/` changed. In
-  `manifest.json` only what it says about this app counts,
+- the app, its workflow, the router, the oracle, or a file in `vectors/` changed.
+  In `manifest.json` only what it says about this app counts, and in
+  `scenarios.toml` only which scenarios are done on it,
 - a Go file changed that matches a `go/` entry in the `paths` of the workflow of
   the app, or
 - an operation that the app calls changed in `swagger.json`, or a schema it uses.
 
 If it cannot tell, it says yes and prints a warning. When an app starts to use a
 new part of the server, add the Go files to the `paths` of its workflow.
-`test_route_ci.py` fails when a handler of an Android call is missing there. It
+`test_route_ci.py` fails when the handler of a call is missing there. It
 does not know the services and registries behind a handler, so add those too.
 Code that every request uses, such as the start of the server, the rate limits,
 and `registry.go`, is left out on purpose.

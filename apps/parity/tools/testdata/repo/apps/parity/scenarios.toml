@@ -1,0 +1,21 @@
+[[scenario]]
+id = "S01"
+title = "Look at the items"
+app = "inventory"
+steps = ["Open the list."]
+leaves = "The data of the seed."
+android.status = "done"
+android.tests = ["ItemsTest.kt"]
+apple.status = "done"
+apple.tests = ["ItemsTests.swift"]
+
+[[scenario]]
+id = "A01"
+title = "Look at the tenants"
+app = "admin"
+steps = ["Sign in.", "Open the list."]
+leaves = "A sign-in of the operator."
+android.status = "unit"
+android.tests = ["sample/ItemsTest.kt"]
+apple.status = "done"
+apple.tests = ["ItemsTests.swift"]

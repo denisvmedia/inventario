@@ -4,13 +4,7 @@ final class StartTests: AppTestCase {
     func testAboutOpensBeforeAServerIsChosen() {
         launch()
 
-        press(button("about"))
-        press(button("LICENSE"))
-        see(app.staticTexts["legal-text"])
-        XCTAssertTrue(app.staticTexts["legal-text"].label.contains("PolyForm"))
-        app.navigationBars.buttons.firstMatch.tap()
-        press(button("THIRD_PARTY_NOTICES"))
-        see(app.staticTexts["legal-text"])
+        readAbout()
     }
 
     func testAMalformedAddressIsAnErrorWithoutARequest() throws {
@@ -109,7 +103,8 @@ final class StartTests: AppTestCase {
         launch()
         connect(to: first.address)
         signIn()
-        press(button("account"))
+        openSettings()
+        scroll(to: button("change-server"))
 
         press(button("change-server"))
         replaceText(of: field("address"), with: second.address)
