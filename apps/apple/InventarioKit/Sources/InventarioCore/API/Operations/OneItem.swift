@@ -7,6 +7,7 @@ enum OneItem {
     static let change = APIOperation(.put, "/g/{groupSlug}/commodities/{commodityID}")
     static let trash = APIOperation(.delete, "/g/{groupSlug}/commodities/{commodityID}")
     static let review = APIOperation(.patch, "/g/{groupSlug}/commodities/{commodityID}/draft")
+    static let cover = APIOperation(.patch, "/g/{groupSlug}/commodities/{commodityID}/cover")
     static let linkDocument = APIOperation(.post, "/g/{groupSlug}/commodities/{commodityID}/document-references")
     static let removeDocument = APIOperation(
         .delete, "/g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}"

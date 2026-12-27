@@ -30,14 +30,15 @@ enum StubInventario {
     /// Lets the answer to `heldWrongPassword` go.
     static func refuse() { isRefusing.withLock { $0 = true } }
 
-    /// `delay` is the time that each answer takes. A server that has stopped can start again with its `world` and on
-    /// its `port`.
+    /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step. A
+    /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
-        delay: Duration = .zero, in world: World = World(), port: Int = 0
+        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
+            if offersProvider, let answer = providerAnswer(request) { return answer }
             return await answer(request, in: world)
         }
     }
@@ -59,6 +60,24 @@ enum StubInventario {
                 "\"slug\": \"home\"": "\"slug\": \"\(slug)\"", "\"id\":\"2\"": "\"id\":\"\(bicycle)\"",
                 "\"2\": {\"file_id\"": "\"\(bicycle)\": {\"file_id\""
             ])
+        }
+    }
+
+    private static func providerAnswer(_ request: StubServer.Request) -> Reply? {
+        let path = "/api/v1/auth/oauth/mobile"
+        switch request.target.split(separator: "?").first.map(String.init) {
+        case "\(path)/providers":
+            return .json(#"{"can_link": true, "providers": [{"name": "oidc", "display_name": "Sample ID"}]}"#)
+        case "\(path)/oidc/start":
+            // The provider and the return page of the server in one.
+            let query = URLComponents(string: request.target)?.queryItems ?? []
+            let state = query.first { $0.name == "state" }?.value ?? ""
+            let back = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&amp;grant=stub-grant"
+            let page = "<!doctype html><title>Sample ID</title><h1><a href=\"\(back)\">Open Inventario</a></h1>"
+            return .whole(200, Data(page.utf8), headers: ["Content-Type: text/html; charset=utf-8"])
+        case "\(path)/exchange":
+            return request.text.contains(#""grant":"stub-grant""#) ? secondStep : .status(401)
+        default: return nil
         }
     }
 
@@ -86,7 +105,7 @@ enum StubInventario {
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
         case passwordOfViewer: session(of: world, with: ["Library"])
-        case passwordWithSecondStep: .json(#"{"mfa_required": true, "mfa_token": "token"}"#)
+        case passwordWithSecondStep: secondStep
         default: .status(401, "Invalid credentials")
         }
     }
@@ -121,12 +140,11 @@ enum StubInventario {
     private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
         switch method {
         case "GET" where path.hasPrefix("/api/v1/files/download/"):
-            // The number of a photo is in its path, whether this is the photo or a small picture of it.
-            let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
-            return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
+            return StubContents.answer(path) ?? .status(404)
         case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
-        // A write about an item is taken and changes nothing.
+        // A write about an item or a file is taken and changes nothing.
         case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
+        case _ where path.hasPrefix("/api/v1/g/home/files/"): return .json("{}")
         default: return .status(404)
         }
     }
@@ -140,6 +158,8 @@ enum StubInventario {
         let answer = hasItems ? StubItemPage.answer(path, query) ?? StubItems.answer(path, query) : nil
         return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
+
+    private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
 
     /// The id of an inventory is its name.
     private static func group(_ name: String) -> String {

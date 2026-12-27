@@ -266,7 +266,8 @@ it. Views without a cache above them show symbols only.
 | The preview of a file | `PreviewImage(file, size:)`, or `CoverImage(file.preview, ...)` with another symbol |
 | A picture for the first frame of a page | `cache.cached(fileID, size)`. It is in memory or nil, and any size will do |
 | A photo in full | `cache.picture(ofOriginal: file, longerSide:)`, with 3,200 px for the viewer and 1,440 px for the item page |
-| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds, so take a copy to share it |
+| The complete file | `cache.original(of: file)`. The name has no ending, and the file can be deleted after 30 seconds |
+| The complete file for another app, or for longer | `cache.copy(of: file, in: folder)`. The copy has a readable name, and the caller deletes its folder |
 | Whether to load a photo in full without being asked | `cache.loadsUnasked(file)` |
 
 - **Asking.** A view calls these methods from a `.task`. When it leaves the screen, its
@@ -332,6 +333,47 @@ it or the person deletes it, also when the app ends in between.
 - **Tests.** iOS runs its pickers in another process. A Debug build with the argument
   `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
 
+## The viewer
+
+`Route.viewer(files:start:item:)` shows files over the whole window. A page that opens it
+does this:
+
+- It marks each view that stands for a file with `.viewerSource(.list(file.id))`, and
+  sets `workspace.items.sources.current` to the one that was tapped. The viewer opens out
+  of this view and moves `current` along with the file in sight, so it goes back into
+  another one after a swipe.
+- It passes `item` only when it is the page of this item. Then the menu can change the
+  cover and remove the attachment, and `workspace.items.photos` has the photo that was in
+  sight last. Without an item the menu leads to what the file is attached to.
+
+Each kind of file has its own view, and none of them leaves the person in front of an empty
+page. `FilePage.isLoading` is true until there is something to see, and a file that cannot
+be shown gets the page that says so and offers another app:
+
+| File | View | Something to see | Damaged |
+| --- | --- | --- | --- |
+| Photo | `ZoomView` | The small picture, then the original | ImageIO cannot read it |
+| PDF | `PaperView`, with PDFKit | The document is open | PDFKit cannot open it |
+| Letter, table, slides | `OfficePage`, with WebKit | WebKit has loaded the page | WebKit reports an error |
+| Film, sound | `MediaPage`, with AVKit | The player has a picture, or a sound can start | AVFoundation cannot play it |
+
+WebKit has the same converter for office files as Quick Look. It keeps them away from the
+network, and a web page with the name of a table runs no scripts.
+`QLPreviewController` is not used: it tells neither that a preview is there nor that it has
+failed, and it takes every swipe.
+
+Two rules keep the viewer quick:
+
+- What changes in every frame of a gesture stays in UIKit: the zoom and the drag of
+  `ZoomView`, and the background that fades. SwiftUI gets to know when a photo starts or
+  stops being enlarged or dragged.
+- `FilePage` loads a file when `PagerController` says that its page has come to rest, and
+  not in a `.task`. iOS 26 can leave out the last of several changes that come at once.
+
+The copies of files are in the folder `viewer` of the account, and each one is deleted
+with its page or when the other app has it. The next viewer deletes what the end of the
+app has cut off.
+
 ## Start and sign-in
 
 `ServerGate` is the first view of both apps. It shows the server screen, then the
@@ -353,14 +395,39 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   refusal, `ServerModel` repeats the check every two seconds and goes on as soon as
   it is allowed. A simulator never asks.
 - **Background.** When the app leaves the screen, it asks iOS for time until
-  `Connections.settled()` returns, so that a renewal of the session can end.
+  `Connections.settled()` returns, so that a sign-in or a renewal of the session can
+  end.
 - **Sign-in.** `SignInScreen` works for both kinds of session. `offersAccounts` adds
-  the links for a forgotten password and a new account, which operators do not have.
+  the links for a forgotten password and a new account and the buttons of the
+  providers, which operators do not have.
+- **Provider.** `Connection.authorize` sends the person to a provider such as Google and
+  returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
+  which is the sheet of the system in the app and a fake one in tests. The return page
+  of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
+  that address itself, so no build registers the scheme, and a Debug build uses the same
+  one. `ProviderReturn` accepts only what the server writes. A visit whose server or
+  account has changed meanwhile ends with a `CancellationError`, and the sheet closes when
+  the sign-in is gone.
+- **Mark of a grant.** A sign-in ends only at the server it was started on. A grant
+  starts with a hash of the host that made it. `GrantMark` compares it with the host of
+  the connection, and another one ends the attempt as an expired one, without a request.
+  The host is the one in the callback address of the server, so the app has to be
+  connected to that name. A grant of an older server has no mark.
+- **Offer.** `ProviderOffer` asks for the providers until the server has answered. A
+  request that has failed is repeated after 2, 4, 8, 16 and 32 seconds, and then only when
+  the network returns or changes, or when the app comes back to the screen. A 404 is a
+  failure, too, because a proxy gives it while the server behind it is down. The buttons
+  push the fields down when they come, so they take taps only half a second later.
+- **Keyboard.** `SignInScreen` opens it by itself when no provider is known, or when an
+  email is there already. No provider is known as soon as the first request has failed. On
+  a small iPhone the keyboard can hide the buttons of the providers, for example in
+  landscape. An answer that comes more than two seconds after the page opens no keyboard,
+  and a late answer does not move or close one that is open.
 - **First focus.** While a page takes the place of another one, SwiftUI can drop a new
-  focus. A page that comes in this way also uses `insists(on:)`, which gives the field
+  focus. A page that comes in this way also uses `insists(on:in:)`, which gives the field
   the keyboard itself, as a tap does, until it keeps it. A field of the page that the
-  person has tapped meanwhile keeps the keyboard. `insists(on:)` finds a field by its
-  `focusMark`, which every row with a field has.
+  person has tapped meanwhile keeps the keyboard. `insists(on:in:)` finds a field by
+  its `focusMark`, which every row with a field has.
 - **Ended session.** `Active.hasEnded` is true when the session is over although nobody
   has signed out. It is stored, so a restart does not lose it. `SignInScreen` says it in
   a `NoticeRow`, which has room for a second sentence.
@@ -560,6 +627,26 @@ Each screen has a file of its own. A screen that is not built yet has a
 `PlaceholderPage`, which says what it will show, with the ID of its capability in
 [`apps/parity`](../parity/README.md). To build it, replace the body and keep the
 initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
+
+## Checks on a device
+
+The tests cannot see some things. Try these on a real iPhone before a release.
+
+**A sign-in with a provider.** It needs a server with a provider, for example single
+sign-on. Go through each of these:
+
+1. Tap "Continue with …" and "Cancel" in the question of iOS. The screen says that the
+   sign-in was canceled.
+2. Tap it again, tap "Continue", and close the sheet. The screen says the same.
+3. Tap it again and sign in at the provider. "Open Inventario" on the last page closes
+   the sheet, and the app is signed in.
+4. Do the same with an account that has a second step in Inventario. The app asks for
+   the code after the sheet has closed.
+
+For a simulator, a server and a provider on the same Mac are enough. The provider for
+the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
+every person is let in at once. `docker-compose.e2e-oauth.yaml` lists the settings of
+the server.
 
 ## Conventions
 

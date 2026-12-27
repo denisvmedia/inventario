@@ -30,6 +30,8 @@ public final class FileCache: Sendable {
     private let hasNoDataLimit: @Sendable () async -> Bool
     let thumbnails = SharedWork<Request<PictureMemory.Key>, CGImage?>()
     let originals = SharedWork<Request<String>, URL>()
+    /// How much of each original that is being downloaded has arrived.
+    private let arrived = Mutex<[String: Int]>([:])
     let downloads = Gate(limit: 4)
     /// Large files leave a place for the pictures of a list.
     let largeDownloads = Gate(limit: 3)
@@ -121,8 +123,8 @@ public final class FileCache: Sendable {
         defer { await downloads.leave() }
         return try await store.store(name, after: isCurrent(start)) { [connection] draft in
             let download = try await connection.fetch(
-                Files.thumbnail, at: link.withLock { $0 }, or: source, to: draft, limit: Self.largestThumbnail,
-                since: start
+                Files.thumbnail, at: link.withLock { $0 }, or: source,
+                to: Target(file: draft, limit: Self.largestThumbnail), since: start
             )
             link.withLock { $0 = download.link }
             guard download.mimeType == "image/jpeg" else { return false }
@@ -143,6 +145,30 @@ public final class FileCache: Sendable {
             if !self.store.use(name) { try await self.download(attachment, as: name, start.get()) }
             return self.store.url(name)
         }
+    }
+
+    /// How many bytes of the complete file have arrived. Nil when it is not being downloaded.
+    public func arrivedBytes(of attachment: Attachment) -> Int? {
+        guard let name = try? Self.originalName(of: attachment) else { return nil }
+        return arrived.withLock { $0[name] }
+    }
+
+    /// A copy of the complete file under a readable name, for another app or for a page that shows it for a while. It
+    /// is in a new folder inside `folder`, which has to exist, and the caller deletes that. On the disk of a device it
+    /// takes no room of its own as long as the cache has the file, too.
+    @concurrent
+    public func copy(of attachment: Attachment, in folder: URL) async throws -> URL {
+        let file = try await original(of: attachment)
+        let place = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let copy = place.appending(path: attachment.fileName, directoryHint: .notDirectory)
+        do {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: false)
+            try FileManager.default.copyItem(at: file, to: copy)
+        } catch {
+            try? FileManager.default.removeItem(at: place)
+            throw Failure.storage
+        }
+        return copy
     }
 
     /// The picture of the complete file, with at most `longerSide` pixels on its longer side. Nobody else keeps it, so
@@ -175,9 +201,11 @@ public final class FileCache: Sendable {
         defer { await largeDownloads.leave() }
         guard await downloads.enter() else { throw CancellationError() }
         defer { await downloads.leave() }
+        defer { arrived.withLock { $0[name] = nil } }
         let isStored = try await store.store(name, after: isCurrent(start)) { [connection] draft in
+            let target = Target(file: draft) { bytes in self.arrived.withLock { $0[name] = bytes } }
             _ = try await connection.fetch(
-                Files.original, at: attachment.addresses?.original, or: source, to: draft, since: start
+                Files.original, at: attachment.addresses?.original, or: source, to: target, since: start
             )
             // The system takes an answer without a length for complete when the connection ends between two parts.
             if let size = attachment.size, let bytes = FileStore.bytes(of: draft), bytes != size {

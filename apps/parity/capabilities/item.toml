@@ -22,8 +22,8 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files"]
 android.status = "done"
 android.evidence = ["ItemPage.kt#PhotoStrip"]
-apple.status = "pending"
-apple.issue = 3487
+apple.status = "done"
+apple.evidence = ["PhotoStrip.swift#PhotoStrip", "ItemContent.swift#show"]
 
 [[capability]]
 id = "item.files"

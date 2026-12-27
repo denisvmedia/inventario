@@ -104,8 +104,8 @@ final class ListPlace {
         case top
         /// This item is the first one in sight.
         case item(ListedItem.ID)
-        /// Exactly here, for a form that was there before.
-        case offset(CGFloat)
+        /// Exactly here, for a form that was there before. This item was its first one in sight.
+        case offset(CGFloat, first: ListedItem.ID?)
     }
 
     /// The form that is on the screen.
@@ -119,6 +119,8 @@ final class ListPlace {
     /// The item that the list was moved to. It counts as the first one until the person scrolls, so a list that changes
     /// its form or its width again and again does not move a bit further each time.
     private(set) var held: ListedItem.ID?
+    /// The first item of a list that came back to its offset. It counts until the new form knows what is in sight.
+    private var former: ListedItem.ID?
 
     /// A form is on the screen now, and it has begun there.
     func settle(_ next: ListSight, at beginning: Beginning) {
@@ -126,8 +128,12 @@ final class ListPlace {
         if next.form?.isNarrowed == true, sight.form?.isNarrowed == false { left = sight }
         if next.form?.isNarrowed == false { left = nil }
         sight = next
-        let item: ListedItem.ID? = if case .item(let item) = beginning { item } else { nil }
-        hold(item)
+        switch beginning {
+        case .top: (former, held) = (nil, nil)
+        case .item(let item): (former, held) = (nil, item)
+        case .offset(_, let first): (former, held) = (first, nil)
+        }
+        hold(held)
     }
 
     /// The first of `rows` that is in sight. Nil at the top of the list.
@@ -153,7 +159,7 @@ final class ListPlace {
         let stays = held.map { sight.target == $0 || sight.items.contains($0) } ?? false
         if stays, let index = rows.firstIndex(where: { $0.id == held }) { return index }
         if let row = sight.firstRow?(), rows.indices.contains(row) { return row }
-        return rows.firstIndex { sight.items.contains($0.id) }
+        return rows.firstIndex { sight.items.isEmpty ? $0.id == former : sight.items.contains($0.id) }
     }
 
     /// Where a new form begins. An opened item stays about where it is on the screen, and the wide list comes back to
@@ -163,7 +169,7 @@ final class ListPlace {
         if form.isNarrowed { beside = opened }
         let item = opened ?? (sight.form?.isNarrowed == true ? sight.pressed?.item ?? beside : nil)
         if !form.isNarrowed, let left, left.form == form, let item, left.items.contains(item) {
-            return .offset(left.offset)
+            return .offset(left.offset, first: rows.first { left.items.contains($0.id) }?.id)
         }
         guard let index = index(of: item, in: rows) else { return .top }
         return index == 0 ? .top : .item(rows[index].id)

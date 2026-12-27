@@ -12,6 +12,12 @@ reason = "iOS gives apps no colors of the wallpaper, so the switch does not exis
 issue = 3451
 expires = 2027-12-01
 
+[[android_only]]
+key = "sso_browser"
+reason = "The system of Apple shows the page of the provider itself, so no browser can be missing."
+issue = 3498
+expires = 2027-12-01
+
 [[apple_only]]
 key = "open_item"
 reason = "A long press on an item opens a menu on iOS, and its first entry opens the item. On Android it starts a selection."
@@ -66,6 +72,13 @@ reason = "The Android text names its system."
 issue = 3481
 expires = 2027-12-01
 android_sha = "121f6ca5"
+
+[[wording]]
+key = "sso_waiting"
+reason = "The page of the provider opens in a sheet over the app and not in a browser."
+issue = 3498
+expires = 2027-12-01
+android_sha = "28f5ad8a"
 
 [[wording]]
 key = "sign_out_confirmation"
