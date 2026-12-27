@@ -23,6 +23,14 @@ class AppTestCase: XCTestCase {
         app.launch()
     }
 
+    /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
+    func keepPicture(_ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     /// Waits for asynchronous work, such as the start of a server.
     func finish<Value: Sendable>(_ work: @escaping @Sendable () async throws -> Value) throws -> Value {
         let done = expectation(description: "The work is done")

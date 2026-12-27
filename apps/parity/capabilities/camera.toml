@@ -4,8 +4,9 @@ title = "In-app camera: several photos in a row with thumbnails, light, tap to f
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["CameraScreen.kt#CameraScreen"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["CameraScreen.swift#CameraScreen", "CameraModel.swift#CameraModel", "DeviceCamera.swift#DeviceCamera"]
+apple.tests = ["CameraTests.swift#testPhotosBecomeAnItem"]
 apple.routes = ["scan"]
 
 [[capability]]
@@ -14,8 +15,9 @@ title = "Without camera access or without a camera the screen says so and still 
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["CameraScreen.kt#CameraScreen"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["CameraPicture.swift#NoPicture"]
+apple.tests = ["CameraModelTests.swift#theSystemAsksOnce"]
 
 [[capability]]
 id = "camera.document"
@@ -23,8 +25,9 @@ title = "Photograph a document: a receipt, a warranty card, a manual; it is file
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemFiles.kt#AttachMenu", "AttachmentFiles.kt#StagedFile"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["DocumentScanner.swift#DocumentScanner", "CameraCover.swift#CameraCover"]
+apple.tests = ["CameraModelTests.swift#photosOfADocumentBelongToTheDocuments"]
 
 [[capability]]
 id = "camera.label"
@@ -37,8 +40,9 @@ android.evidence = [
   "Endpoint.kt#ItemLabel",
   "AppUi.kt#InventoryWorkspace",
 ]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["ScanScreen.swift#ScanScreen", "Endpoint.swift#ItemLabel"]
+apple.tests = ["CameraTests.swift#testALabelOpensItsItem"]
 
 [[capability]]
 id = "camera.label-while-shooting"
@@ -46,8 +50,9 @@ title = "While taking photos the camera notices a label and offers to open the l
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["CameraScreen.kt#CameraScreen"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["CameraModel.swift#openFound"]
+apple.tests = ["CameraModelTests.swift#aLabelIsOnlyAnOfferWhileThePersonTakesPhotos"]
 
 [[capability]]
 id = "camera.label-from-picture"
@@ -55,8 +60,9 @@ title = "Read a label from a picture chosen in the library"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AttachmentFiles.kt#readQr"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["CodeReader.swift#CodeReader"]
+apple.tests = ["CaptureTests.swift#aCodeIsFoundOnAPicture"]
 
 [[capability]]
 id = "camera.viewer-role"
@@ -64,5 +70,6 @@ title = "A person who cannot add items has a QR button in the search field inste
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemsScreen.kt#ItemsScreen", "AppUi.kt#InventoryWorkspace"]
-apple.status = "pending"
-apple.issue = 3490
+apple.status = "done"
+apple.evidence = ["ItemsScreen.swift#ItemListPage", "ScanScreen.swift#ItemScan"]
+apple.tests = ["CameraTests.swift#testALabelOpensItsItem"]

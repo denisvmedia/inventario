@@ -251,7 +251,7 @@ trap stop_servers EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Copies the pictures of the scenario tests on DEVICE to results/screenshots/DEVICE. No picture is a failure.
+# Copies the pictures of the UI tests on DEVICE to results/screenshots/DEVICE. No picture is a failure.
 export_pictures() {
   local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="$build/exported-pictures"
   rm -rf "$pictures" "$exported"
