@@ -26,7 +26,7 @@ struct FilterSheet: View {
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .navigationTitle(Text(.Items.filtersAndSort))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
