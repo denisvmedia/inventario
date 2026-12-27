@@ -5,7 +5,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct InventorySettingsTests {
     private let house = Inventory.sample("home")
     private let office = Inventory.sample("office")

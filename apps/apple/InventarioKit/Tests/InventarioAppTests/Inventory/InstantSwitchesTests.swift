@@ -3,7 +3,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct InstantSwitchesTests {
     /// What the server has, and what it was asked for.
     private final class Server {

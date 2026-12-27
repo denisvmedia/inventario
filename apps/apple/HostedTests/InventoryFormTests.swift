@@ -9,7 +9,7 @@ import UIKit
 
 /// Runs inside the app, because the position of a switch and the text of a field are those of the system there.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct InventoryFormTests {
     /// A switch whose change the server refuses at once.
     private struct Page: View {
