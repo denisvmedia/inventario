@@ -84,11 +84,11 @@ private struct PlaceEditSheet: View {
             .frame(maxWidth: .infinity)
             .disabled(editor.submission.isBusy)
             .accessibilityIdentifier("delete-place")
-            .confirmationDialog(
-                Text(.Places.deletePlace), isPresented: $editor.asksToDelete, titleVisibility: .visible
-            ) {
+            // An alert, as for the other deletions in the app. A confirmation dialog would show no way back.
+            .alert(Text(.Places.deletePlace), isPresented: $editor.asksToDelete) {
                 Button(.Common.delete, role: .destructive) { editor.delete(onEnd: end) }
                     .accessibilityIdentifier("confirm-delete-place")
+                Button(.Common.cancel, role: .cancel) {}
             } message: {
                 Text(
                     editor.kind == .area

@@ -56,8 +56,7 @@ struct PlaceFilesView: View {
         } actions: {
             if workspace.canWrite {
                 AttachMenu(attaching: attaching) { Label(.Places.addFiles, systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(.brandOnAccent)
+                    .modifier(FirstStep())
                     .accessibilityIdentifier("add-first-files")
             }
         }

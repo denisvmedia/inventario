@@ -96,7 +96,9 @@ struct PlaceFilesTests {
     @Test
     func thePlaceItselfIsNoOwnerWorthNaming() async throws {
         let (model, _) = try await model([])
-        let file = try InventarioCore.Attachment.sample("1", links: [("area", "kitchen"), ("location", "kitchen"), ("commodity", "7")])
+        let file = try InventarioCore.Attachment.sample(
+            "1", links: [("area", "kitchen"), ("location", "kitchen"), ("commodity", "7")]
+        )
 
         #expect(model.others(of: file).map(\.id) == ["location-kitchen", "commodity-7"])
     }

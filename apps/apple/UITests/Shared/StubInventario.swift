@@ -114,7 +114,8 @@ enum StubInventario {
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case (let method, let path):
-            return world.files.answer(request, path) ?? itemAnswer(method, path, request.target)
+            return world.files.answer(request, path) ?? world.places.answer(request, path)
+                ?? itemAnswer(method, path, request.target)
         }
     }
 
@@ -183,6 +184,7 @@ enum StubInventario {
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
         fileprivate let failures = Mutex<Set<Request>>([.invitation])
         let files = StubFiles()
+        let places = StubPlaces()
 
         fileprivate func fails(_ request: Request) -> Bool { failures.withLock { $0.remove(request) != nil } }
     }

@@ -89,6 +89,8 @@ struct PlaceContent: View {
             .buttonBorderShape(.circle)
             .accessibilityIdentifier("end-search")
         }
+        // iOS 26 forgets a focus that comes before its field. A search from an earlier start needs no keyboard.
+        .onAppear { if page.list.query.search.isEmpty { isFieldFocused = true } }
     }
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
@@ -99,17 +101,16 @@ struct PlaceContent: View {
                     .font(.subheadline)
                     .foregroundStyle(.brandMuted)
                     .lineLimit(1)
+                    // An iPad would put it into the middle.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("place-about")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             switch page.part {
             case .items:
-                Button(.Items.search, systemImage: "magnifyingglass") {
-                    page.isSearching = true
-                    isFieldFocused = true
-                }
-                .accessibilityIdentifier("search-items")
+                Button(.Items.search, systemImage: "magnifyingglass") { page.isSearching = true }
+                    .accessibilityIdentifier("search-items")
                 FilterButton(filter: ListFilter(count: page.list.filterCount) { isFiltering = true })
             case .areas:
                 if let edit {
@@ -123,20 +124,26 @@ struct PlaceContent: View {
                 }
             }
         }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                if let edit {
-                    Button(page.kind == .area ? .Places.editArea : .Places.editLocation, systemImage: "pencil") {
-                        edit(.place(page.kind, page.id))
-                    }
-                }
-                PrintLabelButton(kind: page.kind, id: page.id, areas: workspace.areas(in: page.id))
-            } label: {
-                Label(.Places.moreActions, systemImage: "ellipsis")
-            }
-            .accessibilityIdentifier("place-actions")
+        let areas = workspace.areas(in: page.id)
+        // Without this there would be nothing in the menu.
+        if edit != nil || page.kind == .area || !areas.isEmpty {
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { actions(areas) }
         }
+    }
+
+    private func actions(_ areas: [Area]) -> some View {
+        Menu {
+            if let edit {
+                Button(page.kind == .area ? .Places.editArea : .Places.editLocation, systemImage: "pencil") {
+                    edit(.place(page.kind, page.id))
+                }
+            }
+            PrintLabelButton(kind: page.kind, id: page.id, areas: areas)
+        } label: {
+            Label(.Places.moreActions, systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("place-actions")
     }
 }
 

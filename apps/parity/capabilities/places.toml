@@ -10,8 +10,8 @@ operations = [
 android.status = "done"
 android.evidence = ["PlacesScreen.kt#PlacesScreen", "PlacesScreen.kt#AreaCard"]
 android.routes = ["places"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlacesScreen.swift#PlacesScreen", "PlaceLook.swift#PlacesForm", "PlaceViews.swift#AreaTile"]
 
 [[capability]]
 id = "places.page"
@@ -21,9 +21,10 @@ operations = ["GET /g/{groupSlug}/commodities"]
 android.status = "done"
 android.evidence = ["PlacePage.kt#PlacePage", "PlacePage.kt#NoPlacePage"]
 android.routes = ["place/{kind}/{id}"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlacePage.swift#PlacePage", "PlaceContent.swift#PlaceContent", "PlaceScreen.swift#PlaceScreen"]
 apple.routes = ["place"]
+apple.tests = ["PlacePageTests.swift#PlacePageTests"]
 
 [[capability]]
 id = "places.edit"
@@ -37,8 +38,9 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["StorageEditor.kt#StorageEditor"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlaceEditor.swift#PlaceEditor", "PlaceEditSheet.swift#PlaceEditSheet"]
+apple.tests = ["PlaceEditorTests.swift#PlaceEditorTests"]
 
 [[capability]]
 id = "places.add-menu"
@@ -46,8 +48,9 @@ title = "Add offers an area in the location or a new location, so a second locat
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["PlacesScreen.kt#PlacesScreen"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlacesScreen.swift#AddPlaceMenu"]
+apple.tests = ["PlaceTests.swift#testTheFirstPlacesOfAnInventory"]
 
 [[capability]]
 id = "places.delete"
@@ -56,8 +59,9 @@ apps = ["inventory"]
 operations = ["DELETE /g/{groupSlug}/locations/{locationID}", "DELETE /g/{groupSlug}/areas/{areaID}"]
 android.status = "done"
 android.evidence = ["StorageEditor.kt#StorageEditor", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlaceEditor.swift#delete", "Connection+Places.swift#delete"]
+apple.tests = ["PlaceCallsTests.swift#theItemsOfADeletedPlaceStay"]
 
 [[capability]]
 id = "places.files"
@@ -70,5 +74,6 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["PlacePage.kt#PlaceFiles"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.evidence = ["PlaceFiles.swift#PlaceFiles", "PlaceFilesView.swift#PlaceFilesView"]
+apple.tests = ["PlaceTests.swift#testAPhotoOfAPlace"]

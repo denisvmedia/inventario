@@ -184,8 +184,20 @@ struct EmptyPlaces<Action: View>: View {
         ContentUnavailableView {
             Label { Text(text) } icon: { Image(systemName: "house").foregroundStyle(.tint) }
         } actions: {
-            action.buttonStyle(.borderedProminent).foregroundStyle(.brandOnAccent)
+            action.modifier(FirstStep())
         }
         .padding(.vertical, 24)
+    }
+}
+
+/// The button of an empty page, which is the one thing to do there.
+struct FirstStep: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .fontWeight(.semibold)
+            .foregroundStyle(.brandOnAccent)
+            .padding(.top, 12)
     }
 }

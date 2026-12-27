@@ -582,6 +582,27 @@ saved view or a report opens as `Route.items(query:)`.
   the list moves. `HostedTests/ItemListTests.swift` counts this.
 - **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
 
+## Places
+
+The tab Places has two forms, and `PlacesForm` decides which one: with one location its areas
+are tiles, with several each location stands above the rows of its areas.
+
+- **Route.** `Route.place(kind, id:)` opens the page of a location or an area from anywhere.
+  `PlacePage` is its model. It keeps the open part and the search through a restart.
+- **Totals.** `workspace.places.totals` has the number and the value of the items in use for
+  each place. A screen calls `workspace.places.loadTotals(workspace)` in a task for
+  `workspace.version`, and it has to be complete without them.
+- **A place that is missing.** A link can lead to a place that is newer than the lists of the
+  workspace. So `PlacePage.check` loads them once more before the page says that the place is
+  gone.
+- **Changes.** `PlaceEditLayer` shows the form for a `PlaceEdit`. Every change sends the whole
+  record, because the server clears what is missing.
+- **Deletion** always asks the server for `strategy=unlink`, so the items stay without an
+  area. `workspace.places.deleted` has the places that this device has deleted. `ItemListPage`
+  drops a filter for one of them.
+- **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
+  its other owners.
+
 ## Layout of the app
 
 `Sources/InventarioApp/` has a folder for each feature:

@@ -158,8 +158,8 @@ steps = [
 leaves = "Nothing new. The first area of the inventory has an item."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3491
+apple.status = "done"
+apple.tests = ["PlaceScenarioTests.swift"]
 
 [[scenario]]
 id = "S12"

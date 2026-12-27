@@ -166,6 +166,9 @@ class ChangedFiles(unittest.TestCase):
             "go/models/item_type_custom_field.go",
             "go/registry/memory/group_invites.go",
             "go/registry/postgres/location_groups.go",
+            "go/apiserver/values.go",
+            "go/internal/valuation/valuation.go",
+            "go/services/entity_service.go",
             "go/services/file_signing_service.go",
             "go/services/inbox_checks.go",
         ], (True, True), "apple")

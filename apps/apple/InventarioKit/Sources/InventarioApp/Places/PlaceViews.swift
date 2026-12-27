@@ -84,7 +84,7 @@ struct PlaceRows: View {
         let columns = Self.columns(layout)
         LazyVGrid(columns: GridSize.columns(columns), spacing: columns == 1 ? 0 : GridSize.gap) {
             ForEach(areas) { area in
-                let edge = columns == 1 ? RowEdge(isFirst: area == areas.first, isLast: area == areas.last) : .both
+                let edge = columns == 1 ? RowEdge(isFirst: area == areas.first, isLast: area == areas.last) : .card
                 AreaRow(look: PlaceLook(area, in: workspace), edge: edge) { open(.place(.area, id: area.id)) }
                     .placeMenu(.area, area.id, edit: edit)
             }
@@ -112,12 +112,14 @@ struct PlaceRows: View {
 
 /// Which corners of a card belong to a row.
 struct RowEdge: Equatable {
-    static let both = RowEdge(isFirst: true, isLast: true)
+    /// For a row that is a card of its own.
+    static let card = RowEdge(isFirst: true, isLast: true, corner: 18)
     let isFirst: Bool
     let isLast: Bool
+    var corner = PageCard.corner
 
     var shape: UnevenRoundedRectangle {
-        let (top, bottom) = (isFirst ? PageCard.corner : 0, isLast ? PageCard.corner : 0)
+        let (top, bottom) = (isFirst ? corner : 0, isLast ? corner : 0)
         return UnevenRoundedRectangle(
             topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top
         )
@@ -146,7 +148,8 @@ struct AreaRow: View {
             }
             .padding(.horizontal, PageCard.margin)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            // The rows next to each other are as high as the highest one.
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
             .overlay(alignment: .bottom) {
                 if !edge.isLast { Divider().padding(.leading, 66) }
             }
