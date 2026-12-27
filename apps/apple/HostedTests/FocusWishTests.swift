@@ -37,6 +37,7 @@ struct FocusWishTests {
 
     private struct Sample: View {
         @FocusState private var focus: Int?
+        @Namespace private var space
         @Bindable var page: Page
 
         var body: some View {
@@ -46,7 +47,7 @@ struct FocusWishTests {
                     FieldRow("Field", text: .constant("\(id)"), focus: $focus, id)
                 }
             }
-            .insists(on: $page.wish)
+            .insists(on: $page.wish, in: space)
             .onChange(of: page.wish, initial: true) {
                 if let wish = page.wish { focus = wish }
             }

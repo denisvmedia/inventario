@@ -1,46 +1,12 @@
 import InventarioCore
-import Synchronization
 import Testing
 
 @testable import InventarioApp
 
 @Suite(.timeLimit(.minutes(1)))
 struct SignInModelTests {
-    private nonisolated enum Call: Equatable {
-        case login(String, Secret)
-        case verify(Secret, Secret, Bool)
-    }
-
-    private nonisolated final class Server: SignInService {
-        private let state: Mutex<(answers: [Result<SignInResult, Failure>], calls: [Call])>
-
-        init(_ answers: Result<SignInResult, Failure>...) {
-            state = Mutex((answers, []))
-        }
-
-        var calls: [Call] { state.withLock { $0.calls } }
-
-        func login(email: String, password: Secret) async throws -> SignInResult {
-            try answer(to: .login(email, password))
-        }
-
-        func verify(_ token: Secret, code: Secret, isBackup: Bool) async throws -> SignInResult {
-            try answer(to: .verify(token, code, isBackup))
-        }
-
-        private func answer(to call: Call) throws -> SignInResult {
-            try state.withLock { state in
-                state.calls.append(call)
-                return try state.answers.removeFirst().get()
-            }
-        }
-    }
-
-    private let signedIn = SignInResult.signedIn(Account(id: "1", name: "Person", email: "person@example.org"))
-    private let needsCode = SignInResult.needsCode(Secret("token"))
-
-    private func inSecondStep(_ answers: Result<SignInResult, Failure>...) async -> (SignInModel, Server) {
-        let server = Server(.success(needsCode), answers[0], answers.count > 1 ? answers[1] : answers[0])
+    private func inSecondStep(_ answers: Result<SignInResult, Failure>...) async -> (SignInModel, TestSignInServer) {
+        let server = TestSignInServer(.success(.sampleCode), answers[0], answers.count > 1 ? answers[1] : answers[0])
         let model = SignInModel(server)
         (model.email, model.password) = ("person@example.org", "Password1")
         model.signIn()
@@ -51,7 +17,7 @@ struct SignInModelTests {
     /// The app has signed in by itself with a new password, and the server wants the code.
     @Test
     func aTokenFromElsewhereBeginsWithTheCode() async {
-        let server = Server(.success(signedIn))
+        let server = TestSignInServer(.success(.sample))
         let model = SignInModel(server, token: Secret("token"))
         #expect(model.needsCode)
 
@@ -63,7 +29,7 @@ struct SignInModelTests {
 
     @Test
     func theEmailLosesItsSpacesAndThePasswordDoesNot() async {
-        let server = Server(.success(signedIn))
+        let server = TestSignInServer(.success(.sample))
         let model = SignInModel(server)
         #expect(!model.canSignIn)
         (model.email, model.password) = (" person@example.org ", " Pass word ")
@@ -81,7 +47,7 @@ struct SignInModelTests {
 
     @Test
     func aRefusedPasswordIsCleared() async {
-        let model = SignInModel(Server(.failure(.credentials)))
+        let model = SignInModel(TestSignInServer(.failure(.credentials)))
         (model.email, model.password) = ("person@example.org", "wrong")
 
         model.signIn()
@@ -94,7 +60,7 @@ struct SignInModelTests {
 
     @Test
     func theLastDigitSendsTheCode() async {
-        let (model, server) = await inSecondStep(.success(signedIn))
+        let (model, server) = await inSecondStep(.success(.sample))
         #expect(model.needsCode)
         #expect(model.password.isEmpty)
 
@@ -111,7 +77,7 @@ struct SignInModelTests {
 
     @Test
     func aWrongCodeIsClearedAndAnotherOneCanBeSent() async {
-        let (model, server) = await inSecondStep(.failure(.wrongCode), .success(signedIn))
+        let (model, server) = await inSecondStep(.failure(.wrongCode), .success(.sample))
         model.code = "111111"
         // What is typed during the request would be lost.
         model.code = "11111"
@@ -131,7 +97,7 @@ struct SignInModelTests {
 
     @Test
     func aBackupCodeIsSentOnRequestOnly() async {
-        let (model, server) = await inSecondStep(.success(signedIn))
+        let (model, server) = await inSecondStep(.success(.sample))
         model.code = "12"
         model.isBackup = true
         #expect(model.code.isEmpty)
@@ -161,7 +127,7 @@ struct SignInModelTests {
 
     @Test
     func digitsOfOtherScriptsAreNoCode() async {
-        let (model, _) = await inSecondStep(.success(signedIn))
+        let (model, _) = await inSecondStep(.success(.sample))
         model.code = "١٢٣456"
         #expect(model.code == "456")
     }
