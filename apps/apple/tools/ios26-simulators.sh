@@ -40,25 +40,27 @@ create() {
 }
 
 echo "== Install the iOS runtime $build"
-# macOS mounts a runtime that Xcode has installed anew every ten minutes when it is as old as this one, and that shuts
-# down the simulators on it: it tries a newer way to mount it each time, which fails. The image that simctl adds stays
-# mounted.
-images="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ios26.XXXXXX")"
-trap 'rm -rf "$images"' EXIT
-# The variant for Apple silicon is smaller than the universal one.
-download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64 -exportPath "$images")
-# A long download can break off, so it gets a second try.
-"${download[@]}" || "${download[@]}" ||
-  give_up "The iOS runtime $build could not be downloaded."
-image="$(find "$images" -name '*.dmg' -print -quit)"
-[[ -n "$image" ]] || give_up "The download has no disk image, but: $(ls "$images")."
-xcrun simctl runtime add --move "$image" || give_up "The iOS runtime $build could not be added."
+if ! installed >/dev/null; then
+  # A runtime of this age that Xcode installs is mounted anew again and again, often every ten minutes: macOS tries a
+  # newer way first, which fails. That shuts down the simulators on it. The image that simctl adds should stay mounted.
+  images="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ios26.XXXXXX")"
+  trap 'rm -rf "$images"' EXIT
+  # The variant for Apple silicon is smaller than the universal one.
+  download=(xcodebuild -downloadPlatform iOS -buildVersion "$build" -architectureVariant arm64 -exportPath "$images")
+  # A long download can break off, so it gets a second try.
+  "${download[@]}" || "${download[@]}" ||
+    give_up "The iOS runtime $build could not be downloaded."
+  image="$(find "$images" -name '*.dmg' -print -quit)"
+  [[ -n "$image" ]] || give_up "The download has no disk image, but: $(ls "$images")."
+  xcrun simctl runtime add --move "$image" || give_up "The iOS runtime $build could not be added."
+fi
 # It takes a moment until a new runtime can be used.
 for ((second = 0; ; second += 5)); do
   if runtime="$(installed)"; then break; fi
   ((second < 120)) || give_up "The iOS runtime $build is downloaded, and simctl does not offer it."
   sleep 5
 done
+xcrun simctl runtime list -v
 
 # macOS makes a cache of the libraries of a new runtime. Until it is there, a simulator starts slowly.
 echo "== Make the cache of the runtime"
