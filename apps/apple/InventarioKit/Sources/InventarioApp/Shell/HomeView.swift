@@ -6,30 +6,49 @@ import SwiftUI
 /// It has a new identity for each account and each server, so it starts from nothing for the next person.
 public struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(Banners.self) private var banners: Banners?
     @State private var first = Once<Home>()
+    @State private var firstPerson = Once<Person>()
     @State private var exit: Exit
     @State private var sidebar = SidebarKeeper.Choice()
+    private let account: Account
     private let makeHome: () -> Home
+    private let makePerson: () -> Person
     private let uploads: Uploads
     private let network = NetworkWatch()
 
     /// `connections` is needed to sign out.
     public init(_ active: Connections.Active, account: Account, connections: Connections) {
+        self.account = account
         makeHome = { Home(active, account: account, service: active.connection, folders: .ofThisApp) }
+        let owner = DataOwner(scope: active.scope, account: account.id)
+        makePerson = {
+            Person(active.connection, downloads: CopyDownloads(active.connection) {
+                try AccountFolders.ofThisApp.folder("personal-copy", of: owner, in: .cache)
+            })
+        }
         _exit = State(initialValue: Exit { try await connections.signOut(of: active) })
         uploads = .ofThisApp
     }
 
     public var body: some View {
         @Bindable var home = first.value(makeHome)
+        let person = firstPerson.value(makePerson)
         content(of: home)
             .sheet(isPresented: $home.isChoosing) { InventoriesSheet(home: home) }
             .modifier(ExitQuestion(exit: exit, unsent: uploads.unsent))
             .environment(home)
+            .environment(person)
             .environment(exit)
             .environment(uploads)
             .task(id: home.workspace?.version ?? 0) { await home.load() }
             .task { for await _ in network.returns() { home.serverMayBeInReach() } }
+            .task {
+                person.downloads.onArrival = { offerCopy(in: home) }
+                await person.load()
+            }
+            // The person has another name, on this device or on another one.
+            .onChange(of: account) { home.rename(account) }
             .onChange(of: scenePhase) {
                 switch scenePhase {
                 case .active: home.serverMayBeInReach()
@@ -37,6 +56,13 @@ public struct HomeView: View {
                 default: break
                 }
             }
+    }
+
+    /// The person has left the page that has asked for the archive.
+    private func offerCopy(in home: Home) {
+        banners?.show(.Account.copyDownloaded, action: Banners.Action(title: .Common.save) {
+            withAnimation { home.openCopies() }
+        })
     }
 
     @ViewBuilder private func content(of home: Home) -> some View {

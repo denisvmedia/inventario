@@ -103,7 +103,8 @@ final class StartTests: AppTestCase {
         launch()
         connect(to: first.address)
         signIn()
-        press(button("account"))
+        openSettings()
+        scroll(to: button("change-server"))
 
         press(button("change-server"))
         replaceText(of: field("address"), with: second.address)
