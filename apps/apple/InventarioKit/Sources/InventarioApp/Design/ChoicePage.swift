@@ -33,7 +33,7 @@ struct ChoicePage<Rows: View>: View {
         let list = List { rows(text.trimmingCharacters(in: .whitespaces)) }
             .contentMargins(.top, 4, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
         if count > 12 {

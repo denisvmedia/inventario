@@ -20,7 +20,7 @@ struct ItemPicker: View {
         NavigationStack {
             rows(of: list)
                 .scrollContentBackground(.hidden)
-                .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+                .pageBackground()
                 .navigationTitle(Text(.Items.chooseItem))
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(

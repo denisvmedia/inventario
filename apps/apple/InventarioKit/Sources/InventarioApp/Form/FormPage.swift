@@ -19,7 +19,7 @@ struct FormPage: View {
     var body: some View {
         let model = made.value(makeModel)
         content(of: model)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

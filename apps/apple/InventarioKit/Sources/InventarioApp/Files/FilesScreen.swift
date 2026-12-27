@@ -19,7 +19,7 @@ struct FilesScreen: View {
                 )
             }
             .scrollContentBackground(.hidden)
-            .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+            .pageBackground()
             .refreshable { workspace.reload() }
         }
     }

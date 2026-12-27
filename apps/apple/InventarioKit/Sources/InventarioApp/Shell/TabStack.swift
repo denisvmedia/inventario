@@ -38,7 +38,7 @@ struct TabStack<Root: View>: View {
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .background { Color.brandBackground.ignoresSafeArea() }
+        .pageBackground()
         .overlay(alignment: .topTrailing) {
             if layout.isWide, topRow.isUsed {
                 TopButtons(filter: topRow.filter) { EmptyView() }
