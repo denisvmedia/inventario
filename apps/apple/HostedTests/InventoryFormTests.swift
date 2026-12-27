@@ -84,7 +84,7 @@ struct InventoryFormTests {
             hiddenSections: [], isMigrating: false
         )
         let sheet = DeleteInventorySheet(
-            server, person: server, inventory: inventory, reload: {}, onDeleted: {}
+            server, person: server, inventory: inventory, unsent: 0, reload: {}, onDeleted: {}
         )
         let window = try HostedWindow(sheet.environment(Uploads()))
         defer { window.close() }

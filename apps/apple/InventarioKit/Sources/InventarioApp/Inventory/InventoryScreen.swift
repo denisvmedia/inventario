@@ -22,6 +22,7 @@ struct InventoryScreen: View {
     @Environment(\.open) private var open
     @Environment(Home.self) private var home
     @Environment(Banners.self) private var banners: Banners?
+    @Environment(Uploads.self) private var uploads: Uploads?
     @State private var sheet: Sheet?
     @State private var isDeleted = false
     @State private var question: Question?
@@ -73,8 +74,8 @@ struct InventoryScreen: View {
             case .details: DetailsSheet(service, inventory: inventory) { home.changed($0) }
             case .deletion:
                 DeleteInventorySheet(
-                    service, person: workspace.connection, inventory: inventory, reload: { await home.load() },
-                    onDeleted: { isDeleted = true }
+                    service, person: workspace.connection, inventory: inventory, unsent: unsent.count,
+                    reload: { await home.load() }, onDeleted: { isDeleted = true }
                 )
             }
         }
@@ -117,6 +118,9 @@ struct InventoryScreen: View {
 
     // MARK: Changes
 
+    /// The files that have not arrived in this inventory yet. Nobody can send them after the person has left it.
+    private var unsent: [Upload] { uploads?.files(in: workspace) ?? [] }
+
     /// The server gets the list of all hidden sections, so this begins with the one from its last answer.
     private func show(_ section: InventorySection, _ isShown: Bool) async throws {
         let inventory = workspace.inventory
@@ -126,12 +130,13 @@ struct InventoryScreen: View {
     }
 
     private func leave(_ inventory: Inventory) -> Question {
-        Question(
-            title: .Inventory.leaveInventory,
-            text: String(localized: .Inventory.leaveInventoryConfirmation(inventory.name)),
-            button: .Inventory.leaveInventory
+        let text = String(localized: .Inventory.leaveInventoryConfirmation(inventory.name))
+        let loss = unsent.isEmpty ? "" : "\n\n" + String(localized: .Shell.unsentFilesDeleted(unsent.count))
+        return Question(
+            title: .Inventory.leaveInventory, text: text + loss, button: .Inventory.leaveInventory
         ) {
             try await service.leave(inventory)
+            uploads?.discard(unsent)
             home.lost(inventory.id)
             banners?.show(.Inventory.inventoryLeft)
         }
@@ -140,6 +145,7 @@ struct InventoryScreen: View {
     /// The page goes away with the inventory, and a sheet that is still open would stay on the screen without it.
     private func sheetClosed() {
         guard isDeleted else { return }
+        uploads?.discard(unsent)
         home.lost(workspace.inventory.id)
         banners?.show(.Inventory.inventoryDeleted)
     }

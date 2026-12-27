@@ -8,7 +8,6 @@ struct DeleteInventorySheet: View {
     }
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(Uploads.self) private var uploads
     @FocusState private var focus: Field?
     @State private var name = ""
     @State private var password = ""
@@ -19,17 +18,20 @@ struct DeleteInventorySheet: View {
     private let service: any InventorySettingsService
     private let person: any PersonService
     private let inventory: Inventory
+    private let unsent: Int
     private let reload: () async -> Void
     private let onDeleted: () -> Void
 
-    /// `reload` asks for the inventory again, because somebody else has renamed it.
+    /// `unsent` files have not arrived in the inventory yet. `reload` asks for the inventory again, because somebody
+    /// else has renamed it.
     init(
-        _ service: any InventorySettingsService, person: any PersonService, inventory: Inventory,
+        _ service: any InventorySettingsService, person: any PersonService, inventory: Inventory, unsent: Int,
         reload: @escaping () async -> Void, onDeleted: @escaping () -> Void
     ) {
         self.service = service
         self.person = person
         self.inventory = inventory
+        self.unsent = unsent
         self.reload = reload
         self.onDeleted = onDeleted
         _loader = State(initialValue: PageLoader { try await person.profile() })
@@ -43,7 +45,7 @@ struct DeleteInventorySheet: View {
             Section {
                 NoticeRow(
                     .Inventory.deleteInventoryConfirmation(inventory.name),
-                    detail: uploads.unsent > 0 ? .Shell.unsentFilesDeleted(uploads.unsent) : nil
+                    detail: unsent > 0 ? .Shell.unsentFilesDeleted(unsent) : nil
                 )
             }
             Section {
