@@ -116,8 +116,8 @@ steps = [
 leaves = "Nothing new. The loan of the Camera Lens is open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.tests = ["CareScenarioTests.swift"]
 
 [[scenario]]
 id = "S09"
@@ -144,8 +144,8 @@ steps = [
 leaves = "A sign-out, and at least one session of the owner that an app has started and that is no longer open."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3497
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
 
 [[scenario]]
 id = "S11"

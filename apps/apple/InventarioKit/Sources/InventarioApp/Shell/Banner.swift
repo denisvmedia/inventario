@@ -35,16 +35,19 @@ final class Banners {
 struct BannerLayer: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
     let banners: Banners
+    /// The height of what the banner must not cover, where the tabs are out of sight.
+    var room: CGFloat?
 
     func body(content: Content) -> some View {
+        let bottom = room ?? banners.bottom
         content
-            .overlay(alignment: banners.bottom == nil ? .top : .bottom) {
+            .overlay(alignment: bottom == nil ? .top : .bottom) {
                 if let banner = banners.current {
                     BannerView(banner: banner) { banners.hide(banner.id) }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .padding(.bottom, banners.bottom ?? 0)
-                        .ignoresSafeArea(edges: banners.bottom == nil ? [] : .bottom)
+                        .padding(.bottom, bottom ?? 0)
+                        .ignoresSafeArea(edges: bottom == nil ? [] : .bottom)
                         .transition(.opacity)
                         .task(id: banner.id) {
                             // A button needs more time, and with VoiceOver much more.

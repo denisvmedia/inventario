@@ -28,7 +28,7 @@ final class Home {
     var isChoosing = false
 
     let active: Connections.Active
-    let account: Account
+    private(set) var account: Account
     let service: any InventoryService
     @ObservationIgnored private let owner: DataOwner
     @ObservationIgnored private let remembered: LocalCopy<RememberedInventories>
@@ -150,6 +150,11 @@ final class Home {
         if case .open(let inventory) = opening { show(inventory) } else { stage = .choosing }
     }
 
+    /// The same person has another name now.
+    func rename(_ account: Account) {
+        self.account = account
+    }
+
     // MARK: - Opening
 
     /// Opens another inventory at the same tab.
@@ -164,6 +169,15 @@ final class Home {
     /// they are no part of it.
     func openSettings() {
         if let navigator { navigator.open(.settings, after: .root(navigator.tab)) }
+    }
+
+    /// Leads to the copies of the personal data from wherever the person is. The way back leads there, but an item goes
+    /// away as it does for the settings.
+    func openCopies() {
+        guard let navigator else { return }
+        let tab = navigator.tab
+        let last = navigator.steps(of: tab, to: navigator.itemBesideList(of: tab)).last
+        navigator.open(.personalExport, after: last.map { .step(tab, $0) } ?? .root(tab))
     }
 
     private func show(_ inventory: Inventory) {

@@ -133,7 +133,7 @@ struct ItemGrid<Top: View, Bottom: View>: View {
         let position = switch beginning {
         case .top: ScrollPosition(idType: ListedItem.ID.self)
         case .item(let id): ScrollPosition(id: id, anchor: .top)
-        case .offset(let offset): ScrollPosition(idType: ListedItem.ID.self, y: offset)
+        case .offset(let offset, _): ScrollPosition(idType: ListedItem.ID.self, y: offset)
         }
         _beginning = State(initialValue: beginning)
         _position = State(initialValue: position)

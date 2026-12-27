@@ -11,8 +11,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["ItemCare.kt#CareSheet", "ItemCare.kt#CareKind"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["CareSheet.swift#CareSheet", "FinishSheet.swift#FinishSheet", "CareActs.swift#CareActs"]
 
 [[capability]]
 id = "care.service"
@@ -27,8 +27,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["ItemCare.kt#CareSheet"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["CareSheet.swift#CareSheet", "FinishSheet.swift#FinishSheet", "CareRows.swift#CostRows"]
 
 [[capability]]
 id = "care.reminders"
@@ -43,8 +43,8 @@ operations = [
 vectors = ["dates.json"]
 android.status = "done"
 android.evidence = ["ItemCare.kt#careLines"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["CareRows.swift#ReminderRows", "CareFields.swift#CareFields"]
 
 [[capability]]
 id = "care.maintenance"
@@ -59,8 +59,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["ItemCare.kt#careLines", "ItemCare.kt#CareRow"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["CareSheet.swift#CareSheet", "FinishSheet.swift#FinishSheet"]
 
 [[capability]]
 id = "care.supplies"
@@ -74,8 +74,8 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["ItemCare.kt#careLines"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["CareSheet.swift#CareSheet", "CareOnItem.swift#CareRow"]
 
 [[capability]]
 id = "care.single-piece"
@@ -83,5 +83,5 @@ title = "Lending, service and maintenance are refused for an entry of several pi
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["ItemCare.kt#CareSheet"]
-apple.status = "pending"
-apple.issue = 3492
+apple.status = "done"
+apple.evidence = ["NewCareSheet.swift#NewCareSheet"]

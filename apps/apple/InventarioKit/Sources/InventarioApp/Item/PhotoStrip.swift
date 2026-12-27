@@ -18,6 +18,7 @@ struct PhotoStrip: View {
                 ForEach(photos) { photo in
                     PhotoPage(photo: photo, isInSight: photo.id == shown)
                         .containerRelativeFrame(.horizontal)
+                        .viewerSource(.strip(photo.id))
                         .onTapGesture { open?(photo.id) }
                 }
             }

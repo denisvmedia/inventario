@@ -40,15 +40,13 @@ extension Connection {
     /// A refused link says nothing about the session, so the session is renewed only when the server does not take it
     /// for the question to `source`. From the first request to the last, all of this is one call for `settled`.
     func fetch(
-        _ operation: APIOperation, at known: String?, or source: LinkSource, to file: URL, limit: Int? = nil,
-        since start: SignedIn
+        _ operation: APIOperation, at known: String?, or source: LinkSource, to target: Target, since start: SignedIn
     ) async throws -> Download {
         let start = try latest(of: start)
         calls.begin()
         defer { calls.end() }
         func open(_ address: String, as session: Session) async throws -> Download {
             let call = Call(method: .get, url: try link(address, of: operation).url, patience: .transfer)
-            let target = Target(file: file, limit: limit)
             return Download(mimeType: try await save(call, to: target, as: session, bearer: false), link: address)
         }
         if let known {
@@ -82,5 +80,31 @@ extension Connection {
             throw .unexpected
         }
         return link
+    }
+}
+
+// MARK: - Uploads
+
+extension Connection {
+    /// Sends files as a form. `recognizes` is for an operation that lets a model look at them.
+    ///
+    /// `starts` runs right before each attempt to send them. From then on the server can have the files, whatever the
+    /// upload ends with. An error in it stops the upload.
+    public func upload(
+        _ files: [UploadFile], with operation: APIOperation, _ parameters: String..., recognizes: Bool = false,
+        starts: @Sendable () async throws -> Void = {}
+    ) async throws -> JSONValue {
+        let url = try endpoint.api(operation, parameters)
+        // Copying the files takes a while, and somebody else can sign in until it is done.
+        let start = try current()
+        let form = try await MultipartForm.write(files)
+        defer { form.remove() }
+        let call = Call(
+            method: operation.method, url: url, body: .form(form), patience: .upload(recognizes: recognizes)
+        )
+        return try await authorized(as: start) { session in
+            try await starts()
+            return try await self.json(call, as: session).value
+        }
     }
 }

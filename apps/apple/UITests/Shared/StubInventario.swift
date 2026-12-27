@@ -14,6 +14,8 @@ enum StubInventario {
     static let passwordOfViewer = "Password6"
     /// Leads to the second step.
     static let passwordWithSecondStep = "Password2"
+    /// Stands for the sign-in with a provider: the account has no password, and its second step is on.
+    static let passwordOfAProvider = "Password7"
     /// Is refused only after `refuse()`.
     static let heldWrongPassword = "Password5"
     /// Too easy for a new account.
@@ -30,22 +32,24 @@ enum StubInventario {
     /// Lets the answer to `heldWrongPassword` go.
     static func refuse() { isRefusing.withLock { $0 = true } }
 
-    /// `delay` is the time that each answer takes. A server that has stopped can start again with its `world` and on
-    /// its `port`.
+    /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step. A
+    /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
-        delay: Duration = .zero, in world: World = World(), port: Int = 0
+        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
+        let account = StubAccount()
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
-            return await answer(request, in: world)
+            if offersProvider, let answer = providerAnswer(request) { return answer }
+            return await answer(request, in: world, account)
         }
     }
 
     /// Starts a server whose inventory "Home" and item "Bicycle" have the slug and the id that they have on another
     /// server. It takes each upload and never answers.
     static func startTwin(slug: String, bicycle: String) async throws -> StubServer {
-        let world = World()
+        let (world, account) = (World(), StubAccount())
         return try await StubServer { request in
             guard !request.target.hasSuffix("/uploads/file") else { return .silence }
             let target = request.target.replacing("/g/\(slug)", with: "/g/home").replacing(bicycle, with: "2")
@@ -53,7 +57,7 @@ enum StubInventario {
                 StubServer.Request(
                     method: request.method, target: target, headers: request.headers, body: request.body,
                     connection: request.connection
-                ), in: world
+                ), in: world, account
             )
             return answer.replacing([
                 "\"slug\": \"home\"": "\"slug\": \"\(slug)\"", "\"id\":\"2\"": "\"id\":\"\(bicycle)\"",
@@ -62,18 +66,40 @@ enum StubInventario {
         }
     }
 
-    private static func answer(_ request: StubServer.Request, in world: World) async -> Reply {
+    private static func providerAnswer(_ request: StubServer.Request) -> Reply? {
+        let path = "/api/v1/auth/oauth/mobile"
+        switch request.target.split(separator: "?").first.map(String.init) {
+        case "\(path)/providers":
+            return .json(#"{"can_link": true, "providers": [{"name": "oidc", "display_name": "Sample ID"}]}"#)
+        case "\(path)/oidc/start":
+            // The provider and the return page of the server in one.
+            let query = URLComponents(string: request.target)?.queryItems ?? []
+            let state = query.first { $0.name == "state" }?.value ?? ""
+            let back = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&amp;grant=stub-grant"
+            let page = "<!doctype html><title>Sample ID</title><h1><a href=\"\(back)\">Open Inventario</a></h1>"
+            return .whole(200, Data(page.utf8), headers: ["Content-Type: text/html; charset=utf-8"])
+        case "\(path)/exchange":
+            return request.text.contains(#""grant":"stub-grant""#) ? secondStep : .status(401)
+        default: return nil
+        }
+    }
+
+    private static func answer(
+        _ request: StubServer.Request, in world: World, _ account: StubAccount
+    ) async -> Reply {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch request.target {
         case "/api/v1/feature-flags": return .json(#"{"public_scan": true, "plans": true}"#)
-        case "/api/v1/auth/login": return await signIn(body["password"] as? String, to: world)
+        case "/api/v1/auth/login":
+            if body["password"] as? String == passwordOfAProvider { account.loseThePassword() }
+            return await signIn(body["password"] as? String, to: world)
         case "/api/v1/auth/login/mfa":
             let isRight = body["totp_code"] as? String == code || body["backup_code"] as? String == backupCode
             return isRight ? session(of: world, with: ["Home"]) : .status(401, "Invalid code")
         case "/api/v1/auth/logout": return .status(204)
         case "/api/v1/register": return await newAccount(body)
         case "/api/v1/forgot-password": return .json(#"{"message": "Sent"}"#)
-        default: return inventoryAnswer(request, body, in: world)
+        default: return account.answer(request, body) ?? inventoryAnswer(request, body, in: world)
         }
     }
 
@@ -82,11 +108,11 @@ enum StubInventario {
             try? await Task.sleep(for: .milliseconds(50))
         }
         return switch secret {
-        case password: session(of: world, with: ["Home"])
+        case password, passwordOfAProvider: session(of: world, with: ["Home"])
         case passwordWithTwoInventories: session(of: world, with: ["Home", "Office"])
         case passwordWithoutInventory: session(of: world, with: [])
         case passwordOfViewer: session(of: world, with: ["Library"])
-        case passwordWithSecondStep: .json(#"{"mfa_required": true, "mfa_token": "token"}"#)
+        case passwordWithSecondStep: secondStep
         default: .status(401, "Invalid credentials")
         }
     }
@@ -96,7 +122,6 @@ enum StubInventario {
     ) -> Reply {
         let path = request.target.prefix { $0 != "?" }
         switch (request.method, String(path)) {
-        case ("GET", "/api/v1/auth/me"): return .json(#"{"id": "user", "name": "Person", "email": "\#(email)"}"#)
         case ("GET", "/api/v1/groups") where world.fails(.list): return .status(500)
         case ("GET", "/api/v1/invites/\(invitation)") where world.fails(.invitation): return .status(500)
         case ("GET", "/api/v1/groups"):
@@ -115,19 +140,29 @@ enum StubInventario {
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case (let method, let path):
             return world.files.answer(request, path) ?? world.formAnswer(request, path)
+                ?? careAnswer(method, path, request.target, body, in: world)
                 ?? itemAnswer(method, path, request.target)
         }
+    }
+
+    /// The records of the items of "Home" and "Library". Nil for a request about something else.
+    private static func careAnswer(
+        _ method: String, _ path: String, _ target: String, _ body: [String: Any], in world: World
+    ) -> Reply? {
+        let parts = path.split(separator: "/").dropFirst(3)
+        guard ["home", "library"].contains(parts.first) else { return nil }
+        let query = URLComponents(string: target)?.queryItems ?? []
+        return world.care.answer(method, parts.dropFirst().joined(separator: "/"), query, body)
     }
 
     private static func itemAnswer(_ method: String, _ path: String, _ target: String) -> Reply {
         switch method {
         case "GET" where path.hasPrefix("/api/v1/files/download/"):
-            // The number of a photo is in its path, whether this is the photo or a small picture of it.
-            let photo = path.split(separator: "/").compactMap { Int($0) }.last ?? 1
-            return .whole(200, StubCovers.jpeg(photo), headers: ["Content-Type: image/jpeg"])
+            return StubContents.answer(path) ?? .status(404)
         case "GET" where path.hasPrefix("/api/v1/g/"): return list(of: path, target)
-        // A write about an item is taken and changes nothing.
+        // A write about an item or a file is taken and changes nothing.
         case _ where path.hasPrefix("/api/v1/g/home/commodities/"): return .json("{}")
+        case _ where path.hasPrefix("/api/v1/g/home/files/"): return .json("{}")
         default: return .status(404)
         }
     }
@@ -141,6 +176,8 @@ enum StubInventario {
         let answer = hasItems ? StubItemPage.answer(path, query) ?? StubItems.answer(path, query) : nil
         return .json(answer ?? #"{"data": [], "meta": {}}"#)
     }
+
+    private static let secondStep = Reply.json(#"{"mfa_required": true, "mfa_token": "token"}"#)
 
     /// The id of an inventory is its name.
     private static func group(_ name: String) -> String {
@@ -180,6 +217,8 @@ enum StubInventario {
 
     /// What the server knows.
     final class World: Sendable {
+        /// What the items are lent out for, when they need maintenance, and so on.
+        fileprivate let care = StubCare()
         /// The names of the inventories of the person.
         fileprivate let inventories = Mutex<[String]>([])
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.

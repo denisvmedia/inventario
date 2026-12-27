@@ -13,6 +13,7 @@ struct ItemContent: View {
     let workspace: Workspace
     let acts: ItemActs
     let attaching: Attaching
+    let care: CareActs
     /// The size of the page with everything that the bars cover.
     let size: CGSize
     let insets: EdgeInsets
@@ -70,15 +71,24 @@ struct ItemContent: View {
         return PhotoStrip(
             photos: photos, name: summary.name,
             current: Binding { workspace.items.photos[model.id] } set: { workspace.items.photos[model.id] = $0 },
-            open: showFile
+            open: show(photos) { .strip($0) }
         )
         .frame(height: max(min(0.86 * width, 400, most), 120))
     }
 
-    /// The viewer connects here (#3487): `showFile` opens it with the photos in the order of the strip, then the
-    /// documents, and the position of the file. While the viewer is open, it keeps `workspace.items.photos` up to
-    /// date, and the strip follows. Until then a file is a picture and no button.
-    private var showFile: ((Attachment.ID) -> Void)? { nil }
+    /// Opens the viewer with the photos in the order of the strip, and then the documents. Without the files there is
+    /// nothing to open yet.
+    private func show(_ photos: [ItemPhoto], from source: @escaping (Attachment.ID) -> ViewerSource)
+        -> ((Attachment.ID) -> Void)? {
+        guard let files = model.files else { return nil }
+        let all = photos.compactMap(\.file) + files.filter { !$0.isPicture }
+        return { [memory = workspace.items, item = model.id, cover = summary.cover?.fileID] file in
+            guard let start = all.firstIndex(where: { $0.id == file }) else { return }
+            memory.covers[item] = cover
+            memory.sources.current = source(file)
+            open(.viewer(files: all, start: start, item: item))
+        }
+    }
 
     // MARK: - The sections
 
@@ -93,7 +103,7 @@ struct ItemContent: View {
 
     private static let uploads = "uploads"
 
-    /// What the item is. What it is lent out or in service for (#3492) belongs right before the warranty.
+    /// What the item is.
     @ViewBuilder private var facts: some View {
         ItemHead(summary: summary, item: model.item, workspace: workspace)
             .onGeometryChange(for: Bool.self) { [top = insets.top] in
@@ -108,6 +118,9 @@ struct ItemContent: View {
             PageSection { UploadsRow(files).accessibilityFocused($isAtUploads) }.id(Self.uploads)
         }
         if summary.isDraft, workspace.canWrite { ReviewSection(acts: acts) }
+        CareSummary(
+            model: model, status: summary.status, acts: workspace.canWrite ? care : nil, retry: workspace.reload
+        )
         WarrantySection(summary: summary, notes: model.item?.warrantyNotes ?? "")
         if let item = model.item {
             let facts = ItemFact.all(of: item, in: workspace)
@@ -124,13 +137,15 @@ struct ItemContent: View {
         }
     }
 
-    /// What belongs to the item. Its reminders, maintenance and supplies (#3492) come first.
+    /// What belongs to the item.
     @ViewBuilder private func papers(_ photos: [ItemPhoto], in page: ScrollViewProxy) -> some View {
         let failures = model.partFailures
+        CareSection(model: model, acts: workspace.canWrite ? care : nil)
         ItemFilesSection(
             files: model.files, photos: photos, isLoading: model.isWaitingForFiles, failure: failures.files,
             uploads: files, showUploads: { showUploads(in: page) },
-            attaching: workspace.canWrite ? attaching : nil, open: showFile, retry: workspace.reload
+            attaching: workspace.canWrite ? attaching : nil, open: show(photos) { .list($0) },
+            retry: workspace.reload
         )
         LinkedDocumentsSection(
             documents: model.documents, failure: failures.documents, acts: workspace.canWrite ? acts : nil,

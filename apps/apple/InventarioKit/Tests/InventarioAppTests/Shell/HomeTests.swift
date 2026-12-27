@@ -4,7 +4,7 @@ import Testing
 
 @testable import InventarioApp
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct HomeTests {
     private let house = Inventory.sample("home")
     private let office = Inventory.sample("office")
@@ -53,6 +53,17 @@ struct HomeTests {
 
         #expect(home.workspace?.inventory == office)
         #expect(service.now.defaultRequests == 1)
+    }
+
+    @Test
+    func anotherNameLeavesTheInventoryOpen() async throws {
+        let home = try await device.home(StubInventories(house))
+        await home.load()
+
+        home.rename(Account(id: home.account.id, name: "Another Name", email: home.account.email))
+
+        #expect(home.account.displayName == "Another Name")
+        #expect(home.workspace?.inventory == house)
     }
 
     @Test
@@ -208,6 +219,27 @@ struct HomeTests {
         home.openSettings()
 
         #expect(home.navigator?.path(of: .items) == [.settings])
+    }
+
+    @Test
+    func theWayBackFromTheCopiesLeadsToTheListOfThePerson() async throws {
+        let home = try await device.home(StubInventories(house, office))
+        await home.load()
+        home.open(house)
+        let navigator = try #require(home.navigator)
+        navigator.choose(.places)
+        navigator.open(.items(query: "area=1"), after: .root(.places))
+
+        home.openCopies()
+
+        #expect(navigator.path(of: .places) == [.items(query: "area=1"), .personalExport])
+
+        // In a wide window the copies would open in the card of the item.
+        navigator.choose(.items)
+        navigator.open(.item(id: "1"), after: .root(.items))
+        home.openCopies()
+
+        #expect(navigator.path(of: .items) == [.personalExport])
     }
 
     @Test

@@ -17,11 +17,20 @@ extension Item {
 
 extension Attachment {
     static func sample(
-        _ id: String, type: String = "image/jpeg", kind: String = "", title: String = ""
+        _ id: String, type: String = "image/jpeg", kind: String = "", title: String = "",
+        links: [(type: String, id: String)] = []
     ) throws -> Attachment {
-        try Attachment([
+        let links = links.map { link -> JSONValue in
+            [
+                "id": .text("\(link.type)-\(link.id)"), "entity_type": .text(link.type), "entity_id": .text(link.id),
+                "entity_name": .text("Name of \(link.id)"), "meta": .text(kind)
+            ]
+        }
+        return try Attachment([
             "id": .text(id),
-            "attributes": ["title": .text(title), "mime_type": .text(type), "category": .text(kind)]
+            "attributes": [
+                "title": .text(title), "mime_type": .text(type), "category": .text(kind), "links": .list(links)
+            ]
         ])
     }
 }
@@ -42,6 +51,7 @@ nonisolated final class StubItemService: ItemPageService {
         var item: Result<Item, Failure>
         var files: [Result<Page<Attachment>, Failure>] = [.success(Page(entries: [], hasMore: false))]
         var documents: Result<[LinkedDocument], Failure> = .success([])
+        var care: Result<[CareRecord], Failure> = .success([])
         /// The numbers of the pages of files that somebody has asked for.
         var filePages: [Int] = []
         var itemRequests = 0
@@ -73,5 +83,9 @@ nonisolated final class StubItemService: ItemPageService {
 
     func documents(ofItem id: Item.ID, in inventory: Inventory) async throws -> [LinkedDocument] {
         try now.documents.get()
+    }
+
+    func care(ofItem id: Item.ID, in inventory: Inventory) async throws -> [CareRecord] {
+        try now.care.get()
     }
 }

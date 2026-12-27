@@ -231,6 +231,13 @@ struct CloseAction {
         withAnimation { if let way { way.navigator.close(way.page) } }
     }
 
+    /// Leaves at once, when the page has made its own way out.
+    func withoutAnimation() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { if let way { way.navigator.close(way.page) } }
+    }
+
     /// Leaves a sheet or a cover for the root of a tab.
     func callAsFunction(for tab: AppTab) {
         withAnimation { if let way { way.navigator.close(way.page, for: tab) } }
