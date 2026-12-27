@@ -30,7 +30,7 @@ struct PlaceFilesView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .refreshable {
             workspace.reload()
             await files.finish(workspace.version)

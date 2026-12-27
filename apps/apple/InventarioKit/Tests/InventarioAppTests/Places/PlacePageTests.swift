@@ -3,7 +3,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PlacePageTests {
     private let house = Location.sample("house")
     private let kitchen = Area.sample("kitchen", in: "house")

@@ -121,7 +121,7 @@ private struct PlacesContent: View {
             .padding(.horizontal, BarSize.margin)
             .padding(.bottom, 24)
         }
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
     }
 
     private var empty: some View {

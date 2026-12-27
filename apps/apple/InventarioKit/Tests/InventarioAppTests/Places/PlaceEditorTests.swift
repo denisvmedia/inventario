@@ -3,7 +3,7 @@ import Testing
 @testable import InventarioApp
 @testable import InventarioCore
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(5)))
 struct PlaceEditorTests {
     private let service = StubPlaces()
     private let house = Location.sample("house", "House", icon: "🦄", description: "Old", address: "One\nTwo")

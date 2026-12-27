@@ -206,7 +206,7 @@ struct PlaceAreas: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
         .modifier(PlacesPull(workspace: workspace))
     }
 }

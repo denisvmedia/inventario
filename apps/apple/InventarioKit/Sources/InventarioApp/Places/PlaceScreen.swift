@@ -58,6 +58,6 @@ private struct GonePlace: View {
                 .accessibilityIdentifier("leave-gone")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.brandBackground, ignoresSafeAreaEdges: .all)
+        .pageBackground()
     }
 }

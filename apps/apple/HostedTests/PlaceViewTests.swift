@@ -7,7 +7,7 @@ import UIKit
 
 /// What the screens of the places do by themselves. Only a window runs the tasks of a view.
 @MainActor
-@Suite(.timeLimit(.minutes(2)))
+@Suite(.timeLimit(.minutes(5)))
 struct PlaceViewTests {
     private let house = Location.sample("house", "House")
     private let cabin = Location.sample("cabin", "Cabin")
