@@ -36,8 +36,7 @@ struct FormRows {
 
     /// The id of the row that a field is in.
     func row(of field: FormField) -> FormField {
-        guard !isLarge else { return field }
-        return switch field {
+        switch field {
         case .type: .quantity
         case .model: .brand
         case .currency: .price
@@ -202,7 +201,8 @@ extension FormModel {
     }
 }
 
-/// Two fields next to each other. In large text they are rows of their own.
+/// The pair stays in one list cell when it stacks so that VoiceOver and keyboard focus
+/// stay on the same field across a text size change.
 struct SideBySide<First: View, Second: View>: View {
     let isStacked: Bool
     let id: FormField
@@ -223,19 +223,20 @@ struct SideBySide<First: View, Second: View>: View {
     }
 
     var body: some View {
-        if isStacked {
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
+            : AnyLayout(Columns(second: second))
+        layout {
             first
-            last
-        } else {
-            Columns(second: second) {
-                first
-                last.overlay(alignment: .leading) {
+            last.overlay(alignment: isStacked ? .top : .leading) {
+                if isStacked {
+                    Divider().offset(y: -12)
+                } else {
                     Rectangle().fill(.separator).frame(width: 1).padding(.vertical, 6).offset(x: -Columns.gap / 2)
                 }
             }
-            .listRowBackground(Color.brandSurface)
-            .id(id)
         }
+        .listRowBackground(Color.brandSurface)
+        .id(id)
     }
 
     private struct Columns: Layout {
@@ -309,6 +310,7 @@ struct PickLabel: View {
                         .multilineTextAlignment(.leading)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: arrow)
                 .font(.footnote.weight(.semibold))

@@ -40,8 +40,7 @@ struct FileFilterRow: View {
         .onAppear { showChosen() }
         .onChange(of: list.query) { showChosen() }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(height: BarSize.chips)
+        .modifier(ChipRowHeight())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("filter-row")
     }

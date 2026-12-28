@@ -149,7 +149,12 @@ private struct PhotoHeader: View {
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("account-name")
             if account.displayName != account.email {
-                Text(verbatim: account.email).foregroundStyle(.brandMuted).multilineTextAlignment(.center)
+                Text(verbatim: account.email)
+                    .foregroundStyle(.brandMuted)
+                    .multilineTextAlignment(.center)
+                    .accessibilityLabel(Text(.Common.email))
+                    .accessibilityValue(Text(verbatim: account.email))
+                    .accessibilityIdentifier("account-email")
             }
             if let failure = submission.failure { ErrorText(failure.text) }
         }

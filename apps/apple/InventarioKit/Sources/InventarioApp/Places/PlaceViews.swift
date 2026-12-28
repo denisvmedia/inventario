@@ -242,16 +242,18 @@ private struct PlaceMenuLayer: ViewModifier {
     let edit: ((PlaceEdit) -> Void)?
 
     func body(content: Content) -> some View {
-        content.contextMenu {
-            Button(.Places.showItems, systemImage: "shippingbox") { open(.place(kind, id: id)) }
-            if let edit {
-                if kind == .location {
-                    Button(.Places.addArea, systemImage: "plus") { edit(.newArea(location: id)) }
-                }
-                Button(.Places.edit, systemImage: "pencil") { edit(.place(kind, id)) }
+        content.contextMenu { actions }.accessibilityActions { actions }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(.Places.showItems, systemImage: "shippingbox") { open(.place(kind, id: id)) }
+        if let edit {
+            if kind == .location {
+                Button(.Places.addArea, systemImage: "plus") { edit(.newArea(location: id)) }
             }
-            PrintLabelButton(kind: kind, id: id, areas: areas)
+            Button(.Places.edit, systemImage: "pencil") { edit(.place(kind, id)) }
         }
+        PrintLabelButton(kind: kind, id: id, areas: areas)
     }
 }
 

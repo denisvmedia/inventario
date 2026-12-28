@@ -4,8 +4,9 @@ title = "Every control has a spoken name, lists and headings have the right role
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Chrome.kt#SectionTitle", "AuthUi.kt#ErrorText"]
-apple.status = "pending"
-apple.issue = 3507
+apple.status = "done"
+apple.evidence = ["ZoomView.swift#ZoomView", "PinPad.swift#PinPad", "Banner.swift#Banners", "CameraControls.swift#CameraControls", "FileCell.swift#SpokenFile"]
+apple.tests = ["FileCellTests.swift#spokenActionsFollowTheMenuAndLeaveSwipeActionsToTheList", "FilesTests.swift#testAPersonFindsAFile", "ViewerTests.swift#theSpokenZoomActionsKeepThePhotoWithinItsLimits", "AccessibilityTests.swift#testLock", "AccessibilityTests.swift#testAdminHomeAndTenant", "AccessibilityTests.swift#testSettingsAndAccount"]
 
 [[capability]]
 id = "platform.large-text"
@@ -13,8 +14,9 @@ title = "Large text keeps every screen usable: lines that share a row stack, til
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Chrome.kt#largeText", "Chrome.kt#cardHeight"]
-apple.status = "pending"
-apple.issue = 3507
+apple.status = "done"
+apple.evidence = ["ItemViews.swift#CardSize", "ItemViews.swift#ItemTile", "FormRows.swift#SideBySide", "Fields.swift#NamedRow", "FileViews.swift#NamedFilePicture"]
+apple.tests = ["FilesPageTests.swift#aLargerFontLetsTheFileNameWrap", "FieldRowTests.swift#formCaptionsFollowTheTextSize", "PageColumnTests.swift#aPairStacksBeforeItsLabelsWouldOverlap", "PageColumnTests.swift#aLongFactCanTakeSeveralLines", "ItemRowTests.swift#aTileGrowsWithTheWholeName", "ItemRowTests.swift#aCardAndTheNarrowedRowGrowWithTheWholeName", "ListPlaceTests.swift#largerTextGrowsCardsAndKeepsAtLeastTwoTiles", "AccessibilityTests.swift#testForm", "AccessibilityTests.swift#testFormFocus", "AccessibilityTests.swift#testItemAndPhoto", "AccessibilityTests.swift#testPlaces", "AccessibilityTests.swift#testLists", "AccessibilityTests.swift#testAdminHomeAndTenant"]
 
 [[capability]]
 id = "platform.landscape"
@@ -22,8 +24,9 @@ title = "A phone on its side shows more columns instead of empty space, and the 
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Chrome.kt#lowCards", "LockScreen.kt#LockScreen"]
-apple.status = "pending"
-apple.issue = 3507
+apple.status = "done"
+apple.evidence = ["ListPlace.swift#ListForm", "CameraControls.swift#CameraControls", "PinPad.swift#PinPad"]
+apple.tests = ["ListPlaceTests.swift#aShortPhoneFitsTwoCardsOnlyWhenThereIsRoom", "AccessibilityTests.swift#testLandscapeCamera", "AccessibilityTests.swift#testLock"]
 
 [[capability]]
 id = "apple.platform.keyboard"

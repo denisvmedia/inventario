@@ -447,7 +447,9 @@ jobs:
       !cancelled() && needs.changes.outputs.run == 'true' &&
       (needs.server.result == 'success' || needs.server.result == 'skipped')
     runs-on: xcode-27
-    timeout-minutes: 160
+    # One iPad run already took 145 minutes for 84 UI tests before the four audit passes.
+    # Keep the separate PR sign-in job at 20 minutes.
+    timeout-minutes: 250
     strategy:
       fail-fast: false
       matrix:
@@ -466,7 +468,7 @@ jobs:
           path: ${{ runner.temp }}/server
       - name: Test the app
         # Below the limit of the job: a job that reaches its limit is canceled, and the uploads are skipped.
-        timeout-minutes: 150
+        timeout-minutes: 235
         env:
           APP: ${{ matrix.app }}
           DEVICE: ${{ matrix.device }}
@@ -476,13 +478,17 @@ jobs:
             SERVER="$RUNNER_TEMP/server/inventario"
             chmod +x "$SERVER" # An artifact does not keep the mode of a file.
           fi
-          apps/apple/tools/test.sh --unit --ui --app "$APP" --only "$DEVICE" --server "$SERVER" \
+          checks=(--unit --ui)
+          if [[ "$SERVER" == "$RUNNER_TEMP/server/inventario" ]]; then
+            case "$GITHUB_EVENT_NAME" in schedule|workflow_dispatch) checks+=(--audit) ;; esac
+          fi
+          apps/apple/tools/test.sh "${checks[@]}" --app "$APP" --only "$DEVICE" --server "$SERVER" \
             --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
       - name: Upload the screenshots
-        if: ${{ !cancelled() && matrix.app == 'inventory' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: screenshots-${{ matrix.device }}-${{ matrix.server }}
+          name: screenshots-${{ matrix.device }}-${{ matrix.server }}-${{ matrix.app }}
           path: apps/apple/build/results/screenshots/${{ matrix.device }}/
           if-no-files-found: ignore
           # When one device runs again, the job below merges its new pictures with the old ones of the others.
@@ -506,7 +512,7 @@ jobs:
         with:
           name: inventario-apple-screenshots
           pattern: screenshots-*
-          # A folder for each device and server.
+          # Separate the apps and the sign-in checks for each device and server.
           separate-directories: true
 
   archive:
@@ -576,7 +582,9 @@ jobs:
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    timeout-minutes: 270
+    # Both apps share this simulator. Reserve 75 minutes for disk setup and runtime
+    # installation, 260 for the full suites and audits, and 15 for results.
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -618,7 +626,7 @@ jobs:
         run: apps/apple/tools/ios26-simulators.sh "$DEVICE"
       - name: Test both apps
         id: tests
-        timeout-minutes: 180
+        timeout-minutes: 260
         env:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
@@ -650,7 +658,7 @@ jobs:
               sleep 10
             done
             if ((booted != 0)); then return 124; fi
-            apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
+            apps/apple/tools/test.sh --unit --ui --audit --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
           for try in 1 2 3; do
             before="$(losses)"

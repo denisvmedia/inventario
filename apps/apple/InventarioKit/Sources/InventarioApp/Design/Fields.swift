@@ -63,6 +63,7 @@ struct NamedRow<Field: View>: View {
             HStack(spacing: 6) {
                 Text(name)
                     .font(.fieldName)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(.brandMuted)
                     // The field has the same name.
                     .accessibilityHidden(true)
@@ -178,14 +179,19 @@ public struct PasswordRow<ID: Hashable>: View {
         } field: {
             HStack {
                 field
+                    .accessibilityLabel(Text(name))
                     .focused(focus, equals: id)
                     .accessibilityIdentifier(identifier)
                     .focusMark(id)
-                Button(
-                    isShown ? .Common.hidePassword : .Common.showPassword, systemImage: isShown ? "eye.slash" : "eye",
-                    action: toggle
-                )
-                .labelStyle(.iconOnly)
+                Button(action: toggle) {
+                    Label(
+                        isShown ? .Common.hidePassword : .Common.showPassword,
+                        systemImage: isShown ? "eye.slash" : "eye"
+                    )
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+                }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("show-password")
             }

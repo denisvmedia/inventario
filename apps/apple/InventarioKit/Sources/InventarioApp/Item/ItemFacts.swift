@@ -115,17 +115,11 @@ struct ItemFactRow: View {
     }
 
     private var content: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text(verbatim: fact.name).foregroundStyle(.brandMuted)
-                Spacer(minLength: 0)
-                Text(verbatim: fact.value).multilineTextAlignment(.trailing)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: fact.name).font(.subheadline).foregroundStyle(.brandMuted)
-                Text(verbatim: fact.value)
-            }
+        ItemPair(kind: .fact) {
+            Text(verbatim: fact.name).foregroundStyle(.brandMuted)
+            Text(verbatim: fact.value)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .pageRow()
     }
 }

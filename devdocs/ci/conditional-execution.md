@@ -78,7 +78,7 @@ Android releases use `android/v*` and run the Android workflow.
 | `image_inputs`     | Anything that makes a fresh Docker image necessary or that a lane testing the image (the e2e, kind and Helm kind lanes of `docker.yml`) needs an image for: `Dockerfile`, `.dockerignore`, `docker-compose*.yaml`, `go/**`, `frontend/**`, `scripts/**`, `init-scripts/**`, `Makefile`, `.goreleaser.yaml`, `e2e/**`, `k8s/dev/**` |
 | `helm_kind`        | `Dockerfile`, `go/**`, `helm/**`, `infra/argocd/**`, `infra/helm-overlays/**`, `.github/scripts/preview-manifests.py`: what the Helm kind lane of `docker.yml` installs into kind. Gates that lane on pull requests together with `ci`; the image itself is built whenever `image_inputs` or `ci` matches |
 | `markdown`         | Any `**/*.md`, plus the linter's own config (`.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`), `.github/scripts/changelog-assemble.sh` and `.github/scripts/readme-translations.sh`. Gates `markdown-lint.yml`, which also runs the changelog fragment check and the README translation check |
-| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`, `apple.yml` and `mobile-parity.yml`                                   |
+| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`, `apple.yml`, `apple-gallery.yml` and `mobile-parity.yml`              |
 
 Markdown-only diffs at the repository root (e.g. `README.md`) match only the
 `markdown` filter, so the markdown-lint workflow is the only PR-gated job
@@ -190,14 +190,25 @@ under `dorny/paths-filter`'s default semantics.
   build in `apps/apple/tools/ios26-runtime.txt`. On a pull request it runs only when the job
   itself, the Xcode of the workflow, that file or `ios26-simulators.sh` changes. The
   step that deletes stops on any machine that is not a runner of GitHub.
+- On the schedule and on manual runs with the default inputs, the jobs with the
+  built server run accessibility audits on both apps. The iOS 26 jobs also run
+  these audits whenever they run. Each audit covers light and dark mode at the
+  default and largest text sizes. The full test step gets 235 minutes per app
+  on iOS 27 and 260 minutes for both apps on iOS 26. The sign-in smoke jobs
+  keep their separate 20-minute limit.
+- At 05:15 UTC and on manual dispatch, `apple-gallery.yml` captures the gallery
+  on a portrait iPhone and on a portrait and landscape iPad. It checks all 29
+  scenes in both appearances against the Android list before uploading the 174
+  pictures as `inventario-apple-gallery`.
 - The screenshots of the scenario tests are the artifact
-  `inventario-apple-screenshots`, with a folder for each device and server. The
+  `inventario-apple-screenshots`, with a folder for each device, server and app.
+  The sign-in checks have their own folders for each device and server. The
   ones of iOS 26 are `inventario-apple-screenshots-ios26-iphone` and
   `inventario-apple-screenshots-ios26-ipad`. The artifacts of the single
   devices stay for a week, so that a rerun of one device can be merged with the others.
 - A pull request that changes only `apps/apple/**` starts none of the backend
   or web suites: their `changes` jobs match no filter, and `ci` leaves
-  `apple.yml` out. A push to `master` with only such changes skips their
+  both `apple.yml` and `apple-gallery.yml` out. A push to `master` with only such changes skips their
   workflows through `paths-ignore`. Markdown Lint does run on a pull request
   that changes `apps/apple/README.md`.
 - XcodeGen and SwiftLint are not on the image.

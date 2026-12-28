@@ -7,9 +7,10 @@ struct MarkLabel: View {
     let mark: ItemMark
     /// Whether it lies on a picture.
     var isOnCover = false
+    var expands = false
 
     var body: some View {
-        let lines = typeSize.isAccessibilitySize ? 2 : 1
+        let lines: Int? = expands ? nil : (typeSize.isAccessibilitySize ? 2 : 1)
         Text(mark.text)
             .font(.caption.weight(.semibold))
             .lineLimit(lines)
@@ -73,31 +74,35 @@ struct ItemRow: View {
     private var marksBelow: some View {
         VStack(alignment: .leading, spacing: 2) {
             name
-            if look.place != nil || !look.assetID.isEmpty { detail }
-            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0) }
+            if look.place != nil || !look.assetID.isEmpty {
+                if look.marks.isEmpty && !typeSize.isAccessibilitySize {
+                    detail
+                } else {
+                    let parts = [look.place ?? "", look.assetID].filter { !$0.isEmpty }
+                    Text(verbatim: parts.joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(.brandMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, expands: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var name: some View {
-        Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+        Text(verbatim: look.name).fixedSize(horizontal: false, vertical: true)
     }
 
     /// The place gives way to the asset ID, which has to stay complete.
     private var detail: some View {
         let place = look.place ?? ""
         let assetID = place.isEmpty || look.assetID.isEmpty ? look.assetID : " · " + look.assetID
-        return Group {
-            if typeSize.isAccessibilitySize {
-                Text(verbatim: place + assetID).lineLimit(3)
-            } else {
-                HStack(spacing: 0) {
-                    if !place.isEmpty { Text(verbatim: place).frame(idealWidth: 40, alignment: .leading) }
-                    if !assetID.isEmpty { Text(verbatim: assetID).layoutPriority(1) }
-                }
-                .lineLimit(1)
-            }
+        return HStack(spacing: 0) {
+            if !place.isEmpty { Text(verbatim: place).frame(idealWidth: 40, alignment: .leading) }
+            if !assetID.isEmpty { Text(verbatim: assetID).layoutPriority(1) }
         }
+        .lineLimit(1)
         .font(.subheadline)
         .foregroundStyle(.brandMuted)
     }
@@ -111,26 +116,26 @@ struct ItemCard: View {
     let size: CardSize
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: look.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+            facts
+            // At accessibility sizes there isn't enough room on the picture or beside the facts.
+            if typeSize.isAccessibilitySize && !look.marks.isEmpty { marks(onCover: false) }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: size.height, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        // The text sets the height. Let the cover fill it without proposing its own height.
+        .padding(.leading, size.photo)
+        .overlay(alignment: .leading) {
             CoverImage(look.cover, size: .tile, symbol: look.symbol)
                 .coverSource(of: look.id, in: covers)
-                .overlay(alignment: .bottomLeading) {
-                    if !typeSize.isAccessibilitySize { marks(.leading).padding(6) }
-                }
                 .frame(width: size.photo)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: look.name).font(.headline).lineLimit(size.isLow ? 1 : 2)
-                HStack(alignment: .bottom, spacing: 8) {
-                    facts
-                    // The picture is too narrow for them in large text.
-                    if typeSize.isAccessibilitySize { marks(.trailing) }
+                .overlay(alignment: .bottomLeading) {
+                    if !typeSize.isAccessibilitySize { marks(onCover: true).padding(6) }
                 }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(height: size.height)
         .background(Color.brandSurface)
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .ignore)
@@ -149,13 +154,15 @@ struct ItemCard: View {
             Spacer(minLength: 0)
             if let value = look.value { Text(verbatim: value).font(.subheadline.weight(.semibold)) }
         }
-        .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func marks(_ side: HorizontalAlignment) -> some View {
-        VStack(alignment: side, spacing: 4) {
-            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, isOnCover: side == .leading) }
+    private func marks(onCover: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(look.marks.prefix(2), id: \.self) {
+                MarkLabel(mark: $0, isOnCover: onCover, expands: true)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -176,8 +183,9 @@ nonisolated struct CardSize: Equatable {
     }
 }
 
-/// An item as a picture with its name. All tiles have the same height, with a mark and without one.
+/// At large sizes a status can be taller than the picture. Give it its own lines then.
 struct ItemTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.covers) private var covers
     let look: ItemLook
 
@@ -189,18 +197,28 @@ struct ItemTile: View {
                 .clipShape(.rect(cornerRadius: 14))
                 .coverSource(of: look.id, in: covers)
                 .overlay(alignment: .bottomLeading) {
-                    if let mark = look.marks.first { MarkLabel(mark: mark, isOnCover: true).padding(6) }
+                    if !typeSize.isAccessibilitySize, let mark = look.marks.first {
+                        MarkLabel(mark: mark, isOnCover: true, expands: true)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(6)
+                    }
                 }
             Text(verbatim: look.name)
                 .font(.subheadline.weight(.medium))
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
                 .padding(.top, 6)
             Text(verbatim: look.place ?? look.assetID)
                 .font(.footnote)
                 .foregroundStyle(.brandMuted)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
+            if typeSize.isAccessibilitySize, let mark = look.marks.first {
+                MarkLabel(mark: mark, expands: true).padding(.top, 4)
+            }
         }
-        .lineLimit(1)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(look.isOpen ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))

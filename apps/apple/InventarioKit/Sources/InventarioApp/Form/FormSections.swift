@@ -150,7 +150,7 @@ struct CustomFieldsSection: View {
                 CustomFieldRow(field: field, rows: rows)
             }
         } header: {
-            Text(.Form.webCustomFields)
+            SectionName(.Form.webCustomFields)
         }
     }
 }

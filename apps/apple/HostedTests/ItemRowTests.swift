@@ -13,11 +13,45 @@ struct ItemRowTests {
         return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: width, height: 1000)).height
     }
 
-    private func look(marks: [ItemMark]) -> ItemLook {
+    private func look(marks: [ItemMark], name: String = "Camera", place: String = "Flat / Living room") -> ItemLook {
         ItemLook(
-            id: "1", name: "Camera", place: "Flat / Living room", assetID: "A-0003", value: nil, marks: marks,
+            id: "1", name: name, place: place, assetID: "A-0003", value: nil, marks: marks,
             cover: nil, symbol: "camera"
         )
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .accessibility5])
+    func aTileGrowsWithTheWholeName(size: DynamicTypeSize) {
+        func height(_ name: String, place: String = "Flat") -> CGFloat {
+            let tile = ItemTile(look: look(marks: [], name: name, place: place)).environment(\.dynamicTypeSize, size)
+            return UIHostingController(rootView: tile).sizeThatFits(in: CGSize(width: 150, height: 3000)).height
+        }
+        let short = height("Camera")
+        let longer = height("Camera with a wide lens and a bag for both of them")
+        #expect(longer > short)
+        #expect(height("Camera", place: "Flat / Living room / Cabinet by the window") > short)
+        #expect(height("Camera with a wide lens and a bag for both of them and two more lenses") > longer)
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .accessibility5])
+    func aCardAndTheNarrowedRowGrowWithTheWholeName(size: DynamicTypeSize) {
+        let layout = FrameLayout(size: CGSize(width: 834, height: 1210), isLargeText: size.isAccessibilitySize)
+        let card = CardSize(layout, scale: size.isAccessibilitySize ? 3 : 1)
+        func heights(_ name: String) -> (card: CGFloat, row: CGFloat) {
+            let item = look(marks: [ItemMark(text: WarrantyState.expired.label, isWarning: true)], name: name)
+            let wide = ItemCard(look: item, size: card).environment(\.dynamicTypeSize, size)
+            let narrow = ItemRow(look: item).environment(\.dynamicTypeSize, size)
+            let wideLimit = CGSize(width: card.width, height: 6000)
+            let narrowLimit = CGSize(width: layout.listWidth, height: 6000)
+            return (
+                UIHostingController(rootView: wide).sizeThatFits(in: wideLimit).height,
+                UIHostingController(rootView: narrow).sizeThatFits(in: narrowLimit).height
+            )
+        }
+        let short = heights("Camera")
+        let long = heights(String(repeating: "Camera with a wide lens and bag ", count: 4))
+        #expect(long.card > short.card, "Card heights: \(long.card), \(short.card)")
+        #expect(long.row > short.row, "Narrowed row heights: \(long.row), \(short.row)")
     }
 
     /// A place becomes shorter, but an asset ID says nothing without its end.

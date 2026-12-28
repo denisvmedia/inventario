@@ -75,8 +75,7 @@ private struct PartsRow: View {
             }
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(height: BarSize.chips)
+        .modifier(ChipRowHeight())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("activity-parts")
     }
@@ -92,10 +91,10 @@ private struct PartsRow: View {
                 .foregroundStyle(isOn ? .brandOnAccent : .primary)
                 .padding(.horizontal, 13)
                 .fixedSize()
-                .frame(height: 34)
+                .padding(.vertical, 4)
+                .frame(minHeight: 34)
                 .background(isOn ? Color.accentColor : Color.brandSurface, in: .capsule)
-                // The chip is lower than what a finger needs.
-                .frame(height: BarSize.button)
+                .frame(minHeight: BarSize.button)
                 .contentShape(.rect)
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -146,6 +145,7 @@ private struct ActivityEntries: View {
             Section {
                 ForEach(list.entries ?? []) { entry in
                     row(entry, looks)
+                        .contextMenu { actions(entry) }
                         .swipeActions(edge: .leading, allowsFullSwipe: true) { finishSwipe(entry) }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteSwipe(entry) }
                         .listRowInsets(EdgeInsets())
@@ -172,10 +172,8 @@ private struct ActivityEntries: View {
                             .frame(maxHeight: .infinity)
                             .background(Color.brandSurface, in: .rect(cornerRadius: 18))
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
-                            .contextMenu {
-                                finishSwipe(entry)
-                                deleteSwipe(entry)
-                            }
+                            .contextMenu { actions(entry) }
+                            .accessibilityActions { actions(entry) }
                     }
                 }
                 .padding(.horizontal, BarSize.margin)
@@ -196,6 +194,11 @@ private struct ActivityEntries: View {
     /// The record that this person can end or delete.
     private func openRecord(_ entry: ActivityEntry) -> CareRecord? {
         workspace.canWrite ? entry.record.flatMap { $0.isOpen ? $0 : nil } : nil
+    }
+
+    @ViewBuilder private func actions(_ entry: ActivityEntry) -> some View {
+        finishSwipe(entry)
+        deleteSwipe(entry)
     }
 
     @ViewBuilder private func finishSwipe(_ entry: ActivityEntry) -> some View {

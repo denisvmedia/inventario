@@ -25,6 +25,11 @@ extension AppTestCase {
         press(button("main-action"))
         see("Repeat the PIN")
         typeKeys(Self.pin)
+        // After confirmation the list starts at the top. At large sizes the introductory
+        // text fills a page and the change button is not in the view hierarchy yet.
+        if !button("change-pin").waitForExistence(timeout: 2) {
+            scroll(to: button("change-pin"))
+        }
         see(button("change-pin"))
     }
 

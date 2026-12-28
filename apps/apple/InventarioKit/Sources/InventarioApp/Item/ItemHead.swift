@@ -20,10 +20,7 @@ struct ItemHead: View {
                     Text(verbatim: maker).foregroundStyle(.brandMuted).accessibilityIdentifier("item-maker")
                 }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { chips }
-                VStack(alignment: .leading, spacing: 8) { chips }
-            }
+            ItemPair(kind: .chips) { chips }
             if let status = summary.status, status != .inUse {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: line(of: status))

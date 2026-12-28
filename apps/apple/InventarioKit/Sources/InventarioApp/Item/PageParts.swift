@@ -110,3 +110,49 @@ struct PageRowsSkeleton: View {
         .accessibilityIdentifier("loading-part")
     }
 }
+
+/// Keep each chip or fact in the hierarchy once as text grows. A second copy in
+/// ViewThatFits replaces the accessibility nodes when the row becomes a column.
+struct ItemPair: Layout {
+    enum Kind { case chips, fact }
+    let kind: Kind
+
+    private var gap: CGFloat { kind == .fact ? 16 : 8 }
+    private var lineSpacing: CGFloat { kind == .fact ? 2 : 8 }
+
+    private func stacked(_ views: Subviews, width: CGFloat) -> Bool {
+        views.count == 2 && views[0].sizeThatFits(.unspecified).width + gap
+            + views[1].sizeThatFits(.unspecified).width > width
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let column = stacked(subviews, width: width)
+        let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        guard let first = sizes.first else { return .zero }
+        guard sizes.count == 2 else { return first }
+        let second = sizes[1]
+        if column {
+            return CGSize(width: max(first.width, second.width), height: first.height + lineSpacing + second.height)
+        }
+        let natural = first.width + gap + second.width
+        let span = kind == .fact && width.isFinite ? width : natural
+        return CGSize(width: span, height: max(first.height, second.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = stacked(subviews, width: bounds.width)
+        let offer = ProposedViewSize(width: bounds.width, height: nil)
+        for (index, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(offer)
+            var point = bounds.origin
+            if column {
+                if index == 1 { point.y = bounds.maxY - size.height }
+            } else {
+                if index == 1 { point.x = bounds.maxX - size.width }
+                if kind == .chips { point.y = bounds.midY - size.height / 2 }
+            }
+            view.place(at: point, proposal: offer)
+        }
+    }
+}

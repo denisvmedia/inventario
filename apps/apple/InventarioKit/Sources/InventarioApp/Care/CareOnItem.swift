@@ -62,32 +62,42 @@ private struct CareFailure: View {
 /// One button for each kind of record. They share the width of the page, and move to the side when they need more.
 private struct CareButtons: View {
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 60
+    @State private var room: CGFloat = 0
+    @State private var regular = CGSize.zero
+    @State private var compact = CGSize.zero
     let isReady: Bool
     /// An item that is lent out or in service can neither be lent nor sent to service.
     let isAway: Bool
     let add: (CareKind) -> Void
 
     var body: some View {
-        // Nothing below moves when some of the buttons go away, because all of them have made the room.
-        rows(of: CareKind.allCases)
-            .fixedSize(horizontal: false, vertical: true)
-            .hidden()
-            .overlay {
-                rows(of: CareKind.allCases.filter { !isAway || !$0.isAbsence })
-                    .opacity(isReady ? 1 : 0)
-                    .disabled(!isReady)
-                    .accessibilityHidden(!isReady)
-                    .animation(.default, value: isReady)
+        // Keep the live buttons in one scroll view when the captions grow. Measure both
+        // layouts with every action so the height stays the same when two become unavailable.
+        let narrow = regular.width > room && compact.width <= room
+        let kinds = CareKind.allCases.filter { !isAway || !$0.isAbsence }
+        ScrollView(.horizontal) {
+            row(of: kinds, isNarrow: narrow)
+                .frame(minWidth: room)
+                .padding(.horizontal, BarSize.margin)
+                .opacity(isReady ? 1 : 0)
+                .disabled(!isReady)
+                .accessibilityHidden(!isReady)
+                .animation(.default, value: isReady)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .padding(.horizontal, -BarSize.margin)
+        .frame(height: max(height, narrow ? compact.height : regular.height))
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { room = $0 }
+        .background {
+            ZStack {
+                row(of: CareKind.allCases)
+                    .onGeometryChange(for: CGSize.self, of: \.size) { regular = $0 }
+                row(of: CareKind.allCases, isNarrow: true)
+                    .onGeometryChange(for: CGSize.self, of: \.size) { compact = $0 }
             }
-    }
-
-    private func rows(of kinds: [CareKind]) -> some View {
-        ViewThatFits(in: .horizontal) {
-            row(of: kinds)
-            row(of: kinds, isNarrow: true)
-            ScrollView(.horizontal) { row(of: kinds).padding(.horizontal, BarSize.margin) }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, -BarSize.margin)
+            .fixedSize()
+            .hidden()
         }
     }
 
@@ -144,6 +154,7 @@ struct CareRow: View {
                     .buttonStyle(PageRowStyle())
                     .contextMenu { menu }
                     .accessibilityElement(children: .combine)
+                    .accessibilityActions { menu }
                     .accessibilityIdentifier("care-\(record.kind.rawValue)")
             } else {
                 label
