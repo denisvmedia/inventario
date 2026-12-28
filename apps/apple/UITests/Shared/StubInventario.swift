@@ -267,7 +267,7 @@ enum StubInventario {
         /// Nil for a request about something else, such as one of the items that are there from the start.
         fileprivate func formAnswer(_ request: StubServer.Request, _ path: String) -> Reply? {
             let isForm = path.contains("/drafts") || path.contains("/commodities/item-")
-                || path.hasSuffix("/commodities/scan") || path.hasSuffix("/intake/sessions")
+                || path.hasSuffix("/commodities/scan")
                 || request.method == "POST" && path.hasSuffix("/sellers")
             return isForm ? forms.answer(request) : nil
         }

@@ -24,8 +24,6 @@ final class StubFiles: Sendable {
         var files: [File]
         /// The tags of files, by their slugs.
         var tags = ["manual": "Manual", "receipt": "Receipt"]
-        /// The keys of the reviews that somebody has started.
-        var reviews: [String] = []
     }
 
     private static let samples = [
@@ -58,8 +56,6 @@ final class StubFiles: Sendable {
 
     /// The first file with this name.
     func file(_ name: String) -> File? { state.withLock { $0.files.first { $0.name == name } } }
-
-    var reviews: [String] { state.withLock { $0.reviews } }
 
     /// A draft has become an item, which has its files from now on.
     func move(from draft: String, to item: String) {
@@ -116,9 +112,6 @@ final class StubFiles: Sendable {
         let fields = data?["attributes"] as? [String: Any] ?? [:]
         switch (method, path.first, path.count) {
         case ("POST", "uploads", _): return .status(201, Self.text(row(take(body))))
-        case ("POST", "intake", 2):
-            state.withLock { $0.reviews.append(fields["client_key"] as? String ?? "") }
-            return .status(201, #"{"data": {"id": "review", "attributes": {}}}"#)
         case ("POST", "files", 2): return .json(changeSeveral(path[1], fields))
         case ("POST", "files", 3): return .status(201, attach(path[1], fields))
         case ("DELETE", "files", 4): return .status(detach(path[3]) ? 204 : 404)

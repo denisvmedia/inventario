@@ -68,6 +68,16 @@ final class StubInbox: Sendable {
         switch (request.method, parts[1], parts.count) {
         case ("GET", "inbox", 2):
             return page(URLComponents(string: request.target)?.queryItems ?? [], hasDrafts: parts[0] == "home")
+        case ("POST", "intake", 3) where parts[2] == "sessions":
+            // The camera and Files start the same kind of review. A retry keeps the choices already made.
+            guard let reply = forms.answer(request) else { return nil }
+            let ids = forms.reviewIDs
+            state.withLock { state in
+                for id in ids where !state.reviews.contains(where: { $0.id == id }) {
+                    state.reviews.insert(Review(id: id, candidates: [Candidate(id: "1", name: "Lamp")]), at: 0)
+                }
+            }
+            return reply
         case ("GET", "intake", 4): return look(at: parts[3])
         case ("PATCH", "intake", 6):
             return choose(parts[5], in: parts[3], isChosen: request.text.contains(#""selected":true"#))

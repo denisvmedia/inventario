@@ -118,8 +118,6 @@ final class StubForms: Sendable {
     /// The values of the drafts that are open.
     var drafts: [String] { locked { $0.drafts.filter { $0.item == nil }.map { Self.json($0.values) } } }
     var files: [File] { locked { $0.files } }
-    /// The files that each review reads together.
-    var reviews: [[[String]]] { locked { Array($0.reviews.values) } }
 
     // MARK: - The answers
 
@@ -319,6 +317,13 @@ extension StubForms {
         locked { $0.scan = "{\"data\": {\"attributes\": {\"fields\": {\(products.first ?? "")}\(list)}}}" }
     }
 
+    /// The files that each review reads together.
+    var reviews: [[[String]]] { locked { Array($0.reviews.values) } }
+
+    var reviewIDs: [String] { locked { $0.reviews.keys.map(Self.reviewID) } }
+
+    private static func reviewID(_ key: String) -> String { "review-\(key)" }
+
     /// The same key gives the same review, whatever comes with it.
     private func startReview(_ attributes: [String: Any]) -> Reply {
         let key = attributes["client_key"] as? String ?? ""
@@ -328,7 +333,7 @@ extension StubForms {
                 state.reviews[key] = sources.map { $0["file_ids"] as? [String] ?? [] }
             }
         }
-        return .status(201, Self.json(["data": ["id": "review-\(key)", "type": "intake_sessions"]]))
+        return .status(201, Self.json(["data": ["id": Self.reviewID(key), "type": "intake_sessions"]]))
     }
 }
 

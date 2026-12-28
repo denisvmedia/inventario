@@ -39,8 +39,13 @@ final class UploadTests: AppTestCase {
         try finish { [server] in await server.stop() }
         press(button("add-files"))
         press(app.buttons["Choose a photo"].firstMatch)
-        see(button("uploads-line"))
-        press(button("uploads-line"))
+        // The upload line precedes the tiles. The new card can push it outside the visible part of the page.
+        let line = button("uploads-line")
+        see(line)
+        for _ in 0..<4 where !line.isHittable {
+            if line.frame.midY < page.frame.midY { page.swipeDown() } else { page.swipeUp() }
+        }
+        press(line)
         wait("The line does not lead to the card") { self.button("discard-uploads").isHittable }
         app.terminate()
         server = try finish { try await StubInventario.start(in: world, port: port) }

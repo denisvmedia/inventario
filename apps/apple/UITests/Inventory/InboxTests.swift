@@ -24,6 +24,7 @@ final class InboxTests: AppTestCase {
         see(entry("Cordless drill, Draft"))
         see(entry("Fridge, Needs review"))
         seeBadge("2")
+        keepPicture("I01-inbox")
         press(button("reason-draft"))
         wait("The filter keeps the item") { !self.entry("Fridge").exists && self.entry("Cordless drill").exists }
 
@@ -61,7 +62,7 @@ final class InboxTests: AppTestCase {
         let (hammer, drill) = (candidate("Hammer"), candidate("Drill"))
         see(hammer)
         wait("The page still waits") { !self.app.descendants(matching: .any)["processing"].firstMatch.exists }
-        // After a sign-in with the keyboard and a turn, an iPad can still keep the room of the keyboard.
+        // After rotation the iPad can still reserve space for a keyboard.
         wait("The button is in the middle of the page") {
             let (window, button) = (self.app.windows.firstMatch.frame, self.button("main-action").frame)
             return !self.isPad || window.width > window.height && window.maxY - button.maxY < 60
@@ -69,6 +70,7 @@ final class InboxTests: AppTestCase {
         XCTAssertEqual(hammer.value as? String, "1")
         XCTAssertTrue(candidate("Untitled draft").exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Garden'")).firstMatch.exists)
+        keepPicture("I02-review")
         turnOn(drill)
         wait("The server does not get the choice") { self.world.inbox.review("s1")?.candidates[1].isChosen == true }
 

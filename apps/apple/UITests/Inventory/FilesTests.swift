@@ -17,6 +17,7 @@ final class FilesTests: AppTestCase {
     /// Finds a file by the name of its item, shows it, and filters by a kind.
     func testAPersonFindsAFile() throws {
         try openFiles()
+        keepPicture("F01-files")
         press(button("filters"))
         press(app.segmentedControls.buttons["List"].firstMatch)
         press(button("apply"))
@@ -79,7 +80,9 @@ final class FilesTests: AppTestCase {
 
         openMenu(of: "Invoice 42", and: "Scan for items")
         press(button("confirm"))
-        wait("The review does not open") { self.world.files.reviews.count == 1 && !self.search.exists }
+        see(app.switches.matching(NSPredicate(format: "label == %@", "Lamp")).firstMatch)
+        let invoice = try XCTUnwrap(world.files.file("Invoice 42"))
+        XCTAssertEqual(world.forms.reviews, [[[invoice.id]]])
     }
 
     func testAPersonChangesSeveralFiles() throws {
@@ -89,6 +92,7 @@ final class FilesTests: AppTestCase {
         press(file("Invoice of the shop"))
         press(file("Service book"))
         seeCount("3 selected")
+        keepPicture("F02-selection")
         XCTAssertFalse(button("upload").exists)
 
         // Somebody else is faster with one of them.

@@ -56,6 +56,7 @@ final class LockTests: AppTestCase {
         XCTAssertFalse(field("form-name").exists || app.keyboards.firstMatch.exists)
         enter("1379")
         see("Wrong PIN")
+        keepPicture("L01-locked")
         XCTAssertTrue(lockScreen.exists)
         enter(Self.pin)
         seeNoLock()
