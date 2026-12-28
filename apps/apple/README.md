@@ -962,9 +962,9 @@ sign-on. Go through each of these:
 4. Do the same with an account that has a second step in Inventario. The app asks for
    the code after the sheet has closed.
 5. Sign in with a password. Open Account, then Connected accounts. Tap Connect next
-   to an available provider. Complete the visit, tap Open Inventario, and check that
-   the provider now shows the email used there. Go back and check the provider name
-   on the account page.
+   to an available provider. Complete the visit. If the server shows Open Inventario,
+   tap it. Check that the provider now shows the email used there. Go back and check
+   the provider name on the account page.
 6. Open Connected accounts again. Tap Disconnect, cancel, then repeat and confirm.
    Check that the provider is available again. Keep another sign-in method throughout
    the check. A borrowed account should offer neither action.
