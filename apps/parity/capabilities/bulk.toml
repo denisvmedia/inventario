@@ -4,8 +4,9 @@ title = "Select several items, or all loaded ones, from a long press or the menu
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Bulk.kt#SelectionActions", "Catalog.kt#ItemList"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["ItemSelectionLayer.swift#ItemSelectionLayer", "Items/ItemList.swift#ItemList"]
+apple.tests = ["BulkTests.swift#testTheSelectionSurvivesARestart", "ItemListTests.swift#onlyLoadedItemsOfThisQueryCanBeChanged"]
 
 [[capability]]
 id = "bulk.move-area"
@@ -14,8 +15,9 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/commodities/bulk-move"]
 android.status = "done"
 android.evidence = ["Bulk.kt#BulkSheet"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["MoveInventorySheet.swift#BulkAreaSheet"]
+apple.tests = ["BulkTests.swift#testTwoItemsMoveTogether", "BulkItemChangeTests.swift#bodies"]
 
 [[capability]]
 id = "bulk.update"
@@ -24,8 +26,9 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/commodities/bulk-update"]
 android.status = "done"
 android.evidence = ["Bulk.kt#BulkSheet", "Bulk.kt#TagSheet"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["BulkSheet.swift#BulkStatusSheet", "BulkSheet.swift#BulkTypeSheet", "TagChangeSheet.swift#TagChangeSheet"]
+apple.tests = ["BulkItemChangeTests.swift#bodies", "BulkItemChangeTests.swift#aSaleBelongsToOneItem"]
 
 [[capability]]
 id = "bulk.trash"
@@ -34,8 +37,9 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/commodities/bulk-delete"]
 android.status = "done"
 android.evidence = ["Bulk.kt#BulkSheet"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["BulkSheet.swift#BulkSheet"]
+apple.tests = ["BulkItemChangeTests.swift#batches"]
 
 [[capability]]
 id = "bulk.move-inventory"
@@ -48,8 +52,9 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["Bulk.kt#MoveSheet"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["MoveInventorySheet.swift#MoveInventorySheet", "ItemChange.swift#apply"]
+apple.tests = ["BulkItemChangeTests.swift#bodies", "BulkTests.swift#testOnlyTheLentItemStaysBehind"]
 
 [[capability]]
 id = "bulk.failures"
@@ -57,5 +62,6 @@ title = "Items the server refused are listed with the reason"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["Bulk.kt#BulkFailures"]
-apple.status = "pending"
-apple.issue = 3495
+apple.status = "done"
+apple.evidence = ["RefusalSheet.swift#RefusalSheet", "ChangeResult.swift#ChangeResult"]
+apple.tests = ["BulkItemChangeTests.swift#batches", "BulkTests.swift#testOnlyTheLentItemStaysBehind"]

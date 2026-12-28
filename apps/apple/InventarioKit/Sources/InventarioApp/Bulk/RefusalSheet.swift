@@ -11,6 +11,9 @@ struct Refusals {
     /// How many records of which kind stayed as they were.
     let title: LocalizedStringResource
     let rows: [Row]
+    /// A later request failed. The earlier ones still count.
+    var stopped: Failure?
+    var changed: Int = 0
 }
 
 struct RefusalSheet: View {
@@ -33,11 +36,19 @@ struct RefusalSheet: View {
                     .listRowBackground(Color.brandSurface)
                 } header: {
                     // It is too long for the bar.
-                    Text(refusals.title)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Color.primary)
-                        .textCase(nil)
-                        .accessibilityAddTraits(.isHeader)
+                    if let stopped = refusals.stopped {
+                        ErrorText(stopped.text)
+                        Text(.Bulk.bulkChanged(refusals.changed))
+                            .foregroundStyle(Color.primary)
+                            .textCase(nil)
+                    }
+                    if !refusals.rows.isEmpty {
+                        Text(refusals.title)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                            .textCase(nil)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 }
             }
             .contentMargins(.top, 4, for: .scrollContent)
@@ -57,6 +68,7 @@ struct RefusalSheet: View {
 extension ChangeResult.Reason {
     var text: LocalizedStringResource {
         switch self {
+        case .lent: .Bulk.bulkLent
         case .missing: .Bulk.bulkMissing
         case .refused: .Bulk.bulkRefused
         }

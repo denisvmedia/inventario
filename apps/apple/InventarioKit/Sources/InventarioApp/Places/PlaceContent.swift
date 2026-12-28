@@ -52,12 +52,16 @@ struct PlaceContent: View {
 
     private var bar: some View {
         VStack(spacing: 0) {
-            Group {
-                if page.isSearching { search } else { parts }
+            if page.part == .items, page.list.selection.isActive {
+                SelectionHead(selection: page.list.selection)
+            } else {
+                Group {
+                    if page.isSearching { search } else { parts }
+                }
+                .padding(.horizontal, BarSize.margin)
+                .padding(.bottom, 8)
+                if page.part == .items, page.list.isFiltered { FilterRow(list: page.list, workspace: workspace) }
             }
-            .padding(.horizontal, BarSize.margin)
-            .padding(.bottom, 8)
-            if page.part == .items, page.list.isFiltered { FilterRow(list: page.list, workspace: workspace) }
         }
     }
 
@@ -148,6 +152,9 @@ struct PlaceContent: View {
 
     private func actions(_ areas: [Area]) -> some View {
         Menu {
+            if page.part == .items, workspace.canWrite {
+                Button(.Items.chooseSeveral, systemImage: "checkmark.circle") { page.list.selection.begin() }
+            }
             if let edit {
                 Button(page.kind == .area ? .Places.editArea : .Places.editLocation, systemImage: "pencil") {
                     edit(.place(page.kind, page.id))
