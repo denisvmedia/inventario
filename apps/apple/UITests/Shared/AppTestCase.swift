@@ -27,7 +27,24 @@ class AppTestCase: XCTestCase {
 
     /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
     func keepPicture(_ name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
+        let picture: XCTAttachment
+        #if targetEnvironment(simulator)
+        if app.frame.width > app.frame.height && app.state == .runningForeground {
+            // In landscape XCTest crops the portrait buffer to the rotated app bounds, losing the right
+            // side of the app. Use the full simulator display and bake the orientation into the PNG.
+            let screen = XCUIScreen.main.screenshot().image
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = screen.scale
+            let renderer = UIGraphicsImageRenderer(size: screen.size, format: format)
+            let image = renderer.image { _ in screen.draw(at: .zero) }
+            XCTAssertGreaterThan(image.size.width, image.size.height, name)
+            picture = XCTAttachment(image: image)
+        } else {
+            picture = XCTAttachment(screenshot: app.screenshot())
+        }
+        #else
+        picture = XCTAttachment(screenshot: app.screenshot())
+        #endif
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
@@ -233,7 +250,8 @@ class AppTestCase: XCTestCase {
         for _ in 0..<drags {
             if element.exists && element.isHittable {
                 // The button can go away in between, with its sheet.
-                let (frame, covered) = (element.frame, (try? cover.snapshot())?.frame ?? .null)
+                let frame = element.frame
+                let covered = cover.exists ? (try? cover.snapshot())?.frame ?? .null : .null
                 if covered == frame || !covered.intersects(frame) { return }
             }
             savePasswordLater()

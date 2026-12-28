@@ -61,6 +61,24 @@ struct ViewerTests {
     }
 
     @Test
+    func theSpokenZoomActionsKeepThePhotoWithinItsLimits() {
+        let photo = photo()
+        defer { window.isHidden = true }
+        #expect(photo.isAccessibilityElement)
+        #expect(photo.accessibilityTraits.contains([.image, .supportsZoom]))
+        let center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+        for expected: CGFloat in [2, 4, 8, 8] {
+            #expect(photo.accessibilityZoomIn(at: center))
+            #expect(photo.zoomScale == expected)
+        }
+        for expected: CGFloat in [4, 2, 1, 1] {
+            #expect(photo.accessibilityZoomOut(at: center))
+            #expect(photo.zoomScale == expected)
+        }
+        #expect(!photo.isEnlarged)
+    }
+
+    @Test
     func thePointUnderTheFingerStaysInPlace() {
         let photo = photo()
         let place = CGPoint(x: 100, y: 440)

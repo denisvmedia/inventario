@@ -9,6 +9,7 @@ on:
       - 'apps/apple/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/apple.yml'
+      - '.github/workflows/apple-gallery.yml'
     branches:
       - master
   pull_request:

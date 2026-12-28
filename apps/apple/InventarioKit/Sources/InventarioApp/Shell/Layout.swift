@@ -59,8 +59,15 @@ enum BarSize {
     static let button: CGFloat = 44
     static let spacing: CGFloat = 8
     static let margin: CGFloat = 16
-    /// The row that a list can have below the search field.
-    static let chips: CGFloat = 48
+}
+
+/// The row and the space it reserves in the list must grow together with the text of the chips.
+struct ChipRowHeight: ViewModifier {
+    @ScaledMetric(relativeTo: .subheadline) private var line: CGFloat = 20
+
+    func body(content: Content) -> some View {
+        content.frame(height: max(48, line + 12))
+    }
 }
 
 extension View {

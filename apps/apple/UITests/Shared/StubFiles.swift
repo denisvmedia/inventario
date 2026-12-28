@@ -27,7 +27,7 @@ final class StubFiles: Sendable {
         var tags = ["manual": "Manual", "receipt": "Receipt"]
     }
 
-    private static let samples = [
+    static let samples = [
         File(id: "71", name: "Invoice of the shop.pdf", type: "application/pdf", kind: "documents", tags: ["receipt"]),
         File(id: "67", name: "Bicycle in the garden", type: "image/jpeg"),
         File(

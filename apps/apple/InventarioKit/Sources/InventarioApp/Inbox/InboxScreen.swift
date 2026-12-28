@@ -23,7 +23,7 @@ struct InboxScreen: View {
                 await board.list.finish(workspace.version)
             }
             .modifier(BelowBar())
-            .safeAreaBar(edge: .top, spacing: 0) { ReasonsRow(board: board) }
+            .filtersBelowTitle { ReasonsRow(board: board) }
             .pageBackground()
             .rootBar(.Shell.inbox)
     }
@@ -54,8 +54,7 @@ private struct ReasonsRow: View {
             }
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(height: BarSize.chips)
+        .modifier(ChipRowHeight())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inbox-reasons")
     }
@@ -71,10 +70,10 @@ private struct ReasonsRow: View {
                 .foregroundStyle(isOn ? .brandOnAccent : .primary)
                 .padding(.horizontal, 13)
                 .fixedSize()
-                .frame(height: 34)
+                .padding(.vertical, 4)
+                .frame(minHeight: 34)
                 .background(isOn ? Color.accentColor : Color.brandSurface, in: .capsule)
-                // The chip is lower than what a finger needs.
-                .frame(height: BarSize.button)
+                .frame(minHeight: BarSize.button)
                 .contentShape(.rect)
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -129,10 +128,15 @@ private struct InboxEntries: View {
     private func rows(_ entries: [InboxEntry]?, _ symbols: [String: String]) -> some View {
         // Where the words begin.
         let line: CGFloat = layout.isLargeText ? 16 : 86
+        let hasContent = entries.map { !$0.isEmpty || list.hasMore } ?? false
         return List {
             Section {
                 // One row that is always there, so that there is something to scroll to.
-                VStack(spacing: 0) { top(entries, columns: 1) }.frame(maxWidth: .infinity, minHeight: 1).id(Self.start)
+                VStack(spacing: 0) { top(entries, columns: 1) }
+                    .frame(maxWidth: .infinity, minHeight: 1)
+                    // An empty scroll anchor must never become an unnamed row for VoiceOver.
+                    .accessibilityHidden(list.failure == nil && hasContent)
+                    .id(Self.start)
             }
             .modifier(PlainSection())
             Section {
@@ -146,7 +150,9 @@ private struct InboxEntries: View {
                 }
             }
             Section {
-                VStack(spacing: 0) { bottom }.frame(maxWidth: .infinity, minHeight: 1)
+                VStack(spacing: 0) { bottom }
+                    .frame(maxWidth: .infinity, minHeight: 1)
+                    .accessibilityHidden(list.nextFailure == nil && !list.hasMore)
             }
             .modifier(PlainSection())
         }
@@ -165,6 +171,7 @@ private struct InboxEntries: View {
                             .background(Color.brandSurface, in: .rect(cornerRadius: 18))
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
                             .contextMenu { discardButton(entry) }
+                            .accessibilityActions { discardButton(entry) }
                     }
                 }
                 .padding(.horizontal, BarSize.margin)
@@ -211,7 +218,7 @@ private struct InboxEntries: View {
     // MARK: - Around the entries
 
     @ViewBuilder private func top(_ entries: [InboxEntry]?, columns: Int) -> some View {
-        Color.clear.frame(height: 8)
+        Color.clear.frame(height: 8).accessibilityHidden(true)
         if let failure = list.failure {
             FailureRow(failure) { workspace.reload() }
         } else if entries == nil {

@@ -34,12 +34,18 @@ struct ItemScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(verbatim: model.summary?.name ?? "")
-                        .font(.headline)
-                        .lineLimit(1)
-                        .opacity(isNameHidden ? 1 : 0)
-                        .animation(.default, value: isNameHidden)
-                        .accessibilityHidden(!isNameHidden)
+                    // Keep the principal slot while the heading is in view. An invisible copy
+                    // would still take space and participate in Dynamic Type layout.
+                    ZStack {
+                        Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                        if isNameHidden {
+                            Text(verbatim: model.summary?.name ?? "")
+                                .font(.headline)
+                                .lineLimit(1)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.default, value: isNameHidden)
                 }
                 if model.summary != nil, !model.isGone {
                     // Without a photo there is room for it in the section of the files only.

@@ -37,6 +37,8 @@ struct ActivityRow: View {
     static let height: CGFloat = 80
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+    @State private var buttonWidth: CGFloat = 0
     let entry: ActivityEntry
     let look: ActivityLook
     /// The symbol of the type of the item, for one without a picture.
@@ -47,25 +49,21 @@ struct ActivityRow: View {
 
     var body: some View {
         if let finish, let record = entry.record, record.kind.canFinish {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 0) {
-                    main
-                    FinishButton(record: record, action: finish).padding(.leading, 16).padding(.bottom, 10)
-                }
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        // The words can take another line for the button to stay at the edge, as long as the
-                        // longest of them has its room.
-                        main.frame(minWidth: 236, idealWidth: 236, maxWidth: .infinity)
-                        FinishButton(record: record, action: finish).padding(.trailing, 16)
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        main
-                        FinishButton(record: record, action: finish).padding(.leading, 86).padding(.bottom, 10)
-                    }
-                }
+            // Keep the same entry and action as text grows. A second copy loses the current
+            // VoiceOver target when the action moves from the end of the row to the next line.
+            let large = typeSize.isAccessibilitySize
+            let below = large || width < 236 + buttonWidth + 16
+            let layout = below ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                main
+                FinishButton(record: record, action: finish)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { buttonWidth = $0 }
+                    .padding(.leading, below ? (large ? 16 : 86) : 0)
+                    .padding(.trailing, below ? 0 : 16)
+                    .padding(.bottom, below ? 10 : 0)
             }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         } else {
             main
         }

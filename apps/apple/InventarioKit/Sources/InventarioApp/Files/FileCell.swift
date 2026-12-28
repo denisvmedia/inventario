@@ -37,7 +37,7 @@ struct FileCell: View {
             Button(action: open) { NamedFilePicture(file: file).padding(.bottom, 2) }
                 .buttonStyle(ItemButtonStyle(sight: sight, item: file.id, corner: 14))
                 .keyboardRow(open: open)
-                .modifier(SpokenFile(file: file, isSelected: isSelected))
+                .modifier(spoken)
             owner.padding(.horizontal, 4)
         }
         .padding(.bottom, 4)
@@ -128,7 +128,18 @@ struct FileCell: View {
         Button(action: open) { Color.clear }
             .buttonStyle(ItemButtonStyle(sight: sight, item: file.id))
             .keyboardRow(open: open)
-            .modifier(SpokenFile(file: file, isSelected: isSelected))
+            .modifier(spoken)
+    }
+
+    // List exposes the trailing swipe action itself. During selection a file only toggles its mark.
+    var spokenActions: [FileAction] {
+        guard isSelected == nil, !isBusy else { return [] }
+        let actions = groups.flatMap { $0 }
+        return kind == .rows ? actions.filter { $0 != .trash } : actions
+    }
+
+    private var spoken: SpokenFile {
+        SpokenFile(file: file, isSelected: isSelected, actions: spokenActions, act: act)
     }
 
     @ViewBuilder private var menu: some View {
@@ -184,11 +195,17 @@ extension FileCell: nonisolated Equatable {
 private struct SpokenFile: ViewModifier {
     let file: Attachment
     let isSelected: Bool?
+    let actions: [FileAction]
+    let act: (FileAction) -> Void
 
     func body(content: Content) -> some View {
         content
             .accessibilityLabel(Text(verbatim: "\(file.title), \(file.kindText)"))
             .accessibilityAddTraits(isSelected == true ? .isSelected : [])
+            .accessibilityActions {
+                let menu = FileMenu(file: file, groups: [actions], act: act)
+                ForEach(actions, id: \.self, content: menu.entry)
+            }
             .accessibilityIdentifier("file")
     }
 }

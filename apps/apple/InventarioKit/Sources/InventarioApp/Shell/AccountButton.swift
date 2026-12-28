@@ -43,12 +43,21 @@ public struct InitialsBadge: View {
             .accessibilityHidden(true)
     }
 
+    private var initialsFont: Font {
+        switch size {
+        case ..<40: .footnote
+        case ..<50: .subheadline
+        case ..<80: .title3
+        default: .largeTitle
+        }
+    }
+
     @ViewBuilder private var picture: some View {
         if let photo = person?.photo {
             Image(decorative: photo, scale: 1).resizable().scaledToFill()
         } else {
             Text(verbatim: account.initials)
-                .font(.system(size: size * 0.38, weight: .bold))
+                .font(initialsFont.bold())
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .foregroundStyle(.brandOnAccent)

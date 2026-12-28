@@ -41,9 +41,18 @@ final class ItemListScenes: AppTestCase {
         press(button("filters"))
         // A row has a switch in a switch, and only the inner one takes a tap.
         let noPhoto = app.switches["no_photo"].switches.firstMatch
-        for _ in 0..<8 where !noPhoto.exists || !noPhoto.isHittable { scrollFilters() }
+        let apply = button("apply")
+        // On iPadOS 26, a switch below a floating sheet can report itself hittable.
+        // Tapping there closes the sheet. Bring the entire switch above the footer first.
+        func visible() -> Bool {
+            guard noPhoto.exists, noPhoto.isHittable, apply.exists else { return false }
+            let frame = noPhoto.frame
+            return frame.minY > button("close").frame.maxY && frame.maxY < apply.frame.minY
+        }
+        for _ in 0..<8 where !visible() { scrollFilters() }
+        guard visible() else { return XCTFail("The missing-photo filter is outside the visible sheet") }
         press(noPhoto)
-        press(button("apply"))
+        press(apply)
         let chip = button("filter-no_photo")
         see(chip)
         scrollDown(until: "Box 30")
