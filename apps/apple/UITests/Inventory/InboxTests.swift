@@ -31,7 +31,7 @@ final class InboxTests: AppTestCase {
         press(entry("Cordless drill"))
         wait("The form has another name") { self.field("form-name").value as? String == "Cordless drill" }
         press(button("close"))
-        wait("The form stays") { !self.field("form-name").exists }
+        wait("The form stays") { !self.button("close").exists && !self.field("form-name").exists }
 
         discard("Cordless drill")
         see("Inbox is clear")
@@ -139,11 +139,15 @@ final class InboxTests: AppTestCase {
         }
     }
 
-    /// A card of an iPad has a menu, and a row of an iPhone moves to the side.
+    /// A narrow iPad has the same swipe actions as a phone. Only the grid needs a long press.
     private func discard(_ name: String) {
         let (row, action) = (entry(name), button("discard-draft"))
         reach(row)
-        if isPad { row.press(forDuration: 1.2) } else { row.swipeLeft() }
+        if app.cells.containing(.button, identifier: "inbox-entry").firstMatch.exists {
+            row.swipeLeft()
+        } else {
+            row.press(forDuration: 1.2)
+        }
         press(action)
         press(button("confirm-discard"))
     }

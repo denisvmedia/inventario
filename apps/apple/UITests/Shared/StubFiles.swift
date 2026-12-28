@@ -22,6 +22,7 @@ final class StubFiles: Sendable {
 
     private struct State {
         var files: [File]
+        var hasUploadLimit = false
         /// The tags of files, by their slugs.
         var tags = ["manual": "Manual", "receipt": "Receipt"]
     }
@@ -53,6 +54,9 @@ final class StubFiles: Sendable {
     func names(of item: String) -> [String] {
         state.withLock { $0.files.filter { $0.items.contains(item) }.map(\.name) }
     }
+
+    /// A size limit the operator can lift while a photo waits for another try.
+    func limitUploads(_ limited: Bool) { state.withLock { $0.hasUploadLimit = limited } }
 
     /// The first file with this name.
     func file(_ name: String) -> File? { state.withLock { $0.files.first { $0.name == name } } }
@@ -111,7 +115,9 @@ final class StubFiles: Sendable {
         let data = ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["data"] as? [String: Any]
         let fields = data?["attributes"] as? [String: Any] ?? [:]
         switch (method, path.first, path.count) {
-        case ("POST", "uploads", _): return .status(201, Self.text(row(take(body))))
+        case ("POST", "uploads", _):
+            if state.withLock({ $0.hasUploadLimit }) { return .status(413) }
+            return .status(201, Self.text(row(take(body))))
         case ("POST", "files", 2): return .json(changeSeveral(path[1], fields))
         case ("POST", "files", 3): return .status(201, attach(path[1], fields))
         case ("DELETE", "files", 4): return .status(detach(path[3]) ? 204 : 404)

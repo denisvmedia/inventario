@@ -28,6 +28,7 @@ final class StubAccount: Sendable {
     ]
 
     private let state = Mutex(State())
+    let linked = Mutex(false)
 
     /// Makes it the account of a person who signs in with a provider. The second step is on.
     func loseThePassword() {

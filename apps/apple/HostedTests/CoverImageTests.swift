@@ -18,27 +18,24 @@ struct CoverImageTests {
         init(_ picture: CGImage?) { self.picture = picture }
     }
 
-    @Observable
-    final class Position {
-        var row = 0
-    }
-
     private struct Rows: View {
+        static let height: CGFloat = 60
         let covers: [ItemCover]
-        let position: Position
 
         var body: some View {
-            ScrollViewReader { reader in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(covers, id: \.fileID) { cover in
-                            CoverImage(cover, size: .row, symbol: "shippingbox").frame(height: 60).id(cover.fileID)
-                        }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(covers, id: \.fileID) { cover in
+                        CoverImage(cover, size: .row, symbol: "shippingbox").frame(height: Self.height)
                     }
                 }
-                .onChange(of: position.row) { reader.scrollTo(covers[position.row].fileID, anchor: .top) }
             }
         }
+    }
+
+    private func list(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
+        return view.subviews.lazy.compactMap(list).first
     }
 
     private let folder = URL.cachesDirectory.appending(path: "CoverImageTests-\(UUID().uuidString)")
@@ -77,7 +74,16 @@ struct CoverImageTests {
     /// Whether the middle of a view is red when it is drawn for the first time.
     private func startsRed(_ view: some View) throws -> Bool {
         let renderer = ImageRenderer(content: view.environment(\.files, cache).frame(width: 60, height: 60))
-        return Self.color(of: try #require(renderer.cgImage)) == .red
+        // The simulator can time out resolving ImageRenderer.cgImage on a busy runner. Draw
+        // the first frame directly into a bitmap. Waiting for a redraw would hide a flicker.
+        let context = try #require(Self.bitmap(side: 60))
+        var drawn = false
+        renderer.render(rasterizationScale: 1) { _, draw in
+            draw(context)
+            drawn = true
+        }
+        try #require(drawn)
+        return Self.center(of: context) == .red
     }
 
     @Test
@@ -100,14 +106,23 @@ struct CoverImageTests {
         let covers = (0..<150).map { cover("photo-\($0)") }
         for cover in covers.dropFirst() { try store(cover.fileID) }
         try store(covers[0].fileID, .row, .blue)
-        let position = Position()
-        let window = try show(Rows(covers: covers, position: position))
+        let window = try show(Rows(covers: covers))
         defer { window.isHidden = true }
+        try await wait("The rows did not appear") { list(in: window) != nil }
+        let scroll = try #require(list(in: window))
 
+        // A prefetched picture can enter the cache before SwiftUI delivers the next
+        // scroll request. Move the actual list and require the target rows to be
+        // on screen as well as cached before moving on.
         for row in stride(from: 0, to: covers.count, by: 5) {
-            position.row = row
-            try await wait("Row \(row) has no picture") {
-                covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
+            let top = CGFloat(row) * Rows.height
+            let bottom = top + 5 * Rows.height
+            let last = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+            scroll.contentOffset.y = min(top - scroll.adjustedContentInset.top, last)
+            try await wait("Row \(row) has no picture at \(scroll.contentOffset.y)") {
+                let visible = scroll.bounds.inset(by: scroll.adjustedContentInset)
+                return visible.minY <= top + 1 && visible.maxY >= bottom - 1
+                    && covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
             }
         }
         let pictures = covers.map { Weak(cache.cached($0.fileID, .row)) }
@@ -120,7 +135,7 @@ struct CoverImageTests {
         }
         #expect(pictures[145].picture != nil)
 
-        position.row = 0
+        scroll.contentOffset.y = -scroll.adjustedContentInset.top
         try await wait("The first row has no picture") { Self.color(of: window) == .blue }
     }
 
@@ -164,12 +179,23 @@ struct CoverImageTests {
     }
 
     private static func color(of picture: CGImage) -> Color? {
-        var pixel: [UInt8] = [0, 0, 0, 0]
-        let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        guard let context = bitmap(side: 1) else { return nil }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return center(of: context)
+    }
+
+    private static func bitmap(side: Int) -> CGContext? {
+        CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )
-        context?.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    private static func center(of context: CGContext) -> Color? {
+        guard let data = context.data else { return nil }
+        defer { withExtendedLifetime(context) {} }
+        let offset = context.height / 2 * context.bytesPerRow + context.width / 2 * 4
+        let pixel = data.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
         return switch (pixel[0], pixel[1], pixel[2]) {
         case (201..., ..<60, ..<60): .red
         case (..<60, ..<60, 201...): .blue

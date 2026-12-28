@@ -147,6 +147,9 @@ struct ShellPartsTests {
         }
         #expect(!layout(402).isWide)
         #expect(!layout(874, isLow: true).isWide)
+        #expect(!FrameLayout(size: CGSize(width: 874, height: 402)).hasTwoColumns)
+        #expect(!FrameLayout(size: CGSize(width: 874, height: 479)).hasTwoColumns)
+        #expect(FrameLayout(size: CGSize(width: 874, height: 480)).hasTwoColumns)
         #expect(layout(834).hasTwoColumns)
         #expect(!layout(834, isLargeText: true).hasTwoColumns)
         #expect(layout(1210, isLargeText: true).hasTwoColumns)

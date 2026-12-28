@@ -25,7 +25,9 @@ struct FrameLayout: Equatable {
 
     var isWide: Bool { size.width >= Self.wide && !isLow }
     /// Whether an item opens next to its list. In large text two columns leave no room for words.
-    var hasTwoColumns: Bool { isWide && (!isLargeText || size.width >= Self.roomy) }
+    /// During rotation the vertical size class can become regular before the landscape size changes.
+    /// Keep a short window in one stack so a phone never moves its open pages twice in one rotation.
+    var hasTwoColumns: Bool { isWide && size.height >= 480 && (!isLargeText || size.width >= Self.roomy) }
     var listWidth: CGFloat { size.width >= Self.roomy ? 356 : 308 }
 
     /// Whether the tabs are in the top row, and not in a sidebar.

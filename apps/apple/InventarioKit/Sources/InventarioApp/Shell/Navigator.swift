@@ -8,6 +8,15 @@ protocol KeptPage: AnyObject {
     var kept: String? { get }
 }
 
+/// One set of choices per open page. Switching between one and two columns rebuilds the
+/// destination view, but the same page is still on the navigation path.
+@Observable
+final class PageState<Value> {
+    var value: Value
+
+    init(_ value: Value) { self.value = value }
+}
+
 /// Where the person is in an inventory: the tab, the path of each tab, and the sheet or cover on top.
 @Observable
 final class Navigator {
@@ -53,6 +62,8 @@ final class Navigator {
     /// Waits until the present sheet or cover is gone. The system shows only one at a time.
     @ObservationIgnored private var next: Route?
     @ObservationIgnored private var keepers: [Page: Keeper] = [:]
+    /// In memory only. Closing the page drops its choices, even if the same route opens again.
+    @ObservationIgnored private var pageStates: [Page: AnyObject] = [:]
     /// What pages have kept that nobody has opened since the start of the app.
     @ObservationIgnored private var restored: [AppTab: [Int: String]] = [:]
 
@@ -79,6 +90,13 @@ final class Navigator {
 
     // MARK: - What a page keeps
 
+    func state<Value>(of page: Page, initial: Value) -> PageState<Value> {
+        if let existing = pageStates[page] as? PageState<Value> { return existing }
+        let state = PageState(initial)
+        if case .step = page, isThere(page) { pageStates[page] = state }
+        return state
+    }
+
     /// `keeper` is asked for what `page` keeps when the app leaves the screen.
     func keep(_ keeper: any KeptPage, of page: Page) {
         keepers[page] = Keeper(page: keeper)
@@ -103,6 +121,10 @@ final class Navigator {
         restored[tab] = restored[tab]?.filter { $0.key <= same }
         paths[tab] = path
         keepers = keepers.filter { isThere($0.key) }
+        pageStates = pageStates.filter { page, _ in
+            guard case .step(let owner, let step) = page else { return false }
+            return owner != tab || step.depth <= same
+        }
     }
 
     // MARK: - Going somewhere
@@ -229,6 +251,12 @@ struct OpenAction {
 
     func callAsFunction(_ route: Route) {
         withAnimation { if let way { way.navigator.open(route, after: way.page) } }
+    }
+
+    /// Gets the same model if a window resize moved this page into another navigation stack.
+    func state<Value>(initial: Value) -> PageState<Value> {
+        guard let way else { return PageState(initial) }
+        return way.navigator.state(of: way.page, initial: initial)
     }
 
     /// What the page that calls it has kept before the app left the memory.

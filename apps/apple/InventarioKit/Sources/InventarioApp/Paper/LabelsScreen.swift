@@ -9,7 +9,8 @@ struct LabelsScreen: View {
         var skip = 0
     }
 
-    @State private var edition: Edition
+    @Environment(\.open) private var open
+    private let start: Edition
     private let workspace: Workspace
     private let target: LabelTarget
 
@@ -18,35 +19,45 @@ struct LabelsScreen: View {
         self.target = target
         switch target {
         case .areas(let ids), .items(let ids):
-            _edition = State(initialValue: Edition(sheet: ids.count > 1 ? .a4Paper : .single))
+            start = Edition(sheet: ids.count > 1 ? .a4Paper : .single)
         }
     }
 
     var body: some View {
-        let current = edition
+        let choices = open.state(initial: start)
+        let current = choices.value
         PaperScreen(
             title: .Paper.printLabels, name: .Paper.labelsFile, edition: current,
             previewID: "preview-\(current.sheet.rawValue)-\(current.skip)"
         ) {
-            ScrollView(.horizontal) {
-                HStack {
-                    ForEach(LabelSheet.allCases, id: \.self) { sheet in
-                        Button(sheet.title) { edition = Edition(sheet: sheet) }
-                            .buttonStyle(.bordered)
-                            .tint(sheet == edition.sheet ? Color.accentColor : Color.secondary)
-                            .accessibilityAddTraits(sheet == edition.sheet ? .isSelected : [])
-                            .accessibilityIdentifier("sheet-\(sheet.rawValue)")
-                    }
-                    if edition.sheet != .single {
-                        Button(.Paper.labelsSkip(edition.skip)) {
-                            edition.skip = (edition.skip + 1) % edition.sheet.capacity
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(LabelSheet.allCases, id: \.self) { sheet in
+                            Button(sheet.title) { choices.value = Edition(sheet: sheet) }
+                                .buttonStyle(.bordered)
+                                .tint(sheet == current.sheet ? Color.accentColor : Color.secondary)
+                                .accessibilityAddTraits(sheet == current.sheet ? .isSelected : [])
+                                .accessibilityIdentifier("sheet-\(sheet.rawValue)")
+                                .id(sheet)
                         }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("sheet-skip")
+                        if current.sheet != .single {
+                            Button(.Paper.labelsSkip(current.skip)) {
+                                choices.value.skip = (current.skip + 1) % current.sheet.capacity
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("sheet-skip")
+                        }
                     }
                 }
+                .scrollIndicators(.hidden)
+                .accessibilityIdentifier("label-sheets")
+                // A large text size can leave only the edge of the selected button in sight.
+                .onChange(of: current.sheet) { reader.scrollTo(current.sheet, anchor: .center) }
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { _ in
+                    reader.scrollTo(current.sheet, anchor: .center)
+                }
             }
-            .scrollIndicators(.hidden)
         } build: { file in
             let labels = try await labels()
             try await LabelPDF.write(labels, sheet: current.sheet, skip: current.skip, to: file)

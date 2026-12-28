@@ -109,6 +109,12 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
+key = "upload_paused"
+reason = "Only iOS lets the person stop continued processing from the system progress display."
+issue = 3506
+expires = 2027-12-01
+
+[[apple_only]]
 key = "unsent_files_lost"
 reason = "The Android app deletes the files that wait for an account that is gone without a message."
 issue = 3483
