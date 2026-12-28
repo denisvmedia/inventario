@@ -5,9 +5,7 @@ final class PlaceTests: AppTestCase {
     /// With one location the tab has only the areas. The second one brings the level of the locations back.
     func testTheFirstPlacesOfAnInventory() throws {
         let server = try startServer()
-        launch()
-        connect(to: server.address)
-        signIn(with: StubInventario.passwordWithTwoInventories)
+        launch(on: server.address, with: StubInventario.passwordWithTwoInventories)
         press(button("inventory-Office"))
         press(tab("Places"))
 
@@ -50,9 +48,7 @@ final class PlaceTests: AppTestCase {
         let world = StubInventario.World()
         let files = world.files
         let server = try finish { try await StubInventario.start(in: world) }
-        launch("-inventario-sample-photo")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, ["-inventario-sample-photo"])
         checkPlaces(canWrite: true)
 
         press(button("add-first-files"))

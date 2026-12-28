@@ -9,9 +9,7 @@ final class CameraTests: AppTestCase {
         let world = StubInventario.World()
         let (forms, files) = (world.forms, world.files)
         let server = try finish { try await StubInventario.start(in: world) }
-        launch(Self.camera, "on")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, [Self.camera, "on"])
 
         press(button("scan"))
         // The buttons work next to the picture and on it.
@@ -48,9 +46,7 @@ final class CameraTests: AppTestCase {
             #""name": {"value": "Light bulb"}, "original_price": {"value": 4}"#
         )
         let server = try finish { try await StubInventario.start(in: world) }
-        launch(Self.camera, "on")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, [Self.camera, "on"])
         press(button("scan"))
         press(button("shutter"))
         press(button("shutter"))
@@ -80,9 +76,8 @@ final class CameraTests: AppTestCase {
     func testALabelOpensItsItem() throws {
         let server = try startServer()
         let label = "/g/library/commodities/2"
-        launch(Self.camera, "https://other.example\(label) \(server.address)\(label)")
-        connect(to: server.address)
-        signIn(with: StubInventario.passwordOfViewer)
+        let codes = "https://other.example\(label) \(server.address)\(label)"
+        launch(on: server.address, with: StubInventario.passwordOfViewer, [Self.camera, codes])
         see(item("Bicycle"))
         XCTAssertFalse(button("scan").exists)
 

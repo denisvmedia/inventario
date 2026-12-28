@@ -24,8 +24,15 @@ extension Connections {
     func signInForTest() async {
         let arguments = ProcessInfo.processInfo.arguments
         guard let name = arguments.firstIndex(of: "-inventario-sign-in"), name + 3 < arguments.count else { return }
-        try? await select(Endpoint(arguments[name + 1]))
-        _ = try? await active?.connection.login(email: arguments[name + 2], password: Secret(arguments[name + 3]))
+        guard let endpoint = try? Endpoint(arguments[name + 1]) else { return }
+        do {
+            try await select(endpoint)
+            guard let connection = active?.connection, connection.endpoint == endpoint else { return }
+            _ = try await connection.login(email: arguments[name + 2], password: Secret(arguments[name + 3]))
+        } catch {
+            // Leave the app at the step that failed so the test can show it.
+            return
+        }
     }
     #endif
 }

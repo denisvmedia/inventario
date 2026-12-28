@@ -4,9 +4,7 @@ import XCTest
 final class LockTests: AppTestCase {
     private func openInventory() throws {
         let server = try startServer()
-        launch()
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address)
         seeInventory()
     }
 

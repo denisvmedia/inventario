@@ -8,13 +8,11 @@ final class InboxTests: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try finish { [world] in try await StubInventario.start(in: world) }
-        launch()
-        connect(to: server.address)
     }
 
     func testADraftIsFoundAgainAndDiscarded() {
         world.inbox.add(item: "8", "Fridge", type: "white_goods")
-        signIn()
+        launch(on: server.address)
         openForm()
         type("Cordless drill", into: field("form-name"))
         // It is the last row of the form, below the keyboard.
@@ -52,7 +50,7 @@ final class InboxTests: AppTestCase {
             ],
             unread: [("Garden", "no_details")]
         ))
-        signIn()
+        launch(on: server.address)
         openInbox()
         // The test goes on like this, because each turn of a simulator can make it slow.
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
@@ -92,7 +90,7 @@ final class InboxTests: AppTestCase {
         world.inbox.put(StubInbox.Review(id: "s1", candidates: [
             StubInbox.Candidate(id: "a", name: "Hammer"), StubInbox.Candidate(id: "b", name: "Drill", draft: "draft-9")
         ]))
-        signIn(with: StubInventario.passwordOfViewer)
+        launch(on: server.address, with: StubInventario.passwordOfViewer)
         openInbox()
         press(entry("Scanned file"))
 

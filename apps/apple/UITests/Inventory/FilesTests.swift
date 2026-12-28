@@ -9,9 +9,7 @@ final class FilesTests: AppTestCase {
     private func openFiles(with secret: String = StubInventario.password) throws {
         world = StubInventario.World()
         server = try finish { [world] in try await StubInventario.start(in: world!) }
-        launch("-inventario-sample-photo")
-        connect(to: server.address)
-        signIn(with: secret)
+        launch(on: server.address, with: secret, ["-inventario-sample-photo"])
         press(tab("Files"))
         see(file("Frame number"))
     }
