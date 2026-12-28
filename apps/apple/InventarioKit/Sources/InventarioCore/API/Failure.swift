@@ -101,7 +101,16 @@ extension Failure {
 extension Failure {
     /// What an answer with this HTTP status means. The code in its body says more than the status.
     public init(status: Int, answer: Data) {
-        self = Self.reason(in: answer) ?? Self.meaning(of: status)
+        // The second-step forms return plain text on refusal. On a 401 the same words mean a failed sign-in.
+        if status == 422, let message = String(data: answer, encoding: .utf8) {
+            switch message.trimmed {
+            case "Invalid credentials": self = .wrongPassword
+            case "Invalid code": self = .wrongCode
+            default: self = Self.reason(in: answer) ?? .invalidFields
+            }
+        } else {
+            self = Self.reason(in: answer) ?? Self.meaning(of: status)
+        }
     }
 
     private static func reason(in answer: Data) -> Failure? {

@@ -220,15 +220,18 @@ struct NewSignInTests {
         #expect(try server.sent(1)["Authorization"] == "Bearer access-B")
     }
 
-    @Test
-    func turningTheSecondStepOffSignsInAgain() async throws {
+    @Test(arguments: [
+        ("123456", #"{"password":"Password1","totp_code":"123456"}"#),
+        ("ab12-cd34", #"{"password":"Password1","backup_code":"ab12-cd34"}"#)
+    ])
+    func turningTheSecondStepOffSignsInAgain(code: String, expected: String) async throws {
         let server = try await server()
         let connection = try Connection.sample(server)
 
-        try await connection.turnOffTwoStep(password: old, code: Secret("123456"))
+        try await connection.turnOffTwoStep(password: old, code: Secret(code))
 
         #expect(server.targets == ["POST /api/v1/auth/mfa/disable", "POST /api/v1/auth/login"])
-        #expect(try server.sent(0).text == #"{"password":"Password1","totp_code":"123456"}"#)
+        #expect(try server.sent(0).text == expected)
         #expect(try server.sent(1).text == #"{"email":"person@example.org","password":"Password1"}"#)
     }
 }

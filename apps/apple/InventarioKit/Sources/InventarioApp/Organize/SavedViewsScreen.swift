@@ -46,7 +46,7 @@ struct ViewForm: View {
     var body: some View {
         EntryForm(
             workspace, title: view == nil ? .Items.saveView : .Organize.editView, label: .Organize.viewName,
-            name: view?.name, limit: 60, deletion: view?.deletion
+            name: view?.name, limit: 60, deletion: view?.deletion, saved: .Organize.viewSaved
         ) { name in
             .view(view, name: name, shared: shared, query: query)
         } fields: { _ in

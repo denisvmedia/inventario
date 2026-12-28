@@ -5,15 +5,18 @@ public struct CopyButton: View {
     @State private var isCopied = false
     private let text: String
     private let isSecret: Bool
+    private let onCopy: (() -> Void)?
 
     public init(_ text: String) {
         self.text = text
         isSecret = false
+        onCopy = nil
     }
 
     /// The text does not go to the other devices of the person, and it goes away by itself.
-    init(secret: String) {
+    init(secret: String, onCopy: (() -> Void)? = nil) {
         text = secret
+        self.onCopy = onCopy
         isSecret = true
     }
 
@@ -21,6 +24,7 @@ public struct CopyButton: View {
         Button {
             if isSecret { UIPasteboard.general.setSecret(text) } else { UIPasteboard.general.string = text }
             isCopied = true
+            onCopy?()
             LocalizedStringResource.Common.copied.announce()
         } label: {
             // In a form, a label puts its symbol in a column of its own, and large text runs into it.

@@ -231,6 +231,29 @@
         }
       }
     },
+    "delete_no_password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Váš účet nemá heslo, takže žádné není potřeba."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account has no password, so none is needed."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У вашего аккаунта нет пароля, поэтому вводить его не нужно."
+          }
+        }
+      }
+    },
     "error_open_link" : {
       "extractionState" : "manual",
       "localizations" : {

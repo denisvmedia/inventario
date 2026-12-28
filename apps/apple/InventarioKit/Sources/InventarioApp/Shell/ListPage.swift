@@ -243,7 +243,7 @@ struct SearchField: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.brandMuted)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(.Shell.clear))
+                .accessibilityLabel(Text(.Shell.clearSearch))
             } else if let scanLabel = search.scanLabel {
                 Button(action: scanLabel) {
                     Image(systemName: "qrcode.viewfinder")

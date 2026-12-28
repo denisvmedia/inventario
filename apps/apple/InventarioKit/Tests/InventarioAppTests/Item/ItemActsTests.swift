@@ -61,7 +61,7 @@ struct ItemActsTests {
 
         #expect(writer.calls == ["trash 1"])
         #expect(acts.isTrashed)
-        #expect(told(.Item.movedToTrash))
+        #expect(told(.Item.itemTrashed))
         // The lists behind the page load again, and the page itself does not.
         #expect(workspace.version == version + 1)
     }

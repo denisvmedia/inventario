@@ -244,5 +244,10 @@ public struct MainButton: View {
         .controlSize(isInBar ? .regular : .large)
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("main-action")
+        .onChange(of: isBusy) {
+            if isBusy, title.key == LocalizedStringResource.Common.save.key {
+                LocalizedStringResource.Common.saving.announce()
+            }
+        }
     }
 }

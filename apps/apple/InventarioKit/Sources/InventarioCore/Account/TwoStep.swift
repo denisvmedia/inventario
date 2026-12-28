@@ -1,5 +1,20 @@
 import Foundation
 
+extension Secret {
+    /// An authenticator code has six digits. Any other input goes to the backup-code field intact.
+    public init?(verificationCode: String) {
+        let compact = verificationCode.filter { $0.isLetter || $0.isNumber }
+        guard compact.count >= 6 else { return nil }
+        self.init(Self.isAuthenticatorCode(compact) ? compact : verificationCode.trimmed)
+    }
+
+    private static func isAuthenticatorCode(_ code: String) -> Bool {
+        code.count == 6 && code.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    var verificationField: String { Self.isAuthenticatorCode(value) ? "totp_code" : "backup_code" }
+}
+
 /// Whether the account has a second step.
 public enum TwoStepStatus: Sendable, Equatable {
     case off

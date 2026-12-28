@@ -34,6 +34,22 @@ struct AccessTokenTests {
             """)
     }
 
+    @Test
+    func aBackupCodeKeepsItsLettersAndItsSeparator() async throws {
+        let code = try #require(Secret(verificationCode: " ab12-cd34 "))
+        let body = try await body(of: NewAccessToken(
+            name: "Scanner", scope: .readOnly, inventory: nil, lastDay: nil, password: nil, code: code
+        ))
+        #expect(body == #"{"name":"Scanner","scope":"read_only","backup_code":"ab12-cd34"}"#)
+    }
+
+    @Test
+    func anIncompleteCodeCannotBeSent() {
+        #expect(Secret(verificationCode: " 12-345 ") == nil)
+        #expect(Secret(verificationCode: "123 456") == Secret("123456"))
+        #expect(Secret(verificationCode: "12345678") == Secret("12345678"))
+    }
+
     /// The clocks change in the night after the 27th, and the day after is an hour shorter.
     @Test
     func theLastDayEndsInTheTimeZoneOfTheDevice() async throws {

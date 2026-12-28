@@ -100,7 +100,7 @@ public struct NewAccessToken: Sendable, Equatable, Confidential {
         let end = lastDay.flatMap { calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0)) }
         body["expires_at"] = end.map { .text($0.formatted(.iso8601)) }
         body["current_password"] = password.map { .text($0.value) }
-        body["totp_code"] = code.map { .text($0.value) }
+        if let code { body[code.verificationField] = .text(code.value) }
         return .object(body)
     }
 }

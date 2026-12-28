@@ -1,7 +1,7 @@
 ---
 title: Aplikace pro iPhone a iPad
 description: Připojte se k serveru Inventario, přidávejte položky fotoaparátem a pracujte se soubory na iPhonu a iPadu.
-sourceHash: "51472fa9effdd8403cada01ccd8da8e2f7311351"
+sourceHash: "a08b9ed0c4677d15190c58230ce44fc2346a9c18"
 ---
 
 **Inventario** vyžaduje iOS nebo iPadOS 26 či novější a server Inventario
@@ -66,6 +66,14 @@ nebo místa a změnit druh souboru. Na kartě **Doručené** zkontrolujte polož
 vytvořené ze skenů.
 
 ![Fotky a dokumenty na kartě Soubory na iPhonu s odkazem na kolo pod jeho fotkou](../../../assets/screenshots/ios-files.png)
+
+Chcete-li upravit seznam možností, otevřete **Nastavení → Vlastní pole**
+a vyberte pole. Možnost přejmenujete přímo v jejím řádku. V nabídce vedle
+názvu zvolte **Posunout nahoru** nebo **Posunout dolů**. Při přejmenování
+nebo přesunu zůstane možnost u položek vybraná. Do pole **Přidat možnosti**
+zadejte každou novou možnost na samostatný řádek. Pokud možnost smažete
+a její název zadáte znovu, vznikne nová možnost. Než aplikace vymaže
+hodnoty u položek, požádá vás o potvrzení.
 
 V **Nastavení** zvolte **Motiv** pro světlý nebo tmavý vzhled či vzhled podle
 zařízení. **Jazyk** otevře nastavení této aplikace v zařízení. Aplikace

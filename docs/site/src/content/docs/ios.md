@@ -63,6 +63,13 @@ and change a file's kind. In **Inbox**, review items created from scans.
 
 ![Photos and documents in Files on iPhone, with a link to the bicycle below its photo](../../assets/screenshots/ios-files.png)
 
+To edit a list of choices, open **Settings → Custom fields** and select
+the field. Rename a choice in its own row. In the menu next to it, choose
+**Move up** or **Move down**. Items keep their selections when you rename
+or move a choice. Enter new choices under **Add choices**, one per line.
+If you delete a choice and type its name again, it counts as a new choice.
+The app asks for confirmation before clearing values on items.
+
 In **Settings**, choose **Theme** for light, dark or the device appearance.
 **Language** opens the device settings for this app. The app supports English,
 Czech and Russian.
