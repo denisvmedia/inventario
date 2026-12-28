@@ -85,6 +85,13 @@ Most UI tests use a small server inside the test. The scenario tests, such as
 the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
 has their list.
 
+Use `tools/test.sh --smoke --only ipad` or `--only iphone` to check S01 and S02
+on their own. The password sign-in is the only one on that server, so no other
+test can satisfy its sign-in check. The run needs all four pictures of About,
+the connection screen, sign-in and the open inventory. Each pull request that
+runs the Apple tests gets this check on both devices with a 20-minute limit
+per device. The full unit and UI jobs still exercise every scenario.
+
 Some scenarios have a step that somebody else does on the web in the meantime.
 `UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
 `oracle.py act`.
@@ -156,7 +163,11 @@ workflow by hand on GitHub.
 `tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
 simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
 test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
-offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
+offers a strong one. The first boot that writes those preferences, the shutdown to apply
+them and the boot for the tests each have a time limit. If a detached runtime leaves the
+simulator stuck, `tools/simulator-start.sh` exits with status 124 even when the simulator
+still prints progress. The iOS 26 workflow restarts the simulator service and retries.
+Local runs of `tools/test.sh` leave the password settings alone.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.

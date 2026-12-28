@@ -7,6 +7,7 @@
 set -euo pipefail
 
 udid="$1"
+start="$(dirname "${BASH_SOURCE[0]}")/simulator-start.sh"
 setting=restrictedBool.allowPasswordAutoFill.value
 
 # Prints the files of the simulator that have the setting, each with its value.
@@ -23,10 +24,16 @@ if [[ -n "$found" ]] && ! grep -q '^true ' <<< "$found"; then exit 0; fi
 # The first start writes the files. macOS can mount the runtime again during it, which shuts the simulator down. The
 # system reads the files when it starts, so they change while it is off.
 for _ in 1 2 3; do
-  if xcrun simctl bootstatus "$udid" -b >/dev/null; then break; fi
+  status=0
+  "$start" bootstatus "$udid" -b || status=$?
+  if ((status == 124)); then exit 124; fi
+  if ((status == 0)); then break; fi
   sleep 30
 done
-xcrun simctl shutdown "$udid" || true
+# It can already be off if the runtime was unmounted.
+status=0
+"$start" shutdown "$udid" || status=$?
+if ((status == 124)); then exit 124; fi
 found="$(settings)"
 if [[ -z "$found" ]]; then
   echo "The simulator $udid has no setting for filling in passwords." >&2

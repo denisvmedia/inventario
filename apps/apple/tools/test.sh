@@ -12,7 +12,7 @@ source tools/pinned.sh
 usage() {
   cat <<'EOF'
 Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
-                     [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
+                     [--smoke] [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
 
 Without a part it runs all of them:
   --lint    SwiftLint
@@ -23,6 +23,7 @@ Without a part it runs all of them:
             time. The scenario tests get two new Inventario servers on each simulator, and
             apps/parity/tools/oracle.py checks what they left there.
 
+  --smoke   run only S01 and S02 on a fresh server in the inventory app. Use instead of --ui.
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
             installed iOS runtime.
@@ -40,13 +41,17 @@ Without a part it runs all of them:
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which tests that write
 nothing are ended, and then this script ends, too, with the status 124, or with 1 when a test had
-failed before. Without it there is no limit.
+failed before. Without it there is no limit on test silence. On CI, INVENTARIO_SIMULATOR_TIMEOUT
+limits each boot to 900 seconds by default, including a boot that still prints progress.
+Shutdown after a test run has a 60-second limit.
 EOF
 }
 
+smoke=""
 lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) only_app="" server="" port=33460
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --smoke) smoke=1 ;;
     --lint) lint=1 ;;
     --core) core=1 ;;
     --unit) unit=1 ;;
@@ -80,6 +85,14 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+if [[ -n "$smoke" ]]; then
+  if [[ -n "$ui" || "$only_app" == admin ]]; then
+    echo "--smoke runs only the inventory sign-in checks. Leave out --ui and --app admin." >&2
+    exit 2
+  fi
+  only_app=inventory
+  ui=smoke
+fi
 if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
 # The names of the schemes.
 case "$only_app" in
@@ -145,12 +158,21 @@ passed_tests() {
     | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed").name'
 }
 
+# The crash check and screenshot collector read the same attachments. A failed test can skip the
+# crash check, so either caller can export them. A partial export never counts as a complete one.
+attachments() {
+  local files="${1%.xcresult}-attachments"
+  if [[ -f "$files/.complete" ]]; then return; fi
+  rm -rf "$files"
+  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 1
+  touch "$files/.complete"
+}
+
 # Whether no app has crashed. A test that passes the second time keeps the crash report of its first try. When the
 # reports cannot be read, the answer is no.
 is_without_crash() {
   local files="${1%.xcresult}-attachments"
-  rm -rf "$files"
-  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 1
+  attachments "$1" || return 1
   jq -e '[.. | objects | .suggestedHumanReadableName? // empty | select(endswith(".ips"))] | length == 0' \
     "$files/manifest.json" >/dev/null
 }
@@ -176,12 +198,17 @@ unless_silent() {
 run_tests() {
   local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle log status options=()
   shift 4
-  for target in "$@"; do options+=("-only-testing:$target"); done
+  if [[ "$kind" == ui && "$ui" == smoke ]]; then
+    options+=(-only-testing:InventarioUITests/InventoryScenarioTests/testS01AboutOpensBeforeAServerIsChosen
+      -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn)
+  else
+    for target in "$@"; do options+=("-only-testing:$target"); done
+  fi
   if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
   bundle="$results/$scheme-$device-$kind.xcresult"
   log="$results/$scheme-$device-$kind.log"
   mkdir -p "$results"
-  rm -rf "$bundle"
+  rm -rf "$bundle" "${bundle%.xcresult}-attachments"
   echo "== $* on $device"
   # Each UI test gets a line as soon as it ends, so that a run which is cut off shows how far it came.
   unless_silent xcodebuild test-without-building -project Inventario.xcodeproj -scheme "$scheme" \
@@ -192,7 +219,7 @@ run_tests() {
     [[ -e "$bundle/Info.plist" ]] || tail -n 30 "$log" >&2
     if ((status == 124)); then
       echo "$scheme on $device: xcodebuild wrote nothing for $INVENTARIO_TEST_SILENCE seconds, so the tests end." >&2
-      xcrun simctl shutdown "$udid" || true
+      INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
       # Whoever starts the tests again after a hang must not lose a test that has failed before it.
       if [[ -n "$failed" ]]; then
         echo "Failed before that:$failed" >&2
@@ -240,9 +267,14 @@ start_server() {
 # Starts the servers for the scenario tests on DEVICE. They get the addresses from the environment.
 start_servers() {
   start_server "server-$1" "$port"
-  start_server "quiet-server-$1" "$quiet_port"
   export TEST_RUNNER_INVENTARIO_SERVER="http://127.0.0.1:$port"
-  export TEST_RUNNER_INVENTARIO_QUIET_SERVER="http://127.0.0.1:$quiet_port"
+  if [[ "$ui" == smoke ]]; then
+    # ScenarioTestCase checks both names. Only S13 needs a second server.
+    export TEST_RUNNER_INVENTARIO_QUIET_SERVER="$TEST_RUNNER_INVENTARIO_SERVER"
+  else
+    start_server "quiet-server-$1" "$quiet_port"
+    export TEST_RUNNER_INVENTARIO_QUIET_SERVER="http://127.0.0.1:$quiet_port"
+  fi
 }
 
 stop_servers() {
@@ -259,18 +291,25 @@ trap 'exit 143' TERM
 
 # Copies the pictures of the UI tests on DEVICE to results/screenshots/DEVICE. No picture is a failure.
 export_pictures() {
-  local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="$build/exported-pictures"
-  rm -rf "$pictures" "$exported"
+  local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="${2%.xcresult}-attachments"
+  rm -rf "$pictures"
   mkdir -p "$pictures"
-  xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported" >/dev/null || return 1
+  attachments "$bundle" || return 1
   # The name in the list is the one that the test gave, then a number and a UUID. A second try has the later picture.
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$exported/manifest.json" |
     while IFS=$'\t' read -r file name; do
       if [[ "$name" =~ ^([A-Z][0-9]{2}-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
-        mv "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
+        cp "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
       fi
     done || return 1
-  rm -rf "$exported"
+  if [[ "$ui" == smoke ]]; then
+    for name in S01-notices S02-server S02-sign-in S02-signed-in; do
+      if [[ ! -s "$pictures/$name.png" ]]; then
+        echo "Missing smoke screenshot on $device: $name" >&2
+        return 1
+      fi
+    done
+  fi
   if [[ -z "$(ls "$pictures")" ]]; then
     echo "The scenario tests on the $device have kept no picture." >&2
     return 1
@@ -282,7 +321,12 @@ export_pictures() {
 check_scenarios() {
   local device="$1" app finished passed="" scenario missing="" which=(--done apple)
   if [[ -n "$only_app" ]]; then which+=(--app "$only_app"); fi
-  finished="$(python3 -B ../parity/tools/oracle.py list "${which[@]}")" || return 1
+  if [[ "$ui" == smoke ]]; then
+    # S02 must be the only sign-in on this server. Another scenario could satisfy its oracle.
+    finished=$'S01\nS02'
+  else
+    finished="$(python3 -B ../parity/tools/oracle.py list "${which[@]}")" || return 1
+  fi
   if [[ -z "$finished" ]]; then
     echo "== No scenario of this app is done"
     return
@@ -366,7 +410,7 @@ if [[ -n "$unit$ui" ]]; then
       # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
       echo "== Start the $device"
       tools/password-autofill-off.sh "$udid"
-      unless_silent xcrun simctl bootstatus "$udid" -b >/dev/null
+      tools/simulator-start.sh bootstatus "$udid" -b
     fi
     if [[ -n "$ui" ]]; then start_servers "$device"; fi
     for app in "${apps[@]}"; do
@@ -390,7 +434,12 @@ if [[ -n "$unit$ui" ]]; then
     fi
     if [[ -n "${CI:-}" ]]; then
       # Two simulators at once are too much for a runner.
-      xcrun simctl shutdown "$udid"
+      # A shutdown timeout must not turn a failed test into a retry of the entire suite.
+      if [[ -z "$failed" ]]; then
+        INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid"
+      else
+        INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
+      fi
     fi
   done
   if [[ -n "$failed" ]]; then
