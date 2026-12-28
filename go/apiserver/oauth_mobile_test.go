@@ -37,6 +37,11 @@ func (p *singleUseOIDC) Exchange(_ context.Context, code, verifier string) (oaut
 
 func startMobileOAuth(c *qt.C, f *oauthFixture, purpose ...string) (oauthsvc.PKCE, string, *url.URL, *http.Cookie, *singleUseOIDC) {
 	c.Helper()
+	return startMobileOAuthWithOptions(c, f, url.Values{"purpose": purpose})
+}
+
+func startMobileOAuthWithOptions(c *qt.C, f *oauthFixture, query url.Values) (oauthsvc.PKCE, string, *url.URL, *http.Cookie, *singleUseOIDC) {
+	c.Helper()
 	pkce, err := oauthsvc.NewPKCE()
 	c.Assert(err, qt.IsNil)
 	state, err := oauthsvc.NewPKCE()
@@ -60,10 +65,8 @@ func startMobileOAuth(c *qt.C, f *oauthFixture, purpose ...string) (oauthsvc.PKC
 	c.Assert(providers.Code, qt.Equals, http.StatusOK)
 	c.Assert(providers.Body.String(), qt.Contains, `"display_name":"Authelia"`)
 	c.Assert(providers.Body.String(), qt.Contains, `"can_link":true`)
-	query := url.Values{"code_challenge": {pkce.Challenge}, "state": {state.Verifier}}
-	if len(purpose) > 0 {
-		query["purpose"] = purpose
-	}
+	query.Set("code_challenge", pkce.Challenge)
+	query.Set("state", state.Verifier)
 	start := f.get("/auth/oauth/mobile/oidc/start?" + query.Encode())
 	c.Assert(start.Code, qt.Equals, http.StatusFound)
 	loc, err := url.Parse(start.Header().Get("Location"))
@@ -192,6 +195,82 @@ func TestOAuthMobileMFARequiresSecondFactorAndDoesNotSetSessionCookie(t *testing
 	c.Assert(mfa.MFAToken, qt.Not(qt.Equals), "")
 	c.Assert(rec.Header().Get("Set-Cookie"), qt.Equals, "")
 	c.Assert(rec.Body.String(), qt.Not(qt.Contains), "access_token")
+}
+
+func TestOAuthMobileRedirect(t *testing.T) {
+	for _, tt := range []struct {
+		name, providerError, wantError string
+		debugLink                      bool
+	}{
+		{name: "sign in"},
+		{name: "link in debug app", debugLink: true},
+		{name: "canceled", providerError: "access_denied", wantError: "canceled"},
+		{name: "unavailable", providerError: "server_error", wantError: "provider_unavailable"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			f := newOAuthFixture(t, oauthFixtureOpts{})
+			options := url.Values{"return": {"redirect"}}
+			scheme := "uk.vojt.denis.inventario"
+			if tt.debugLink {
+				options.Set("client", "debug")
+				options.Set("purpose", "link")
+				scheme += ".debug"
+			}
+			pkce, appState, loc, cookie, _ := startMobileOAuthWithOptions(c, f, options)
+			query := url.Values{"state": {loc.Query().Get("state")}}
+			if tt.providerError != "" {
+				query.Set("error", tt.providerError)
+				query.Set("error_description", "provider-private-details")
+			} else {
+				query.Set("code", "provider-issued-code")
+			}
+			callback := "/auth/oauth/oidc/callback?" + query.Encode()
+			missingCookie := f.get(callback)
+			c.Assert(missingCookie.Code, qt.Equals, http.StatusBadRequest)
+			c.Assert(missingCookie.Header().Get("Location"), qt.Equals, "")
+
+			rec := f.get(callback, cookie)
+			c.Assert(rec.Code, qt.Equals, http.StatusFound)
+			c.Assert(rec.Header().Get("Cache-Control"), qt.Equals, "no-store")
+			c.Assert(rec.Header().Get("Referrer-Policy"), qt.Equals, "no-referrer")
+			c.Assert(rec.Body.Len(), qt.Equals, 0)
+			prefix := scheme + ":/oauth2redirect?state=" + appState
+			location := rec.Header().Get("Location")
+			if tt.wantError != "" {
+				c.Assert(location, qt.Equals, prefix+"&error="+tt.wantError)
+				return
+			}
+			target, err := url.Parse(location)
+			c.Assert(err, qt.IsNil)
+			grant := target.Query().Get("grant")
+			c.Assert(location, qt.Equals, prefix+"&grant="+grant)
+			c.Assert(mobileExchange(f, grant, appState).Code, qt.Equals, http.StatusUnauthorized)
+			if tt.debugLink {
+				user := f.seedUser("bob@example.com", true)
+				c.Assert(mobileExchange(f, grant, pkce.Verifier).Code, qt.Equals, http.StatusUnauthorized)
+				rec = mobileLink(f, grant, pkce.Verifier, f.bearerToken(user), f.refreshCookie(user))
+			} else {
+				f.seedUser("alice@example.com", true)
+				rec = mobileExchange(f, grant, pkce.Verifier)
+			}
+			c.Assert(rec.Code, qt.Equals, http.StatusOK)
+		})
+	}
+}
+
+func TestOAuthMobileInvalidReturn(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	pkce, appState, _, _, _ := startMobileOAuth(c, f)
+	for _, mode := range []string{"page", "", "redirect&return=other"} {
+		c.Run("return="+mode, func(c *qt.C) {
+			query := url.Values{"state": {appState}, "code_challenge": {pkce.Challenge}}
+			rec := f.get("/auth/oauth/mobile/oidc/start?" + query.Encode() + "&return=" + mode)
+			c.Assert(rec.Code, qt.Equals, http.StatusBadRequest)
+			c.Assert(rec.Header().Get("Location"), qt.Equals, "")
+		})
+	}
 }
 
 func TestOAuthMobileProviderCancellationAndExpiredGrant(t *testing.T) {

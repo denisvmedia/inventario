@@ -3038,7 +3038,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Set to debug to return to the Android debug app",
+                        "description": "Set to debug to return to the debug app",
                         "name": "client",
                         "in": "query"
                     },
@@ -3050,6 +3050,15 @@ const docTemplate = `{
                         "description": "Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link",
                         "name": "purpose",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "redirect"
+                        ],
+                        "type": "string",
+                        "description": "Set to redirect to return directly to the app. Omit to show the Open Inventario button.",
+                        "name": "return",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3057,7 +3066,7 @@ const docTemplate = `{
                         "description": "Redirect to the provider"
                     },
                     "400": {
-                        "description": "Invalid challenge, state, or purpose",
+                        "description": "Invalid challenge, state, purpose, or return mode",
                         "schema": {
                             "type": "string"
                         }
@@ -3134,7 +3143,7 @@ const docTemplate = `{
         },
         "/auth/oauth/{provider}/callback": {
             "get": {
-                "description": "Validates state + cookie, exchanges the code, and either signs the caller in (existing identity),\nauto-links a verified-email match, prompts a password sign-in (unverified email), or creates a new\naccount when the tenant's registration mode allows it (open: active, approval: inactive until an\nadministrator activates it, closed: refused). Redirects to the FE path the state carried after a\nsign-in. Every other outcome redirects to /login instead, whatever path the state carried: a refusal\nwith ?oauth_error=\u003ccode\u003e (for example registration_closed, account_disabled, email_unverified), an\naccount waiting for approval with ?oauth_error=pending_approval, an unverified email match with\n?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.\nNative app requests receive a browser page that returns an opaque grant or provider error to the app.",
+                "description": "Validates state + cookie, exchanges the code, and either signs the caller in (existing identity),\nauto-links a verified-email match, prompts a password sign-in (unverified email), or creates a new\naccount when the tenant's registration mode allows it (open: active, approval: inactive until an\nadministrator activates it, closed: refused). Redirects to the FE path the state carried after a\nsign-in. Every other outcome redirects to /login instead, whatever path the state carried: a refusal\nwith ?oauth_error=\u003ccode\u003e (for example registration_closed, account_disabled, email_unverified), an\naccount waiting for approval with ?oauth_error=pending_approval, an unverified email match with\n?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.\nNative apps receive an opaque grant or provider error through an Open Inventario button by default.\nA mobile start with return=redirect sends the browser directly to the fixed app URL instead.",
                 "tags": [
                     "oauth"
                 ],
@@ -3175,7 +3184,7 @@ const docTemplate = `{
                         }
                     },
                     "302": {
-                        "description": "Redirect to the FE redirect path the state carried"
+                        "description": "Redirect to the web app or the fixed native app URL"
                     },
                     "400": {
                         "description": "Bad Request - invalid state or code",

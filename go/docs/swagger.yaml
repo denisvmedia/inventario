@@ -10872,7 +10872,8 @@ paths:
         with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
         account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
         ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
-        Native app requests receive a browser page that returns an opaque grant or provider error to the app.
+        Native apps receive an opaque grant or provider error through an Open Inventario button by default.
+        A mobile start with return=redirect sends the browser directly to the fixed app URL instead.
       parameters:
       - description: Provider name (google|github|oidc)
         in: path
@@ -10898,7 +10899,7 @@ paths:
           schema:
             type: string
         "302":
-          description: Redirect to the FE redirect path the state carried
+          description: Redirect to the web app or the fixed native app URL
         "400":
           description: Bad Request - invalid state or code
           schema:
@@ -11019,7 +11020,7 @@ paths:
         name: state
         required: true
         type: string
-      - description: Set to debug to return to the Android debug app
+      - description: Set to debug to return to the debug app
         in: query
         name: client
         type: string
@@ -11030,11 +11031,18 @@ paths:
         in: query
         name: purpose
         type: string
+      - description: Set to redirect to return directly to the app. Omit to show the
+          Open Inventario button.
+        enum:
+        - redirect
+        in: query
+        name: return
+        type: string
       responses:
         "302":
           description: Redirect to the provider
         "400":
-          description: Invalid challenge, state, or purpose
+          description: Invalid challenge, state, purpose, or return mode
           schema:
             type: string
         "404":
