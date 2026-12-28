@@ -147,7 +147,14 @@ class ParityVectorsTest {
             "can become valid" -> Record.of(obj("id" to "field", "type" to text("type"))).canBecomeValid(text("typed"))
             "draft" -> customValues(rawRows("fields").map(Record::of), raw("values"), text("currency"))
             "sent" -> customValue(text("type"), text("typed"), text("currency", ""))
-            "options" -> keepOptions(pairs("before"), texts("written"))
+            "options" -> {
+                val removed = texts("remove", emptyList())
+                var rows = pairs("before").filterNot { it.first in removed }
+                for (id in texts("up", emptyList())) rows = moveChoice(rows, id, -1)
+                val written = texts("written")
+                val edited = rows.mapIndexed { index, (id, _) -> id to written[index] }
+                editedChoices(edited, written.drop(rows.size).joinToString("\n"))
+            }
             "defaults" -> withDefaults(rawRows("fields").map(Record::of), text("type"), raw("values"))
             else -> unknown()
         }

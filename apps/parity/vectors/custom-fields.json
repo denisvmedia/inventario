@@ -1,5 +1,5 @@
 {
-  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"problem\" gives the key of the text under a field whose value does not fit, or null. \"limits\" gives the most that the server takes for a type: digits before and after the decimal point, or characters. They count as the server counts them: a sign outside the basic plane is one character, and so is a space inside a text, but the spaces around a text do not count, except in a long text. \"can become valid\" tells whether typing on can still make a text fit that does not. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft or an item: the web form saves {value, currency} with the text of the input in a draft, the mobile apps save the value as an item has it, and nobody checks a draft. A text that does not fit its field, or that can mean two numbers, is kept, so that nothing is lost or changed when the draft is saved again. \"options\" gives each written line of a list of choices the id of the choice it was, or null for a new one. \"defaults\" fills the empty fields of an item with the values its type starts with.",
+  "description": "The fields an inventory defines itself. Their values go by the id of the field. \"valid\" tells whether the form accepts the values it holds, which are sent as they are; null is a field that was cleared. \"problem\" gives the key of the text under a field whose value does not fit, or null. \"limits\" gives the most that the server takes for a type: digits before and after the decimal point, or characters. They count as the server counts them: a sign outside the basic plane is one character, and so is a space inside a text, but the spaces around a text do not count, except in a long text. \"can become valid\" tells whether typing on can still make a text fit that does not. \"sent\" is the value that the server gets for a text typed into a field of a type, or null to clear it. \"draft\" gives the values that the form takes from a draft or an item: the web form saves {value, currency} with the text of the input in a draft, the mobile apps save the value as an item has it, and nobody checks a draft. A text that does not fit its field, or that can mean two numbers, is kept, so that nothing is lost or changed when the draft is saved again. \"options\" first removes the saved ids in \"remove\", then moves each id in \"up\" one row up in turn. The written labels fill those rows in order. Additional lines are new choices without an id. \"defaults\" fills the empty fields of an item with the values its type starts with.",
   "cases": [
     {
       "name": "nothing is filled in",
@@ -746,7 +746,7 @@
     {
       "name": "a moved choice keeps its id",
       "rule": "options",
-      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["Broken", "New", "Used"]},
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "up": ["3", "3"], "written": ["Broken", "New", "Used"]},
       "expect": [["3", "Broken"], ["1", "New"], ["2", "Used"]]
     },
     {
@@ -758,8 +758,20 @@
     {
       "name": "a removed line gives its id to nobody",
       "rule": "options",
-      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "written": ["New", "Sold"]},
+      "input": {"before": [["1", "New"], ["2", "Used"], ["3", "Broken"]], "remove": ["2", "3"], "written": ["New", "Sold"]},
       "expect": [["1", "New"], [null, "Sold"]]
+    },
+    {
+      "name": "a moved and renamed choice keeps its id",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"]], "up": ["2"], "written": [" Used ", "Mint", "Lost"]},
+      "expect": [["2", "Used"], ["1", "Mint"], [null, "Lost"]]
+    },
+    {
+      "name": "reusing a deleted label gives a new choice no id",
+      "rule": "options",
+      "input": {"before": [["1", "New"], ["2", "Used"]], "remove": ["1"], "written": ["Used", "New"]},
+      "expect": [["2", "Used"], [null, "New"]]
     },
     {
       "name": "a value that is there stays, and a field without a default stays empty",

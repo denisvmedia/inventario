@@ -86,6 +86,36 @@ struct OrganizeTests {
     }
 
     @Test
+    func renamingAndMovingAChoicePreservesItsValuesAndDefault() throws {
+        let field = try CustomField(["id": "one", "attributes": [
+            "type": "select", "options": [
+                ["id": "a", "label": "Red", "item_count": 4], ["id": "b", "label": "Green"]
+            ], "templates": [["item_type_id": "t", "default_value": "a"]]
+        ]])
+        var draft = FieldDefinition(field, currency: "CZK")
+        draft.moveChoice("b", by: -1)
+        draft.savedChoices[1].label = " Crimson "
+        draft.choices = "Blue\nGold"
+        #expect(draft.hasDistinctChoices)
+        #expect(draft.losses.isEmpty)
+        let change = OrganizationChange.field(draft, name: "Color")
+        #expect(change.body?["data"]["attributes"] == [
+            "name": "Color", "type": "select",
+            "options": [["label": "Green", "id": "b"], ["label": "Crimson", "id": "a"],
+                        ["label": "Blue"], ["label": "Gold"]],
+            "templates": [["item_type_id": "t", "default_value": "a"]]
+        ])
+        draft.savedChoices.removeLast()
+        draft.choices = "Red"
+        #expect(draft.options.map(\.id) == ["b", nil])
+        #expect(draft.losses.map(\.itemCount) == [4])
+        draft.choices = " Green "
+        #expect(!draft.hasDistinctChoices)
+        draft.savedChoices[0].label = " "
+        #expect(!draft.hasDistinctChoices)
+    }
+
+    @Test
     func removingAnOptionClearsItsDefaultAndCountsValuesBeforeDeletion() throws {
         let field = try CustomField(["id": "one", "attributes": [
             "type": "select", "item_count": 4, "trashed_item_count": 2, "draft_count": 1,
@@ -94,11 +124,13 @@ struct OrganizeTests {
         ]])
         var draft = FieldDefinition(field, currency: "CZK")
         draft.kind = .number
-        draft.choices = "Blue\nGreen\nNew"
+        draft.savedChoices[0].label = "Blue"
+        draft.choices = "New"
         #expect(draft.kind == .select)
         #expect(draft.options.map(\.id) == ["a", "b", nil])
         #expect(draft.losses.isEmpty)
-        draft.choices = " Green\nGreen\n"
+        draft.savedChoices.removeFirst()
+        draft.choices = ""
         #expect(draft.losses.map(\.itemCount) == [4])
         let change = OrganizationChange.field(draft, name: "Color")
         #expect(change.body?["data"]["attributes"] == [
