@@ -3996,7 +3996,11 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Open the SSO provider in an external browser */
+        /**
+         * Open the SSO provider in an external browser
+         * @description If the provider cannot be prepared, the app receives error=provider_unavailable
+         *     through the Open Inventario button or a direct redirect when return=redirect.
+         */
         get: {
             parameters: {
                 query: {
@@ -4020,7 +4024,16 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Redirect to the provider */
+                /** @description Native browser handoff page when the provider is unavailable */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": string;
+                    };
+                };
+                /** @description Redirect to the provider or, if unavailable and return=redirect, to the fixed app URL */
                 302: {
                     headers: {
                         [name: string]: unknown;

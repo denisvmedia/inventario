@@ -3010,6 +3010,7 @@ const docTemplate = `{
         },
         "/auth/oauth/mobile/{provider}/start": {
             "get": {
+                "description": "If the provider cannot be prepared, the app receives error=provider_unavailable\nthrough the Open Inventario button or a direct redirect when return=redirect.",
                 "tags": [
                     "oauth"
                 ],
@@ -3062,8 +3063,14 @@ const docTemplate = `{
                     }
                 ],
                 "responses": {
+                    "200": {
+                        "description": "Native browser handoff page when the provider is unavailable",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "302": {
-                        "description": "Redirect to the provider"
+                        "description": "Redirect to the provider or, if unavailable and return=redirect, to the fixed app URL"
                     },
                     "400": {
                         "description": "Invalid challenge, state, purpose, or return mode",

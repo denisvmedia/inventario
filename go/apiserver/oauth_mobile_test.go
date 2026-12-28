@@ -259,6 +259,24 @@ func TestOAuthMobileRedirect(t *testing.T) {
 	}
 }
 
+func TestOAuthMobileUnavailableAtStart(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	pkce, appState, _, _, provider := startMobileOAuth(c, f)
+	provider.prepareErr = errors.New("provider unavailable")
+	query := url.Values{"state": {appState}, "code_challenge": {pkce.Challenge}}
+	start := "/auth/oauth/mobile/oidc/start?" + query.Encode()
+	page := mobileReturnQuery(c, f.get(start), appState)
+	c.Assert(page.Get("error"), qt.Equals, "provider_unavailable")
+
+	rec := f.get(start + "&return=redirect")
+	c.Assert(rec.Code, qt.Equals, http.StatusFound)
+	c.Assert(rec.Header().Get("Location"), qt.Equals,
+		"uk.vojt.denis.inventario:/oauth2redirect?state="+appState+"&error=provider_unavailable")
+	c.Assert(rec.Header().Get("Cache-Control"), qt.Equals, "no-store")
+	c.Assert(rec.Header().Get("Referrer-Policy"), qt.Equals, "no-referrer")
+}
+
 func TestOAuthMobileInvalidReturn(t *testing.T) {
 	c := qt.New(t)
 	f := newOAuthFixture(t, oauthFixtureOpts{})

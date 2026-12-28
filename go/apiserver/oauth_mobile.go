@@ -73,6 +73,8 @@ func (api *OAuthAPI) handleMobileProviders(w http.ResponseWriter, _ *http.Reques
 }
 
 // @Summary Open the SSO provider in an external browser
+// @Description If the provider cannot be prepared, the app receives error=provider_unavailable
+// @Description through the Open Inventario button or a direct redirect when return=redirect.
 // @Tags oauth
 // @Param provider path string true "Configured OAuth provider"
 // @Param code_challenge query string true "Base64url-encoded S256 challenge"
@@ -80,7 +82,8 @@ func (api *OAuthAPI) handleMobileProviders(w http.ResponseWriter, _ *http.Reques
 // @Param client query string false "Set to debug to return to the debug app"
 // @Param purpose query string false "Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link" Enums(link)
 // @Param return query string false "Set to redirect to return directly to the app. Omit to show the Open Inventario button." Enums(redirect)
-// @Success 302 "Redirect to the provider"
+// @Success 200 {string} string "Native browser handoff page when the provider is unavailable"
+// @Success 302 "Redirect to the provider or, if unavailable and return=redirect, to the fixed app URL"
 // @Failure 400 {string} string "Invalid challenge, state, purpose, or return mode"
 // @Failure 404 {string} string "Unknown provider"
 // @Router /auth/oauth/mobile/{provider}/start [get]
