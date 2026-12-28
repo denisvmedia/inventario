@@ -75,8 +75,10 @@ final class OfficeScenarioTests: ScenarioTestCase {
         press(back)
         see(teammate)
         let failures = app.segmentedControls.buttons["Failures"].firstMatch
+        let menu = button("office-tabs")
         // In a split view the sidebar stays visible while search fills the detail toolbar.
-        if !failures.exists || !failures.isHittable {
+        let sidebarVisible = (failures.exists && failures.isHittable) || (menu.exists && menu.isHittable)
+        if !sidebarVisible {
             let close = app.navigationBars.buttons["Close"].firstMatch
             wait("The Users toolbar did not return") { back.exists || close.exists }
             if close.exists { press(close) }
@@ -84,7 +86,14 @@ final class OfficeScenarioTests: ScenarioTestCase {
             see(button("tenant-users"))
             press(back)
         }
-        press(failures)
+        // OfficeView switches to a menu at accessibility text sizes.
+        wait("The office picker did not return") { failures.exists || menu.exists }
+        if failures.exists {
+            press(failures)
+        } else {
+            press(menu)
+            press(app.buttons["Failures"].firstMatch)
+        }
         see(button("discard-older"))
         keepPicture("admin-failures")
         press(button("account"))
