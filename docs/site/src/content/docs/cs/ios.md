@@ -1,7 +1,7 @@
 ---
 title: Aplikace pro iPhone a iPad
 description: Připojte se k serveru Inventario, přidávejte položky fotoaparátem a pracujte se soubory na iPhonu a iPadu.
-sourceHash: "a08b9ed0c4677d15190c58230ce44fc2346a9c18"
+sourceHash: "a15373f31e89fbc185ff2434da3533196c4e1e3b"
 ---
 
 **Inventario** vyžaduje iOS nebo iPadOS 26 či novější a server Inventario
@@ -60,12 +60,13 @@ otevřete také účtenku nebo návod. Co můžete měnit, závisí na
    Na kartě **Aktivita** najdete blížící se termíny. Na kartě **Místa**
    otevřete umístění a oblast a podívejte se, co tam máte.
 
-Na kartě **Soubory** najdete fotky i dokumenty. Ve verzi v0.10.0 můžete hledat
-podle názvu souboru. Od verze v0.11.0 můžete hledat i podle názvu položky
-nebo místa a změnit druh souboru. Na kartě **Doručené** zkontrolujte položky
-vytvořené ze skenů.
+Na kartě **Soubory** najdete fotky i dokumenty. Dlouhé názvy souborů se
+na dlaždicích zalomí na více řádků při každé velikosti písma. Ve verzi
+v0.10.0 můžete hledat podle názvu souboru. Od verze v0.11.0 můžete hledat
+i podle názvu položky nebo místa a změnit druh souboru. Na kartě **Doručené**
+zkontrolujte položky vytvořené ze skenů.
 
-![Fotky a dokumenty na kartě Soubory na iPhonu s odkazem na kolo pod jeho fotkou](../../../assets/screenshots/ios-files.png)
+![Na iPhonu se v mřížce souborů zobrazuje celý název servisní příručky ke kolu na čtyřech řádcích](../../../assets/screenshots/ios-files.png)
 
 Chcete-li upravit seznam možností, otevřete **Nastavení → Vlastní pole**
 a vyberte pole. Možnost přejmenujete přímo v jejím řádku. V nabídce vedle
@@ -78,6 +79,21 @@ hodnoty u položek, požádá vás o potvrzení.
 V **Nastavení** zvolte **Motiv** pro světlý nebo tmavý vzhled či vzhled podle
 zařízení. **Jazyk** otevře nastavení této aplikace v zařízení. Aplikace
 podporuje angličtinu, češtinu a ruštinu.
+
+## Tisk štítků a přehledů {#print-labels-and-reports}
+
+Otevřete položku, klepněte na **…** a zvolte **Vytisknout štítek**. Přejetím
+po řádku s formáty vyberte jeden štítek na stránku, A4 (21 štítků) nebo
+Letter (30 štítků). Pokud jste část archu už použili, klepněte na **Vynechat
+štítky** jednou za každý použitý štítek. Zkontrolujte QR kód v náhledu
+a klepněte na **Tisk** nebo **Sdílet**.
+
+![Náhled archu A4 s jedním QR kódem na iPhonu](../../../assets/screenshots/ios-labels.png)
+
+Pro jednu položku zvolte ve stejné nabídce **Přehled k tisku**. Pro celý
+inventář otevřete **Nastavení → Přehledy → Přehled pro pojištění k tisku**.
+Chcete-li v PDF větší snímky, zapněte **Velké fotky**. Při otočení zařízení
+zůstanou zvolené možnosti zachované.
 
 ## Zámek aplikace {#app-lock}
 
