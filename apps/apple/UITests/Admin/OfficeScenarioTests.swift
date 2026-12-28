@@ -69,13 +69,17 @@ final class OfficeScenarioTests: ScenarioTestCase {
         let back = app.navigationBars.buttons["BackButton"].firstMatch
         press(back)
         see(teammate)
-        // The Users page can still be searching. Close that search before asking for the tenant page.
-        let close = app.navigationBars.buttons["Close"].firstMatch
-        if close.exists { press(close) }
-        press(back)
-        see(button("tenant-users"))
-        if !button("account").exists { press(back) }
-        press(app.segmentedControls.buttons["Failures"].firstMatch)
+        let failures = app.segmentedControls.buttons["Failures"].firstMatch
+        // In a split view the sidebar stays visible while search fills the detail toolbar.
+        if !failures.exists || !failures.isHittable {
+            let close = app.navigationBars.buttons["Close"].firstMatch
+            wait("The Users toolbar did not return") { back.exists || close.exists }
+            if close.exists { press(close) }
+            press(back)
+            see(button("tenant-users"))
+            press(back)
+        }
+        press(failures)
         see(button("discard-older"))
         keepPicture("admin-failures")
         press(button("account"))
