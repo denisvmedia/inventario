@@ -45,8 +45,10 @@ final class BulkTests: AppTestCase {
         press(app.buttons["Move to another inventory"].firstMatch)
         press(button("destination-Office"))
         see(button("bulk-area-none"))
+        let move = button("confirm-move")
+        reach(move)
         keepPicture("B03-inventory")
-        press(button("confirm-move"))
+        move.tap()
         let refusal = app.descendants(matching: .any)["refusal"].firstMatch
         see(refusal)
         XCTAssertTrue(refusal.label.contains("Bicycle"), refusal.label)

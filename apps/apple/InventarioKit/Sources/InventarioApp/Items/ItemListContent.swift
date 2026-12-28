@@ -207,7 +207,8 @@ struct ItemCell: View {
         .buttonStyle(ItemButtonStyle(sight: sight, item: look.id, corner: kind == .rows ? 0 : 16))
         // Let List handle taps and two-finger drags on rows in edit mode.
         .allowsHitTesting(kind != .rows || isSelected == nil)
-        .overlay(alignment: .topTrailing) {
+        // The cover of a card is on the leading side. The other corner belongs to its name.
+        .overlay(alignment: kind == .cards ? .topLeading : .topTrailing) {
             if let isSelected, kind != .rows {
                 SelectionMark(isSelected: isSelected).padding(8).allowsHitTesting(false)
             }
