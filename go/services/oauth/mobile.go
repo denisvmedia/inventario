@@ -26,8 +26,10 @@ type MobileState struct {
 	AppState  string `json:"s"`
 	Debug     bool   `json:"d,omitempty"`
 	// Purpose is empty for signing in. A grant serves only the purpose it was started for.
-	Purpose   string `json:"u,omitempty"`
-	ExpiresAt int64  `json:"exp"`
+	Purpose string `json:"u,omitempty"`
+	// Redirect skips the browser page. Older states always show the page.
+	Redirect  bool  `json:"r,omitempty"`
+	ExpiresAt int64 `json:"exp"`
 }
 
 type mobileGrant struct {

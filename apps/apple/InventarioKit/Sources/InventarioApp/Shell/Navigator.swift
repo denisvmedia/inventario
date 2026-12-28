@@ -246,6 +246,19 @@ struct CloseAction {
         withAnimation { if let way { way.navigator.close(way.page) } }
     }
 
+    /// A successful move out of this inventory or to Trash also closes an item next to its list.
+    func items(_ ids: Set<String>) {
+        guard let navigator = way?.navigator, !ids.isEmpty else { return }
+        for (tab, path) in navigator.paths {
+            if let index = path.firstIndex(where: { route in
+                if case .item(let id) = route { return ids.contains(id) }
+                return false
+            }) {
+                navigator.close(.step(tab, .init(depth: index + 1, route: path[index])))
+            }
+        }
+    }
+
     /// Leaves at once, when the page has made its own way out.
     func withoutAnimation() {
         var transaction = Transaction()

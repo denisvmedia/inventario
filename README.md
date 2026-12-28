@@ -133,3 +133,7 @@ by [Denis Voytyuk](https://github.com/denisvmedia). The Android app is distribut
 under the [PolyForm Strict License 1.0.0](apps/android/LICENSE). The
 [Android v0.1.0 release](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 was published under MIT.
+
+[Inventario](https://denisvmedia.github.io/inventario/edge/ios/) and
+[Inventario Admin](https://denisvmedia.github.io/inventario/edge/ios-admin/)
+for iPhone and iPad use the [PolyForm Strict License 1.0.0](apps/apple/LICENSE).

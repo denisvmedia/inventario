@@ -2,7 +2,7 @@ name: Apple
 
 # Builds and tests the apps in apps/apple. Simulator builds are signed ad hoc, which uses no identity.
 #
-# A pull request tests with the latest released server, or with the server of the change when that matters to the apps.
+# A pull request tests with the pinned release or with the server of the change when that matters to the apps.
 # A push to master tests the inventory app on an iPhone only. Every night the server of master, an older release and
 # iOS 26 have their turn.
 
@@ -26,6 +26,7 @@ on:
       - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/document_reference*.go'
+      - 'go/**/export*.go'
       - 'go/**/file_bulk*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
@@ -39,6 +40,7 @@ on:
       - 'go/**/location*.go'
       - 'go/**/maintenance_schedule*.go'
       - 'go/**/personal_data_export*.go'
+      - 'go/**/restore_*.go'
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/settings.go'
@@ -69,15 +71,18 @@ on:
       - 'go/apiserver/signed_url_middleware.go'
       - 'go/apiserver/storage_usage.go'
       - 'go/apiserver/tenant_context.go'
+      - 'go/apiserver/trash.go'
       - 'go/apiserver/users_me.go'
       - 'go/apiserver/values.go'
       - 'go/appctx/auth_cookie.go'
+      - 'go/backup/**/*.go'
       - 'go/debug/seeddata/*.go'
       - 'go/internal/aivision/*.go'
       - 'go/internal/valuation/*.go'
       - 'go/jsonapi/auth.go'
       - 'go/jsonapi/errors.go'
       - 'go/jsonapi/groups.go'
+      - 'go/jsonapi/trash.go'
       - 'go/jsonapi/values.go'
       - 'go/models/backoffice_*.go'
       - 'go/models/failed_job.go'
@@ -94,6 +99,7 @@ on:
       - 'go/registry/**/refresh_tokens.go'
       - 'go/registry/**/tenants.go'
       - 'go/registry/**/user_mfa_secrets.go'
+      - 'go/registry/**/trash.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
       - 'go/services/commodityquery/*.go'
@@ -116,6 +122,7 @@ on:
       - '!go/**/*_test.go'
   push:
     branches: [master]
+    tags: ['apple/v*']
     # The same list as above.
     paths:
       - 'apps/apple/**'
@@ -132,6 +139,7 @@ on:
       - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/document_reference*.go'
+      - 'go/**/export*.go'
       - 'go/**/file_bulk*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
@@ -145,6 +153,7 @@ on:
       - 'go/**/location*.go'
       - 'go/**/maintenance_schedule*.go'
       - 'go/**/personal_data_export*.go'
+      - 'go/**/restore_*.go'
       - 'go/**/saved_view*.go'
       - 'go/**/seller*.go'
       - 'go/**/settings.go'
@@ -175,15 +184,18 @@ on:
       - 'go/apiserver/signed_url_middleware.go'
       - 'go/apiserver/storage_usage.go'
       - 'go/apiserver/tenant_context.go'
+      - 'go/apiserver/trash.go'
       - 'go/apiserver/users_me.go'
       - 'go/apiserver/values.go'
       - 'go/appctx/auth_cookie.go'
+      - 'go/backup/**/*.go'
       - 'go/debug/seeddata/*.go'
       - 'go/internal/aivision/*.go'
       - 'go/internal/valuation/*.go'
       - 'go/jsonapi/auth.go'
       - 'go/jsonapi/errors.go'
       - 'go/jsonapi/groups.go'
+      - 'go/jsonapi/trash.go'
       - 'go/jsonapi/values.go'
       - 'go/models/backoffice_*.go'
       - 'go/models/failed_job.go'
@@ -200,6 +212,7 @@ on:
       - 'go/registry/**/refresh_tokens.go'
       - 'go/registry/**/tenants.go'
       - 'go/registry/**/user_mfa_secrets.go'
+      - 'go/registry/**/trash.go'
       - 'go/registry/**/users.go'
       - 'go/services/backoffice/*.go'
       - 'go/services/commodityquery/*.go'
@@ -222,6 +235,11 @@ on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      release_dry_run:
+        description: Check and archive both apps without creating a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -229,7 +247,7 @@ permissions:
 concurrency:
   # Each push has a group of its own. In a shared one a newer push would cancel a waiting run, and it compares only
   # with the commit before itself.
-  group: apple-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  group: apple-${{ github.event_name }}-${{ github.ref }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -248,6 +266,7 @@ jobs:
       devices: ${{ steps.route.outputs.devices }}
       apps: ${{ steps.route.outputs.apps }}
       ios26: ${{ steps.route.outputs.ios26 }}
+      archive: ${{ steps.route.outputs.archive }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -257,12 +276,29 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.release_dry_run }}
         run: |
           set -euo pipefail
           python3 -B apps/parity/tools/test_route_ci.py
           released="$(grep '^v' apps/apple/tools/fixture.txt)"
           servers="$(head -n 1 <<< "$released")" ios26=false
-          if [[ "$EVENT" == pull_request || "$EVENT" == push ]]; then
+          archive=false
+          if [[ ("$EVENT" == push && "$GITHUB_REF" == refs/tags/apple/v*) || "$DRY_RUN" == true ]]; then
+            tag="$GITHUB_REF_NAME" option=--tag
+            if [[ "$DRY_RUN" == true ]]; then
+              option=--proposed-tag
+              tag="apple/v$(awk '$1 == "MARKETING_VERSION" {print $3}' apps/apple/version.xcconfig)"
+            fi
+            python3 -B apps/parity/tools/route_ci.py --app apple "$option" "$tag" --output "$GITHUB_OUTPUT"
+            python3 -B apps/parity/tools/parity.py check --release apple
+            python3 - <<'PYTHON'
+          import tomllib
+          from pathlib import Path
+          if tomllib.loads(Path("apps/parity/parity.toml").read_text())["apple"]["phase"] != "complete":
+              raise SystemExit("Set the Apple parity phase to complete before a release.")
+          PYTHON
+            ios26=true archive=true
+          elif [[ "$EVENT" == pull_request || "$EVENT" == push ]]; then
             base="$BEFORE"
             if [[ "$EVENT" == pull_request ]]; then base=HEAD^1; fi
             python3 -B apps/parity/tools/route_ci.py --app apple --base "$base" --output "$GITHUB_OUTPUT"
@@ -279,7 +315,7 @@ jobs:
             fi
           fi
           devices='["iphone","ipad"]' apps='["inventory","admin"]'
-          if [[ "$EVENT" == push ]]; then
+          if [[ "$EVENT" == push && "$archive" == false ]]; then
             # The pull request has tested the rest. This is for two changes that do not fit together, and there are few
             # Macs for the pull requests that wait.
             devices='["iphone"]' apps='["inventory"]'
@@ -289,6 +325,7 @@ jobs:
             echo "apps=$apps"
             echo "servers=$(jq -cnR '[inputs]' <<< "$servers")"
             echo "ios26=$ios26"
+            echo "archive=$archive"
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
@@ -331,6 +368,59 @@ jobs:
           path: ${{ runner.temp }}/inventario
           if-no-files-found: error
           retention-days: 1
+
+  # Isolate the password sign-in from every other scenario that signs in as the same user.
+  ui:
+    name: Sign-in smoke on ${{ matrix.device }} (server ${{ matrix.server }})
+    needs: [changes, server]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.run == 'true' &&
+      (needs.server.result == 'success' || needs.server.result == 'skipped')
+    runs-on: xcode-27
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.changes.outputs.devices) }}
+        server: ${{ fromJSON(needs.changes.outputs.servers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: matrix.server == 'built'
+        with:
+          name: apple-server
+          path: ${{ runner.temp }}/server
+      - name: Test the app
+        # Below the limit of the job: a job that reaches its limit is canceled, and the uploads are skipped.
+        timeout-minutes: 17
+        env:
+          DEVICE: ${{ matrix.device }}
+          SERVER: ${{ matrix.server }}
+        run: |
+          if [[ "$SERVER" == built ]]; then
+            SERVER="$RUNNER_TEMP/server/inventario"
+            chmod +x "$SERVER" # An artifact does not keep the mode of a file.
+          fi
+          apps/apple/tools/test.sh --smoke --only "$DEVICE" --server "$SERVER" \
+            --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshots-login-${{ matrix.device }}-${{ matrix.server }}
+          path: apps/apple/build/results/screenshots/${{ matrix.device }}/
+          if-no-files-found: error
+          # When one device runs again, the job below merges its new pictures with the old ones of the others.
+          retention-days: 7
+      - name: Upload the result bundles and the server log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apple-login-${{ matrix.device }}-${{ matrix.server }}-results
+          path: apps/apple/build/results/
+          if-no-files-found: ignore
 
   # Each device has a runner of its own, because two simulators at once are too much for one.
   device:
@@ -393,7 +483,7 @@ jobs:
 
   screenshots:
     name: Collect the screenshots
-    needs: device
+    needs: [ui, device]
     if: ${{ !cancelled() && needs.device.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -404,6 +494,65 @@ jobs:
           pattern: screenshots-*
           # A folder for each device and server.
           separate-directories: true
+
+  archive:
+    name: Package both apps
+    needs: [changes, checks, device, ios26]
+    # The server build is skipped on tags. Require explicit success of every test matrix.
+    if: >-
+      !cancelled() && needs.changes.outputs.archive == 'true' &&
+      needs.checks.result == 'success' && needs.device.result == 'success' && needs.ios26.result == 'success'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - name: Archive for iOS and build for Simulator
+        id: package
+        run: |
+          set -euo pipefail
+          apps/apple/tools/archive.sh
+          folder=(apps/apple/build/release-*)
+          test "${#folder[@]}" -eq 1
+          echo "directory=${folder[0]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inventario-apple-release
+          path: ${{ steps.package.outputs.directory }}
+          if-no-files-found: error
+
+  release:
+    name: Publish Apple release
+    needs: archive
+    if: >-
+      !cancelled() && needs.archive.result == 'success' && github.event_name == 'push' &&
+      startsWith(github.ref, 'refs/tags/apple/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: inventario-apple-release
+          path: artifacts
+      - name: Verify the packages and keep the server as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd artifacts
+          sha256sum --check SHA256SUMS
+          # A rerun still has the original checkout even if the tag moved during the device jobs.
+          live="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)"
+          test "$live" = "$(git rev-parse HEAD)" || { echo "The tag has moved since this run started." >&2; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "Inventario for iPhone and iPad ${GITHUB_REF_NAME#apple/v}" \
+            --notes-file "$GITHUB_WORKSPACE/apps/apple/RELEASE.md" SHA256SUMS ./*.zip
 
   # This job has to be the last one of the file: `changes` compares everything from here to the end.
   ios26:
@@ -460,15 +609,13 @@ jobs:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
         run: |
-          # Ends a command after a number of seconds, with status 142.
-          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # When macOS mounts the runtime again, the simulator that runs on it shuts down, so the tests start again. They
           # also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           # A simulator that loses its runtime while it starts stays in that state, and bootstatus waits for it without
           # an end. A new service of the simulators lets it start from the beginning.
           reset() {
-            limit 60 xcrun simctl shutdown "ios26-$DEVICE" || true
+            INVENTARIO_SIMULATOR_TIMEOUT=60 apps/apple/tools/simulator-start.sh shutdown "ios26-$DEVICE" || true
             killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
           }
           tests() {
@@ -478,15 +625,17 @@ jobs:
             for _ in {1..30}; do
               booted=0
               # A start that is only slow gets five minutes more each time.
-              limit $((300 * (hung + 1))) xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
+              INVENTARIO_SIMULATOR_TIMEOUT=$((300 * (hung + 1))) \
+                apps/apple/tools/simulator-start.sh bootstatus "ios26-$DEVICE" -b || booted=$?
               if ((booted == 0)); then break; fi
-              if ((booted == 142)); then
+              if ((booted == 124)); then
                 hung=$((hung + 1))
                 if ((hung == 4)); then return 124; fi
                 reset
               fi
               sleep 10
             done
+            if ((booted != 0)); then return 124; fi
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
           for try in 1 2 3; do

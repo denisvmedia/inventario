@@ -98,6 +98,7 @@ struct ActivityRow: View {
             .frame(minHeight: Self.height)
             .contentShape(.rect)
         }
+        .keyboardRow(open: open)
         .buttonStyle(ActivityButtonStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))

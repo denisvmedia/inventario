@@ -27,6 +27,8 @@ struct ProviderAttempt: Sendable, Confidential {
         of provider: SignInProvider, for purpose: ProviderPurpose, on endpoint: Endpoint
     ) throws(Failure) -> URL {
         var query = [URLQueryItem(name: "code_challenge", value: challenge), URLQueryItem(name: "state", value: state)]
+        // Older servers ignore this preference and show their return page in the same web session.
+        query.append(URLQueryItem(name: "return", value: "redirect"))
         if purpose == .link { query.append(URLQueryItem(name: "purpose", value: "link")) }
         return try endpoint.api(ProviderSession.start, [provider.id], query: query)
     }

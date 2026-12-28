@@ -26,6 +26,7 @@ struct FormPage: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { leave(model) }
+                        .keyboardShortcut(model.focus == nil ? .cancelAction : nil)
                         .disabled(model.isBusy)
                         .accessibilityIdentifier("close")
                         .confirmationDialog(

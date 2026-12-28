@@ -1065,11 +1065,6 @@
         <item quantity="many">%d položky nemá částku</item>
         <item quantity="other">%d položek nemá částku</item>
     </plurals>
-    <string name="ai_source_own">Tento tenant používá vlastní poskytovatele</string>
-    <string name="ai_custom_tenant_hint">Použít klíče uložené pro tohoto tenanta</string>
-    <string name="ai_not_allowed_tenants">Tento server nedovoluje tenantům vlastní poskytovatele.</string>
-    <string name="ai_groups_allowed">Inventáře si mohou zvolit vlastní</string>
-    <string name="ai_groups_allowed_hint">Správce inventáře pak může nastavit jeho poskytovatele nebo rozpoznávání vypnout.</string>
     <string name="error_last_owner">Toto je poslední vlastník. Nejprve určete jiného.</string>
     <string name="error_last_member">Toto je poslední člen. Smažte místo toho inventář.</string>
     <string name="error_owner_role">Tohle může jen vlastník inventáře.</string>

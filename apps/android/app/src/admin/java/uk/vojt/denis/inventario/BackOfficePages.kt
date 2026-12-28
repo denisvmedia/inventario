@@ -89,7 +89,13 @@ internal fun TenantPage(office: Office, id: String, back: () -> Unit, open: (Str
                 0 -> UserList(office, id, bottom) { open("user", it) }
                 1 -> InventoryList(office, id, bottom) { open("inventory", it) }
                 else -> Providers(office.api, arrayOf("admin", "tenants", id, "ai-vision"), office.message,
-                    PaddingValues(bottom = bottom), tenant = true, editable = office.full)
+                    PaddingValues(bottom = bottom), tenant = TenantProviderLabels(
+                        own = R.string.ai_source_own,
+                        customHint = R.string.ai_custom_tenant_hint,
+                        unavailable = R.string.ai_not_allowed_tenants,
+                        allowInventories = R.string.ai_groups_allowed,
+                        allowInventoriesHint = R.string.ai_groups_allowed_hint,
+                    ), editable = office.full)
             }
         }
     }

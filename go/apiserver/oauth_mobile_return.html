@@ -18,7 +18,7 @@
   <main>
     <h1>{{.Title}}</h1>
     <p>{{.Body}}</p>
-    <a href="uk.vojt.denis.inventario{{if .Debug}}.debug{{end}}:/oauth2redirect?state={{.State}}{{if .Grant}}&amp;grant={{.Grant}}{{else}}&amp;error={{.Error}}{{end}}">{{.Action}}</a>
+    <a href="{{.Link}}">{{.Action}}</a>
   </main>
 </body>
 </html>
