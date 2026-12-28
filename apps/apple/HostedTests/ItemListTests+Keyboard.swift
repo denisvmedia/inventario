@@ -17,13 +17,22 @@ extension ItemListTests {
         func responder() -> SelectionResponder? { window.firstResponder as? SelectionResponder }
         #expect(responder() == nil)
         list.selection.begin(with: items[0].id)
-        try await wait("missing selection keys") { responder() != nil }
+        try await wait("missing selection keys") { responder()?.keys?.trash != nil }
+        let escape = try #require(responder()?.keyCommands?.first { $0.input == UIKeyCommand.inputEscape })
+        let cancel = try #require(escape.action)
+        try #require(UIApplication.shared.sendAction(cancel, to: nil, from: escape, for: nil))
+        try await wait("Escape did not end selection") { !list.selection.isActive && responder() == nil }
+        #expect(list.selection.ids.isEmpty)
+        list.selection.begin(with: items[0].id)
+        try await wait("cannot select again") { responder()?.keys?.trash != nil }
         around.cover = .tab
         try await wait("the old tab still handles Delete") { responder() == nil }
         around.cover = nil
         try await wait("selection keys did not return") { responder() != nil }
+        try await wait("the restored selection cannot be deleted") { responder()?.keys?.trash != nil }
+        #expect(list.selected.map(\.id) == [items[0].id])
         let commands = try #require(responder()?.keyCommands)
-        let delete = try #require(commands.first { $0.input == UIKeyCommand.inputDelete })
+        let delete = try #require(commands.first { $0.input == UIKeyCommand.inputDelete }, "keys: \(commands)")
         #expect(delete.modifierFlags.isEmpty && delete.wantsPriorityOverSystemBehavior)
         #expect(commands.count == 2 && commands.contains { $0.input == UIKeyCommand.inputEscape })
         let action = try #require(delete.action)

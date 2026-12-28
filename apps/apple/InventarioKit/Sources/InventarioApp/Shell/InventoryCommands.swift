@@ -47,6 +47,9 @@ public struct InventoryCommands: Commands {
             Button(.Shell.reload) { home?.workspace?.reload() }
                 .keyboardShortcut("r")
                 .disabled(home == nil)
+        }
+        // iPadOS otherwise handles Command-comma by leaving Inventario for the Settings app.
+        CommandGroup(replacing: .appSettings) {
             Button(.Shell.settings) { withAnimation { home?.openSettings() } }
                 .keyboardShortcut(",")
                 .disabled(home == nil)

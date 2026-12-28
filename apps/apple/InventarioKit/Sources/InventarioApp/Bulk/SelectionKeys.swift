@@ -19,7 +19,13 @@ struct SelectionKeys: UIViewRepresentable {
 }
 
 final class SelectionResponder: UIView {
-    var keys: SelectionKeys?
+    var keys: SelectionKeys? {
+        didSet {
+            if (oldValue?.trash == nil) != (keys?.trash == nil), isFirstResponder {
+                UIMenuSystem.main.setNeedsRebuild()
+            }
+        }
+    }
 
     override var canBecomeFirstResponder: Bool {
         guard let window, window.isKeyWindow, window.rootViewController?.presentedViewController == nil

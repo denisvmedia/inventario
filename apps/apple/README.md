@@ -569,7 +569,7 @@ On an iPad, the menu bar lists the shortcuts for the open inventory.
   between rows and tiles. Return opens the focused row.
 - **Edit** gives the list's search field the focus with Command-F. Delete asks before
   moving selected items to Trash. In a text field, Delete edits the text.
-- **View** reloads the inventory with Command-R and opens Settings with Command-comma.
+- **View** reloads the inventory with Command-R. Command-comma opens Settings from the app menu.
 - **Go** opens Items, Places, Activity, Files or Inbox with Command-1 through Command-5.
 - Escape closes a sheet or ends a selection. The form still asks before discarding edits.
   A secondary click opens the same menu as a long press. For a check with Full Keyboard
@@ -578,7 +578,10 @@ On an iPad, the menu bar lists the shortcuts for the open inventory.
 Each app has one window. To check a resize, open an item, start a new one and type a
 name. Turn the iPad, then narrow the window in Split View. Check that the name stays
 and that closing the form takes you back to the same item. `KeyboardTests` checks
-rotation and shortcuts. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
+rotation, selection and shortcuts. XCTest cannot reliably send bare Delete to a view
+outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dispatches
+Delete and Escape through the responder chain in a window. Verify both keys with a
+physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
 
 ## Navigation
