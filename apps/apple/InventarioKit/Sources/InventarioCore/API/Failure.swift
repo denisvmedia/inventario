@@ -141,6 +141,7 @@ extension Failure {
 
     /// The sign-in with a provider has its reasons in another field.
     private static let providerReasons: [String: Failure] = [
+        "second_account": .ssoSecondAccount,
         "link_required": .ssoLinkRequired,
         "pending_approval": .ssoPendingApproval
     ]

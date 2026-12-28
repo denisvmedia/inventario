@@ -4,4 +4,7 @@ enum ProviderSession {
     /// A page for the browser. The app only builds its address.
     static let start = APIOperation(.get, "/auth/oauth/mobile/{provider}/start")
     static let exchange = APIOperation(.post, "/auth/oauth/mobile/exchange")
+    static let identities = APIOperation(.get, "/auth/oauth/identities")
+    static let link = APIOperation(.post, "/auth/oauth/mobile/link")
+    static let disconnect = APIOperation(.delete, "/auth/oauth/{provider}")
 }

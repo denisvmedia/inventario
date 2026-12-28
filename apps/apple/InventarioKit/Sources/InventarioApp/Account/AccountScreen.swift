@@ -21,12 +21,14 @@ struct AccountScreen: View {
     @Environment(Person.self) private var person
     @Environment(Banners.self) private var banners: Banners?
     @State private var sheet: Sheet?
+    @State private var accounts: PageLoader<ConnectedAccounts>
     @State private var twoStep: PageLoader<TwoStepStatus>
     private let workspace: Workspace
 
     init(_ workspace: Workspace) {
         self.workspace = workspace
         let service: any TwoStepService = workspace.connection
+        _accounts = State(initialValue: PageLoader { try await workspace.connection.connectedAccounts() })
         _twoStep = State(initialValue: PageLoader { try await service.twoStepStatus() })
     }
 
@@ -74,8 +76,14 @@ struct AccountScreen: View {
                 open(.twoStep)
             }
             .accessibilityIdentifier("two-step")
-            PageRow(.Account.connectedAccounts, symbol: "link") { open(.connectedAccounts) }
+            if let list = accounts.value, !list.isEmpty {
+                let names = list.linked.map { $0.provider.label }.formatted(.list(type: .and))
+                PageRow(
+                    .Account.connectedAccounts,
+                    detail: names.isEmpty ? Text(.Connected.connectedNone) : Text(verbatim: names), symbol: "link"
+                ) { open(.connectedAccounts) }
                 .accessibilityIdentifier("connected-accounts")
+            }
             PageRow(.Account.sessions, hint: .Account.sessionsHint, symbol: "ipad.and.iphone") { open(.devices) }
                 .accessibilityIdentifier("devices")
             PageRow(.Account.loginHistory, hint: .Account.loginHistoryHint, symbol: "clock.arrow.circlepath") {
@@ -99,9 +107,11 @@ struct AccountScreen: View {
     }
 
     private func load() async {
+        async let providers: Void = accounts.load()
         async let status: Void = twoStep.load()
         await person.load()
         await status
+        await providers
         if let failure = person.failure ?? twoStep.failure { workspace.missed(failure) }
     }
 }
