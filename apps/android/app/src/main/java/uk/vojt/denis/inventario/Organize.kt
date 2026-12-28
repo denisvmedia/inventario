@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
 
 /** Names behind the IDs an item keeps: tags, sellers and the inventory's own fields. */
 internal data class ItemLookups(
@@ -32,6 +33,19 @@ internal data class ItemLookups(
     val views: List<Record> = emptyList(), val movable: Boolean = false, val fieldsFailure: Failure? = null,
 ) {
     fun tagLabel(slug: String) = tags.firstOrNull { it.text("slug") == slug }?.text("label") ?: slug
+}
+
+// As in NormalizeTagSlug, a combining mark belongs to a preceding letter or number.
+private val tagWord = Regex("""[\p{L}\p{N}][\p{L}\p{N}\p{M}]*""")
+
+internal fun tagAttributes(label: String, color: String, newKind: String?): JSONObject {
+    val fields = obj("label" to label, "color" to color)
+    if (newKind != null) {
+        val lower = Normalizer.normalize(label, Normalizer.Form.NFC).lowercase()
+        val words = tagWord.findAll(Normalizer.normalize(lower, Normalizer.Form.NFC))
+        fields.put("kind", newKind).put("slug", words.joinToString("-") { it.value })
+    }
+    return fields
 }
 
 internal suspend fun InventoryApi.tags(group: String, kind: String = "commodity"): List<Record> {
@@ -166,8 +180,7 @@ internal fun TagsScreen(
             { mutation.run(::finish) { api.remove("g", group.slug, "tags", tag!!.id, query = mapOf("force" to "true")) } },
         ) { values ->
             mutation.run(::finish) {
-                val fields = obj("label" to values["label"], "color" to values["color"])
-                if (tag == null) fields.put("kind", kind)
+                val fields = tagAttributes(values.getValue("label"), values.getValue("color"), kind.takeIf { tag == null })
                 api.saveRecord("tags", tag?.id, fields, "g", group.slug, "tags")
             }
         }
@@ -265,7 +278,7 @@ private fun TypeSheet(group: Group, api: InventoryApi, type: Record?, all: List<
     val mutation = rememberMutation()
     val shownName = type?.let { itemTypeLabel(ItemType(it.text("slug"), it.text("name"))) }.orEmpty()
     var name by rememberSaveable { mutableStateOf(shownName) }
-    var icon by rememberSaveable { mutableStateOf(type?.text("icon")?.ifBlank { null } ?: "package") }
+    var icon by rememberSaveable { mutableStateOf(type?.text("icon") ?: "package") }
     var removing by rememberSaveable { mutableStateOf(false) }
     val inUse = type != null && type.int("item_count") + type.int("trashed_item_count") + type.int("draft_count") > 0
     if (removing && type != null) {
@@ -303,8 +316,7 @@ private fun TypeSheet(group: Group, api: InventoryApi, type: Record?, all: List<
                 Button({
                     mutation.run(done) {
                         // A built-in type keeps its translated name until the user writes another one.
-                        val fields = obj("icon" to icon)
-                        if (type == null || name.trim() != shownName) fields.put("name", name.trim())
+                        val fields = typeAttributes(type, shownName, name, icon)
                         api.saveRecord("item_types", type?.id, fields, "g", group.slug, "item-types")
                     }
                 }, Modifier.weight(1f), enabled = !mutation.busy && name.isNotBlank()) {
@@ -360,7 +372,8 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
                     "url" -> Input.Url
                     "boolean", "select" -> Input.Choice
                     else -> Input.Text
-                }, limit = 10_000, title = title, glyph = Glyph.Fields, details = limitsOf(kind), choices = when (kind) {
+                }, limit = 10_000, title = title, glyph = Glyph.Fields, keepSpaces = kind == "long_text",
+                    details = limitsOf(kind), choices = when (kind) {
                     "boolean" -> listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no)))
                     "select" -> listOf(none) + options.map { Choice(it.text("id"), it.text("label")) }
                     else -> emptyList()
@@ -384,6 +397,7 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
                 val before = templates.firstOrNull { it.text("item_type_id") == type }
                 val text = values[defaultKey(kind, type)].orEmpty()
                 obj("item_type_id" to type, "default_value" to when {
+                    kind == "text" || kind == "long_text" -> textDefault(text, before?.opt("default_value"))
                     text.isBlank() || kind == "select" && kept(values).none { it.first == text } -> null
                     kind == "boolean" -> text.toBooleanStrict()
                     kind == "money" -> obj("amount" to text.asAmount(),
@@ -432,6 +446,14 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
         }
     }
 }
+
+internal fun typeAttributes(type: Record?, shownName: String, name: String, icon: String): JSONObject = JSONObject().apply {
+    if (type == null || icon != type.text("icon")) put("icon", icon)
+    if (type == null || name.trim() != shownName) put("name", name.trim())
+}
+
+// Empty text is a value on the server. An empty field without an existing empty default clears it.
+internal fun textDefault(text: String, before: Any?): String? = text.takeIf { it.isNotEmpty() || before == "" }
 
 private fun defaultKey(kind: String, type: String) = "default/$kind/$type"
 
