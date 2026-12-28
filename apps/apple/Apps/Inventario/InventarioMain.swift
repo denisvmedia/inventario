@@ -6,6 +6,8 @@ import SwiftUI
 struct InventarioMain: App {
     private let connections = Connections.ofThisApp(plane: .inventory)
 
+    init() { ContinuedUploads.register() }
+
     var body: some Scene {
         WindowGroup {
             RootView(connections)
