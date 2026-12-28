@@ -303,8 +303,8 @@ class AppTestCase: XCTestCase {
 
 extension XCUIElement {
     /// A button of the system, which speaks the language of the device and not of the test. `names` has what it says in
-    /// English and in the language of the iPad that the tests run on.
+    /// English and in the language of the iPad that the tests run on. One with an identifier needs only that.
     func systemButton(_ names: String...) -> XCUIElement {
-        buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+        buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
     }
 }
