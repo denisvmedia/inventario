@@ -9,11 +9,18 @@ public struct Upload: Sendable, Equatable, Identifiable {
     /// Whether the queue tries it again after an error of the server without being asked.
     public let triesAgain: Bool
 
-    public init(id: UUID = UUID(), target: UploadTarget, failure: Failure? = nil, triesAgain: Bool = false) {
+    /// The person or the system stopped this batch. The copy stays available for Retry or the next launch.
+    public let paused: Bool
+    public var needsAttention: Bool { paused || failure != nil }
+
+    public init(
+        id: UUID = UUID(), target: UploadTarget, failure: Failure? = nil, triesAgain: Bool = false, paused: Bool = false
+    ) {
         self.id = id
         self.target = target
         self.failure = failure
         self.triesAgain = triesAgain
+        self.paused = paused
     }
 }
 
@@ -29,6 +36,9 @@ public actor UploadQueue {
         /// Counts for each place how often the last of its files has arrived. A screen then loads again.
         public var arrivals: [UploadTarget: Int] = [:]
 
+        /// Only files explicitly added or retried in this process request continued processing.
+        public var continuing: Set<UUID> = []
+
         public init() {}
     }
 
@@ -42,6 +52,8 @@ public actor UploadQueue {
         /// False while the copy of the file is being made.
         var isStaged = false
         var isQueued = false
+        var continues = false
+        var paused = false
         var failure: Failure?
         /// When it is tried again after an error of the server, on the clock of the queue. Nil when it is not.
         var again: Duration?
@@ -126,10 +138,11 @@ public actor UploadQueue {
         }
         var state = State()
         state.arrivals = arrivals
+        state.continuing = Set(entries.filter(\.continues).map(\.record.id))
         state.uploads = entries.map { entry in
             Upload(
                 id: entry.record.id, target: entry.record.target, failure: entry.failure,
-                triesAgain: entry.again != nil
+                triesAgain: entry.again != nil, paused: entry.paused
             )
         }
         guard state != told else { return }
@@ -155,6 +168,8 @@ public actor UploadQueue {
     /// Tries these files again now.
     public func retry(_ ids: Set<UUID>) {
         for index in entries.indices where ids.contains(entries[index].record.id) && entries[index].isStaged {
+            entries[index].paused = false
+            entries[index].continues = true
             entries[index].failure = nil
             entries[index].again = nil
             entries[index].errors = 0
@@ -162,6 +177,18 @@ public actor UploadQueue {
         }
         tell()
         work()
+    }
+
+    /// The system's Stop button and expiration both interrupt a batch. Keep the durable record, including
+    /// any departure time or returned file id, so that Retry can reconcile a lost answer before sending.
+    public func pause(_ ids: Set<UUID>) {
+        for index in entries.indices where entries[index].continues && ids.contains(entries[index].record.id) {
+            entries[index].continues = false
+            entries[index].paused = true
+            entries[index].isQueued = false
+            if current?.id == entries[index].record.id { current?.work.cancel() }
+        }
+        tell()
     }
 
     /// Deletes these files from the device. One that is on its way stops.
@@ -245,7 +272,7 @@ extension UploadQueue {
         else { return false }
         let id = entry.record.id
         let start = await active.connection.signInNow()
-        guard index(of: id) != nil else { return true }
+        guard let position = index(of: id), entries[position].isQueued else { return true }
         let attempt = UploadTry(
             record: entry.record, asset: store.asset(of: entry.record),
             taken: Set(entries.filter { $0.record.id != id }.compactMap(\.record.sent)), now: now
@@ -266,6 +293,7 @@ extension UploadQueue {
             fresh.insert(entry.record.target)
         case .failure(let error):
             // The connection was closed. The file waits until its account is open again.
+            if work.isCancelled { return true }
             if error is CancellationError { return false }
             let isSignedIn = await connections.active?.owner == owner
             fail(id, error, signIn: try? start.get().signIn, isSignedIn: isSignedIn)
@@ -288,6 +316,7 @@ extension UploadQueue {
         guard let index = index(of: id) else { return }
         let problem = error as? UploadProblem ?? UploadProblem(failure: error as? Failure ?? .unexpected)
         // Whatever has ended the session, the file goes on with the next one.
+        entries[index].continues = false
         entries[index].failure = isSignedIn ? problem.failure : .expired
         entries[index].isQueued = false
         entries[index].again = nil
@@ -305,6 +334,7 @@ extension UploadQueue {
         let owner = entries[index].record.target.owner
         for index in entries.indices where entries[index].isQueued && entries[index].record.target.owner == owner {
             entries[index].isQueued = false
+            entries[index].continues = false
             entries[index].failure = .rateLimited
         }
     }
@@ -313,7 +343,7 @@ extension UploadQueue {
 extension UploadQueue.Entry {
     /// Whether nobody has to ask for the next try.
     fileprivate func isDue(at time: Duration) -> Bool {
-        guard isStaged, !isQueued else { return false }
+        guard isStaged, !isQueued, !paused else { return false }
         if let again { return again <= time }
         return [.network, .localNetworkDenied, .expired, .rateLimited].contains(failure)
     }

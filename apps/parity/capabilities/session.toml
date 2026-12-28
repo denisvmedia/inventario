@@ -32,8 +32,8 @@ title = "When a session has ended, the page for signing in says so and how many 
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Uploads.kt#SessionEnded", "Sessions.kt#Connections"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["Connections.swift#Connections", "SignInScreen.swift#SignInScreen", "Uploads.swift#Uploads"]
 
 [[capability]]
 id = "session.timeouts"

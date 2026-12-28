@@ -77,7 +77,16 @@ struct CoverImageTests {
     /// Whether the middle of a view is red when it is drawn for the first time.
     private func startsRed(_ view: some View) throws -> Bool {
         let renderer = ImageRenderer(content: view.environment(\.files, cache).frame(width: 60, height: 60))
-        return Self.color(of: try #require(renderer.cgImage)) == .red
+        // The simulator can time out resolving ImageRenderer.cgImage on a busy runner. Draw
+        // the first frame directly into a bitmap. Waiting for a redraw would hide a flicker.
+        let context = try #require(Self.bitmap(side: 60))
+        var drawn = false
+        renderer.render(rasterizationScale: 1) { _, draw in
+            draw(context)
+            drawn = true
+        }
+        try #require(drawn)
+        return Self.center(of: context) == .red
     }
 
     @Test
@@ -164,12 +173,23 @@ struct CoverImageTests {
     }
 
     private static func color(of picture: CGImage) -> Color? {
-        var pixel: [UInt8] = [0, 0, 0, 0]
-        let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        guard let context = bitmap(side: 1) else { return nil }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return center(of: context)
+    }
+
+    private static func bitmap(side: Int) -> CGContext? {
+        CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )
-        context?.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    private static func center(of context: CGContext) -> Color? {
+        guard let data = context.data else { return nil }
+        defer { withExtendedLifetime(context) {} }
+        let offset = context.height / 2 * context.bytesPerRow + context.width / 2 * 4
+        let pixel = data.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
         return switch (pixel[0], pixel[1], pixel[2]) {
         case (201..., ..<60, ..<60): .red
         case (..<60, ..<60, 201...): .blue

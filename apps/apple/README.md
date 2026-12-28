@@ -195,6 +195,14 @@ The camera, on an iPhone and on an iPad:
 - Refuse the access, choose a photo, and allow the access in Settings. iOS can end the app
   at that. The camera works when the app is back.
 
+**Uploads with the screen locked.** On a real iPhone, add five photos to an existing
+item and immediately lock the screen. Check the system progress, unlock and verify
+that the item has each photo once. Repeat with airplane mode on during the wait, then
+restore the connection. Stop a third batch from the system progress display and use
+Retry in the app. Repeat after closing and reopening the app. Look for duplicate photos
+after each run. Switch servers during another upload and verify that the second server
+receives none of the first server’s photos.
+
 The app lock, on an iPhone with Face ID and on an iPad with Touch ID:
 
 - Set a PIN and turn the shortcut on. iOS asks whether the app may use Face ID. Leave the
@@ -406,8 +414,16 @@ it or the person deletes it, also when the app ends in between.
 - **Accounts.** All requests of a try belong to the sign-in it has begun with. Only files
   of the signed-in account go. A sign-in to another account asks first when it would
   delete files. "Cancel" ends the new session and keeps them.
-- **In the background** a transfer goes on for the time that iOS grants, about 30 seconds.
-  After that it fails and starts from the beginning when the app is back.
+- **In the background** the inventory app asks iOS 26 or later for continued processing
+  when a person adds files or retries a batch. The system shows progress by file and
+  lets the person stop the batch. The title and count reveal no file or account names.
+  The same transport refuses redirects in the foreground and while the device is locked.
+  A background URL session would follow a redirect automatically.
+- If iOS declines the request, the queue still has the short grace period when the app
+  leaves the screen. If the person stops processing or the system ends its time, the app
+  keeps the copies for Retry. After the process ends, the next launch resumes the queue
+  for the same account. It checks for a copy on the server before resending a file whose
+  answer was lost.
 - **Tests.** iOS runs its pickers in another process. A Debug build with the argument
   `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
 
