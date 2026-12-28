@@ -25,11 +25,15 @@ final class OfficeScenarioTests: ScenarioTestCase {
         see(button("block-user"))
         keepPicture("admin-user")
 
-        press(app.navigationBars.buttons["Back"].firstMatch)
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        press(back)
         see(teammate)
-        press(app.navigationBars.buttons["Back"].firstMatch)
+        // The Users page can still be searching. Close that search before asking for the tenant page.
+        let close = app.navigationBars.buttons["Close"].firstMatch
+        if close.exists { press(close) }
+        press(back)
         see(button("tenant-users"))
-        if !button("account").exists { press(app.navigationBars.buttons["Back"].firstMatch) }
+        if !button("account").exists { press(back) }
         press(app.segmentedControls.buttons["Failures"].firstMatch)
         see(button("discard-older"))
         keepPicture("admin-failures")
