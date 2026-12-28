@@ -251,15 +251,16 @@ enum StubInventario {
         fileprivate let household = StubHousehold()
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
         fileprivate let failures = Mutex<Set<Request>>([.invitation])
-        let files = StubFiles()
+        let files: StubFiles
         let places = StubPlaces()
         /// The drafts, and the items that tests add.
         let forms: StubForms
         /// It has the drafts, and nothing else before a test adds something.
         let inbox: StubInbox
 
-        init() {
-            forms = StubForms { [files] in files.move(from: $0, to: $1) }
+        init(_ files: StubFiles = StubFiles()) {
+            self.files = files
+            forms = StubForms { files.move(from: $0, to: $1) }
             inbox = StubInbox(forms: forms)
         }
 

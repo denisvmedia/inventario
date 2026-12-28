@@ -209,3 +209,15 @@ reason = "The Apple text is that of the Android inventory app. The Android admin
 issue = 3497
 expires = 2027-12-01
 android_sha = "c1cfd5b4"
+
+[[apple_only]]
+key = "files_not_changed"
+reason = "The Android app calls the files that it could not change items."
+issue = 3493
+expires = 2027-12-01
+
+[[apple_only]]
+key = "scan_not_set_up"
+reason = "The Android app says that the server has a problem, and that the person should try again later."
+issue = 3493
+expires = 2027-12-01

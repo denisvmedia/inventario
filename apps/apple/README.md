@@ -342,6 +342,7 @@ it or the person deletes it, also when the app ends in between.
 | Offer the menu "Add photos and documents" | `AttachMenu(attaching:title:)` for the button, and `.attaches(attaching, to: target, in: workspace)` once on the page |
 | Offer the camera and the pickers without a target, as in a form | `.picksFiles(attaching, captures:onFailure:take:)`, which hands over each `PickedFile` |
 | Add picked files | `uploads.take(files, to: target, onFailure:)`. The target is `workspace.target(id, kind)` |
+| Offer it where files belong to nothing | `AttachMenu(attaching:offersExisting:title:)` with `offersExisting: false`, and the target `workspace.target(nil)` |
 | Show the files of a page | `UploadsRow(uploads.files(for: target))`, and `UploadsLine` where files are added out of its sight |
 
 - **Before the first request.** A file is copied into the folder `uploads` of the account.
@@ -574,7 +575,8 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   window of 1,000 points.
 - **Scan button.** The root of Items has it for people who can write. A tap opens the
   camera, a long press a menu with the form as the second choice. When the bar with the
-  tabs shrinks, the button moves down into its row.
+  tabs shrinks, the button moves down into its row. Files has the button to upload at the
+  same place, which is the `corner` of `ListPage`.
 
 ### Routes
 
@@ -683,10 +685,53 @@ saved view or a report opens as `Route.items(query:)`.
   `onScrollVisibilityChange` loses reports for good, as does
   `onScrollTargetVisibilityChange`. So a view of its own in each cell reports, the
   `SightMark`, and all of them are renewed when the list is at rest.
+- **Side.** SwiftUI can move a grid to the side by its margin when it scrolls to the top, and
+  it does not tell that. `StraightScroll` takes the grid back.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.
 - **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
+
+Other lists can use most of this, as the files do. `Pages` in `Design/` loads any rows page
+by page, and `ListCourse` waits while somebody types and loads nothing twice. A model that is
+a `PlacedList` gets `ListRows` and `ListGrid`, which keep the place.
+
+## Files
+
+The tab Files has all files of the inventory. `FileList` is its model, and `FileQuery` in the
+core is what it looks for.
+
+- **Forms.** `FileCell` is a file as a row, a card or a tile. The device keeps the choice
+  apart from the one for items. A cell has several buttons: the file, the line with what
+  it belongs to, and the menu.
+- **Menu.** `Attachment.actions(others:canWrite:isInPlace:)` says what the menu has, for the
+  tab and for the page of a place. `FileActs` does it, and `FileActsLayer` shows the questions
+  and the forms.
+- **Scan.** `FileActs` gives a review a key and keeps it until the server has answered. A second
+  try after a lost answer opens the same review.
+- **Edit.** `FileEditor` saves nothing before it has read the file, because a server up to
+  version 0.10.0 deletes what a request leaves out. That server also keeps the kind of a file.
+  The answer tells whether it did.
+- **Uploads** from here belong to nothing. The tab shows all uploads of the inventory
+  except backups.
+
+## Selecting several
+
+`Bulk/` has the parts for changes to several rows. The files use them, and the items will
+(#3495).
+
+- `Selection` has the IDs. `ListPage(selection:)` shows how many there are in its top row, and
+  `ListRows(selection:)` lets the system select, also with two fingers. A grid draws a
+  `SelectionMark`.
+- `.selectionBar(_:isBusy:selectAll:actions:)` is the bar at the lower edge. In a narrow window
+  it takes the place of the tabs. The system moves buttons of a bar into a menu when a text is
+  too long, so the text in the middle gets smaller before that.
+- `TagChangeSheet` gives back `TagChanges`: the tags to add and the tags to take away.
+- `RefusalSheet` names the rows that stayed as they were.
+- `Connection.change` in the core sends the IDs in parts of 100 and returns a `ChangeResult`. A part
+  that fails ends the change, and the result still has what was done before.
+- A list clears the selection when its query changes, and drops the rows that are gone after a
+  reload. So an action never changes a row that is out of sight.
 
 ## Places
 
@@ -707,7 +752,7 @@ are tiles, with several each location stands above the rows of its areas.
   area. `workspace.places.deleted` has the places that this device has deleted. Every item
   list drops a filter for one of them.
 - **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
-  its other owners.
+  its other owners, and the menu is the one of the tab Files.
 
 ## Inbox
 
@@ -827,6 +872,7 @@ server has said so far.
 | `Start/`, `About/` | The server, the sign-in, the licenses |
 | `Shell/` | The frame: inventories, tabs, routes, the workspace, sign-out |
 | `Items/`, `Item/`, `Form/`, `Camera/` | The item list, an item, its form and the scan |
+| `Bulk/` | Selecting several rows of a list and changing them together |
 | `Places/`, `Care/`, `Files/`, `Inbox/`, `Viewer/` | The other tabs, and the pictures in full size |
 | `Paper/`, `Reports/` | Labels and insurance, the values |
 | `Inventory/`, `Organize/`, `Data/` | The settings of an inventory, its lists, Trash and backups |

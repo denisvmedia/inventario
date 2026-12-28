@@ -61,6 +61,8 @@ struct SwaggerContractTests {
         Attachment.self,
         Attachment.Link.self,
         FileLinks.self,
+        FileDetails.self,
+        ChangeResult.self,
         ItemCover.self,
         ItemPrices.self,
         ItemFields.self,

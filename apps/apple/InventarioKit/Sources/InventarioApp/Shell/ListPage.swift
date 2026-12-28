@@ -20,7 +20,7 @@ struct ListFilter {
 /// has the bar of the system with the way back, and the field below it.
 ///
 /// `content` is one view that scrolls, such as a `List` or a `ScrollView`. The filter button, the account button and
-/// the scan button are parts of this view.
+/// the button over the lower corner are parts of this view.
 struct ListPage<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.depth) private var depth
@@ -29,24 +29,33 @@ struct ListPage<Content: View>: View {
     private let search: ListSearch
     private let filter: ListFilter?
     private let pinned: AnyView?
+    private let corner: AnyView?
+    private let selection: Selection?
     private let content: Content
 
     /// `pinned` is a row that stays below the field, `BarSize.chips` high. `isBusy` shows in the field that the list
-    /// is loading while it still has its old rows. `scanLabel` puts a button for QR labels into the empty field.
+    /// is loading while it still has its old rows. `corner` is a round button over the lower corner of a root. While
+    /// somebody selects rows for `selection`, a root shows how many there are in its top row.
+    /// A scan button in the search field reads QR labels when scanLabel is set.
     init(
         _ title: Text, text: Binding<String>, prompt: Text, filter: ListFilter? = nil, pinned: AnyView? = nil,
-        isBusy: Bool = false, scanLabel: (() -> Void)? = nil, @ViewBuilder content: () -> Content
+        isBusy: Bool = false, scanLabel: (() -> Void)? = nil,
+        corner: AnyView? = nil, selection: Selection? = nil,
+        @ViewBuilder content: () -> Content
     ) {
         self.title = title
         search = ListSearch(text: text, prompt: prompt, isBusy: isBusy, scanLabel: scanLabel)
         self.filter = filter
         self.pinned = pinned
+        self.corner = corner
+        self.selection = selection
         self.content = content()
     }
 
     var body: some View {
         page
             .navigationTitle(title)
+            .onChange(of: active == nil) { if active != nil { isSearching = false } }
             .background {
                 // For a keyboard. The system lists the text next to the keys.
                 Button { isSearching = true } label: { search.prompt }
@@ -83,9 +92,14 @@ struct ListPage<Content: View>: View {
         }
     }
 
+    /// The selection that somebody makes right now.
+    private var active: Selection? { selection.flatMap { $0.isActive ? $0 : nil } }
+
     @ViewBuilder private var root: some View {
         if layout.isWide {
-            WideListRoot(title: title, field: field, filter: filter, pinned: pinned, content: scrolled)
+            WideListRoot(
+                title: title, field: field, filter: filter, pinned: pinned, selection: active, content: scrolled
+            )
         } else if layout.isLow {
             scrolled
                 .modifier(BelowBar())
@@ -93,21 +107,33 @@ struct ListPage<Content: View>: View {
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         // An iPhone on its side has no safe area above the row.
-                        TopButtons(filter: filter) { field.floated }
-                            .padding(.top, BarSize.row - BarSize.button)
+                        Group {
+                            if let active {
+                                SelectionHead(selection: active)
+                            } else {
+                                TopButtons(filter: filter) { field.floated }
+                            }
+                        }
+                        .padding(.top, BarSize.row - BarSize.button)
                         pinned
                     }
                 }
         } else {
             NarrowListRoot(
                 title: title, search: search, isSearching: $isSearching, filter: filter, pinned: pinned,
-                content: scrolled
+                selection: active, content: scrolled
             )
         }
     }
 
     @ViewBuilder private var scrolled: some View {
-        if layout.hasScanButton { content.modifier(ScanButtonBelow()) } else { content }
+        if let corner {
+            content.modifier(ButtonBelow(button: corner))
+        } else if layout.hasScanButton {
+            content.modifier(ButtonBelow(button: AnyView(ScanButton())))
+        } else {
+            content
+        }
     }
 }
 

@@ -67,7 +67,7 @@ final class PlaceTests: AppTestCase {
         reach(photo)
         photo.press(forDuration: 1)
         press(app.buttons["Remove attachment"].firstMatch)
-        press(button("confirm-unlink"))
+        press(button("confirm"))
         wait("The photo stays") { !photo.exists }
         XCTAssertEqual(files.names(of: "kitchen"), [])
     }
