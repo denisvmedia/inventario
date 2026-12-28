@@ -20,13 +20,18 @@ final class UploadTests: AppTestCase {
         XCTAssertTrue(uploads.label.contains("Kept on this device"), uploads.label)
         XCTAssertEqual(files.names(of: "2").count, 1)
 
-        // The queue tries again by itself every 30 seconds. So the tap comes right after the start, without a search
-        // for a button that may have gone.
-        let retry = button("retry-uploads")
-        reach(retry)
-        let place = retry.frame
+        // A network failure retries on the queue's 30-second tick. A tap at the old position of Retry
+        // after that tick can open the service record under the vanished card. Wait for the automatic
+        // try to reach the new size limit. Only an explicit retry can send a file refused with 413.
+        files.limitUploads(true)
         server = try finish { try await StubInventario.start(in: world, port: port) }
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX, dy: place.midY)).tap()
+        let refused = app.descendants(matching: .any).matching(identifier: "uploads-failed")
+            .matching(NSPredicate(format: "label CONTAINS %@", "larger than the upload limit")).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 60))
+        XCTAssertEqual(files.names(of: "2").count, 1)
+        files.limitUploads(false)
+        press(button("retry-uploads"))
+        wait("The photo did not arrive") { files.names(of: "2").contains(self.photo) }
         wait("The card stays") { !self.uploads.exists }
         XCTAssertEqual(files.names(of: "2").filter { $0 == photo }.count, 1)
         let tiles = app.descendants(matching: .any).matching(identifier: "photo-tile")
