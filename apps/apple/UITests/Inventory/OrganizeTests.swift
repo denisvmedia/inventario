@@ -4,12 +4,20 @@ import XCTest
 final class OrganizeTests: AppTestCase {
     private var server: StubServer!
 
+    // A fast swipe can carry a row from behind the tab bar past the navigation bar in one gesture.
+    private func openSection(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = button(name)
+        for _ in 0..<6 where !row.exists || !row.isHittable {
+            if !savePasswordLater() { app.swipeUp(velocity: .slow) }
+        }
+        press(row, file: file, line: line)
+    }
+
     func testAddingEditingAndDeletingASeller() throws {
         server = try finish { try await StubInventario.start(respond: KeptEntry("sellers").reply) }
         launch(on: server.address)
         openSettings()
-        scroll(to: button("sellers"))
-        press(button("sellers"))
+        openSection("sellers")
         press(button("organize-add"))
         type("Books", into: field("entry-name"))
         press(button("main-action"))
@@ -56,8 +64,7 @@ final class OrganizeTests: AppTestCase {
         server = try startServer()
         launch(on: server.address)
         openSettings()
-        scroll(to: button("tags"))
-        press(button("tags"))
+        openSection("tags")
         see(button("entry-work"))
         keepPicture("O03-item-tags")
         press(app.segmentedControls.buttons["Files"].firstMatch)
@@ -70,16 +77,14 @@ final class OrganizeTests: AppTestCase {
         server = try startServer()
         launch(on: server.address)
         openSettings()
-        scroll(to: button("item-types"))
-        press(button("item-types"))
+        openSection("item-types")
         press(button("entry-electronics"))
         press(button("symbol-camera"))
         XCTAssertTrue(button("symbol-camera").isSelected)
         keepPicture("O05-type-symbols")
         press(button("cancel"))
         goBack()
-        scroll(to: button("custom-fields"))
-        press(button("custom-fields"))
+        openSection("custom-fields")
         press(button("organize-add"))
         type("Warranty code", into: field("entry-name"))
         let electronics = app.switches["template-electronics"].firstMatch
@@ -93,8 +98,7 @@ final class OrganizeTests: AppTestCase {
         server = try startServer()
         launch(on: server.address, with: StubInventario.passwordOfViewer)
         openSettings()
-        scroll(to: button("saved-views"))
-        press(button("saved-views"))
+        openSection("saved-views")
         see(button("entry-0"))
         XCTAssertFalse(button("entry-1").isEnabled)
         XCTAssertFalse(button("organize-add").exists)
