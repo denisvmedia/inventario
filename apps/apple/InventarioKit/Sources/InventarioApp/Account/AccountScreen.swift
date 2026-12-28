@@ -40,10 +40,13 @@ struct AccountScreen: View {
                         sheet = person.profile.map(Sheet.profile)
                     }
                     .accessibilityIdentifier("edit-profile")
-                    PageRow(.Account.changePassword, symbol: "key", hasPage: false) {
-                        sheet = person.profile.map(Sheet.password)
+                    // Changing credentials ends every session and requires the user's own sign-in.
+                    if !workspace.active.isBorrowed {
+                        PageRow(.Account.changePassword, symbol: "key", hasPage: false) {
+                            sheet = person.profile.map(Sheet.password)
+                        }
+                        .accessibilityIdentifier("change-password")
                     }
-                    .accessibilityIdentifier("change-password")
                 }
                 .disabled(person.profile == nil)
                 security
@@ -73,6 +76,7 @@ struct AccountScreen: View {
             PageRow(.Account.twoStep, detail: twoStep.value.map { Text($0.title) }, symbol: "lock.shield") {
                 open(.twoStep)
             }
+            .disabled(workspace.active.isBorrowed)
             .accessibilityIdentifier("two-step")
             PageRow(.Account.connectedAccounts, symbol: "link") { open(.connectedAccounts) }
                 .accessibilityIdentifier("connected-accounts")
