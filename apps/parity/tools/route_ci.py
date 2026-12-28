@@ -148,6 +148,8 @@ def check_tag(app: str, tag: str) -> None:
     current = _version(Path(rules.version_file).read_text("utf-8").splitlines())
     if tag != f"{app}/v{current[rules.version]}" or not re.fullmatch(rf"{app}/v\d+\.\d+\.\d+", tag):
         raise SystemExit(f"The tag {tag} must be {app}/v<{rules.version} of {rules.version_file}>, with three numbers.")
+    if not re.fullmatch(r"[1-9][0-9]*", current.get(rules.build, "")):
+        raise SystemExit(f"Set {rules.build} in {rules.version_file} to a positive integer.")
     for previous in git("tag", "--list", f"{app}/v*").decode().splitlines():
         if previous != tag:
             older = _version(git("show", f"{previous}:{rules.version_file}").decode().splitlines())

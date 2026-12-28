@@ -429,6 +429,14 @@ class Tags(unittest.TestCase):
         text = '// The version.\nMARKETING_VERSION = 0.2.0\nCURRENT_PROJECT_VERSION = 2\n#include? "Local.xcconfig"\n'
         earlier = {"apple/v0.1.0": "MARKETING_VERSION = 0.1.0\nCURRENT_PROJECT_VERSION = 1\n"}
         self.check("apple", "apple/v0.2.0", text, earlier)
+        with self.assertRaisesRegex(SystemExit, "MARKETING_VERSION"):
+            self.check("apple", "apple/v0.3.0", text, earlier)
+        # Compare against every tag, including a higher build released from another branch.
+        with self.assertRaisesRegex(SystemExit, "apple/v0.1.1"):
+            self.check("apple", "apple/v0.2.0", text, {"apple/v0.1.1": "CURRENT_PROJECT_VERSION = 3", **earlier})
+        for invalid in ("0", "1.5", "-1", "two", ""):
+            with self.subTest(build=invalid), self.assertRaisesRegex(SystemExit, "positive integer"):
+                self.check("apple", "apple/v0.2.0", text.replace("= 2\n", f"= {invalid}\n"), {})
         with self.assertRaisesRegex(SystemExit, "Increase CURRENT_PROJECT_VERSION"):
             self.check("apple", "apple/v0.2.0", text.replace("= 2\n", "= 1\n"), earlier)
 

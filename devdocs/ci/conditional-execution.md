@@ -167,7 +167,7 @@ under `dorny/paths-filter`'s default semantics.
   iPhone. Its pull request has run them all, so this is for two changes that do
   not fit together, and there are few macOS runners for the pull requests that
   wait. The night runs the rest.
-- `device` tests with the latest released server, which is the first version in
+- `device` tests with the pinned release listed first in
   `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
   `server` builds it once for macOS on an Ubuntu runner, and all jobs use that
   one. The prefilter names the Go files behind the few operations that the Apple
@@ -179,7 +179,7 @@ under `dorny/paths-filter`'s default semantics.
   server, so nothing is left from another run.
 - Each push to `master` has a concurrency group of its own. A push is compared
   only with the commit before it, so no newer push may cancel its run.
-- At 02:00 UTC, and when somebody starts the workflow by hand, `device` runs with
+- At 02:00 UTC, and on a manual run with the default inputs, `device` runs with
   the server of `master` and with the other releases in `fixture.txt`, and `ios26`
   runs each device on iOS 26 in a job of its own. No image has that runtime next to
   Xcode 27, so the job deletes what it does not need from the runner and downloads the
@@ -202,6 +202,28 @@ under `dorny/paths-filter`'s default semantics.
   new version needs a new checksum there.
 - Simulator builds are signed ad hoc, which uses no identity. Nothing else is
   signed.
+
+### Apple releases
+
+A push of an `apple/v*` tag starts `apple.yml` regardless of the changed files.
+A manual run with `release_dry_run` selected runs the same checks and packaging
+without a tag. Both paths use the full tag history to check the version in
+`apps/apple/version.xcconfig` and require a build number higher than every
+earlier Apple build. The manual run derives its proposed tag from the version.
+
+- `changes` runs `python3 apps/parity/tools/parity.py check --release apple`.
+  The Apple phase must be complete. Both apps run against the first release
+  in `apps/apple/tools/fixture.txt` on iPhone and iPad simulators on iOS 27
+  and iOS 26. The server build is skipped.
+- `archive` requires successful `checks`, `device` and `ios26` jobs.
+  `apps/apple/tools/archive.sh` builds an unsigned Xcode archive and a
+  Simulator app for each scheme. The `inventario-apple-release` artifact
+  contains the four ZIPs and `SHA256SUMS`.
+- Only a push of an Apple tag can start `release`. It verifies the downloads
+  and creates a GitHub release with `apps/apple/RELEASE.md` and
+  `--latest=false`, preserving the latest server release. Only this job
+  gets write access. Signing and distribution through TestFlight and the
+  App Store remain with the owner.
 
 ## e2e browser-matrix scoping
 
