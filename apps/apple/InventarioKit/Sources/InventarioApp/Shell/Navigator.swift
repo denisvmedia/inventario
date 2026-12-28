@@ -113,6 +113,13 @@ final class Navigator {
     func open(_ route: Route, after page: Page) {
         guard isInSight(page) else { return }
         guard route.presentation == .page else { return present(route) }
+        if route.isReview, tab(of: page) != .inbox {
+            // What the server finds on files waits in the Inbox, wherever they come from.
+            setPath([route], of: .inbox)
+            tab = .inbox
+            modal = nil
+            return
+        }
         switch page {
         case .root(let tab): setPath([route], of: tab)
         case .step(let tab, let step): setPath(path(of: tab).prefix(step.depth) + [route], of: tab)
@@ -132,12 +139,19 @@ final class Navigator {
         }
     }
 
-    /// Leaves a sheet or a cover and shows the root of a tab.
+    /// Leaves `page` and shows the root of a tab.
     func close(_ page: Page, for tab: AppTab) {
-        guard case .modal = page, isThere(page) else { return }
-        modal = nil
+        guard isThere(page) else { return }
+        close(page)
         setPath([], of: tab)
         self.tab = tab
+    }
+
+    private func tab(of page: Page) -> AppTab {
+        switch page {
+        case .root(let tab), .step(let tab, _): tab
+        case .modal: tab
+        }
     }
 
     fileprivate func isThere(_ page: Page) -> Bool {
@@ -239,7 +253,7 @@ struct CloseAction {
         withTransaction(transaction) { if let way { way.navigator.close(way.page) } }
     }
 
-    /// Leaves a sheet or a cover for the root of a tab.
+    /// Leaves the page, the sheet or the cover for the root of a tab.
     func callAsFunction(for tab: AppTab) {
         withAnimation { if let way { way.navigator.close(way.page, for: tab) } }
     }

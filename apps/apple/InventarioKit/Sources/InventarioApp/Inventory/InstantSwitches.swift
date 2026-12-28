@@ -18,6 +18,9 @@ final class InstantSwitches<ID: Hashable> {
     /// Tells the person about a failure after they have left the page. Nil as long as they are there.
     @ObservationIgnored var tellElsewhere: ((Failure) -> Void)?
 
+    /// Whether the server has said something about every switch that the person has moved.
+    var isSettled: Bool { positions.isEmpty }
+
     /// `saved` is what the server has.
     func isOn(_ id: ID, saved: Bool) -> Bool { positions[id] ?? saved }
 

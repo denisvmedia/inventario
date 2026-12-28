@@ -511,7 +511,8 @@ owner of the text at once, through `Entry`. A row that copies its text in `onCha
 keys that come quickly. `FailureRow` offers to try again, `EmptyState` stands in for an
 empty list, and `Failure.text` is the text of a failure. `Brand.swift` has the colors. A page gets its color with `pageBackground()`,
 which goes behind the keyboard. Otherwise a page of an iPad in landscape can have a black
-or white part below, after a sheet with a keyboard.
+or white part below, after a sheet with a keyboard. A page with a button at its lower edge and
+without a field needs `ignoresSafeArea(.keyboard)` for the same reason.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
@@ -523,9 +524,10 @@ as it is after its installation. `UITests/Shared/StubInventario.swift` is a serv
 with one made-up account, and the password says which inventories it has. "Home" and
 "Library" have the items of `UITests/Shared/StubItems.swift` and the loans, repairs and
 reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
-`StubAccount.swift` has the pages of the account, and `UITests/Admin/StubOffice.swift` is
-a server with a made-up operator. Elements are found by accessibility identifiers, which
-are the same in every language. After a
+`StubAccount.swift` has the pages of the account, `StubInbox.swift` the Inbox, which has
+only drafts until a test adds something, and `UITests/Admin/StubOffice.swift` is a server
+with a made-up operator. Elements are found by accessibility identifiers, which are the
+same in every language. After a
 sign-in, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
@@ -598,6 +600,7 @@ Button("Open") { open(.item(id: id)) }
 - `\.openItem` is the ID of the item next to the list, for the mark in its row.
 - `\.returns[tab]` changes when the person taps a tab whose root is in sight.
 - A screen whose subject is gone (`Failure.missing`) shows `GonePage`.
+- A review of scanned files is a page of the tab Inbox, from wherever it is opened.
 - The message about work that has left its screen, such as a saved draft, goes to
   `Banners`, which is in the environment.
 
@@ -705,6 +708,25 @@ are tiles, with several each location stands above the rows of its areas.
   list drops a filter for one of them.
 - **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
   its other owners.
+
+## Inbox
+
+`InboxBoard` has one `InboxList` for each filter of the tab, and `BatchReview` is the model of the page
+with what the server has found on scanned files.
+
+- **Badge.** `Workspace.inboxCount` comes with the shared lists. The list without a filter tells its
+  total, too, so the badge has the same number as the list.
+- **Discarding a draft** takes its row away at once. When the server refuses it, the row comes back and a
+  banner says why.
+- **Names.** The server has no name for scanned files. Their row says when they came.
+- **Waiting.** `BatchReview.follow` looks at the review every 2.5 seconds while the server reads the files.
+  The page runs it in a `.task`, which ends when the page is out of sight or the app is in the background.
+- **One choice for all.** The members of an inventory share the review and what is chosen in it, and the
+  server makes the drafts of what is chosen at that moment. So `Connection.createDrafts(from:)` gets the
+  review that the person has seen. It compares it with the present one before, and the new drafts with the
+  choice after. Both can end with `Failure.batchChanged`, and then the page shows what is there now.
+- **Late answers.** A switch moves before the server has the choice (`InstantSwitches`). An answer to a
+  look from before that does not turn it back.
 
 ## Settings and account
 

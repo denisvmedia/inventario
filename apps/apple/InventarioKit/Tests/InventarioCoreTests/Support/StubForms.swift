@@ -111,6 +111,10 @@ final class StubForms: Sendable {
     /// The record of an item as JSON with its fields in the order of their names.
     func item(_ id: String) -> String? { locked { $0.items[id] }.map(Self.json) }
     var items: [String] { locked { $0.items.keys.sorted() } }
+    /// The ids and the names of the drafts that are open, the last one first.
+    var openDrafts: [(id: String, name: String)] {
+        locked { $0.drafts.filter { $0.item == nil }.reversed().map { ($0.id, $0.values["name"] as? String ?? "") } }
+    }
     /// The values of the drafts that are open.
     var drafts: [String] { locked { $0.drafts.filter { $0.item == nil }.map { Self.json($0.values) } } }
     var files: [File] { locked { $0.files } }
@@ -147,6 +151,7 @@ final class StubForms: Sendable {
         case ("POST", "drafts", 1): return newDraft(attributes)
         case ("GET", "drafts", 2): return readDraft(parts[1])
         case ("PUT", "drafts", 2): return saveDraft(parts[1], attributes)
+        case ("DELETE", "drafts", 2): return discardDraft(parts[1])
         case ("POST", "drafts", 3):
             return promote(parts[1], attributes, Self.object(request.body)["meta"] as? [String: Any] ?? [:])
         case ("GET", "commodities", 2): return readItem(parts[1])
@@ -202,6 +207,15 @@ final class StubForms: Sendable {
             state.drafts[index].values = attributes["values"] as? [String: Any] ?? [:]
             state.drafts[index].revision += 1
             return .json(Self.json(of: state.drafts[index]))
+        }
+    }
+
+    private func discardDraft(_ id: String) -> Reply {
+        locked { state in
+            guard let index = state.drafts.firstIndex(where: { $0.id == id }) else { return .status(404, "{}") }
+            guard state.drafts[index].item == nil else { return .status(409, "{}") }
+            state.drafts.remove(at: index)
+            return .status(204, "")
         }
     }
 

@@ -141,7 +141,8 @@ enum StubInventario {
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case (let method, let path):
-            return world.files.answer(request, path) ?? world.formAnswer(request, path)
+            return world.files.answer(request, path) ?? world.inbox.answer(request, path)
+                ?? world.formAnswer(request, path)
                 ?? world.places.answer(request, path) ?? careAnswer(method, path, request.target, body, in: world)
                 ?? itemAnswer(method, path, request.target)
         }
@@ -254,8 +255,13 @@ enum StubInventario {
         let places = StubPlaces()
         /// The drafts, and the items that tests add.
         let forms: StubForms
+        /// It has the drafts, and nothing else before a test adds something.
+        let inbox: StubInbox
 
-        init() { forms = StubForms { [files] in files.move(from: $0, to: $1) } }
+        init() {
+            forms = StubForms { [files] in files.move(from: $0, to: $1) }
+            inbox = StubInbox(forms: forms)
+        }
 
         /// Nil for a request about something else, such as one of the items that are there from the start.
         fileprivate func formAnswer(_ request: StubServer.Request, _ path: String) -> Reply? {
