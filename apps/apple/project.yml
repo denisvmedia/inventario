@@ -155,6 +155,7 @@ targets:
       - InventarioKit/Tests/InventarioAppTests/Form/FormSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Camera/CameraSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Files/FileListSamples.swift
+      - InventarioKit/Tests/InventarioAppTests/Lock/LockSamples.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -176,6 +177,9 @@ schemes:
       targets:
         Inventario: all
     test:
+      # For the app that the hosted tests run in. A lock that a UI test has left would cover their windows.
+      commandLineArguments:
+        -inventario-reset: true
       targets:
         - package: InventarioKit/InventarioAppTests
         - InventarioHostedTests

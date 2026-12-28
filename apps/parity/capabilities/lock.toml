@@ -6,9 +6,10 @@ vectors = ["lock.json"]
 android.status = "done"
 android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#AppLockScreen"]
 android.routes = ["app-lock"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["AppLock.swift#AppLock", "AppLockPage.swift#AppLockPage"]
 apple.routes = ["appLock"]
+apple.tests = ["AppLockTests.swift#aNewPinKeepsTheSettingsAndRemovingItOpensTheApp"]
 
 [[capability]]
 id = "lock.unlock"
@@ -16,8 +17,9 @@ title = "Lock screen with a number pad; after five wrong PINs a growing wait tha
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["LockScreen.kt#LockScreen", "AppLock.kt#AppLock"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["LockScreen.swift#LockScreen", "AppLock.swift#AppLock"]
+apple.tests = ["AppLockTests.swift#wrongPinsCostTimeThatARestartDoesNotGiveBack", "LockTests.swift#testAForgottenPinCostsTheSession"]
 
 [[capability]]
 id = "lock.biometrics"
@@ -25,8 +27,9 @@ title = "Unlock with Face ID or Touch ID; a change of the enrolled faces or fing
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["AppLock.kt#AppLock", "LockScreen.kt#LockScreen"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["Biometrics.swift#DeviceBiometrics", "LockKeeper.swift#LockKeeper"]
+apple.tests = ["LockKeeperTests.swift#anotherFaceTurnsItOffAndTheScreenSaysSoOnce"]
 
 [[capability]]
 id = "lock.timing"
@@ -35,8 +38,9 @@ apps = ["inventory", "admin"]
 vectors = ["lock.json"]
 android.status = "done"
 android.evidence = ["AppLock.kt#AppLock"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["AppLock.swift#AppLock"]
+apple.tests = ["AppLockTests.swift#locksOnlyWhenTheAppWasAwayLongEnough"]
 
 [[capability]]
 id = "lock.cover"
@@ -44,8 +48,9 @@ title = "While the lock is on, the app switcher shows no inventory content, and 
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["MainActivity.kt#MainActivity"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["LockWindow.swift#LockWindow", "LockGate.swift#LockGate"]
+apple.tests = ["LockKeeperTests.swift#nothingOpensBeforeTheFirstPin", "LockTests.swift#testThePinOpensTheAppWhereItWas"]
 
 [[capability]]
 id = "lock.forgot"
@@ -53,5 +58,6 @@ title = "Forgot PIN: sign out, which removes the PIN, unsaved edits and download
 apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["LockScreen.kt#LockScreen"]
-apple.status = "pending"
-apple.issue = 3503
+apple.status = "done"
+apple.evidence = ["LockScreen.swift#LockScreen"]
+apple.tests = ["LockTests.swift#testAForgottenPinCostsTheSession"]

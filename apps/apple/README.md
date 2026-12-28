@@ -178,6 +178,26 @@ The camera, on an iPhone and on an iPad:
 - Refuse the access, choose a photo, and allow the access in Settings. iOS can end the app
   at that. The camera works when the app is back.
 
+The app lock, on an iPhone with Face ID and on an iPad with Touch ID:
+
+- Set a PIN and turn the shortcut on. iOS asks whether the app may use Face ID. Leave the
+  app for the chosen time: the prompt opens by itself, and the app opens after it.
+- Cancel the prompt. It does not come again by itself, and its key next to the 0 opens it.
+- Enter the PIN with two thumbs, as fast as you can. No digit is lost, each one gives a
+  tap that you can feel, and a wrong PIN gives another one.
+- Add another face or finger in the settings of the device. The lock screen says so and
+  wants the PIN, and the switch in the settings of the app is off.
+- Forbid Face ID for the app in the settings of the device. The key says so, and so does
+  the switch.
+- Fail with Face ID until iOS wants the passcode. The key says that it is paused.
+- Enter five wrong PINs, change the date of the device, and restart it. The wait is not
+  shorter.
+- Open the app switcher with an item, with a form and its keyboard, and with the camera
+  open. Its picture shows the symbol of the lock and nothing else.
+- Lock with a form open and a hardware keyboard connected. The digits go to the lock, its
+  Delete key takes one away, and afterwards the text is still there.
+- Restart the device and open the app as soon as it can be unlocked. It asks for the PIN.
+
 ### Signing
 
 Simulator builds are signed ad hoc. That needs no identity, team or provisioning
@@ -269,13 +289,13 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
-- **Operators.** The session of an operator is only in memory, because nothing in the app
-  asks who holds the device. `OperatorStore` keeps the server and the scope in the
+- **Operators.** The session of an operator is only in memory, also with an app lock.
+  `OperatorStore` keeps the server and the scope in the
   Keychain. It erases a session that it finds there and does not use it.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
-  neither. An app without this file deletes every Keychain item it has, and creates
-  the file. If the app cannot tell whether the file is there, it deletes nothing.
+  neither. An app without this file deletes every Keychain item it has, also the app
+  lock, and creates the file. If the app cannot tell whether the file is there, it deletes nothing.
   Other features keep their files in the folder `accounts` beside it, see
   [Data of an account](#data-of-an-account). A cleanup works only inside that folder and
   never removes `installation`, because everybody would be signed out at the next start.
@@ -813,6 +833,46 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   iOS with the link. An invitation is for one person and for a day.
 - **Emails.** The server keeps these settings for the account, although it wants to be asked in
   an inventory. A list of days that is blank goes back to the default with a bare `null`.
+
+## App lock
+
+Both apps have a PIN of their own. `AppLock` in the core has the rules, `LockKeeper` drives
+them for the screens, and `LockGate` puts the lock in front of the app: `RootView` and
+`AdminRootView` are inside of it.
+
+- **Stored.** One Keychain item has a random salt, an HMAC of the PIN, the settings, the wrong
+  tries and the end of a wait. Another one has the key. A state or a key that cannot be read
+  keeps the app closed.
+- **Tries.** `AppLock.check` stores a try before it looks at the PIN. So closing the app gives
+  no try back, and a device that cannot store anything answers no PIN at all.
+- **Time** is the one since the start of the device, with the time in which it slept. A change
+  of the clock does not touch it. After a restart of the device a wait is at most its own
+  length.
+- **Before the first unlock** the content of `LockGate` does not exist: no request, no upload,
+  no picture. When the app locks again, its views stay as they are.
+- **The window.** `LockWindow` is a window of its own above everything in the app: sheets,
+  questions, the camera, the viewer and the keyboard. It shows the lock screen, or a cover
+  while the app is not in front of the person. While it is locked, the window of the app is
+  invisible, takes no touch, and VoiceOver does not find it. The field that had the keyboard
+  has it again after the unlock.
+- **Away** begins when the app goes to the background. A question of the system, the
+  notification center or a turn is not away, but the first two bring the cover. The prompt of
+  Face ID that the app opens itself brings none.
+- **Face ID and Touch ID.** `DeviceBiometrics` asks with the prompt and then reads a Keychain
+  item that belongs to the faces and fingers of the moment in which the person turned it on.
+  The system does not give this item to a new one. A match counts only while the app is on the
+  screen.
+- **Sign-out.** `Connections.whenForgotten` removes the lock as soon as the device has
+  forgotten the session. "Forgot PIN?" does the same from the lock screen, which stays until
+  the old session is gone. A session that ends by itself keeps the lock.
+- **Under the lock.** `\.isLocked` in the environment is for what must not go on there. The
+  camera rests, and the sign-in does not ask for the keyboard. A field that asks for it
+  nevertheless does not get it.
+- **Tests.** `LockSteps` has the steps for the UI tests. A Debug build with the argument
+  `-inventario-pin` and a PIN starts as if somebody had set it before. A UI test can leave a
+  PIN, so the scheme starts the app of the hosted tests with `-inventario-reset`. The Face ID
+  of a simulator answers to `xcrun simctl spawn UDID notifyutil -p NAME`, where the name is
+  `com.apple.BiometricKit_Sim.pearl.match` or `com.apple.BiometricKit_Sim.pearl.nomatch`.
 
 ## Item form
 

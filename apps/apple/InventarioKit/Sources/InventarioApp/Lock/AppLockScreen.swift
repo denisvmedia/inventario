@@ -1,14 +1,8 @@
 import SwiftUI
 
-/// The PIN of the app.
+/// The page of the lock in the settings of the inventory app.
 struct AppLockScreen: View {
     init(_ workspace: Workspace) {}
 
-    var body: some View {
-        PlaceholderPage(
-            Text(verbatim: "App lock"), symbol: "lock",
-            "Here you will protect the app with a PIN.",
-            capability: "lock.pin"
-        )
-    }
+    var body: some View { AppLockPage() }
 }

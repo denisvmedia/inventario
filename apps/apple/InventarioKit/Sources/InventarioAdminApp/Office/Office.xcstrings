@@ -24,6 +24,52 @@
         }
       }
     },
+    "lock_about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario Admin se ptá na vlastní PIN při spuštění a při návratu. Kdo vezme do ruky vaše odemčené zařízení, aplikaci neotevře."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario Admin asks for its own PIN when it starts and when you come back to it. Whoever picks up your unlocked device cannot open it."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario Admin спрашивает свой PIN при запуске и при возвращении. Тот, кто возьмёт ваше разблокированное устройство, не откроет приложение."
+          }
+        }
+      }
+    },
+    "lock_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odemknout Inventario Admin"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock Inventario Admin"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разблокировать Inventario Admin"
+          }
+        }
+      }
+    },
     "office" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99,19 +145,19 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odhlásit se na tomto zařízení?"
+            "value" : "Odhlásit se na tomto zařízení? Vypne se i zámek aplikace."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign out on this device?"
+            "value" : "Sign out on this device? The app lock is turned off as well."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выйти на этом устройстве?"
+            "value" : "Выйти на этом устройстве? Блокировка приложения тоже выключится."
           }
         }
       }

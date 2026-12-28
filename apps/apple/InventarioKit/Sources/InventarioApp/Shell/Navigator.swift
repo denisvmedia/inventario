@@ -58,12 +58,12 @@ final class Navigator {
 
     /// The paths belong to one inventory. In another one, only the tab stays. `form` is one that is still open there. A
     /// cover does not come back: a camera that opens by itself is a surprise, and the pictures of a viewer are on the
-    /// page below it.
+    /// page below it. The page of the lock asks for the PIN, and the lock screen has just done that.
     init(_ place: Place?, in inventory: Inventory.ID, form: Route? = nil) {
         tab = place?.tab ?? .items
         modal = form.map(Modal.init)
         let isHere = place?.inventory == inventory
-        paths = isHere ? place?.paths ?? [:] : [:]
+        paths = (isHere ? place?.paths ?? [:] : [:]).mapValues { $0.last == .appLock ? $0.dropLast() : $0 }
         restored = isHere ? place?.kept ?? [:] : [:]
         // The app can end before it keeps the place. Then the page that the form goes back to is missing.
         if case .editItem(let id) = form, !path(of: tab).contains(.item(id: id)) { paths[tab] = [.item(id: id)] }
