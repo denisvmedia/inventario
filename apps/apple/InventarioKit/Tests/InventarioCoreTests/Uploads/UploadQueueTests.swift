@@ -99,17 +99,21 @@ struct UploadQueueTests {
     @Test
     func aFileThatNeverLeftIsSentWithoutASearch() async throws {
         let bench = try await UploadBench()
+        // Keep a listener for the next launch. Another parallel test can claim the first
+        // listener's ephemeral port as soon as it stops. Both fixtures model the same owner.
+        let back = try await StubServer { _ in .uploaded() }
         await bench.server.stop()
         let queue = bench.open()
         _ = await queue.send(try bench.photo())
         #expect(await queue.failures == [.network])
         #expect(await queue.records.map(\.tried) == [nil])
 
-        let back = try await StubServer(port: bench.server.port) { _ in .uploaded() }
-        await queue.retryAll()
+        let next = UploadQueue(try await .sample(back), folders: bench.folder.accounts, clock: TestClock())
+        await next.retryAll()
 
         #expect(back.targets.first == "POST /api/v1/g/home/uploads/file")
-        #expect(await queue.uploads.isEmpty)
+        #expect(await next.uploads.isEmpty)
+        #expect(try bench.stored.isEmpty)
     }
 
     @Test

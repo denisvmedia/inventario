@@ -10,6 +10,7 @@ public struct ItemTag: Sendable, Hashable, Identifiable {
     public let color: TagColor?
     /// How many items have it.
     public let itemCount: Int
+    public private(set) var fileCount = 0
 }
 
 /// Where items were bought.
@@ -28,6 +29,7 @@ public struct CustomField: Sendable, Equatable, Identifiable {
     public struct Option: Sendable, Hashable, Identifiable {
         public let id: String
         public let label: String
+        public internal(set) var itemCount = 0
     }
 
     /// An item type that has the field.
@@ -73,11 +75,12 @@ extension ItemTag: WireModel {
     enum MetaField: String {
         case usage
         case items = "commodities"
+        case files
     }
 
     static let schemas = [
         WireSchema("jsonapi.TagListItem", Field.allCases), WireSchema("jsonapi.TagMeta", [MetaField.usage]),
-        WireSchema("registry.TagUsage", [MetaField.items])
+        WireSchema("registry.TagUsage", [MetaField.items, .files])
     ]
 
     /// A tag has its fields in the row itself.
@@ -86,6 +89,7 @@ extension ItemTag: WireModel {
         slug = try row.needed(Field.slug)
         label = row[Field.label].text
         color = TagColor(rawValue: row[Field.color].text)
+        fileCount = row[Field.meta][MetaField.usage][MetaField.files].int ?? 0
         itemCount = row[Field.meta][MetaField.usage][MetaField.items].int ?? 0
     }
 }
@@ -120,6 +124,7 @@ extension CustomField: WireModel {
 
     enum OptionField: String, CaseIterable {
         case id, label
+        case itemCount = "item_count"
     }
 
     enum TemplateField: String, CaseIterable {
@@ -139,7 +144,10 @@ extension CustomField: WireModel {
         name = data[Field.name].text
         kind = CustomFieldKind(rawValue: data[Field.kind].text)
         options = data[Field.options].list.map {
-            Option(id: $0[OptionField.id].text, label: $0[OptionField.label].text)
+            Option(
+                id: $0[OptionField.id].text, label: $0[OptionField.label].text,
+                itemCount: $0[OptionField.itemCount].int ?? 0
+            )
         }
         templates = data[Field.templates].list.map {
             Template(itemType: $0[TemplateField.itemType].text, defaultValue: $0[TemplateField.defaultValue])
