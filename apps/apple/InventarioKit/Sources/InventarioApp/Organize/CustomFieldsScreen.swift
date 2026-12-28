@@ -52,6 +52,7 @@ private struct FieldEditor: View {
 
     private var problem: LocalizedStringResource? {
         if draft.kind == .select && draft.options.isEmpty { return .Organize.fieldOptionsHint }
+        if draft.kind == .select && !draft.hasDistinctChoices { return .Organize.fieldDistinctChoices }
         for type in draft.types.sorted() {
             if let error = draft.problem(for: type) {
                 return FormProblem.value(error, limits: draft.kind.limits).text(currency: draft.currency(of: type))
@@ -83,8 +84,17 @@ private struct FieldEditor: View {
                 .accessibilityIdentifier("field-kind")
             }
             if draft.kind == .select {
+                ForEach($draft.savedChoices) { $choice in
+                    HStack {
+                        FieldRow(.Organize.fieldChoice, text: $choice.label.limited(to: 10_000),
+                                 focus: focus, "choice-" + choice.id)
+                            .accessibilityIdentifier("choice-" + choice.id)
+                        choiceMenu(choice)
+                    }
+                }
                 LongFieldRow(
-                    .Organize.fieldOptions, text: $draft.choices.limited(to: 10_000), hint: .Organize.fieldOptionsHint,
+                    field == nil ? .Organize.fieldOptions : .Organize.fieldAddChoices,
+                    text: $draft.choices.limited(to: 10_000), hint: .Organize.fieldOptionsHint,
                     focus: focus, "options"
                 )
                 .accessibilityIdentifier("field-options")
@@ -98,6 +108,24 @@ private struct FieldEditor: View {
                 }
             }
         }
+    }
+
+    private func choiceMenu(_ choice: FieldDefinition.SavedChoice) -> some View {
+        Menu {
+            Button(.Organize.fieldMoveUp, systemImage: "arrow.up") { draft.moveChoice(choice.id, by: -1) }
+                .disabled(draft.savedChoices.first?.id == choice.id)
+            Button(.Organize.fieldMoveDown, systemImage: "arrow.down") { draft.moveChoice(choice.id, by: 1) }
+                .disabled(draft.savedChoices.last?.id == choice.id)
+            Button(.Common.delete, systemImage: "trash", role: .destructive) {
+                draft.savedChoices.removeAll { $0.id == choice.id }
+            }
+        } label: {
+            Label(.Organize.fieldChoice, systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityValue(Text(verbatim: choice.label))
+        .accessibilityIdentifier("choice-menu-" + choice.id)
     }
 
     private func selected(_ id: String) -> Binding<Bool> {
@@ -138,7 +166,7 @@ private struct FieldEditor: View {
         }
     }
 
-    /// Show no value if a choice went away. Retyping it before Save brings its default back, too.
+    /// A new choice with the same spelling cannot take over a removed default.
     private func selection(_ text: Binding<String>) -> Binding<String> {
         Binding {
             draft.kind == .boolean || draft.options.contains { $0.id == text.wrappedValue } ? text.wrappedValue : ""

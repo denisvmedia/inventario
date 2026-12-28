@@ -69,6 +69,10 @@ android.tests = [
 android.routes = ["fields"]
 apple.status = "done"
 apple.evidence = ["CustomFieldsScreen.swift#CustomFieldsScreen", "FieldDefinition.swift#FieldDefinition"]
+apple.tests = [
+  "OrganizeTests.swift#renamingAndMovingAChoicePreservesItsValuesAndDefault",
+  "OrganizeTests.swift#testMovingAndRenamingAChoiceKeepsItsId",
+]
 apple.routes = ["customFields"]
 
 [[capability]]

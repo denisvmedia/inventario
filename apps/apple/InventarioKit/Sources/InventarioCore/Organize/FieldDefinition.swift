@@ -9,7 +9,14 @@ public struct FieldDefinition: Sendable, Equatable {
     public let original: CustomField?
     private let currency: String
     private var newKind: CustomFieldKind = .text
-    public var choices: String
+    public struct SavedChoice: Identifiable, Sendable, Equatable {
+        public let id: String
+        public var label: String
+    }
+
+    public var savedChoices: [SavedChoice]
+    /// Only additions use free text. A removed choice never lends its ID to a new line.
+    public var choices = ""
     public var types: Set<String>
     /// A new field may change kind while the form is open. An amount should never become a date.
     private var defaults: [CustomFieldKind: [String: String]] = [:]
@@ -17,7 +24,7 @@ public struct FieldDefinition: Sendable, Equatable {
     public init(_ field: CustomField?, currency: String) {
         original = field
         self.currency = currency
-        choices = field?.options.map(\.label).joined(separator: "\n") ?? ""
+        savedChoices = field?.options.map { SavedChoice(id: $0.id, label: $0.label) } ?? []
         types = Set(field?.templates.map(\.itemType) ?? [])
         guard let field, let kind = field.kind else { return }
         for template in field.templates {
@@ -39,10 +46,19 @@ public struct FieldDefinition: Sendable, Equatable {
     }
 
     public var options: [(id: String?, label: String)] {
+        let added = choices.split(whereSeparator: \.isNewline).map { String($0).trimmed }.filter { !$0.isEmpty }
+        return savedChoices.map { ($0.id, $0.label.trimmed) } + added.map { (nil, $0) }
+    }
+
+    public var hasDistinctChoices: Bool {
         var seen = Set<String>()
-        let written = choices.split(whereSeparator: \.isNewline).map { String($0).trimmed }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
-        return CustomField.ids(of: written, among: original?.options.map { ($0.id, $0.label) } ?? [])
+        return options.allSatisfy { !$0.label.isEmpty && seen.insert($0.label).inserted }
+    }
+
+    public mutating func moveChoice(_ id: String, by step: Int) {
+        guard let index = savedChoices.firstIndex(where: { $0.id == id }),
+              step == 1 || step == -1, savedChoices.indices.contains(index + step) else { return }
+        savedChoices.swapAt(index, index + step)
     }
 
     public var losses: [CustomField.Option] {

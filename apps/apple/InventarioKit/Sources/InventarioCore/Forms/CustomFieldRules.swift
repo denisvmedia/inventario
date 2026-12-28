@@ -111,21 +111,6 @@ extension CustomField {
         if currency.isBlank, name == "value" || entry["currency"] == nil { currency = usual }
         return kind.sent(text, currency: currency, isDrafted: true)
     }
-
-    /// Matches the written choices of a list to the ones there were: by the text first, then a renamed one by its
-    /// place. The id of a new choice is nil.
-    static func ids(
-        of written: [String], among before: [(id: String, label: String)]
-    ) -> [(id: String?, label: String)] {
-        let known = Dictionary(before.map { ($0.label, $0.id) }) { $1 }
-        var taken = Set(written.compactMap { known[$0] })
-        return written.enumerated().map { place, label in
-            let renamed = written.count >= before.count && place < before.count ? before[place].id : nil
-            let id = known[label] ?? renamed.flatMap { taken.contains($0) ? nil : $0 }
-            if let id { taken.insert(id) }
-            return (id, label)
-        }
-    }
 }
 
 extension JSONValue {

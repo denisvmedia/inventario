@@ -462,20 +462,25 @@ internal fun validChoices(choices: List<Pair<String?, String>>): Boolean {
     return choices.all { (_, label) -> label.isNotBlank() && seen.add(Normalizer.normalize(label, Normalizer.Form.NFC)) }
 }
 
+internal fun moveChoice(rows: List<Pair<String, String>>, id: String, step: Int): List<Pair<String, String>> {
+    val index = rows.indexOfFirst { it.first == id }
+    if (index < 0 || (step != -1 && step != 1) || index + step !in rows.indices) return rows
+    return rows.toMutableList().apply { add(index + step, removeAt(index)) }
+}
+
 @Composable
 private fun SavedChoices(rows: List<Pair<String, String>>, enabled: Boolean, change: (List<Pair<String, String>>) -> Unit) {
     rows.forEachIndexed { index, (id, label) ->
         key(id) {
-            fun move(to: Int) = change(rows.toMutableList().apply { add(to, removeAt(index)) })
             OutlinedTextField(label, { input ->
                 change(rows.toMutableList().apply { this[index] = id to input.replace("\n", " ").replace("\r", " ").takeRunes(10_000) })
             }, Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.field_choice)) },
                 singleLine = true, shape = MaterialTheme.shapes.medium, trailingIcon = {
                     Row {
-                        IconButton({ move(index - 1) }, enabled = enabled && index > 0) {
+                        IconButton({ change(moveChoice(rows, id, -1)) }, enabled = enabled && index > 0) {
                             GlyphIcon(Glyph.Down, Modifier.rotate(180f), description = stringResource(R.string.field_move_up))
                         }
-                        IconButton({ move(index + 1) }, enabled = enabled && index < rows.lastIndex) {
+                        IconButton({ change(moveChoice(rows, id, 1)) }, enabled = enabled && index < rows.lastIndex) {
                             GlyphIcon(Glyph.Down, description = stringResource(R.string.field_move_down))
                         }
                         IconButton({ change(rows.filterNot { it.first == id }) }, enabled = enabled) {
@@ -504,17 +509,6 @@ internal fun withDefaults(fields: List<Record>, type: String, values: JSONObject
     fields.forEach { field ->
         val template = field.values.optJSONArray("templates")?.objects()?.firstOrNull { it.text("item_type_id") == type } ?: return@forEach
         if (text(field.id).isBlank() && !template.isNull("default_value")) put(field.id, template.get("default_value"))
-    }
-}
-
-/** Matches the written lines to the options there were: by text first, then a renamed line by its place. */
-internal fun keepOptions(before: List<Pair<String, String>>, written: List<String>): List<Pair<String?, String>> {
-    val byLabel = before.associate { (id, label) -> label to id }
-    val taken = written.mapNotNull(byLabel::get).toMutableSet()
-    return written.mapIndexed { index, label ->
-        val id = byLabel[label] ?: before.getOrNull(index)?.first?.takeIf { written.size >= before.size && it !in taken }
-        if (id != null) taken += id
-        id to label
     }
 }
 
