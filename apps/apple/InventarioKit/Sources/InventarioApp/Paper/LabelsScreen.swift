@@ -1,14 +1,95 @@
+import InventarioCore
 import SwiftUI
 
-/// Labels for items or areas.
+struct NoAreas: Error {}
+
 struct LabelsScreen: View {
-    init(_ workspace: Workspace, target: LabelTarget) {}
+    private struct Edition: Equatable {
+        var sheet: LabelSheet
+        var skip = 0
+    }
+
+    @State private var edition: Edition
+    private let workspace: Workspace
+    private let target: LabelTarget
+
+    init(_ workspace: Workspace, target: LabelTarget) {
+        self.workspace = workspace
+        self.target = target
+        switch target {
+        case .areas(let ids), .items(let ids):
+            _edition = State(initialValue: Edition(sheet: ids.count > 1 ? .a4Paper : .single))
+        }
+    }
 
     var body: some View {
-        PlaceholderPage(
-            Text(verbatim: "Labels"), symbol: "qrcode",
-            "Here you will print labels with a QR code for items and areas.",
-            capability: "labels.print"
-        )
+        let current = edition
+        PaperScreen(
+            title: .Paper.printLabels, name: .Paper.labelsFile, edition: current,
+            previewID: "preview-\(current.sheet.rawValue)-\(current.skip)"
+        ) {
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(LabelSheet.allCases, id: \.self) { sheet in
+                        Button(sheet.title) { edition = Edition(sheet: sheet) }
+                            .buttonStyle(.bordered)
+                            .tint(sheet == edition.sheet ? Color.accentColor : Color.secondary)
+                            .accessibilityAddTraits(sheet == edition.sheet ? .isSelected : [])
+                            .accessibilityIdentifier("sheet-\(sheet.rawValue)")
+                    }
+                    if edition.sheet != .single {
+                        Button(.Paper.labelsSkip(edition.skip)) {
+                            edition.skip = (edition.skip + 1) % edition.sheet.capacity
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("sheet-skip")
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        } build: { file in
+            let labels = try await labels()
+            try await LabelPDF.write(labels, sheet: current.sheet, skip: current.skip, to: file)
+        }
+    }
+
+    private func labels() async throws -> [PrintLabel] {
+        let connection = workspace.connection
+        let inventory = workspace.inventory
+        var result: [PrintLabel] = []
+        switch target {
+        case .items(let ids):
+            for id in ids {
+                try Task.checkCancellation()
+                let item = try await connection.item(id, in: inventory)
+                result.append(try PrintLabel(item: item, inventory: inventory, server: connection.endpoint))
+            }
+        case .areas(let ids):
+            async let areas = connection.areas(of: inventory)
+            async let locations = connection.locations(of: inventory)
+            let (rooms, places) = try await (areas, locations)
+            if rooms.isEmpty { throw NoAreas() }
+            let byID = Dictionary(rooms.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let names = Dictionary(places.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            for id in ids.isEmpty ? rooms.map(\.id) : ids {
+                guard let area = byID[id] else { throw Failure.missing }
+                let location = names[area.location] ?? ""
+                result.append(try PrintLabel(
+                    area: area, location: location, inventory: inventory, server: connection.endpoint
+                ))
+            }
+        }
+        guard !result.isEmpty else { throw Failure.missing }
+        return result
+    }
+}
+
+extension LabelSheet {
+    fileprivate var title: LocalizedStringResource {
+        switch self {
+        case .single: .Paper.labelSingle
+        case .a4Paper: .Paper.labelA4
+        case .letter: .Paper.labelLetter
+        }
     }
 }

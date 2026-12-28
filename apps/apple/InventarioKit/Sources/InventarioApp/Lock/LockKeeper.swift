@@ -233,9 +233,13 @@ public final class LockKeeper {
 public struct LockTexts {
     let title: LocalizedStringResource
     let about: LocalizedStringResource
+    let whenOff: LocalizedStringResource?
 
     /// `title` is in the prompt of the system, and `about` says in the settings what the lock is for.
-    public init(title: LocalizedStringResource, about: LocalizedStringResource) {
+    public init(
+        title: LocalizedStringResource, about: LocalizedStringResource, whenOff: LocalizedStringResource? = nil
+    ) {
+        self.whenOff = whenOff
         self.title = title
         self.about = about
     }

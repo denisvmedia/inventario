@@ -36,18 +36,22 @@ enum StubInventario {
     /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
         delay: Duration = .zero, offersProvider: Bool = false, redirects: Bool = false,
-        in world: World = World(), port: Int = 0
+        in world: World = World(), port: Int = 0,
+        respond: @escaping @Sendable (StubServer.Request) -> Reply? = { _ in nil }
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         let account = StubAccount()
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
-            if offersProvider, let answer = providerAnswer(request, redirects: redirects) { return answer }
+            if let reply = respond(request) { return reply }
+            if offersProvider, let answer = providerAnswer(request, account, redirects) { return answer }
             return await answer(request, in: world, account)
         }
     }
 
-    private static func providerAnswer(_ request: StubServer.Request, redirects: Bool) -> Reply? {
+    private static func providerAnswer(
+        _ request: StubServer.Request, _ account: StubAccount, _ redirects: Bool
+    ) -> Reply? {
         let path = "/api/v1/auth/oauth/mobile"
         switch request.target.split(separator: "?").first.map(String.init) {
         case "\(path)/providers":
@@ -63,6 +67,16 @@ enum StubInventario {
             let back = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&amp;grant=stub-grant"
             let page = "<!doctype html><title>Sample ID</title><h1><a href=\"\(back)\">Open Inventario</a></h1>"
             return .whole(200, Data(page.utf8), headers: ["Content-Type: text/html; charset=utf-8"])
+        case "\(path)/link":
+            guard request.text.contains(#""grant":"stub-grant""#) else { return .status(400) }
+            account.linked.withLock { $0 = true }
+            return .status(204)
+        case "/api/v1/auth/oauth/identities":
+            let row = #"{"provider":"oidc","email":"linked@example.org"}"#
+            return .json(#"{"identities":[\#(account.linked.withLock { $0 } ? row : "")]}"#)
+        case "/api/v1/auth/oauth/oidc" where request.method == "DELETE":
+            account.linked.withLock { $0 = false }
+            return .status(204)
         case "\(path)/exchange":
             return request.text.contains(#""grant":"stub-grant""#) ? secondStep : .status(401)
         default: return nil

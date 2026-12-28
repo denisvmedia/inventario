@@ -136,7 +136,7 @@ struct LockSettings: View {
 extension LockKeeper {
     /// One line for the row in the settings.
     var summary: LocalizedStringResource {
-        guard isOn else { return .Settings.lockSummaryOff }
+        guard isOn else { return texts.whenOff ?? .Settings.lockSummaryOff }
         guard lock.usesBiometrics, let kind = biometricKind else { return .Lock.lockSummaryPin }
         return .Lock.lockSummaryBoth(kind.name)
     }

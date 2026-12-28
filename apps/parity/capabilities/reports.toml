@@ -10,8 +10,8 @@ operations = [
 android.status = "done"
 android.evidence = ["ReportsScreen.kt#ReportsScreen", "InventoryApi.kt#InventoryApi"]
 android.routes = ["reports"]
-apple.status = "pending"
-apple.issue = 3502
+apple.status = "done"
+apple.evidence = ["ReportsScreen.swift#ReportsScreen", "InventoryReport.swift#InventoryReport"]
 apple.routes = ["reports"]
 
 [[capability]]
@@ -22,5 +22,5 @@ operations = ["GET /g/{groupSlug}/commodities"]
 vectors = ["csv.json"]
 android.status = "done"
 android.evidence = ["ReportsScreen.kt#ReportsScreen"]
-apple.status = "pending"
-apple.issue = 3502
+apple.status = "done"
+apple.evidence = ["CSVExport.swift#CSVExport", "InsuranceExport.swift#InsuranceCSV"]

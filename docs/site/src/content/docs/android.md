@@ -178,6 +178,13 @@ In **Settings** you can invite members, choose notifications, edit tags, item
 types, sellers and custom fields, view reports, print area labels, back up and
 restore, open Trash, and manage your account.
 
+Under **Custom fields**, edit a saved choice in its row. Use the arrows
+to move it up or down. Its items and defaults follow it even if you also
+rename it. Enter new names under **Add choices**, one per line. Each name
+must be unique. Deleting a choice and adding its name again creates a new
+choice. If items still use the old one, review the count before confirming
+that those items will lose the value.
+
 An invitation lets one person join and works for 24 hours. **Members** shows
 until when. The emails that you choose under **Notifications** are the same for
 all your inventories. For warranties, maintenance, and loans you can say how many

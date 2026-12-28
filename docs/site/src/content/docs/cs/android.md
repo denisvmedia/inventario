@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 7fdffec08b43f1a6d8b33f41395ea335dfd6fa4a
+sourceHash: c0f4d4332469743a8973c4dfd792b866d84ea926
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -183,6 +183,14 @@ Ve stejné nabídce je **Nastavení**. Pokud máte jen jeden inventář, otevře
 můžete pozvat členy, zvolit oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
 přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít koš
 a spravovat svůj účet.
+
+V části **Vlastní pole** upravte uloženou možnost přímo na jejím řádku.
+Šipkami ji posunete nahoru nebo dolů. I když ji zároveň přejmenujete,
+zůstane přiřazená k položkám a zachová se jako výchozí hodnota.
+Do pole **Přidat možnosti** napište každý nový název na samostatný řádek.
+Názvy se nesmí opakovat. Pokud možnost smažete a zadáte její název znovu,
+vznikne nová možnost. Jestliže některé položky používají původní možnost,
+před potvrzením zkontrolujte, kolik položek o tuto hodnotu přijde.
 
 Každá pozvánka je pro jednoho člověka a platí 24 hodin. Do kdy, ukazují
 **Členové**. E-maily, které zvolíte v **Oznámení**, platí pro všechny vaše

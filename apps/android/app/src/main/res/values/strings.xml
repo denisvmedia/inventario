@@ -548,6 +548,11 @@
     <string name="field_money">Amount of money</string>
     <string name="field_name">Field name</string>
     <string name="field_number">Number</string>
+    <string name="field_choice">Choice</string>
+    <string name="field_add_choices">Add choices</string>
+    <string name="field_move_up">Move up</string>
+    <string name="field_move_down">Move down</string>
+    <string name="field_distinct_choices">Give each choice a different, nonempty name.</string>
     <string name="field_options">Choices</string>
     <string name="field_options_hint">One choice per line</string>
     <string name="field_select">List of choices</string>

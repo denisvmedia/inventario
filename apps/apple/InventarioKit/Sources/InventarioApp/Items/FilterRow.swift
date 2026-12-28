@@ -189,7 +189,8 @@ struct FilterRow: View {
     // MARK: - The saved views
 
     private var hasViews: Bool {
-        list.isFiltered || list.start == CatalogQuery() && !workspace.savedViews.isEmpty
+        if workspace.savedViews.isEmpty { return workspace.canWrite && list.isFiltered }
+        return list.isFiltered || list.start == CatalogQuery()
     }
 
     /// The view that asks for what the list shows now.
@@ -215,7 +216,7 @@ struct FilterRow: View {
                 .disabled(view.isBroken || !query.fits(list.start))
             }
             Section {
-                if list.isFiltered, current == nil {
+                if workspace.canWrite, list.isFiltered, current == nil {
                     Button(.Items.saveView, systemImage: "plus") { isSaving = true }
                 }
                 if !workspace.savedViews.isEmpty {
@@ -231,13 +232,7 @@ struct FilterRow: View {
         }
         .accessibilityIdentifier("views")
         .sheet(isPresented: $isSaving) {
-            NavigationStack {
-                ModalPlaceholder(
-                    title: Text(.Items.saveView), symbol: "bookmark",
-                    text: "Here you will give these filters a name, to find them in the row again.",
-                    capability: "organize.saved-views"
-                )
-            }
+            ViewForm(workspace, query: list.query.text)
         }
     }
 }

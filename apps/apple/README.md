@@ -195,6 +195,14 @@ The camera, on an iPhone and on an iPad:
 - Refuse the access, choose a photo, and allow the access in Settings. iOS can end the app
   at that. The camera works when the app is back.
 
+**Uploads with the screen locked.** On a real iPhone, add five photos to an existing
+item and immediately lock the screen. Check the system progress, unlock and verify
+that the item has each photo once. Repeat with airplane mode on during the wait, then
+restore the connection. Stop a third batch from the system progress display and use
+Retry in the app. Repeat after closing and reopening the app. Look for duplicate photos
+after each run. Switch servers during another upload and verify that the second server
+receives none of the first server’s photos.
+
 The app lock, on an iPhone with Face ID and on an iPad with Touch ID:
 
 - Set a PIN and turn the shortcut on. iOS asks whether the app may use Face ID. Leave the
@@ -306,9 +314,11 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
-- **Operators.** The session of an operator is only in memory, also with an app lock.
-  `OperatorStore` keeps the server and the scope in the
-  Keychain. It erases a session that it finds there and does not use it.
+- **Operators.** `OperatorStore` keeps the server and the scope in the Keychain. It
+  saves the session only while the app has a PIN. Setting a PIN saves the running
+  session. Removing the PIN erases the stored session and keeps the operator signed
+  in until the app closes. On launch without a PIN, the app erases any stored session
+  before opening the connection.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, also the app
@@ -404,8 +414,16 @@ it or the person deletes it, also when the app ends in between.
 - **Accounts.** All requests of a try belong to the sign-in it has begun with. Only files
   of the signed-in account go. A sign-in to another account asks first when it would
   delete files. "Cancel" ends the new session and keeps them.
-- **In the background** a transfer goes on for the time that iOS grants, about 30 seconds.
-  After that it fails and starts from the beginning when the app is back.
+- **In the background** the inventory app asks iOS 26 or later for continued processing
+  when a person adds files or retries a batch. The system shows progress by file and
+  lets the person stop the batch. The title and count reveal no file or account names.
+  The same transport refuses redirects in the foreground and while the device is locked.
+  A background URL session would follow a redirect automatically.
+- If iOS declines the request, the queue still has the short grace period when the app
+  leaves the screen. If the person stops processing or the system ends its time, the app
+  keeps the copies for Retry. After the process ends, the next launch resumes the queue
+  for the same account. It checks for a copy on the server before resending a file whose
+  answer was lost.
 - **Tests.** iOS runs its pickers in another process. A Debug build with the argument
   `-inventario-sample-photo` takes a made-up photo when a test chooses "Choose a photo".
 
@@ -537,11 +555,12 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
   The code is then the first page of the stack, not one that is pushed.
 
-`OfficeView` is the root view of the admin app. `OperatorModel` has the role of the
-operator: first the one from the sign-in, then the one in the profile, which it asks the
-server for. The role is nil when the app does not know it, and a control that needs a role
-is left out then. `OperatorPage` has no title and no navigation of its own, so another
-page can open it.
+`OfficeView` shows tenants, inventories and failed tasks in a stack on iPhone and
+beside their details on a wide iPad. `OfficePager` refreshes all the pages already
+loaded when an operator changes a record. `OperatorModel` first has the role from
+sign-in, then the one from the server profile. Controls for platform administrators
+appear only after that profile confirms the role. The account picture opens
+`OperatorPage` with the profile, app settings and sign-out.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
@@ -993,6 +1012,14 @@ initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 
 The tests cannot see some things. Try these on a real iPhone before a release.
 
+**Printing.** Open an item and choose Print label. Print an A4 sheet on Avery
+L7160 or a Letter sheet on Avery 5160, with one position skipped. Check that the
+first position stays empty and the code fits the second label. Use matching
+paper, since a printer can scale a sheet to another size. Scan the printed
+code with the app and check that it opens the same item. Repeat with an area
+label from Settings. Then open Reports and print an insurance report. Check
+the photos, totals, inventory name, date and page numbers on the paper.
+
 **A sign-in with a provider.** It needs a server with a provider, for example single
 sign-on. Go through each of these:
 
@@ -1004,6 +1031,13 @@ sign-on. Go through each of these:
    and tap "Open Inventario" on the last page to return to the app.
 4. Do the same with an account that has a second step in Inventario. The app asks for
    the code after the sheet has closed.
+5. Sign in with a password. Open Account, then Connected accounts. Tap Connect next
+   to an available provider. Complete the visit. If the server shows Open Inventario,
+   tap it. Check that the provider now shows the email used there. Go back and check
+   the provider name on the account page.
+6. Open Connected accounts again. Tap Disconnect, cancel, then repeat and confirm.
+   Check that the provider is available again. Keep another sign-in method throughout
+   the check. A borrowed account should offer neither action.
 
 For a simulator, a server and a provider on the same Mac are enough. The provider for
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:

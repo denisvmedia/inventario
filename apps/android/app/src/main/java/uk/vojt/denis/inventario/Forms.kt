@@ -53,8 +53,13 @@ internal class FormLine(
     val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
     val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
     val details: List<Any> = emptyList(), val sample: String? = null, val refused: Set<Failure> = emptySet(),
-    val check: (String) -> Int? = { null }, val shown: (Map<String, String>) -> Boolean = { true },
-)
+    val check: (String) -> Int? = { null }, val keepSpaces: Boolean = false,
+    val before: (@Composable (Boolean) -> Unit)? = null, val checkBlank: Boolean = false,
+    val shown: (Map<String, String>) -> Boolean = { true },
+) {
+    fun submitted(value: String): String =
+        if (keepSpaces || input == Input.Password || input == Input.NewPassword) value else value.trim()
+}
 
 private const val SHORTEST_PASSWORD = 8
 private const val LONGEST_PASSWORD = 256
@@ -101,7 +106,7 @@ internal fun String.isEmailAddress() = trim().let { '@' in it.drop(1).dropLast(1
 
 /** The text under a line whose value does not fit, or null. */
 internal fun FormLine.problem(value: String): Int? = when {
-    value.isBlank() -> null
+    value.isBlank() -> if (checkBlank) check(value) else null
     input == Input.Url && !value.isWebAddress() -> R.string.web_address_error
     input == Input.Email && !value.isEmailAddress() -> R.string.email_error
     input == Input.Money && !value.isAmount() -> R.string.amount_error
@@ -170,6 +175,7 @@ internal fun FormLines(
 ) = CompositionLocalProvider(LocalAsked provides asked) {
     var picking by rememberSaveable { mutableStateOf("") }
     lines.filter { it.shown(values) }.forEach { line ->
+        line.before?.invoke(enabled)
         val value = values[line.key].orEmpty()
         fun set(next: String) = change(values + (line.key to next))
         val name = line.title ?: stringResource(line.label)
@@ -310,8 +316,7 @@ internal fun FormSheet(
             Button({
                 val wrong = wrongLine(lines, values)
                 if (wrong != null) asked = Asked(wrong.key) else save(values.mapValues { (key, value) ->
-                    // A space at the end of a password belongs to it.
-                    if (lines.any { it.key == key && it.input in setOf(Input.Password, Input.NewPassword) }) value else value.trim()
+                    lines.firstOrNull { it.key == key }?.submitted(value) ?: value.trim()
                 })
             }, Modifier.weight(1f),
                 enabled = !mutation.busy && formIsFilled(lines, values), colors = if (danger) ButtonDefaults.buttonColors(

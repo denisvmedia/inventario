@@ -563,6 +563,11 @@
     <string name="field_money">Сумма денег</string>
     <string name="field_name">Название поля</string>
     <string name="field_number">Число</string>
+    <string name="field_choice">Вариант</string>
+    <string name="field_add_choices">Добавить варианты</string>
+    <string name="field_move_up">Переместить вверх</string>
+    <string name="field_move_down">Переместить вниз</string>
+    <string name="field_distinct_choices">Введите разные непустые названия для всех вариантов.</string>
     <string name="field_options">Варианты</string>
     <string name="field_options_hint">По одному варианту на строку</string>
     <string name="field_select">Выбор из списка</string>

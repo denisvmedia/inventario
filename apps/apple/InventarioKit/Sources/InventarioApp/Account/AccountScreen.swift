@@ -21,12 +21,14 @@ struct AccountScreen: View {
     @Environment(Person.self) private var person
     @Environment(Banners.self) private var banners: Banners?
     @State private var sheet: Sheet?
+    @State private var accounts: PageLoader<ConnectedAccounts>
     @State private var twoStep: PageLoader<TwoStepStatus>
     private let workspace: Workspace
 
     init(_ workspace: Workspace) {
         self.workspace = workspace
         let service: any TwoStepService = workspace.connection
+        _accounts = State(initialValue: PageLoader { try await workspace.connection.connectedAccounts() })
         _twoStep = State(initialValue: PageLoader { try await service.twoStepStatus() })
     }
 
@@ -40,10 +42,13 @@ struct AccountScreen: View {
                         sheet = person.profile.map(Sheet.profile)
                     }
                     .accessibilityIdentifier("edit-profile")
-                    PageRow(.Account.changePassword, symbol: "key", hasPage: false) {
-                        sheet = person.profile.map(Sheet.password)
+                    // Changing credentials ends every session and requires the user's own sign-in.
+                    if !workspace.active.isBorrowed {
+                        PageRow(.Account.changePassword, symbol: "key", hasPage: false) {
+                            sheet = person.profile.map(Sheet.password)
+                        }
+                        .accessibilityIdentifier("change-password")
                     }
-                    .accessibilityIdentifier("change-password")
                 }
                 .disabled(person.profile == nil)
                 security
@@ -73,9 +78,16 @@ struct AccountScreen: View {
             PageRow(.Account.twoStep, detail: twoStep.value.map { Text($0.title) }, symbol: "lock.shield") {
                 open(.twoStep)
             }
+            .disabled(workspace.active.isBorrowed)
             .accessibilityIdentifier("two-step")
-            PageRow(.Account.connectedAccounts, symbol: "link") { open(.connectedAccounts) }
+            if let list = accounts.value, !list.isEmpty {
+                let names = list.linked.map { $0.provider.label }.formatted(.list(type: .and))
+                PageRow(
+                    .Account.connectedAccounts,
+                    detail: names.isEmpty ? Text(.Connected.connectedNone) : Text(verbatim: names), symbol: "link"
+                ) { open(.connectedAccounts) }
                 .accessibilityIdentifier("connected-accounts")
+            }
             PageRow(.Account.sessions, hint: .Account.sessionsHint, symbol: "ipad.and.iphone") { open(.devices) }
                 .accessibilityIdentifier("devices")
             PageRow(.Account.loginHistory, hint: .Account.loginHistoryHint, symbol: "clock.arrow.circlepath") {
@@ -99,10 +111,20 @@ struct AccountScreen: View {
     }
 
     private func load() async {
-        async let status: Void = twoStep.load()
+        async let providers: Void = accounts.load(in: workspace)
+        async let status: Void = twoStep.load(in: workspace)
         await person.load()
         await status
-        if let failure = person.failure ?? twoStep.failure { workspace.missed(failure) }
+        await providers
+        if let failure = person.failure { workspace.missed(failure) }
+    }
+}
+
+extension PageLoader {
+    /// Each request can lose the connection independently while the other account rows still load.
+    func load(in workspace: Workspace) async {
+        await load()
+        if let failure { workspace.missed(failure) }
     }
 }
 

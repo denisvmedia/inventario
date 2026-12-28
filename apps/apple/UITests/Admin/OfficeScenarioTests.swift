@@ -1,0 +1,108 @@
+import XCTest
+
+/// The back office and the inventory the operator opens for support.
+final class OfficeScenarioTests: ScenarioTestCase {
+    private func visitTeammate() {
+        press(button("act-as"))
+        press(app.alerts.buttons["Sign in as the user"])
+        see(item("Bicycle"))
+        let banner = app.staticTexts["acting-as"].firstMatch
+        see(banner)
+        XCTAssertTrue(banner.label.contains("Test Teammate"))
+        see(app.staticTexts["acting-left"].firstMatch)
+        keepPicture("A01-acting")
+        let account = button("account")
+        see(account)
+        XCTAssertLessThanOrEqual(button("end-acting").frame.maxY, account.frame.minY)
+        openSettings()
+        press(button("open-account"))
+        see(button("edit-profile"))
+        XCTAssertFalse(button("change-password").exists)
+        scroll(to: button("two-step"))
+        see(button("two-step"))
+        XCTAssertFalse(button("two-step").isEnabled)
+        scroll(to: button("sign-in-history"))
+        see(button("sign-in-history"))
+        XCTAssertFalse(button("access-tokens").exists)
+        XCTAssertFalse(button("personal-export").exists)
+        keepPicture("A01-account")
+        // The operator's own navigation stack remains mounted behind this inventory.
+        let accountBar = app.navigationBars["Account"]
+        press(accountBar.buttons["BackButton"].firstMatch)
+        wait("The account stays open") { !accountBar.exists }
+        scroll(to: button("about"))
+        see(button("about"))
+        XCTAssertFalse(button("change-server").exists)
+        XCTAssertFalse(button("sign-out").exists)
+        XCTAssertFalse(button("delete-account").exists)
+        keepPicture("A01-settings")
+        press(button("end-acting"))
+    }
+
+    private func openTenant(as email: String) {
+        launch()
+        connect(to: server)
+        signIn(as: email, with: Seed.password)
+        let tenant = app.buttons.matching(identifier: "tenant")
+            .matching(NSPredicate(format: "label CONTAINS 'Default Tenant'")).firstMatch
+        press(tenant)
+        see(button("tenant-users"))
+    }
+
+    // parity:A01
+    func testA01AnOperatorOpensTheTeammateInventoryAndSignsOut() {
+        openTenant(as: "operator@backoffice.test")
+        see(button("edit-tenant"))
+        keepPicture("admin-tenant")
+        press(button("tenant-users"))
+        let field = app.searchFields["Search by name or email"].firstMatch
+        type("teammate\n", into: field)
+        let teammate = app.buttons.matching(identifier: "tenant-user")
+            .matching(NSPredicate(format: "label CONTAINS %@", Seed.teammate)).firstMatch
+        press(teammate)
+        see(button("block-user"))
+        keepPicture("admin-user")
+        visitTeammate()
+        see(button("block-user"))
+        see(button("act-as"))
+
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        press(back)
+        see(teammate)
+        let failures = app.segmentedControls.buttons["Failures"].firstMatch
+        // In a split view the sidebar stays visible while search fills the detail toolbar.
+        if !failures.exists || !failures.isHittable {
+            let close = app.navigationBars.buttons["Close"].firstMatch
+            wait("The Users toolbar did not return") { back.exists || close.exists }
+            if close.exists { press(close) }
+            press(back)
+            see(button("tenant-users"))
+            press(back)
+        }
+        press(failures)
+        see(button("discard-older"))
+        keepPicture("admin-failures")
+        press(button("account"))
+        let role = app.descendants(matching: .any)["role"].firstMatch
+        see(role)
+        XCTAssertTrue(role.label.contains("Platform administrator"))
+        keepPicture("admin-settings")
+        scroll(to: button("sign-out"))
+        press(button("sign-out"))
+        press(app.alerts.buttons["Sign out"])
+        see(self.field("email"))
+    }
+
+    func testSupportSeesTheTenantWithoutControlsForChangingIt() {
+        openTenant(as: "support@backoffice.test")
+        XCTAssertFalse(button("new-tenant").exists)
+        XCTAssertFalse(button("edit-tenant").exists)
+        XCTAssertFalse(button("Delete tenant").exists)
+        XCTAssertFalse(button("Suspend tenant").exists)
+        press(button("tenant-recognition"))
+        see(app.descendants(matching: .any)["provider-source"].firstMatch)
+        XCTAssertFalse(button("mode-custom").exists)
+        XCTAssertFalse(button("Add provider").exists)
+        XCTAssertFalse(app.switches.firstMatch.exists)
+    }
+}

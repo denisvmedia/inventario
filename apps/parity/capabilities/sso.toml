@@ -35,8 +35,8 @@ android.evidence = [
   "InventoryApi.kt#InventoryApi",
 ]
 android.routes = ["connected"]
-apple.status = "pending"
-apple.issue = 3498
+apple.status = "done"
+apple.evidence = ["ConnectedAccountsScreen.swift#ConnectedAccountsScreen", "ConnectedAccounts.swift#ConnectedAccounts"]
 apple.routes = ["connectedAccounts"]
 
 [[capability]]
@@ -46,5 +46,5 @@ apps = ["inventory"]
 operations = ["DELETE /auth/oauth/{provider}"]
 android.status = "done"
 android.evidence = ["Account.kt#ConnectedScreen"]
-apple.status = "pending"
-apple.issue = 3498
+apple.status = "done"
+apple.evidence = ["ConnectedAccountsScreen.swift#ConnectedAccountsScreen", "ConnectedAccounts.swift#ConnectedAccounts"]

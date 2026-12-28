@@ -563,6 +563,11 @@
     <string name="field_money">Částka</string>
     <string name="field_name">Název pole</string>
     <string name="field_number">Číslo</string>
+    <string name="field_choice">Možnost</string>
+    <string name="field_add_choices">Přidat možnosti</string>
+    <string name="field_move_up">Posunout nahoru</string>
+    <string name="field_move_down">Posunout dolů</string>
+    <string name="field_distinct_choices">Každá možnost musí mít jiný, neprázdný název.</string>
     <string name="field_options">Možnosti</string>
     <string name="field_options_hint">Jedna možnost na řádek</string>
     <string name="field_select">Výběr ze seznamu</string>

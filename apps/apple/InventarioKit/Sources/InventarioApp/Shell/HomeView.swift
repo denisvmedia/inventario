@@ -19,16 +19,22 @@ public struct HomeView: View {
 
     /// `connections` is needed to sign out.
     public init(_ active: Connections.Active, account: Account, connections: Connections) {
+        self.init(active, account: account, uploads: .ofThisApp(connections)) {
+            try await connections.signOut(of: active)
+        }
+    }
+
+    init(_ active: Connections.Active, account: Account, uploads: Uploads, signOut: @escaping () async throws -> Void) {
         self.account = account
-        makeHome = { Home(active, account: account, service: active.connection, folders: .ofThisApp) }
+        makeHome = { Home(active, account: account, service: active.connection, folders: active.folders) }
         let owner = DataOwner(scope: active.scope, account: account.id)
         makePerson = {
             Person(active.connection, downloads: CopyDownloads(active.connection) {
-                try AccountFolders.ofThisApp.folder("personal-copy", of: owner, in: .cache)
+                try active.folders.folder("personal-copy", of: owner, in: .cache)
             })
         }
-        _exit = State(initialValue: Exit { try await connections.signOut(of: active) })
-        uploads = .ofThisApp(connections)
+        _exit = State(initialValue: Exit(signOut))
+        self.uploads = uploads
     }
 
     public var body: some View {

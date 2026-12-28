@@ -18,6 +18,8 @@ public actor Connections {
         /// Whether an operator of the server acts as the account. Such a session leaves no trace of the operator in
         /// the settings of the person, and it can neither sign out nor choose another server.
         public internal(set) var isBorrowed = false
+        /// A separate temporary tree for the inventory of an operator's support session.
+        package internal(set) var folders = AccountFolders.ofThisApp
         /// Stands for the password in the second step, when the app has signed in by itself and the server asks for the
         /// code. A restart of the app forgets it.
         public internal(set) var secondStep: Secret?
@@ -26,7 +28,7 @@ public actor Connections {
         func after(_ session: Session?, hasEnded: Bool) -> Active {
             Active(
                 connection: connection, account: session?.account, scope: scope, hasEnded: hasEnded,
-                isBorrowed: isBorrowed
+                isBorrowed: isBorrowed, folders: folders
             )
         }
 
@@ -66,6 +68,8 @@ public actor Connections {
     private let store: any SessionStore
     /// The connection that is being replaced. The store already has its successor, so nothing about it is written.
     private var leaving: Connection?
+    private var replacing = false
+    private let support = SupportSessions()
     /// The last change of the server or sign-out. The next one waits for it.
     private var change: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
@@ -74,7 +78,7 @@ public actor Connections {
     /// Told when the device has forgotten a server or a session because the person wanted that.
     private var forgets: @Sendable () async -> Void = {}
 
-    /// The connections of this app, kept in the Keychain. The session of an operator is only in memory. There is one
+    /// The connections of this app, kept in the Keychain. Operators need a PIN to keep a session. There is one
     /// for each plane, and later calls return it, too: two of them would renew one session with the same token, and the
     /// server ends every session of an account that sends a used one.
     public static func stored(on plane: Plane, client: AppClient) -> Connections {
@@ -84,7 +88,8 @@ public actor Connections {
             if stored.isEmpty { TemporaryFile.removeLeftovers() }
             let keychain = KeychainSessionStore(plane: plane)
             let connections = Connections(
-                plane: plane, client: client, store: plane == .operator ? OperatorStore(keychain) : keychain
+                plane: plane, client: client,
+                store: plane == .operator ? OperatorStore(keychain) { try LockStore.ofThisApp.read() != nil } : keychain
             )
             stored[plane] = connections
             return connections
@@ -105,6 +110,11 @@ public actor Connections {
         self.store = store
         self.clock = clock
         self.now = now
+    }
+
+    /// Apply a PIN change in order with sign-in, renewal, and sign-out.
+    package func lockChanged() throws {
+        try (store as? OperatorStore)?.lockChanged()
     }
 
     /// Opens the connection that the app used last. `Failure.storage` means that the store cannot be read now, for
@@ -227,8 +237,11 @@ extension Connections {
     }
 
     private func replace(with endpoint: Endpoint) async throws {
+        replacing = true
+        defer { replacing = false }
         let previous = active?.connection
         await previous?.beginSignOut()
+        await support.end()
         let fresh = SavedConnection(endpoint: endpoint, scope: UUID().uuidString, session: nil)
         // The device forgets the session before the server ends it. The other way round, a failed write would bring
         // back a session that no longer works.
@@ -270,7 +283,14 @@ extension Connections: SignInKeeper {
         // A connection that is being replaced ends with a sign-out.
         let next = State.active(active.after(session, hasEnded: session == nil && connection !== leaving))
         // A session that has ended is over even when the store cannot say so.
-        if session == nil { state = next }
+        if session == nil {
+            state = next
+            if plane == .operator { Task { await support.end() } }
+        }
+        if active.isBorrowed {
+            state = next
+            return
+        }
         try save(session, of: connection)
         state = next
     }
@@ -302,6 +322,46 @@ extension Connections: SignInKeeper {
     private func active(of connection: Connection) throws -> Active {
         guard let active, active.connection === connection else { throw CancellationError() }
         return active
+    }
+}
+
+// MARK: - Operators acting as users
+
+extension Connections {
+    package func act(as user: String, on connection: Connection) async throws -> Borrowed {
+        guard plane == .operator, !replacing, active?.connection === connection, active?.account != nil
+        else { throw CancellationError() }
+        let session = try await support.start(user, from: connection, client: client, clock: clock)
+        guard !replacing, active?.connection === connection, active?.account != nil else {
+            await support.end(scope: session.active.scope)
+            throw CancellationError()
+        }
+        return session
+    }
+
+    package func endActing(_ session: Borrowed) async {
+        await support.end(scope: session.active.scope)
+    }
+
+    package func unsentWhileActing() async -> Int { await support.unsent() }
+
+    /// The new connection has an independent session and never writes to the app's store.
+    func openBorrowed(_ session: Session, at endpoint: Endpoint, folders: AccountFolders) -> Active {
+        let connection = Connection(
+            to: endpoint, on: .inventory, client: client, session: session, keeper: self, clock: clock
+        )
+        let next = Active(
+            connection: connection, account: session.account, scope: UUID().uuidString, hasEnded: false,
+            isBorrowed: true, folders: folders
+        )
+        state = .active(next)
+        return next
+    }
+
+    func closeBorrowed(_ borrowed: Active, expired: Bool) async {
+        await borrowed.connection.beginSignOut()
+        await end(borrowed.connection)
+        state = .active(borrowed.after(nil, hasEnded: expired))
     }
 }
 

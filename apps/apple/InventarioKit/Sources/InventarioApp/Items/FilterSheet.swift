@@ -6,6 +6,7 @@ import SwiftUI
 struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
     @AppStorage(ListShape.key) private var shape = ListShape.list
     let list: ItemList
     let workspace: Workspace
@@ -59,7 +60,7 @@ struct FilterSheet: View {
 
     private var look: some View {
         Section {
-            ShapePicker(shape: $shape)
+            ShapePicker(shape: visit.map { Bindable($0).items } ?? $shape)
             if workspace.canWrite, !list.selection.isActive {
                 Button(.Items.chooseSeveral, systemImage: "checkmark.circle") {
                     list.selection.begin()

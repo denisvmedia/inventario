@@ -17,6 +17,7 @@ public enum Failure: Error, CaseIterable, Sendable {
     case lastOwner, lastMember, ownerRole, inventoryDeleted, inventoriesChanged, invitedAddress, wrongSlug
     case operatorTwoStep, operatorRole, slugTaken, domainTaken, domainReserved, ownAddress, ownAccount
     case operatorAccount, userBlocked, tenantStopped, settingsChanged
+    case currencyChanging, currencyPreview, currencyLimit, currencyFixed, restoreRunning
 }
 
 extension Failure {
@@ -86,6 +87,11 @@ extension Failure {
         case .userBlocked: "error_user_blocked"
         case .tenantStopped: "error_tenant_stopped"
         case .settingsChanged: "error_settings_changed"
+        case .currencyChanging: "currency_changing"
+        case .currencyPreview: "error_currency_preview"
+        case .currencyLimit: "error_currency_limit"
+        case .currencyFixed: "error_currency_fixed"
+        case .restoreRunning: "error_restore_running"
         }
     }
 }
@@ -136,11 +142,19 @@ extension Failure {
         "admin.impersonate.target_is_admin": .operatorAccount,
         "admin.impersonate.target_blocked": .userBlocked,
         "tenant.not_active": .tenantStopped,
+        "currency_migration.migration_in_progress": .currencyChanging,
+        "currency_migration.locked": .currencyChanging,
+        "currency_migration.preview_expired": .currencyPreview,
+        "currency_migration.state_changed": .currencyPreview,
+        "currency_migration.daily_cap_reached": .currencyLimit,
+        "currency_migration.feature_disabled": .currencyFixed,
+        "currency_migration.restore_in_progress": .restoreRunning,
         "admin.tenant.ai_vision_conflict": .settingsChanged
     ]
 
     /// The sign-in with a provider has its reasons in another field.
     private static let providerReasons: [String: Failure] = [
+        "second_account": .ssoSecondAccount,
         "link_required": .ssoLinkRequired,
         "pending_approval": .ssoPendingApproval
     ]

@@ -13,7 +13,7 @@ extension Date {
 
 extension JSONValue {
     /// A point in time.
-    var moment: Date? { Date(moment: text) }
+    package var moment: Date? { Date(moment: text) }
 }
 
 extension Day {

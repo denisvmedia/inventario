@@ -11,8 +11,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Organize.kt#TagsScreen"]
 android.routes = ["tags"]
-apple.status = "pending"
-apple.issue = 3496
+apple.status = "done"
+apple.evidence = ["TagsScreen.swift#TagsScreen", "TagsScreen.swift#TagEditor"]
 apple.routes = ["tags"]
 
 [[capability]]
@@ -28,8 +28,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Organize.kt#SellersScreen"]
 android.routes = ["sellers"]
-apple.status = "pending"
-apple.issue = 3496
+apple.status = "done"
+apple.evidence = ["SellersScreen.swift#SellersScreen", "SellersScreen.swift#SellerEditor"]
 apple.routes = ["sellers"]
 
 [[capability]]
@@ -45,8 +45,8 @@ operations = [
 android.status = "done"
 android.evidence = ["Organize.kt#ItemTypesScreen", "Organize.kt#TypeSheet"]
 android.routes = ["types"]
-apple.status = "pending"
-apple.issue = 3496
+apple.status = "done"
+apple.evidence = ["ItemTypesScreen.swift#ItemTypesScreen", "ItemTypesScreen.swift#TypeEditor"]
 apple.routes = ["itemTypes"]
 
 [[capability]]
@@ -61,10 +61,14 @@ operations = [
 ]
 vectors = ["custom-fields.json"]
 android.status = "done"
-android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#keepOptions"]
+android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#editedChoices"]
+android.tests = [
+  "OrganizeTest.kt#changingAndMovingAChoiceKeepsItsId",
+  "OrganizeTest.kt#removingAndRetypingAChoiceStartsANewIdentity",
+]
 android.routes = ["fields"]
-apple.status = "pending"
-apple.issue = 3496
+apple.status = "done"
+apple.evidence = ["CustomFieldsScreen.swift#CustomFieldsScreen", "FieldDefinition.swift#FieldDefinition"]
 apple.routes = ["customFields"]
 
 [[capability]]
@@ -80,6 +84,6 @@ operations = [
 android.status = "done"
 android.evidence = ["Organize.kt#SavedViewsScreen", "Organize.kt#ViewForm"]
 android.routes = ["views"]
-apple.status = "pending"
-apple.issue = 3496
+apple.status = "done"
+apple.evidence = ["SavedViewsScreen.swift#SavedViewsScreen", "SavedViewsScreen.swift#ViewForm"]
 apple.routes = ["savedViews"]
