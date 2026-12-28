@@ -16,10 +16,12 @@ public struct AdminRootView: View {
 
     public var body: some View {
         LockGate(lock, connections: connections) {
+            await connections.unsentWhileActing()
+        } content: {
             ServerGate(connections, texts: .operator) { active in
                 OperatorSignIn(active)
             } root: { active, account in
-                OfficeView(active, account) { try await connections.signOut(of: active) }
+                OfficeView(active, account, connections: connections) { try await connections.signOut(of: active) }
             }
         }
         .onChange(of: lock.isOn) { updateSession() }

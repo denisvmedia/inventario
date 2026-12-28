@@ -9,6 +9,8 @@ package enum OfficeCalls {
     package static let reactivate = APIOperation(.post, "/admin/tenants/{tenantID}/reactivate")
     package static let users = APIOperation(.get, "/admin/tenants/{tenantID}/users")
     package static let user = APIOperation(.get, "/admin/users/{userID}")
+    static let act = APIOperation(.post, "/admin/users/{userID}/impersonate")
+    static let stopActing = APIOperation(.post, "/admin/impersonation/end")
     package static let block = APIOperation(.post, "/admin/users/{userID}/block")
     package static let unblock = APIOperation(.post, "/admin/users/{userID}/unblock")
     package static let groups = APIOperation(.get, "/admin/groups")

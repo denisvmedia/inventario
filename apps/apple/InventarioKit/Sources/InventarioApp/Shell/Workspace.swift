@@ -29,7 +29,7 @@ final class Workspace {
     private(set) var inventory: Inventory
     /// The account, its server and whether somebody else uses it.
     let active: Connections.Active
-    /// Whose files the features keep in `AccountFolders.ofThisApp`.
+    /// Whose files the features keep in the folders of this session.
     let owner: DataOwner
     /// The pictures and files of the inventory. All inventories of the account share one folder.
     let files: FileCache
@@ -84,7 +84,7 @@ final class Workspace {
         self.active = active
         self.owner = owner
         files = FileCache(
-            in: AccountFolders.ofThisApp.location("files", of: owner, in: .cache), for: inventory.slug,
+            in: active.folders.location("files", of: owner, in: .cache), for: inventory.slug,
             from: active.connection
         )
         self.service = service

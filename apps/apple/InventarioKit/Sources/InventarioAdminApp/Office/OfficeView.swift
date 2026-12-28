@@ -12,9 +12,12 @@ struct OfficeView: View {
     private let account: Account
     private let signOut: () async throws -> Void
 
-    init(_ active: Connections.Active, _ account: Account, signOut: @escaping () async throws -> Void) {
+    init(
+        _ active: Connections.Active, _ account: Account, connections: Connections,
+        signOut: @escaping () async throws -> Void
+    ) {
         let model = OperatorModel(account) { try await active.connection.operatorProfile() }
-        _office = State(initialValue: Office(active.connection, model: model))
+        _office = State(initialValue: Office(active.connection, model: model, connections: connections))
         let key = "office.\(active.scope).\(account.id)"
         _savedPath = SceneStorage(key + ".path")
         _savedTab = SceneStorage(wrappedValue: 0, key + ".tab")
@@ -57,10 +60,22 @@ struct OfficeView: View {
         }
         .task(office.model.load)
         .sheet(isPresented: $creating) { TenantForm(tenant: nil) }
+        .fullScreenCover(isPresented: Binding { office.borrowed != nil } set: { _ in }, onDismiss: showExpiry) {
+            if let session = office.borrowed {
+                ActingView(session: session, office: office)
+                    .interactiveDismissDisabled()
+            }
+        }
         .environment(office)
         .alert(Text(office.notice ?? .Office.office), isPresented: Binding {
             office.notice != nil
         } set: { if !$0 { office.notice = nil } }) {}
+    }
+
+    private func showExpiry() {
+        guard let message = office.expiryNotice else { return }
+        office.expiryNotice = nil
+        office.notice = message
     }
 
     private var home: some View {

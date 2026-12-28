@@ -36,7 +36,8 @@ extension Connection {
 
     /// Ends a session on the server.
     func revoke(_ session: Session) async throws {
-        var call = Call(method: plane.logout.method, url: try endpoint.api(plane.logout), patience: .session)
+        let operation = session.refresh == nil ? OfficeCalls.stopActing : plane.logout
+        var call = Call(method: operation.method, url: try endpoint.api(operation), patience: .session)
         call.headers = headers(for: call.method, as: session)
         // Nobody would notice that it was lost on a dead connection.
         _ = try await transport.sendAlone(call)
