@@ -2,9 +2,9 @@ import InventarioApp
 import InventarioCore
 import SwiftUI
 
-/// Who is signed in, and the way out. The page has neither a title nor a navigation of its own, so any other page can
-/// open it.
+/// The operator, the settings of this app and the way to sign out.
 struct OperatorPage: View {
+    @State private var page: AppSettings.Page?
     @State private var leaving = Submission()
     @State private var isAskedToLeave = false
     private let account: Account
@@ -27,21 +27,22 @@ struct OperatorPage: View {
                 Section {
                     person
                     OperatorFacts(model)
-                } footer: {
-                    Text(.Office.tenantsLater).font(.note).foregroundStyle(.brandMuted)
                 }
-                Section {
-                    ServerRow(endpoint).disabled(leaving.isBusy)
-                    NavigationLink { AppLockPage() } label: { LockRow() }.accessibilityIdentifier("app-lock")
-                    NavigationLink { AboutView() } label: { Text(.Shared.aboutAndLicenses) }
-                        .accessibilityIdentifier("about")
-                }
+                AppSettings(server: endpoint, guide: .admin) { page = $0 }
+                    .disabled(leaving.isBusy)
                 Section {
                     signOutRow
                     if let failure = leaving.failure { ErrorText(failure.text) }
                 }
             }
             .listRowBackground(Color.brandSurface)
+        }
+        .navigationTitle(Text(.Office.settings))
+        .navigationDestination(item: $page) {
+            switch $0 {
+            case .lock: AppLockPage()
+            case .about: AboutView()
+            }
         }
         .readableRows()
         .scrollContentBackground(.hidden)

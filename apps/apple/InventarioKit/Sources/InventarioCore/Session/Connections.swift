@@ -74,7 +74,7 @@ public actor Connections {
     /// Told when the device has forgotten a server or a session because the person wanted that.
     private var forgets: @Sendable () async -> Void = {}
 
-    /// The connections of this app, kept in the Keychain. The session of an operator is only in memory. There is one
+    /// The connections of this app, kept in the Keychain. Operators need a PIN to keep a session. There is one
     /// for each plane, and later calls return it, too: two of them would renew one session with the same token, and the
     /// server ends every session of an account that sends a used one.
     public static func stored(on plane: Plane, client: AppClient) -> Connections {
@@ -84,7 +84,8 @@ public actor Connections {
             if stored.isEmpty { TemporaryFile.removeLeftovers() }
             let keychain = KeychainSessionStore(plane: plane)
             let connections = Connections(
-                plane: plane, client: client, store: plane == .operator ? OperatorStore(keychain) : keychain
+                plane: plane, client: client,
+                store: plane == .operator ? OperatorStore(keychain) { try LockStore.ofThisApp.read() != nil } : keychain
             )
             stored[plane] = connections
             return connections
@@ -105,6 +106,11 @@ public actor Connections {
         self.store = store
         self.clock = clock
         self.now = now
+    }
+
+    /// Apply a PIN change in order with sign-in, renewal, and sign-out.
+    package func lockChanged() throws {
+        try (store as? OperatorStore)?.lockChanged()
     }
 
     /// Opens the connection that the app used last. `Failure.storage` means that the store cannot be read now, for
