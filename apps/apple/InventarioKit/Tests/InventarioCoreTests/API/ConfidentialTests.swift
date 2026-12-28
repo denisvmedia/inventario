@@ -17,6 +17,17 @@ struct ConfidentialTests {
     }
 
     @Test
+    func linkedAccountEmailsStayOutOfDescriptions() throws {
+        let accounts = ConnectedAccounts(
+            offer: .null, identities: .object([
+                "identities": .list([.object(["provider": "google", "email": "hidden@example.org"])])
+            ])
+        )
+        expectHidden(accounts)
+        expectHidden(try #require(accounts.linked.first))
+    }
+
+    @Test
     func noDescriptionTellsASecret() throws {
         let secret = Secret("hidden")
         let session = Session(

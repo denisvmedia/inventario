@@ -1015,6 +1015,13 @@ sign-on. Go through each of these:
    and tap "Open Inventario" on the last page to return to the app.
 4. Do the same with an account that has a second step in Inventario. The app asks for
    the code after the sheet has closed.
+5. Sign in with a password. Open Account, then Connected accounts. Tap Connect next
+   to an available provider. Complete the visit. If the server shows Open Inventario,
+   tap it. Check that the provider now shows the email used there. Go back and check
+   the provider name on the account page.
+6. Open Connected accounts again. Tap Disconnect, cancel, then repeat and confirm.
+   Check that the provider is available again. Keep another sign-in method throughout
+   the check. A borrowed account should offer neither action.
 
 For a simulator, a server and a provider on the same Mac are enough. The provider for
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:

@@ -92,6 +92,7 @@ struct SwaggerContractTests {
         InventoryReport.self,
         ItemDraft.self,
         SignInProvider.self,
+        ConnectedAccounts.self,
         AccountProfile.self,
         TwoStepStatus.self,
         TwoStepSetup.self,
