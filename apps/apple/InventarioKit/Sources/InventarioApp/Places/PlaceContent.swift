@@ -18,7 +18,7 @@ struct PlaceContent: View {
         part
             .modifier(BelowBar())
             .contentMargins(.top, 0, for: .scrollContent)
-            .safeAreaBar(edge: .top, spacing: 0) { bar }
+            .filtersBelowTitle { bar }
             .navigationTitle(Text(verbatim: [look.icon, look.name].filter { !$0.isBlank }.joined(separator: " ")))
             .navigationSubtitle(Text(verbatim: look.about ?? ""))
             .toolbar { tools }

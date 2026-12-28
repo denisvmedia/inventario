@@ -44,23 +44,32 @@ final class AccessibilityTests: AppTestCase {
         try auditPage("G04-tiles")
     }
 
-    func testItemAndPhoto() throws {
-        try startAudit()
-        launch(on: server.address)
-        // A partly visible third row can slip under the tabs as the first two finish growing.
-        reach(item("Armchair"))
-        type("Camera\n", into: search)
-        wait("The search has not filtered the list") { !self.item("Armchair").exists }
-        reach(item("Camera"))
-        checkControl("clear-search")
-        openItem("Camera")
+    func testItem() throws {
+        try openCameraItem()
         try auditPage("G06-item")
-        let photo = app.descendants(matching: .any).matching(identifier: "photo-tile").element(boundBy: 1)
-        for _ in 0..<8 {
-            if photo.exists && photo.isHittable { break }
-            app.swipeUp()
+    }
+
+    // The title and photo tiles move when the item audit changes the text size.
+    // Open the viewer from a fresh page with the device's requested size.
+    func testPhoto() throws {
+        if needsSidebar {
+            // In landscape all five tabs fit before the viewer covers them.
+            // Start there to avoid repaginating the hidden tabs during the audit.
+            try startAudit(items: [3])
+            XCUIDevice.shared.orientation = .landscapeLeft
+            launch(on: server.address)
+            wait("The viewer needs the wide window") { self.app.frame.width > self.app.frame.height }
+            openItem("Camera")
+            press(app.descendants(matching: .any)["photos"].firstMatch)
+        } else {
+            try openCameraItem()
+            let photo = app.descendants(matching: .any).matching(identifier: "photo-tile").element(boundBy: 1)
+            for _ in 0..<8 {
+                if photo.exists && photo.isHittable { break }
+                app.swipeUp()
+            }
+            press(photo)
         }
-        press(photo)
         see(button("share-file"))
         try audit("G08-photo")
     }
@@ -68,14 +77,21 @@ final class AccessibilityTests: AppTestCase {
     func testForm() throws {
         try startAudit()
         launch(on: server.address)
-        openForm()
+        if needsSidebar {
+            reach(item("Armchair"))
+            turnToLandscape()
+            press(button("ToggleSideBar"))
+            app.typeKey("n", modifierFlags: .command)
+        } else {
+            openForm()
+        }
         checkFrame(app.navigationBars["New item"].staticTexts["New item"].firstMatch)
         checkFrame(field("form-name"))
         if button("hide-keyboard").exists {
             press(button("hide-keyboard"))
             wait("The keyboard still covers the form") { !self.app.keyboards.firstMatch.exists }
         }
-        let shortWindow = auditSize == "large"
+        let shortWindow = auditSize == "large" && !needsSidebar
         try audit("G12-edit") {
             // In portrait, enlarging the text recycles the lower rows before XCTest can
             // resolve their captions. Exercise resizing in the shorter window instead.
@@ -122,11 +138,14 @@ final class AccessibilityTests: AppTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Attic'")).firstMatch
         scroll(to: attic)
         checkFrame(attic)
+        print("G13 Attic at \(auditSize ?? ""): \(attic.frame.height) pt")
+        XCTAssertGreaterThanOrEqual(attic.frame.height, auditSize == "large" ? 44 : 80)
         if !kitchen.isHittable { app.swipeDown() }
         press(kitchen)
         // The toolbar exists before the push animation ends and the previous page has left.
         reach(button("place-actions"))
         reach(item("Fridge"))
+        waitForTab(app.staticTexts["place-about"].firstMatch)
         try auditPage("G13-area")
     }
 
@@ -154,6 +173,7 @@ final class AccessibilityTests: AppTestCase {
         see(button("part-upcoming"))
         // The tab buttons appear while the rows still contain redacted placeholders.
         reach(button("activity-entry"))
+        waitForTab(button("activity-filter"))
         try auditPage("G14-activity")
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
@@ -162,8 +182,17 @@ final class AccessibilityTests: AppTestCase {
         reach(invoice)
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
         try auditPage("G16-files")
+        // At the largest text size the floating bar on a mini can put
+        // Inbox in its overflow menu. Use the wider bar, then audit in portrait.
+        let widen = UIDevice.current.userInterfaceIdiom == .pad && !tab("Inbox").exists
+        if widen { turnToLandscape() }
         press(tab("Inbox"))
-        see(button("inbox-entry"))
+        if widen {
+            reach(button("inbox-entry"))
+            XCUIDevice.shared.orientation = .portrait
+            wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
+        }
+        waitForTab(button("inbox-entry"))
         try auditPage("G17-inbox")
     }
 
@@ -189,30 +218,20 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertEqual(email.label, "Email")
         XCTAssertEqual(email.value as? String, StubInventario.email)
         try auditPage("G18-account")
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            // At maximum size the list has not created the rows below Two-step sign-in yet.
-            // Bring Devices into view before looking for the optional provider row above it.
-            scroll(to: button("devices"))
-            let provider = button("connected-accounts")
-            if provider.exists {
-                let height = provider.frame.height
-                print("G18 connected-accounts at \(auditSize ?? ""): \(height) pt")
-                XCTAssertGreaterThanOrEqual(height, auditSize == "large" ? 44 : 100)
-            }
-            for id in ["devices", "sign-in-history", "access-tokens", "personal-export"] {
-                let row = button(id)
-                scroll(to: row)
-                reach(row)
-                let height = row.frame.height
-                print("G18 \(id) at \(auditSize ?? ""): \(height) pt")
-                if auditSize == "large" {
-                    XCTAssertLessThan(height, 100, id)
-                } else {
-                    XCTAssertGreaterThan(height, 100, id)
-                }
-            }
-            keepPicture("G18-account-actions")
+        // The labels below the profile can leave the viewport as the rows stack.
+        // Measure the buttons themselves after scrolling to them at each size.
+        checkAccountRow("change-password")
+        scroll(to: button("devices"))
+        let provider = button("connected-accounts")
+        if provider.exists {
+            let height = provider.frame.height
+            print("G18 connected-accounts at \(auditSize ?? ""): \(height) pt")
+            XCTAssertGreaterThanOrEqual(height, auditSize == "large" ? 44 : 100)
         }
+        for id in ["devices", "sign-in-history", "access-tokens", "personal-export"] {
+            checkAccountRow(id)
+        }
+        keepPicture("G18-account-actions")
     }
 
     func testLock() throws {
@@ -231,6 +250,14 @@ final class AccessibilityTests: AppTestCase {
         lockRightAway()
         leaveAndComeBack()
         see(lockScreen)
+        // The size checks also resize the floating tabs behind the lock on iPadOS 26.
+        // Confirm the lock on return, then audit it before the inventory loads.
+        if needsSidebar {
+            app.terminate()
+            app.launchArguments = []
+            app.launch()
+            see(lockScreen)
+        }
         checkFrame(app.staticTexts["pin-title"].firstMatch)
         try audit("G20-locked")
         enter("86")
@@ -265,7 +292,47 @@ final class AccessibilityTests: AppTestCase {
 }
 
 private extension AccessibilityTests {
-    func startAudit() throws {
+    // iOS 26 exposes the incoming tab before it finishes fading in.
+    // Wait for the text to stop changing before sampling its contrast.
+    func waitForTab(_ element: XCUIElement) {
+        reach(element)
+        if #unavailable(iOS 27) {
+            var previous = element.screenshot().pngRepresentation
+            wait("The content did not finish appearing") {
+                let current = element.screenshot().pngRepresentation
+                defer { previous = current }
+                return current == previous
+            }
+        }
+    }
+
+    func openCameraItem() throws {
+        try startAudit()
+        launch(on: server.address)
+        // A partly visible third row can slip under the tabs as the first two finish growing.
+        reach(item("Armchair"))
+        type("Camera\n", into: search)
+        wait("The search has not filtered the list") { !self.item("Armchair").exists }
+        reach(item("Camera"))
+        checkControl("clear-search")
+        openItem("Camera")
+    }
+
+    func checkAccountRow(_ id: String) {
+        let row = button(id)
+        scroll(to: row)
+        reach(row)
+        let height = row.frame.height
+        print("G18 \(id) at \(auditSize ?? ""): \(height) pt")
+        if auditSize == "large" {
+            XCTAssertGreaterThanOrEqual(height, 44, id)
+            XCTAssertLessThan(height, 100, id)
+        } else {
+            XCTAssertGreaterThan(height, 100, id)
+        }
+    }
+
+    func startAudit(items ids: [Int] = [1, 2, 3, 7]) throws {
         try requireAudit()
         server = try finish { [world] in
             try await StubInventario.start(in: world) { request in
@@ -273,7 +340,7 @@ private extension AccessibilityTests {
                 // marks and the single item counted in Kitchen are all present, without filler boxes.
                 guard request.method == "GET", let url = URLComponents(string: request.target),
                       url.path == "/api/v1/g/home/commodities" else { return nil }
-                let items = StubItems.all.filter { [1, 2, 3, 7].contains($0.id) }
+                let items = StubItems.all.filter { ids.contains($0.id) }
                 return StubItems.answer("commodities", url.queryItems ?? [], of: items).map { .json($0) }
             }
         }
@@ -295,6 +362,12 @@ private extension AccessibilityTests {
         reach(toggle)
         XCUIDevice.shared.orientation = .portrait
         wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
+    }
+
+    // The form leaves the five tabs visible and inaccessible behind its sheet on iPadOS 26.
+    var needsSidebar: Bool {
+        if #available(iOS 27, *) { return false }
+        return UIDevice.current.userInterfaceIdiom == .pad
     }
 
     func turnToLandscape() {

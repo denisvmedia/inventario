@@ -31,9 +31,22 @@ extension AppTestCase {
         // A text size change can replace SwiftUI nodes. Collect the other issues before the text
         // checks reflow the screen, while the originating elements can still be inspected.
         let textChecks: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
+        var faded = [FadedText]()
         try run(.all.subtracting(textChecks))
-        try run(.textClipped)
-        beforeResizing()
+        if !faded.isEmpty { try checkContrast(faded, scene: scene, bar: overlay) }
+        // On iPadOS 26 even the clipping pass cycles through text sizes. Resizing
+        // a floating tab bar can hang UIKit in the middle of rebuilding the tabs.
+        // Inspect the bar above, then run both size checks with the sidebar open.
+        if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .pad {
+            beforeResizing()
+            // The viewer covers a floating tab bar that iPadOS 26 can hang on
+            // when resizing twice. Ask UIKit for both text checks in one pass.
+            if scene == "G08-photo" { return try run(textChecks) }
+            try run(.textClipped)
+        } else {
+            try run(.textClipped)
+            beforeResizing()
+        }
         // The iPad sidebar moves the toolbar to the detail column.
         if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
         try run(.dynamicType)
@@ -52,7 +65,11 @@ extension AppTestCase {
         }
 
         func reportIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-            self.recordIssue(issue, in: scene, bounds: bounds)
+            if let text = FadedText(issue, in: scene, bar: overlay) {
+                faded.append(text)
+                return true
+            }
+            return self.recordIssue(issue, in: scene, bounds: bounds)
         }
     }
 
@@ -82,8 +99,44 @@ extension AppTestCase {
         return false
     }
 
+    // A material tab bar fades a strip above its frame. Move those exact labels into
+    // the clear and repeat the contrast check. A missing or still covered label fails.
+    private func checkContrast(_ labels: [FadedText], scene: String, bar: CGRect) throws {
+        let tall = labels.contains { $0.element.frame.height > app.frame.height / 3 }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.8 : 0.68))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.2 : 0.38))
+        start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        defer { app.swipeDown() }
+        keepPicture(scene + "-contrast")
+        for text in labels {
+            let node = try text.element.snapshot()
+            XCTAssertEqual(node.label, text.label)
+            XCTAssertFalse(node.frame.isEmpty)
+            XCTAssertGreaterThan(node.frame.minY, 0)
+            XCTAssertLessThan(node.frame.maxY, bar.minY - 44, text.label)
+        }
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            // This additional pass checks just the text we moved. The original
+            // viewport still gets the full audit, including any unidentified issue.
+            guard let node = try? issue.element?.snapshot() else { return false }
+            return !labels.contains { $0.label == node.label }
+        }
+    }
+
     private func bottomBar(in scene: String) -> CGRect {
-        guard ["G03-items", "G04-tiles", "G13-area", "G16-files", "G18-account"].contains(scene),
+        // The password row scrolls behind the fixed Sign in button at maximum size.
+        if scene == "G02-sign-in", let action = try? button("main-action").snapshot() {
+            return action.frame
+        }
+        // In the iPad sheet the scroll view ends above the bottom of the window.
+        if scene == "G12-edit", UIDevice.current.userInterfaceIdiom == .pad {
+            let form = app.collectionViews.containing(.any, identifier: "form-name").firstMatch
+            if form.exists, let frame = try? form.snapshot().frame {
+                return CGRect(x: frame.minX, y: frame.maxY, width: frame.width, height: 1)
+            }
+        }
+        guard ["G03-items", "G04-tiles", "G06-item", "G13-places", "G13-area", "G14-activity", "G16-files",
+               "G18-settings", "G18-account"].contains(scene),
               UIDevice.current.userInterfaceIdiom == .phone else { return .null }
         let bar = app.tabBars.firstMatch
         guard bar.exists, let frame = try? bar.snapshot().frame, frame.minY > app.frame.midY else { return .null }
@@ -98,6 +151,45 @@ extension AppTestCase {
             app.frame.insetBy(dx: -1, dy: -1).contains(bounds),
             "\(element.identifier) extends beyond the window: \(bounds) in \(app.frame)", file: file, line: line
         )
+    }
+}
+
+/// The iOS 26 fade changes the apparent contrast of the last row, including a
+/// partially visible button at the largest size. Only defer known labels in that strip.
+@MainActor
+private struct FadedText {
+    let element: XCUIElement
+    let label: String
+
+    init?(_ issue: XCUIAccessibilityAuditIssue, in scene: String, bar: CGRect) {
+        if #available(iOS 27, *) { return nil }
+        guard issue.auditType == .contrast, !bar.isEmpty, let target = issue.element,
+              let node = try? target.snapshot(), node.frame.maxY >= bar.minY - 44 else { return nil }
+        if scene == "G12-edit" {
+            guard node.elementType == .staticText, node.identifier == "form-notes" else { return nil }
+        } else if node.elementType == .staticText && node.identifier.isEmpty {
+            guard Self.captions(in: scene).contains(node.label) else { return nil }
+        } else {
+            guard scene == "G14-activity", node.elementType == .button,
+                  node.identifier == "finish-loans" else { return nil }
+        }
+        element = target
+        label = node.label
+    }
+
+    private static func captions(in scene: String) -> [String] {
+        switch scene {
+        case "G06-item":
+            [
+                "Photos and documents", "Current value", "27\u{a0}900\u{a0}€", "Work, Travel", "Add", "A-0003"
+            ]
+        case "G02-sign-in": ["Password"]
+        case "G03-items": ["In service", "Camera with a wide lens and a bag for both of them"]
+        case "G13-places": ["Office", "Cellar"]
+        case "G18-settings": ["Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]
+        case "G18-account": ["Name and the inventory to open first"]
+        default: []
+        }
     }
 }
 
@@ -148,14 +240,19 @@ private struct AuditBounds {
         // move above the text. XCTest stops measuring their labels. The account test
         // scrolls each row into view and checks its growth on both launches.
         if scene == "G18-account", issue.auditType == .dynamicType, auditSize == "large",
-           UIDevice.current.userInterfaceIdiom == .pad, let element, element.elementType == .staticText,
-           element.identifier.isEmpty, [
-               "Connected accounts", "Devices", "Where you are signed in",
-               "Sign-in history", "When and where your account was used",
-               "Access tokens", "Access for scripts and other apps",
-               "Copy of my data", "Everything the server keeps about your account"
-           ].contains(element.label) {
-            return true
+           let element, element.elementType == .staticText, element.identifier.isEmpty {
+            let shared = ["Connected accounts", "Devices", "Where you are signed in",
+                          "Sign-in history", "When and where your account was used"]
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                return shared.contains(element.label) || [
+                    "Access tokens", "Access for scripts and other apps",
+                    "Copy of my data", "Everything the server keeps about your account"
+                ].contains(element.label)
+            }
+            // On iPhone 17 with iOS 26 even the password row scrolls past the edge.
+            if #unavailable(iOS 27) {
+                return shared.contains(element.label) || element.label == "Change password"
+            }
         }
         return isSidebarIssue(issue, element: element) || isReflowIssue(issue, element: element)
     }
@@ -216,12 +313,12 @@ private struct AuditBounds {
            ["form-brand", "form-model", "form-notes"].contains(element.identifier) {
             return true
         }
-        // In the iPad sidebar layout the last area moves below the window while the rows stack.
-        // testPlaces brings that area back into view and checks its frame at both launch sizes.
+        // In the iPad sidebar and on iPhone 17 with iOS 26, the last area moves
+        // below the window. testPlaces scrolls back to it and measures both sizes.
         if scene == "G13-places", auditSize == "large", issue.auditType == .dynamicType,
-           UIDevice.current.userInterfaceIdiom == .pad, let element, element.elementType == .staticText,
-           element.identifier.isEmpty, element.label == "Attic" {
-            return true
+           let element, element.elementType == .staticText, element.identifier.isEmpty, element.label == "Attic" {
+            if #unavailable(iOS 27) { return true }
+            return UIDevice.current.userInterfaceIdiom == .pad
         }
         // Growing the metadata scrolls these two actions off the initial screen. XCTest loses
         // their nodes. testAdminHomeAndTenant scrolls to the buttons and measures them again
@@ -237,6 +334,7 @@ private struct AuditBounds {
         if issue.auditType == .contrast, let element, element.elementType == .staticText,
            element.identifier.isEmpty || (scene == "G16-files" && element.identifier == "file-name"),
            !element.frame.isEmpty,
+           ["G03-items", "G04-tiles", "G13-area", "G16-files", "G18-account"].contains(scene),
            overlay.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)),
            !["Items", "Places", "Activity", "Files", "Inbox"].contains(element.label) {
             return true

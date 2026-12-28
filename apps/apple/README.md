@@ -1143,9 +1143,40 @@ the same audits.
 
 On iPad the system replaces the five floating tab labels during a text size
 change. The tests audit the tab bar in portrait, then open the sidebar in
-landscape for the Dynamic Type check. On narrow pages without a sidebar
-button, all checks use the original layout. Each screen keeps a picture
-before resizing, plus a separate capture when the sidebar is open.
+landscape for the Dynamic Type check. On iPadOS 26, the clipping check can
+also resize the text, so both checks run with the sidebar open on those pages.
+Each page keeps a picture before resizing and a separate one with the sidebar
+open. The item and photo checks start from separate launches so that the
+viewer opens at the chosen size. On iPadOS 26, open the item photo from
+a landscape launch where all five tabs fit. The full-screen viewer covers
+the tabs, but resizing them twice can stall UIKit. Request clipping and
+Dynamic Type together on this screen.
+
+On iPadOS 26, open the form with Command-N
+from the sidebar. This keeps the floating tabs out of the picture behind the
+sheet. The lock test checks that the PIN screen appears on return, then
+relaunches without resetting the app to audit the PIN screen on its own.
+
+On iPadOS 26 a row keeps the focus of its own button. A second focus target
+could outlive the row when rotation changed a list to a grid. The keyboard
+tests rotate with both an open form and a selection. On iPadOS 26, when
+XCTest replaces a running app it can lose the first synthesized key.
+Start that case with Escape at the root of the list, where no sheet is open.
+A cold launch receives Command-2 immediately. Send each shortcut once. At maximum size on iPad mini the floating tabs can scroll.
+When Inbox is offscreen, the audit selects it in landscape and returns to
+portrait for the screenshot and the first checks.
+
+On iOS 26 and iPadOS 26, Activity, Inbox and the place page put the filters
+in a separate inset below the large title. This keeps the top edge of the
+list from blurring the title or subtitle. Check G14, G17 and G13-area at
+rest as well as after scrolling.
+
+On iPhone with iOS 26, the tab bar and the fixed Sign in button can fade
+the last visible caption. If XCTest reports low contrast in that strip on
+a known label, the test scrolls it clear of the bar and repeats the contrast
+check. The same check applies to Notes at the bottom of the New item sheet
+on iPadOS 26. A missing label, a changed label or a label that is still covered
+fails the test. The additional capture ends in `-contrast`.
 
 The item list uses four items, including the long camera name and both service
 and warranty marks. The Kitchen list has exactly the one item counted in its
@@ -1157,7 +1188,7 @@ On iPad the system fade can cover the text document's size at the bottom of the
 camera item. The contrast exclusion requires the exact detail label and a frame
 ending within four points of the bottom edge. In Places the last area, Attic,
 can move below the window when the rows stack. Only its static label at the
-default size is exempt from the iPad Dynamic Type check. The test scrolls to the
+default size is exempt from the Dynamic Type check on iPad and on iPhone with iOS 26. The test scrolls to the
 area and checks its frame at both launch sizes.
 
 On iPadOS 26, the Organize heading can move out of the short landscape
@@ -1169,7 +1200,9 @@ On the iPad Account page the icons move above the text as the rows grow.
 XCTest loses the two labels of each row that moves below the window. The
 default-size Dynamic Type exception matches only the specific titles and
 descriptions of Connected accounts (when present), Devices, Sign-in history,
-Access tokens and Copy of my data.
+Access tokens and Copy of my data. On iPhone with iOS 26, the matching
+labels are Change password, Connected accounts, Devices and Sign-in history,
+including the descriptions of the last two.
 The test scrolls to each button and measures its height at both sizes. All
 checks still apply to the buttons and to the labels at the largest size.
 
