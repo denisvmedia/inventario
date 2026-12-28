@@ -1,26 +1,48 @@
-/// Keeps the server of an operator, but never the session, also with an app lock. The connection has the session in
-/// memory until the app ends.
-struct OperatorStore: SessionStore {
-    private let store: any SessionStore
+import Synchronization
 
-    init(_ store: any SessionStore) {
+/// The last write is kept in memory even without a PIN. Turning the lock on can then save the running session.
+/// Always ask the lock store itself, also on launch before any view has observed a change.
+final class OperatorStore: SessionStore {
+    private let store: any SessionStore
+    private let hasPIN: @Sendable () throws -> Bool
+    private let last = Mutex<SavedConnection?>(nil)
+
+    init(_ store: any SessionStore, hasPIN: @escaping @Sendable () throws -> Bool = { false }) {
         self.store = store
+        self.hasPIN = hasPIN
     }
 
-    /// A stored session is erased before anybody goes on. If that fails, the store counts as one that cannot be read. A
-    /// session that this version cannot parse has ended for `store`, but its tokens are still there.
     func read() throws -> SavedConnection? {
-        guard let saved = try store.read() else { return nil }
-        if saved.session != nil || saved.hasEnded { try write(saved) }
-        return saved.withoutSession
+        try last.withLock { last in
+            guard var saved = try store.read() else { return nil }
+            if try !hasPIN(), saved.session != nil || saved.hasEnded {
+                // A session that this version cannot parse counts as ended but may still contain tokens.
+                saved = saved.withoutSession
+                try store.write(saved)
+            }
+            last = saved
+            return saved
+        }
     }
 
     func write(_ value: SavedConnection) throws {
-        try store.write(value.withoutSession)
+        try last.withLock { last in
+            try store.write(hasPIN() ? value : value.withoutSession)
+            last = value
+        }
+    }
+
+    func lockChanged() throws {
+        try last.withLock { last in
+            if let last { try store.write(hasPIN() ? last : last.withoutSession) }
+        }
     }
 
     func clear() throws {
-        try store.clear()
+        try last.withLock { last in
+            try store.clear()
+            last = nil
+        }
     }
 }
 

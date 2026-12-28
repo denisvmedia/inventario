@@ -18,6 +18,31 @@ struct ProviderSettingsTests {
     }
 
     @Test
+    func tenantSettingsKeepTheSwitchAndRespectTheOperatorsRole() async throws {
+        let server = try await StubServer { _ in
+            .json("""
+                {"data":{"tenant_providers_allowed":true,"groups_allowed":true,"revision":3,
+                "mode":"inherit","source":"server","providers":[]}}
+                """)
+        }
+        let connection = try Connection.sample(server)
+        let view = ProviderService(connection, tenant: "company", editable: false)
+        var settings = try await view.settings()
+        #expect(settings.allowed && settings.groupsAllowed == true)
+        #expect(try await view.documents() == nil)
+        settings.groupsAllowed = false
+        await #expect(throws: Failure.forbidden) { try await view.save(settings) }
+        await #expect(throws: Failure.forbidden) { try await view.check(PhotoProvider(), in: settings) }
+        _ = try await ProviderService(connection, tenant: "company", editable: true).save(settings)
+        #expect(server.targets == [
+            "GET /api/v1/admin/tenants/company/ai-vision", "PUT /api/v1/admin/tenants/company/ai-vision"
+        ])
+        let body = try JSONValue(json: server.sent(1).body)
+        #expect(body["revision"] == 3)
+        #expect(body["groups_allowed"] == false)
+    }
+
+    @Test
     func onlyTheTestedRowCarriesTheNewKey() async throws {
         let server = try await StubServer { request in
             request.method == "POST" ? .json(#"{"data":{"ok":true}}"#) : .json(Self.settings)

@@ -27,8 +27,10 @@ title = "The operator stays signed in across restarts only while the app lock is
 apps = ["admin"]
 android.status = "done"
 android.evidence = ["Edition.kt#OperatorStore"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["AdminRootView.swift#AdminRootView"]
+apple.shared = ["OperatorStore.swift#OperatorStore"]
+apple.tests = ["OperatorSessionsTests.swift#onlyAPINKeepsTheOperatorSignedIn"]
 
 [[capability]]
 id = "admin.tenants"
@@ -50,8 +52,9 @@ android.evidence = [
   "BackOfficePages.kt#TenantForm",
 ]
 android.routes = ["home", "tenant/{id}"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OfficePages.swift#TenantPage", "OfficeForms.swift#TenantForm"]
+apple.tests = ["OfficeScenarioTests.swift#testAnOperatorFindsTheTeammateAndSignsOut"]
 
 [[capability]]
 id = "admin.users"
@@ -66,8 +69,9 @@ operations = [
 android.status = "done"
 android.evidence = ["BackOfficePages.kt#OfficeUserPage", "BackOffice.kt#OfficeHome"]
 android.routes = ["user/{id}"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OfficePages.swift#OfficeUserPage", "OfficeLists.swift#OfficeUsers"]
+apple.tests = ["OfficeScenarioTests.swift#testAnOperatorFindsTheTeammateAndSignsOut"]
 
 [[capability]]
 id = "admin.inventories"
@@ -85,8 +89,9 @@ operations = [
 android.status = "done"
 android.evidence = ["BackOfficePages.kt#OfficeInventoryPage", "BackOfficePages.kt#AddMember"]
 android.routes = ["inventory/{id}"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OfficeInventoryPage.swift#OfficeInventoryPage", "OfficeInventoryPage.swift#AddMember"]
+apple.tests = ["OfficeRowTests.swift#inventoryMemberships"]
 
 [[capability]]
 id = "admin.failed-jobs"
@@ -100,8 +105,9 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["BackOffice.kt#OfficeHome", "BackOffice.kt#JobSheet"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["JobList.swift#JobSheet", "JobList.swift#DiscardOlder"]
+apple.tests = ["OfficeRowTests.swift#allKindsOfJobs"]
 
 [[capability]]
 id = "admin.recognition"
@@ -115,8 +121,10 @@ operations = [
 android.status = "done"
 android.evidence = ["BackOfficePages.kt#TenantPage"]
 android.shared = ["InventorySettings.kt#Providers"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OfficeView.swift#OfficeView"]
+apple.shared = ["RecognitionScreen.swift#ProviderPage", "ProviderSettings.swift#ProviderService"]
+apple.tests = ["ProviderSettingsTests.swift#tenantSettingsKeepTheSwitchAndRespectTheOperatorsRole"]
 
 [[capability]]
 id = "admin.settings"
@@ -126,8 +134,9 @@ operations = ["GET /backoffice/auth/me"]
 android.status = "done"
 android.evidence = ["BackOffice.kt#OfficeSettings"]
 android.routes = ["settings"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["OperatorPage.swift#OperatorPage"]
+apple.tests = ["OperatorTests.swift#testAnOperatorSignsInAndOut"]
 
 [[capability]]
 id = "admin.support-agent"
@@ -135,8 +144,9 @@ title = "A support agent looks and helps but sees no control for what only a pla
 apps = ["admin"]
 android.status = "done"
 android.evidence = ["BackOffice.kt#Office"]
-apple.status = "pending"
-apple.issue = 3504
+apple.status = "done"
+apple.evidence = ["Office.swift#Office"]
+apple.tests = ["OfficeScenarioTests.swift#testSupportSeesTheTenantWithoutControlsForChangingIt"]
 
 [[capability]]
 id = "admin.act-as-user"

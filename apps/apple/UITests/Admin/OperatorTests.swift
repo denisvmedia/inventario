@@ -34,19 +34,23 @@ final class OperatorTests: AppTestCase {
         XCTAssertFalse(button("create-account").exists || button("forgot-password").exists)
         signIn(.platformAdmin)
 
+        press(button("account"))
         see("Platform administrator", in: "role")
         see("Required", in: "two-step")
         see("2026", in: "last-sign-in")
         see("Made-up Operator", in: "operator")
         see(StubOffice.email, in: "operator")
-        see(server.address.replacing("http://", with: ""), in: "server")
+        scroll(to: button("change-server"))
+        see(button("change-server"))
         XCTAssertFalse(app.keyboards.firstMatch.exists)
 
+        scroll(to: button("sign-out"))
         press(button("sign-out"))
         press(app.alerts.buttons["Cancel"])
-        see(row("role"))
+        see(button("sign-out"))
         XCTAssertEqual(requests("logout"), 0)
 
+        scroll(to: button("sign-out"))
         press(button("sign-out"))
         press(app.alerts.buttons["Sign out"])
         seeFocus(field("email"))
@@ -63,6 +67,7 @@ final class OperatorTests: AppTestCase {
         seeError("The email or the password is wrong.")
         seeFocus(password)
         password.typeText(StubOffice.Course.platformAdmin.rawValue + "\n")
+        press(button("account"))
         see(row("role"))
     }
 
@@ -87,6 +92,7 @@ final class OperatorTests: AppTestCase {
         // The last digit sends the code.
         field("code").typeText(StubOffice.code)
 
+        press(button("account"))
         see("Platform administrator", in: "role")
     }
 
@@ -101,6 +107,7 @@ final class OperatorTests: AppTestCase {
         field("code").typeText(StubOffice.backupCode)
         press(button("main-action"))
 
+        press(button("account"))
         see("Platform administrator", in: "role")
     }
 
@@ -144,6 +151,7 @@ final class OperatorTests: AppTestCase {
 
     func testTheRoleIsKnownWithoutTheProfile() {
         signIn(.supportAgentLater)
+        press(button("account"))
 
         see(error)
         see("Support agent", in: "role")
@@ -155,6 +163,9 @@ final class OperatorTests: AppTestCase {
 
     func testAnUnknownRoleIsNotGuessed() {
         signIn(.otherRole)
+        see(button("account"))
+        XCTAssertFalse(button("new-tenant").exists)
+        press(button("account"))
 
         see("Not required", in: "two-step")
         seeError("role")
@@ -163,7 +174,7 @@ final class OperatorTests: AppTestCase {
 
     func testTheSessionIsGoneWhenTheAppEnds() {
         signIn(.platformAdmin)
-        see(row("role"))
+        see(button("account"))
         app.terminate()
         app.launchArguments = []
         app.launch()

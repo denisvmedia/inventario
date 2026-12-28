@@ -22,8 +22,29 @@ public struct ProviderPage: View {
     @State private var editing: PhotoProvider?
     @State private var issue: Failure?
     private let service: ProviderService
+    private let organization: OrganizationTexts?
+
+    package struct OrganizationTexts {
+        package let own, custom, unavailable, allow, hint: LocalizedStringResource
+
+        package init(
+            own: LocalizedStringResource, custom: LocalizedStringResource, unavailable: LocalizedStringResource,
+            allow: LocalizedStringResource, hint: LocalizedStringResource
+        ) {
+            self.own = own
+            self.custom = custom
+            self.unavailable = unavailable
+            self.allow = allow
+            self.hint = hint
+        }
+    }
 
     public init(_ service: ProviderService) {
+        self.init(service, organization: nil)
+    }
+
+    package init(_ service: ProviderService, organization: OrganizationTexts?) {
+        self.organization = organization
         self.service = service
         _loader = State(initialValue: PageLoader { try await service.settings() })
         _documents = State(initialValue: PageLoader { try await service.documents() })
@@ -35,14 +56,19 @@ public struct ProviderPage: View {
                 if let failure = loader.failure { FailureRow(failure) { Task { await load() } } }
                 if let settings = loader.value {
                     Section {
-                        NoticeRow(settings.notice).accessibilityIdentifier("provider-source")
+                        NoticeRow(settings.source == "tenant" ? organization?.own ?? settings.notice : settings.notice)
+                            .accessibilityIdentifier("provider-source")
                         if let issue { ErrorRow(issue.text) }
-                        if !settings.allowed { Text(.Recognition.aiNotAllowed) }
+                        if !settings.allowed { Text(organization?.unavailable ?? .Recognition.aiNotAllowed) }
                     }
                     if settings.allowed {
                         modes(settings)
                         providers(settings)
-                        scans
+                        if let organization, let allowed = settings.groupsAllowed {
+                            permission(organization, settings, allowed)
+                        } else {
+                            scans
+                        }
                     }
                 } else if loader.failure == nil { ProgressLine() }
             }
@@ -59,67 +85,100 @@ public struct ProviderPage: View {
         }
     }
 
+    private func permission(_ texts: OrganizationTexts, _ settings: ProviderSettings, _ allowed: Bool) -> some View {
+        Section {
+            if service.editable {
+                Toggle(texts.allow, isOn: Binding {
+                    allowed
+                } set: { enabled in
+                    var next = settings
+                    next.groupsAllowed = enabled
+                    save(next)
+                })
+            } else {
+                LabeledContent(texts.allow) { Text(allowed ? .Item.yes : .Item.no) }
+            }
+        } footer: {
+            Text(texts.hint)
+        }
+    }
+
     private func modes(_ settings: ProviderSettings) -> some View {
         Section {
             ForEach(RecognitionMode.allCases, id: \.self) { mode in
-                Button {
-                    if mode == .custom && settings.providers.isEmpty {
-                        editing = PhotoProvider()
-                    } else if mode != settings.mode {
-                        var next = settings
-                        next.mode = mode
-                        save(next)
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: settings.mode == mode ? "checkmark.circle.fill" : "circle")
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading) {
-                            Text(mode.title).foregroundStyle(.primary)
-                            Text(mode.hint).font(.note).foregroundStyle(.brandMuted)
-                        }
-                    }
+                if !service.editable {
+                    if settings.mode == mode { Label(mode.title, systemImage: "checkmark.circle.fill") }
+                } else {
+                    modeButton(mode, settings)
                 }
-                .accessibilityAddTraits(settings.mode == mode ? .isSelected : [])
-                .accessibilityIdentifier("mode-\(mode.rawValue)")
             }
         }
+    }
+
+    private func modeButton(_ mode: RecognitionMode, _ settings: ProviderSettings) -> some View {
+        Button {
+            if mode == .custom && settings.providers.isEmpty {
+                editing = PhotoProvider()
+            } else if mode != settings.mode {
+                var next = settings
+                next.mode = mode
+                save(next)
+            }
+        } label: {
+            HStack {
+                Image(systemName: settings.mode == mode ? "checkmark.circle.fill" : "circle")
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading) {
+                    Text(mode.title).foregroundStyle(.primary)
+                    Text(mode == .custom ? organization?.custom ?? mode.hint : mode.hint)
+                        .font(.note).foregroundStyle(.brandMuted)
+                }
+            }
+        }
+        .accessibilityAddTraits(settings.mode == mode ? .isSelected : [])
+        .accessibilityIdentifier("mode-\(mode.rawValue)")
     }
 
     @ViewBuilder private func providers(_ settings: ProviderSettings) -> some View {
         if !settings.providers.isEmpty {
             Section {
-                ForEach(settings.providers) { provider in
-                    HStack {
-                        Button { editing = provider } label: {
-                            VStack(alignment: .leading) {
-                                Text(verbatim: provider.name)
-                                Text(verbatim: provider.model)
-                                Text(.Recognition.aiKeyHint(provider.hint)).font(.note)
+                if service.editable {
+                    ForEach(settings.providers) { provider in
+                        HStack {
+                            Button { editing = provider } label: { description(provider) }
+                            if provider.id != settings.providers.first?.id {
+                                Button(.Recognition.aiTryFirst, systemImage: "arrow.up") {
+                                    save(settings.promoting(provider))
+                                }
+                                .labelStyle(.iconOnly)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        if provider.id != settings.providers.first?.id {
-                            Button(.Recognition.aiTryFirst, systemImage: "arrow.up") {
-                                save(settings.promoting(provider))
-                            }
-                            .labelStyle(.iconOnly)
-                        }
+                        .buttonStyle(.borderless)
                     }
-                    .buttonStyle(.borderless)
+                    .onMove { offsets, index in
+                        var next = settings
+                        next.providers.move(fromOffsets: offsets, toOffset: index)
+                        save(next)
+                    }
+                } else {
+                    ForEach(settings.providers) { provider in description(provider) }
                 }
-                .onMove { offsets, index in
-                    var next = settings
-                    next.providers.move(fromOffsets: offsets, toOffset: index)
-                    save(next)
-                }
-                if settings.providers.count < ProviderSettings.limit {
+                if service.editable && settings.providers.count < ProviderSettings.limit {
                     Button(.Recognition.aiAdd) { editing = PhotoProvider() }
                 }
             } header: {
                 SectionName(.Recognition.aiProviders)
             }
         }
+    }
+
+    private func description(_ provider: PhotoProvider) -> some View {
+        VStack(alignment: .leading) {
+            Text(verbatim: provider.name)
+            Text(verbatim: provider.model)
+            Text(.Recognition.aiKeyHint(provider.hint)).font(.note)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var scans: some View {

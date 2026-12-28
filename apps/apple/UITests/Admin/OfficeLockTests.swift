@@ -1,12 +1,13 @@
 import XCTest
 
 final class OfficeLockTests: AppTestCase {
-    /// The session of an operator ends with the app, and the lock stays.
+    /// The PIN protects the session on the next launch. Signing out removes them both.
     func testThePinIsInFrontOfTheAdministration() throws {
         let server = try finish { try await StubOffice.start() }
         launch()
         connect(to: server.address)
         signIn(as: StubOffice.email, with: StubOffice.Course.platformAdmin.rawValue)
+        press(button("account"))
         press(button("app-lock"))
         see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Inventario Admin asks'")).firstMatch)
         setPin()
@@ -23,8 +24,11 @@ final class OfficeLockTests: AppTestCase {
         app.launch()
         see(lockScreen)
         typeKeys(Self.pin)
-        see(field("email"))
-        signIn(as: StubOffice.email, with: StubOffice.Course.platformAdmin.rawValue)
+        wait("The PIN did not restore the operator session") {
+            self.button("account").exists || self.button("app-lock").exists
+        }
+        if !button("app-lock").exists { press(button("account")) }
+        scroll(to: button("sign-out"))
         press(button("sign-out"))
         press(app.alerts.buttons["Sign out"])
         see(field("email"))

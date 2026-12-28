@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The sign-in of an operator, whose account is separate from those of the inventories.
 struct OperatorSignIn: View {
+    @Environment(LockKeeper.self) private var lock
     private let active: Connections.Active
 
     init(_ active: Connections.Active) {
@@ -11,7 +12,7 @@ struct OperatorSignIn: View {
     }
 
     var body: some View {
-        SignInScreen(active, offersAccounts: false, texts: .operator) { failure, email in
+        SignInScreen(active, offersAccounts: false, texts: .operator(locked: lock.isOn)) { failure, email in
             failure == .operatorTwoStep ? CommandText(Self.setUpCommand(for: email)) : nil
         }
     }
@@ -23,5 +24,10 @@ struct OperatorSignIn: View {
 }
 
 extension SignInTexts {
-    static let `operator` = SignInTexts(intro: .Start.officeSignInIntro, email: .Start.operatorEmail)
+    static func `operator`(locked: Bool) -> SignInTexts {
+        SignInTexts(
+            intro: .Start.officeSignInIntro, email: .Start.operatorEmail,
+            hint: locked ? nil : .Office.staySignedInLater
+        )
+    }
 }

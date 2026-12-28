@@ -24,6 +24,7 @@ enum StubOffice {
     static func start() async throws -> StubServer {
         let questions = Watched(0)
         return try await StubServer { request in
+            if request.target.hasPrefix("/api/v1/admin/tenants?") { return .json(#"{"data":[]}"#) }
             guard request.target.hasPrefix(path) else {
                 return request.target == "/api/v1/feature-flags"
                     ? .json(#"{"public_scan": true, "plans": true}"#) : .status(404)
