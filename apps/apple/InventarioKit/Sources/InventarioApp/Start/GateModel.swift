@@ -23,6 +23,9 @@ final class GateModel {
     /// Runs as long as the view is there. Another window can restore the connection, too.
     func follow() async {
         await restore()
+        #if DEBUG
+        await connections.signInForTest()
+        #endif
         for await state in await connections.updates() {
             switch state {
             case .unknown: break

@@ -100,9 +100,7 @@ final class StartTests: AppTestCase {
 
     func testChangingTheServerAsksFirst() throws {
         let (first, second) = (try startServer(), try startServer())
-        launch()
-        connect(to: first.address)
-        signIn()
+        launch(on: first.address)
         openSettings()
         scroll(to: button("change-server"))
 

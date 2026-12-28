@@ -118,7 +118,7 @@ struct TabStack<Root: View>: View {
 
     /// The height of what a banner must not cover.
     private var bannerRoom: CGFloat {
-        let hasButton = layout.hasScanButton && navigator.path(of: tab).isEmpty
+        let hasButton = (layout.hasScanButton || tab == .files && workspace.canWrite) && navigator.path(of: tab).isEmpty
         return insets.bottom + (hasButton ? ScanButton.size + 12 : 0)
     }
 

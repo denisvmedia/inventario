@@ -10,8 +10,9 @@ android.evidence = [
   "ItemPage.kt#OwnerLine",
 ]
 android.routes = ["files"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["FilesScreen.swift#FileListPage", "FileListContent.swift#FileListContent", "FileViews.swift#OwnerLine"]
+apple.tests = ["FilesTests.swift#testAPersonFindsAFile", "FileListTests.swift#aPageHasThirtyFilesAndAReloadAsManyAsThereWere"]
 
 [[capability]]
 id = "filestab.filters"
@@ -20,8 +21,9 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files", "GET /g/{groupSlug}/tags"]
 android.status = "done"
 android.evidence = ["FilesScreen.kt#FilesScreen"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["FileFilters.swift#FileFilterRow", "FileFilters.swift#FileTagSheet"]
+apple.tests = ["FilesTests.swift#testAPersonFindsAFile", "FileListCallsTests.swift#aQueryBecomesParameters"]
 
 [[capability]]
 id = "filestab.select"
@@ -30,8 +32,9 @@ apps = ["inventory"]
 operations = ["POST /g/{groupSlug}/files/bulk-update", "POST /g/{groupSlug}/files/bulk-delete"]
 android.status = "done"
 android.evidence = ["FilesScreen.kt#FilesScreen"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["FileSelection.swift#FileSelectionLayer", "TagChangeSheet.swift#TagChangeSheet"]
+apple.tests = ["FilesTests.swift#testAPersonChangesSeveralFiles", "FileListCallsTests.swift#manyFilesGoInParts"]
 
 [[capability]]
 id = "filestab.upload"
@@ -39,8 +42,9 @@ title = "Upload files that belong to no item yet"
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["FilesScreen.kt#FilesScreen"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["FilesScreen.swift#UploadButton"]
+apple.tests = ["FilesTests.swift#testAPersonAddsAndChangesAFile"]
 
 [[capability]]
 id = "filestab.menu"
@@ -53,8 +57,9 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["FilesScreen.kt#FileActions"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["FileActs.swift#FileActs", "FileMenu.swift#FileActsLayer"]
+apple.tests = ["FileActsTests.swift#theMenuLeadsToWhatTheFileBelongsTo", "FileActsTests.swift#aViewerGetsOnlyTheWays"]
 
 [[capability]]
 id = "filestab.edit"
@@ -63,5 +68,6 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/files/{fileID}", "PUT /g/{groupSlug}/files/{fileID}"]
 android.status = "done"
 android.evidence = ["FilesScreen.kt#EditFileSheet", "InventoryApi.kt#InventoryApi"]
-apple.status = "pending"
-apple.issue = 3493
+apple.status = "done"
+apple.evidence = ["EditFileSheet.swift#EditFileSheet"]
+apple.tests = ["FilesTests.swift#testAPersonAddsAndChangesAFile", "FileListCallsTests.swift#theAnswerTellsWhetherTheKindWasTaken"]

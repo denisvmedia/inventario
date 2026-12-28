@@ -4,9 +4,7 @@ import XCTest
 final class ItemActionTests: AppTestCase {
     func testAnItemOfTheListIsSoldAndAnotherGoesToTrash() throws {
         let server = try startServer()
-        launch()
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address)
 
         choose("Change status", ofItem: "Bicycle")
         press(status("sold"))

@@ -141,7 +141,8 @@ enum StubInventario {
             world.inventories.withLock { $0.append("Club") }
             return .status(201, #"{"data": {"attributes": {"group_id": "Club"}}}"#)
         case (let method, let path):
-            return world.files.answer(request, path) ?? world.formAnswer(request, path)
+            return world.files.answer(request, path) ?? world.inbox.answer(request, path)
+                ?? world.formAnswer(request, path)
                 ?? world.places.answer(request, path) ?? careAnswer(method, path, request.target, body, in: world)
                 ?? itemAnswer(method, path, request.target)
         }
@@ -250,17 +251,23 @@ enum StubInventario {
         fileprivate let household = StubHousehold()
         /// The requests that fail once: the first look at the invitation, and the list after a new inventory.
         fileprivate let failures = Mutex<Set<Request>>([.invitation])
-        let files = StubFiles()
+        let files: StubFiles
         let places = StubPlaces()
         /// The drafts, and the items that tests add.
         let forms: StubForms
+        /// It has the drafts, and nothing else before a test adds something.
+        let inbox: StubInbox
 
-        init() { forms = StubForms { [files] in files.move(from: $0, to: $1) } }
+        init(_ files: StubFiles = StubFiles()) {
+            self.files = files
+            forms = StubForms { files.move(from: $0, to: $1) }
+            inbox = StubInbox(forms: forms)
+        }
 
         /// Nil for a request about something else, such as one of the items that are there from the start.
         fileprivate func formAnswer(_ request: StubServer.Request, _ path: String) -> Reply? {
             let isForm = path.contains("/drafts") || path.contains("/commodities/item-")
-                || path.hasSuffix("/commodities/scan") || path.hasSuffix("/intake/sessions")
+                || path.hasSuffix("/commodities/scan")
                 || request.method == "POST" && path.hasSuffix("/sellers")
             return isForm ? forms.answer(request) : nil
         }

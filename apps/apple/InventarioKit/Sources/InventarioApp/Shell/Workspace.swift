@@ -123,6 +123,11 @@ final class Workspace {
         if failure == .network { isWaitingForNetwork = true }
     }
 
+    /// The Inbox has found out how many entries wait there. The badge of its tab has the same number.
+    func inboxHas(_ count: Int) {
+        if count != inboxCount { inboxCount = count }
+    }
+
     /// The network is back, or the app is.
     func serverMayBeInReach() {
         if isWaitingForNetwork { reload() }

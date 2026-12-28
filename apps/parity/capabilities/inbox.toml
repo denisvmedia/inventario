@@ -6,8 +6,9 @@ operations = ["GET /g/{groupSlug}/inbox"]
 android.status = "done"
 android.evidence = ["InboxScreen.kt#InboxScreen", "InventoryApi.kt#InventoryApi"]
 android.routes = ["inbox"]
-apple.status = "pending"
-apple.issue = 3494
+apple.status = "done"
+apple.evidence = ["InboxScreen.swift#InboxScreen", "InboxBoard.swift#InboxList"]
+apple.tests = ["InboxBoardTests.swift#eachFilterHasItsListAndKeepsItsEntries"]
 
 [[capability]]
 id = "inbox.drafts"
@@ -16,8 +17,9 @@ apps = ["inventory"]
 operations = ["GET /g/{groupSlug}/drafts/{draftID}", "DELETE /g/{groupSlug}/drafts/{draftID}"]
 android.status = "done"
 android.evidence = ["InboxScreen.kt#InboxScreen"]
-apple.status = "pending"
-apple.issue = 3494
+apple.status = "done"
+apple.evidence = ["InboxBoard.swift#InboxBoard", "DraftScreen.swift#DraftScreen"]
+apple.tests = ["InboxTests.swift#testADraftIsFoundAgainAndDiscarded"]
 
 [[capability]]
 id = "inbox.batch-review"
@@ -31,6 +33,7 @@ operations = [
 android.status = "done"
 android.evidence = ["BatchReview.kt#BatchReview", "InventoryApi.kt#InventoryApi"]
 android.routes = ["batch/{id}"]
-apple.status = "pending"
-apple.issue = 3494
+apple.status = "done"
+apple.evidence = ["BatchScreen.swift#BatchScreen", "BatchReview.swift#BatchReview", "ScanReview.swift#ScanReview"]
+apple.tests = ["InboxTests.swift#testTheChosenThingsBecomeDrafts", "ScanReviewTests.swift#aReviewThatHasChangedMakesNoDrafts"]
 apple.routes = ["batch"]

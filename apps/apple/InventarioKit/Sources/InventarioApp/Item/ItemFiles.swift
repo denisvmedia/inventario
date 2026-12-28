@@ -84,6 +84,9 @@ struct ItemFilesSection: View {
 /// A file in front of its name. A scan shows what is on it.
 struct FileSign: View {
     let file: Attachment
+    var side: CGFloat = 44
+    /// What stands for a file without a picture.
+    var symbol = "doc.text"
 
     var body: some View {
         Group {
@@ -91,12 +94,12 @@ struct FileSign: View {
                 PreviewImage(file, size: .row)
             } else {
                 // The size of the tile does not follow the text, so the symbol does not, either.
-                Image(systemName: "doc.text").font(.system(size: 17)).foregroundStyle(.tint)
+                Image(systemName: symbol).font(.system(size: side * 0.39)).foregroundStyle(.tint)
             }
         }
-        .frame(width: 44, height: 44)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
-        .clipShape(.rect(cornerRadius: 10))
+        .frame(width: side, height: side)
+        .background(.fill.tertiary, in: .rect(cornerRadius: side * 0.23))
+        .clipShape(.rect(cornerRadius: side * 0.23))
         .accessibilityHidden(true)
     }
 }

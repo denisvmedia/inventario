@@ -8,9 +8,7 @@ final class UploadScenarioTests: ScenarioTestCase {
     func testS13AnotherServerGetsNothingOfTheFirstOne() throws {
         let twin = try finish { [server] in try await WebStep.s13(server) }
         let first = try finish { try await StubInventario.startTwin(slug: twin.slug, bicycle: twin.bicycle) }
-        launch("-inventario-sample-photo")
-        connect(to: first.address)
-        signIn()
+        launch(on: first.address, ["-inventario-sample-photo"])
         openItem("Bicycle")
         press(button("add-photo"))
         press(app.buttons["Choose a photo"].firstMatch)
