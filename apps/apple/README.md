@@ -903,7 +903,7 @@ number. Update [the release notes](RELEASE.md). Run the device checks above.
 3. The owner tags the verified commit `apple/v<MARKETING_VERSION>`. A push of
    that tag repeats the checks and publishes the files to GitHub. The server
    keeps the latest release. For a local packaging run, use `tools/archive.sh`
-   in this folder. Its output goes to `build/release-<version>-<build>/`.
+   in this folder. Its output goes to `build/release-v<version>-<build>/`.
    The unsigned archives cannot be installed on devices. The simulator apps
    use ad hoc signatures for the Keychain.
 

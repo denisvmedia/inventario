@@ -473,6 +473,9 @@ jobs:
           set -euo pipefail
           cd artifacts
           sha256sum --check SHA256SUMS
+          # A rerun still has the original checkout even if the tag moved during the device jobs.
+          live="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)"
+          test "$live" = "$(git rev-parse HEAD)" || { echo "The tag has moved since this run started." >&2; exit 1; }
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
             --title "Inventario for iPhone and iPad ${GITHUB_REF_NAME#apple/v}" \
             --notes-file "$GITHUB_WORKSPACE/apps/apple/RELEASE.md" SHA256SUMS ./*.zip
