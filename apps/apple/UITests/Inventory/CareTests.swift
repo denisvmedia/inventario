@@ -7,12 +7,10 @@ final class CareTests: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     func testAnItemIsLentAndComesBack() {
-        signIn()
+        launch(on: server.address)
         openItem("Guitar")
         press(button("add-loans"))
         let save = button("main-action")
@@ -45,7 +43,7 @@ final class CareTests: AppTestCase {
     }
 
     func testWhatIsLateIsDoneInTheActivityTab() {
-        signIn()
+        launch(on: server.address)
         openActivity()
         // The oldest day comes first.
         let entries = app.buttons.matching(identifier: "activity-entry")
@@ -85,7 +83,7 @@ final class CareTests: AppTestCase {
     }
 
     func testAViewerFindsNothingThatChangesARecord() {
-        signIn(with: StubInventario.passwordOfViewer)
+        launch(on: server.address, with: StubInventario.passwordOfViewer)
         openActivity()
         see(entry("Drill"))
         XCTAssertFalse(button("finish-loans").exists)

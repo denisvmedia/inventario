@@ -7,13 +7,11 @@ final class FrameTests: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     /// The creation works, and the list after it fails once.
     func testANewInventoryOpens() {
-        signIn()
+        launch(on: server.address)
 
         // The only inventory is open, so the button leads to the settings.
         press(button("account"))
@@ -31,7 +29,7 @@ final class FrameTests: AppTestCase {
     }
 
     func testTheTabStaysInAnotherInventory() {
-        signIn(with: StubInventario.passwordWithTwoInventories)
+        launch(on: server.address, with: StubInventario.passwordWithTwoInventories)
         press(button("inventory-Home"))
         press(tab("Files"))
 
@@ -59,7 +57,7 @@ final class FrameTests: AppTestCase {
 
     /// The first look at the invitation fails.
     func testAnInvitationLeadsToItsInventory() {
-        signIn(with: StubInventario.passwordWithoutInventory)
+        launch(on: server.address, with: StubInventario.passwordWithoutInventory)
 
         press(button("join-inventory"))
         type("\(server.address)/invite/\(StubInventario.invitation)", into: field("invitation"))
@@ -74,7 +72,7 @@ final class FrameTests: AppTestCase {
     }
 
     func testASignOutAsksFirst() {
-        signIn()
+        launch(on: server.address)
         openSettings()
         scroll(to: button("sign-out"))
 
@@ -89,7 +87,7 @@ final class FrameTests: AppTestCase {
     }
 
     func testThePageAndTheSheetStayWhenTheDeviceTurns() {
-        signIn()
+        launch(on: server.address)
         see(item("Bicycle"))
         // On iOS 26 the tree has the list first, whatever its priority is.
         if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'item'") }
@@ -124,7 +122,7 @@ final class FrameTests: AppTestCase {
 
     /// The page opens out of its cover in the list, and a pull down from the top could also close it.
     func testAPullLoadsTheItemAgainAndKeepsItsPage() {
-        signIn()
+        launch(on: server.address)
         openItem("Bicycle")
         see(photos)
         let load = "GET /api/v1/g/home/commodities/2"

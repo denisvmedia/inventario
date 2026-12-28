@@ -17,4 +17,15 @@ extension Connections {
         let device: AppClient.Device = UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone
         return stored(on: plane, client: AppClient(device: device))
     }
+
+    #if DEBUG
+    /// Signs in when a test has started the app with `-inventario-sign-in`, the address of a server, an email address
+    /// and a password. When that fails, the app shows how far it has come.
+    func signInForTest() async {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let name = arguments.firstIndex(of: "-inventario-sign-in"), name + 3 < arguments.count else { return }
+        try? await select(Endpoint(arguments[name + 1]))
+        _ = try? await active?.connection.login(email: arguments[name + 2], password: Secret(arguments[name + 3]))
+    }
+    #endif
 }

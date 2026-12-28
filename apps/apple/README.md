@@ -548,8 +548,10 @@ reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
 `StubAccount.swift` has the pages of the account, `StubInbox.swift` the Inbox, which has
 only drafts until a test adds something, and `UITests/Admin/StubOffice.swift` is a server
 with a made-up operator. Elements are found by accessibility identifiers, which are the
-same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and
+same in every language. Tests that skip the sign-in form call
+`launch(on:as:with:_:)`. In a debug build, the app reads the server address and test
+account from `-inventario-sign-in` and signs in with them. After a sign-in with the
+keyboard, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
 `AppTestCase.type`, which does not tap a field that has the focus. The tap would open the

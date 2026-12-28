@@ -10,12 +10,10 @@ final class ViewerScenes: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     func testAPhotoFollowsTheFingersAndGoesBackToItsPlace() {
-        signIn()
+        launch(on: server.address)
         openItem("Camera")
         open(app.descendants(matching: .any).matching(identifier: "photo-tile").element(boundBy: 1))
         seeTitle("Wide")
@@ -36,7 +34,7 @@ final class ViewerScenes: AppTestCase {
     }
 
     func testAPDFFollowsTheFingersAlsoOnItsSide() {
-        signIn()
+        launch(on: server.address)
         openItem("Camera")
         open(app.descendants(matching: .any).matching(identifier: "document").firstMatch)
         seeTitle("Color chart")
@@ -66,7 +64,7 @@ final class ViewerScenes: AppTestCase {
 
     /// Also a person who may only look can open and share every file.
     func testAPersonWhoMayOnlyLookSeesEveryKindOfFile() {
-        signIn(with: StubInventario.passwordOfViewer)
+        launch(on: server.address, with: StubInventario.passwordOfViewer)
         openItem("Camera")
         open(app.descendants(matching: .any).matching(identifier: "document").element(boundBy: 1))
         seeTitle("Packing list")

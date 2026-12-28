@@ -10,9 +10,7 @@ final class UploadTests: AppTestCase {
         let files = world.files
         var server = try finish { try await StubInventario.start(in: world) }
         let port = server.port
-        launch("-inventario-sample-photo")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, ["-inventario-sample-photo"])
         openItem("Bicycle")
 
         try finish { [server] in await server.stop() }
@@ -55,9 +53,7 @@ final class UploadTests: AppTestCase {
         let world = StubInventario.World()
         let files = world.files
         let server = try finish { try await StubInventario.start(in: world) }
-        launch()
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address)
         openItem("Bicycle")
 
         press(button("add-photo"))

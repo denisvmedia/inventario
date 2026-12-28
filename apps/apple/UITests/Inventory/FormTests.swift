@@ -6,9 +6,7 @@ final class FormTests: AppTestCase {
         let world = StubInventario.World()
         let (forms, files) = (world.forms, world.files)
         let server = try finish { try await StubInventario.start(in: world) }
-        launch("-inventario-sample-photo")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, ["-inventario-sample-photo"])
         openForm()
         type("Cordless drill", into: field("form-name"))
         press(button("add-files"))
@@ -37,9 +35,7 @@ final class FormTests: AppTestCase {
 
     func testAFormAsksBeforeItIsLost() throws {
         let server = try startServer()
-        launch()
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address)
 
         // Without a change it just goes away.
         openForm()
