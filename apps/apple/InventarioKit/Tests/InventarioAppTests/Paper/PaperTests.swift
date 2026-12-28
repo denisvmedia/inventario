@@ -27,6 +27,9 @@ struct PaperTests {
         #expect(abs(page.height - sheet.page.height) < 1)
         #expect(first.string?.contains("First") == true)
         #expect(document.page(at: 1)?.string?.contains("Second") == true)
+        Testing.Attachment.record(try Data(contentsOf: file), named: "labels-\(sheet).pdf")
+        let addresses = labels.map { $0.address.absoluteString }.joined(separator: "\n")
+        Testing.Attachment.record(addresses, named: "addresses-\(sheet).txt")
     }
 
     @Test
