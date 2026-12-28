@@ -11,6 +11,7 @@ public struct AppSettings: View {
     @AppStorage(AppTheme.key) private var theme = AppTheme.system
     @Environment(\.changeServer) private var changeServer
     @Environment(\.openURL) private var openURL
+    @Environment(LockKeeper.self) private var lock: LockKeeper?
     /// Whether no app could open the privacy policy.
     @State private var hasLinkFailed = false
     private let server: Endpoint?
@@ -30,7 +31,7 @@ public struct AppSettings: View {
 
     public var body: some View {
         Section {
-            PageRow(.Settings.appLock, hint: .Settings.lockSummaryOff, symbol: "lock") { open(.lock) }
+            PageRow(.Settings.appLock, hint: lock?.summary ?? .Settings.lockSummaryOff, symbol: "lock") { open(.lock) }
                 .accessibilityIdentifier("app-lock")
             themes
             PageRow(.Settings.language, detail: language, symbol: "globe", hasPage: false, action: openLanguage)

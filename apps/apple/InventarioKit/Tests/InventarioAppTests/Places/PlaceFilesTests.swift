@@ -108,14 +108,14 @@ struct PlaceFilesTests {
         let (model, workspace) = try await model(files(1))
         let (banners, file) = (Banners(), try files(1)[0])
         service.change { $0.failure = .forbidden }
-        model.remove(file, banners: banners)
-        try await wait { !model.removal.isBusy }
+        model.acts.unlink(file, banners: banners)
+        try await wait { model.acts.busy.isEmpty }
         #expect(banners.current?.text == Failure.forbidden.text)
         #expect(workspace.version == 0)
 
         service.change { $0.failure = nil }
-        model.remove(file, banners: banners)
-        try await wait { !model.removal.isBusy }
+        model.acts.unlink(file, banners: banners)
+        try await wait { model.acts.busy.isEmpty }
         #expect(service.now.changes == [.unlinked("1", .area, "kitchen")])
         #expect(workspace.version == 1)
     }

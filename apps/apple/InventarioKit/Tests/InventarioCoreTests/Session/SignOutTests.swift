@@ -157,4 +157,85 @@ struct SignOutTests {
 
         #expect(await connections.active?.account == nil)
     }
+
+    /// The app lock goes with the session. The server can take its time.
+    @Test
+    func tellsThatTheDeviceHasForgottenTheSession() async throws {
+        let held = Latch()
+        let server = try await StubServer { _ in
+            await held.wait()
+            return .status(204)
+        }
+        let store = TestStore()
+        let connections = try await Connections.sample(server, store: store)
+        let active = try #require(await connections.active)
+        let forgotten = Watched<[Bool]>([])
+        await connections.whenForgotten { forgotten.change { $0.append(store.read()?.session == nil) } }
+
+        store.refuse(.everything)
+        await #expect(throws: Failure.storage) { try await connections.signOut(of: active) }
+        #expect(forgotten.value.isEmpty)
+
+        store.refuse(.nothing)
+        let end = Task { try await connections.signOut(of: active) }
+        _ = try await forgotten.first { !$0.isEmpty }
+        #expect(await connections.active == active, "The server has not answered yet")
+        held.open()
+        try await end.limitedValue
+        #expect(forgotten.value == [true])
+
+        try await connections.select(Endpoint("https://example.org"))
+        #expect(forgotten.value == [true, true])
+    }
+
+    /// Whoever has forgotten the PIN of the app lock gets into the app without it, so no session may be left.
+    @Test(arguments: [0, 1, 2])
+    func aSignOutFromOutsideLeavesNoSession(failures: Int) async throws {
+        let server = try await StubServer { _ in .status(204) }
+        let store = try ShyStore(SavedConnection(server, session: .sample()), failures: failures)
+        let connections = Connections(client: .sample, store: store, clock: TestClock())
+        let forgotten = Watched(0)
+        await connections.whenForgotten { forgotten.change { $0 += 1 } }
+
+        try await connections.signOutFromOutside()
+
+        #expect(await connections.state != .unknown)
+        #expect(await connections.active?.account == nil)
+        #expect(try store.read()?.session == nil)
+        #expect(forgotten.value == 1)
+    }
+
+    /// Cannot be read the first times.
+    private final class ShyStore: SessionStore {
+        private let state: Watched<(value: SavedConnection?, failures: Int)>
+
+        init(_ value: SavedConnection, failures: Int) { state = Watched((value, failures)) }
+
+        func read() throws -> SavedConnection? {
+            try state.change { state in
+                if state.failures > 0 {
+                    state.failures -= 1
+                    throw Failure.storage
+                }
+                return state.value
+            }
+        }
+
+        func write(_ value: SavedConnection) { state.change { $0.value = value } }
+
+        func clear() { state.change { $0.value = nil } }
+    }
+
+    @Test
+    func aSessionThatEndsByItselfIsNotForgotten() async throws {
+        let server = try await StubServer { _ in .status(401) }
+        let connections = try await Connections.sample(server)
+        let forgotten = Watched(0)
+        await connections.whenForgotten { forgotten.change { $0 += 1 } }
+
+        await #expect(throws: Failure.expired) { try await connections.connection.api(Things.list) }
+
+        #expect(await connections.active?.hasEnded == true)
+        #expect(forgotten.value == 0)
+    }
 }

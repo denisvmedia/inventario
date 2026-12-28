@@ -1,12 +1,8 @@
 import Foundation
-import Synchronization
 
 /// Keeps the server and its session in one item of the Keychain, so that neither is ever there with the other of
 /// another moment.
 struct KeychainSessionStore: SessionStore {
-    /// The stores of both planes share the mark and the Keychain.
-    private static let launch = Mutex(())
-
     private let plane: Plane
     private let installation: Installation
     private let vault: any Vault
@@ -21,26 +17,17 @@ struct KeychainSessionStore: SessionStore {
     }
 
     func read() throws -> SavedConnection? {
-        try clearAfterInstallation()
+        try installation.clearIfNew(vault)
         return try vault.read(plane.rawValue).map(SavedConnection.init(stored:))
     }
 
     func write(_ value: SavedConnection) throws {
-        try clearAfterInstallation()
+        try installation.clearIfNew(vault)
         try vault.write(value.stored, as: plane.rawValue)
     }
 
     func clear() throws {
         try vault.delete(plane.rawValue)
-    }
-
-    /// The mark comes after the deletion. When one of the two fails, the next call does both again.
-    private func clearAfterInstallation() throws {
-        try Self.launch.withLock { _ in
-            guard try !installation.isMarked() else { return }
-            try vault.clear()
-            try installation.setMark()
-        }
     }
 }
 

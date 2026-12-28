@@ -1,4 +1,3 @@
-import InventarioCore
 import SwiftUI
 
 /// Brings an item of a `List` to the top of it.
@@ -12,12 +11,13 @@ final class RowScroll {
     fileprivate private(set) var isUnderWay = false
     @ObservationIgnored fileprivate weak var finder: UIView?
 
-    func show(_ item: ListedItem.ID, of catalog: Catalog, in reader: ScrollViewProxy) {
+    /// `isThere` tells whether the list has the item at that moment.
+    func show(_ item: String, in reader: ScrollViewProxy, isThere: @escaping () -> Bool) {
         isUnderWay = true
         Task {
             defer { isUnderWay = false }
             root?.layoutIfNeeded()
-            guard catalog.rows?.contains(where: { $0.id == item }) == true else { return }
+            guard isThere() else { return }
             reader.scrollTo(item, anchor: .top)
             root?.layoutIfNeeded()
         }

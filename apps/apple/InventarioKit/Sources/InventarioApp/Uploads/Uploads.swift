@@ -31,6 +31,13 @@ final class Uploads {
     /// How many files are not on the server yet, also those that failed.
     var unsent: Int { state.uploads.count }
 
+    /// The same before `run`, from what the device has.
+    func countUnsent() async -> Int {
+        guard let queue else { return unsent }
+        for await state in await queue.updates() { return state.uploads.count }
+        return unsent
+    }
+
     /// How many files wait until somebody signs in on the server of this scope again.
     func waiting(in scope: String) -> Int {
         state.uploads.count { $0.target.owner.scope == scope }

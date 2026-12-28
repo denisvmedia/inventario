@@ -13,7 +13,7 @@ final class ProviderSignInTests: AppTestCase {
         XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "The keyboard can hide the provider")
 
         visitProvider()
-        press(app.systemButton("Close", "Закрыть"))
+        press(app.systemButton("Close"))
         seeError("Sign-in was canceled")
 
         visitProvider()

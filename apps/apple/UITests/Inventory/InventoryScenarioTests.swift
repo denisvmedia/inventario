@@ -25,9 +25,7 @@ final class InventoryScenarioTests: ScenarioTestCase {
 
     // parity:S07
     func testS07TheSearchAndTheTilesSurviveARestart() {
-        launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password)
 
         see(item("Bicycle"))
         keepPicture("S07-list")
@@ -89,9 +87,7 @@ final class InventoryScenarioTests: ScenarioTestCase {
 
     // parity:S10
     func testS10SettingsLeadToAboutAndOut() {
-        launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password)
         seeInventory()
         openSettings()
         keepPicture("S10-settings")

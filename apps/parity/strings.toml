@@ -168,6 +168,30 @@ reason = "The Android app leads to the list of the inventories without a message
 issue = 3499
 expires = 2027-12-01
 
+[[apple_only]]
+key = "lock_biometrics_denied"
+reason = "iOS lets the person forbid Face ID for an app. Android has no such permission."
+issue = 3503
+expires = 2027-12-01
+
+[[apple_only]]
+key = "lock_biometrics_denied_text"
+reason = "It belongs to lock_biometrics_denied."
+issue = 3503
+expires = 2027-12-01
+
+[[apple_only]]
+key = "lock_biometrics_paused"
+reason = "The Android app shows the text of the system for too many attempts, and iOS has none for a person."
+issue = 3503
+expires = 2027-12-01
+
+[[apple_only]]
+key = "lock_unreadable"
+reason = "The Android app shows a wrong PIN when the key store does not answer."
+issue = 3503
+expires = 2027-12-01
+
 [[wording]]
 key = "app_version"
 reason = "The Android text names its system."
@@ -181,13 +205,6 @@ reason = "The page of the provider opens in a sheet over the app and not in a br
 issue = 3498
 expires = 2027-12-01
 android_sha = "28f5ad8a"
-
-[[wording]]
-key = "sign_out_confirmation"
-reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
-issue = 3483
-expires = 2027-12-01
-android_sha = "516d1d0d"
 
 [[wording]]
 key = "upload_again"
@@ -209,3 +226,64 @@ reason = "The Apple text is that of the Android inventory app. The Android admin
 issue = 3497
 expires = 2027-12-01
 android_sha = "c1cfd5b4"
+
+[[apple_only]]
+key = "files_not_changed"
+reason = "The Android app calls the files that it could not change items."
+issue = 3493
+expires = 2027-12-01
+
+[[apple_only]]
+key = "scan_not_set_up"
+reason = "The Android app says that the server has a problem, and that the person should try again later."
+issue = 3493
+expires = 2027-12-01
+
+[[wording]]
+key = "lock_about"
+reason = "The administration on Apple does not keep the operator signed in yet, and the Android text says so."
+issue = 3504
+expires = 2027-12-01
+android_sha = "7edb6069"
+
+[[wording]]
+key = "lock_fingerprint"
+reason = "iOS has Face ID or Touch ID, and the text names the one of the device."
+issue = 3503
+expires = 2027-12-01
+android_sha = "49c71379"
+
+[[wording]]
+key = "lock_fingerprint_hint"
+reason = "The same as lock_fingerprint."
+issue = 3503
+expires = 2027-12-01
+android_sha = "24ed907e"
+
+[[wording]]
+key = "lock_fingerprints_changed"
+reason = "The same as lock_fingerprint. \"Settings\" alone would be the app of the system."
+issue = 3503
+expires = 2027-12-01
+android_sha = "b28158fa"
+
+[[wording]]
+key = "lock_no_fingerprint"
+reason = "The same as lock_fingerprint."
+issue = 3503
+expires = 2027-12-01
+android_sha = "09210b17"
+
+[[wording]]
+key = "lock_no_fingerprint_text"
+reason = "The same as lock_fingerprint."
+issue = 3503
+expires = 2027-12-01
+android_sha = "51f4f910"
+
+[[wording]]
+key = "lock_summary_both"
+reason = "The same as lock_fingerprint."
+issue = 3503
+expires = 2027-12-01
+android_sha = "c9e48320"

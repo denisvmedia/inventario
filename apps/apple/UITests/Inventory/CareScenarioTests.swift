@@ -3,9 +3,7 @@ import XCTest
 final class CareScenarioTests: ScenarioTestCase {
     // parity:S08
     func testS08ActivityShowsTheLentItem() {
-        launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password)
         see(search)
         wait("Activity does not open") {
             self.savePasswordLater()

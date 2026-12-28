@@ -1,5 +1,5 @@
-/// Keeps the server of an operator, but never the session. The connection has the session in memory until the app ends,
-/// because nothing in the app asks who holds the device.
+/// Keeps the server of an operator, but never the session, also with an app lock. The connection has the session in
+/// memory until the app ends.
 struct OperatorStore: SessionStore {
     private let store: any SessionStore
 

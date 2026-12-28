@@ -22,6 +22,7 @@ extension EnvironmentValues {
 /// Shows what the person needs before the app can do its work: the server, then the sign-in, then `root`.
 public struct ServerGate<SignIn: View, Root: View>: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLocked) private var isLocked
     @State private var model: GateModel
     @State private var isChangingServer = false
     @State private var isCovered = false
@@ -51,7 +52,7 @@ public struct ServerGate<SignIn: View, Root: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .pageBackground()
             .environment(\.changeServer, ChangeServerAction { (isChangingServer, isCovered) = (true, true) })
-            .environment(\.isCovered, isCovered)
+            .environment(\.isCovered, isCovered || isLocked)
             .fullScreenCover(isPresented: $isChangingServer) {
                 isCovered = false
             } content: {

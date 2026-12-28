@@ -6,8 +6,7 @@ struct PlaceFilesView: View {
     @Environment(\.open) private var open
     @Environment(\.frameLayout) private var layout
     @Environment(Uploads.self) private var uploads: Uploads?
-    @Environment(Banners.self) private var banners: Banners?
-    @Bindable var files: PlaceFiles
+    let files: PlaceFiles
     let workspace: Workspace
     let attaching: Attaching
 
@@ -36,16 +35,7 @@ struct PlaceFilesView: View {
             await files.finish(workspace.version)
         }
         .task(id: workspace.version) { await files.load(workspace.version) }
-        .alert(
-            Text(.Viewer.unlinkFile), isPresented: Binding { files.unwanted != nil } set: { _ in files.unwanted = nil },
-            presenting: files.unwanted
-        ) { file in
-            Button(.Viewer.unlinkFile, role: .destructive) { files.remove(file, banners: banners) }
-                .accessibilityIdentifier("confirm-unlink")
-            Button(.Common.cancel, role: .cancel) {}
-        } message: { _ in
-            Text(.Places.unlinkPlaceFileConfirmation)
-        }
+        .modifier(FileActsLayer(acts: files.acts, workspace: workspace))
     }
 
     private var empty: some View {
@@ -68,27 +58,30 @@ struct PlaceFilesView: View {
             ForEach(files.rows ?? []) { file in
                 Button { show(file) } label: { FileTile(file: file, others: files.others(of: file)) }
                     .buttonStyle(QuietPress())
-                    .contextMenu {
-                        Button(.Items.openItem, systemImage: "arrow.up.forward.square") { show(file) }
-                        if workspace.canWrite {
-                            Section {
-                                Button(.Viewer.unlinkFile, systemImage: "minus.circle", role: .destructive) {
-                                    files.unwanted = file
-                                }
-                            }
-                        }
+                    .modifier(HeldFile(file: file, groups: actions(with: file)) { act($0, file) })
+                    .overlay(alignment: .topTrailing) {
+                        if files.acts.busy.contains(file.id) { ProgressView().padding(12) }
                     }
                     .onAppear { if files.isNearEnd(file.id) { Task { await files.loadMore() } } }
             }
         }
     }
 
+    private func actions(with file: Attachment) -> [[FileAction]] {
+        file.actions(others: files.others(of: file), canWrite: workspace.canWrite, isInPlace: true)
+    }
+
+    private func act(_ action: FileAction, _ file: Attachment) {
+        if case .open(let owner) = action {
+            if let route = owner.route { open(route) }
+        } else {
+            files.acts.begin(action, with: file)
+        }
+    }
+
     private var columns: [GridItem] {
-        let width = layout.size.width - 2 * BarSize.margin
-        let least: CGFloat = (width < 600 ? 108 : 156) * (layout.isLargeText ? 1.5 : 1)
-        let count = max(2, GridSize.count(in: width, of: least))
         // Not every file has a line about what else it belongs to.
-        return Array(repeating: GridItem(.flexible(), spacing: GridSize.gap, alignment: .top), count: count)
+        GridSize.columns(ListForm(.tiles, in: layout, scale: 1).columns, alignment: .top)
     }
 
     @ViewBuilder private var ending: some View {
@@ -104,59 +97,5 @@ struct PlaceFilesView: View {
         guard let rows = files.rows, let start = rows.firstIndex(where: { $0.id == file.id }) else { return }
         workspace.items.sources.current = .list(file.id)
         open(.viewer(files: rows, start: start, item: nil))
-    }
-}
-
-/// A file as a picture with its name, and with what else it belongs to.
-struct FileTile: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let file: Attachment
-    let others: [Attachment.Link]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { picture }
-                .background(Color.brandSurface)
-                .clipShape(.rect(cornerRadius: 14))
-                .viewerSource(.list(file.id), corner: 14)
-                .padding(.bottom, 4)
-            Text(verbatim: file.title)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                .truncationMode(.middle)
-            if let first = others.first {
-                HStack(spacing: 4) {
-                    Image(systemName: first.symbol).imageScale(.small)
-                    Text(verbatim: first.entityName).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    if others.count > 1 { Text(verbatim: "+\(others.count - 1)").layoutPriority(1) }
-                }
-                .font(.footnote)
-                .foregroundStyle(.tint)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
-        .accessibilityIdentifier("file-tile")
-    }
-
-    @ViewBuilder private var picture: some View {
-        if file.isPhoto {
-            PreviewImage(file, size: .tile)
-        } else {
-            VStack(spacing: 6) {
-                Image(systemName: file.symbol).font(.system(size: 34)).foregroundStyle(.tint)
-                Text(verbatim: file.kindText).font(.footnote.weight(.semibold)).foregroundStyle(.brandMuted)
-                    .lineLimit(1)
-            }
-            .padding(8)
-        }
-    }
-
-    private var spoken: String {
-        ([file.title, file.kindText] + others.map(\.entityName)).joined(separator: ", ")
     }
 }

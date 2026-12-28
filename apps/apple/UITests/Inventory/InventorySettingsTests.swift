@@ -7,12 +7,10 @@ final class InventorySettingsTests: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     func testAMemberGetsAnotherRoleAndSomebodyIsInvitedWithALink() {
-        signIn()
+        launch(on: server.address)
         openSettings()
         press(button("members"))
 
@@ -41,7 +39,7 @@ final class InventorySettingsTests: AppTestCase {
     }
 
     func testASectionIsHiddenAndAnInventoryIsDeletedByItsName() {
-        signIn(with: StubInventario.passwordWithTwoInventories)
+        launch(on: server.address, with: StubInventario.passwordWithTwoInventories)
         wait("Nothing opens") { self.button("inventory-Home").exists || self.button("account").exists }
         if button("inventory-Home").exists { press(button("inventory-Home")) }
         openSettings()

@@ -32,6 +32,7 @@ struct OperatorPage: View {
                 }
                 Section {
                     ServerRow(endpoint).disabled(leaving.isBusy)
+                    NavigationLink { AppLockPage() } label: { LockRow() }.accessibilityIdentifier("app-lock")
                     NavigationLink { AboutView() } label: { Text(.Shared.aboutAndLicenses) }
                         .accessibilityIdentifier("about")
                 }
