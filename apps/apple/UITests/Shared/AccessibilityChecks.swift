@@ -31,38 +31,55 @@ extension AppTestCase {
         // A text size change can replace SwiftUI nodes. Collect the other issues before the text
         // checks reflow the screen, while the originating elements can still be inspected.
         let textChecks: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
-        try app.performAccessibilityAudit(for: .all.subtracting(textChecks), reportIssue)
-        try app.performAccessibilityAudit(for: .textClipped, reportIssue)
+        try run(.all.subtracting(textChecks))
+        try run(.textClipped)
         beforeResizing()
         // The iPad sidebar moves the toolbar to the detail column.
         if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
-        try app.performAccessibilityAudit(for: .dynamicType, reportIssue)
+        try run(.dynamicType)
+
+        func run(_ checks: XCUIAccessibilityAuditType) throws {
+            do {
+                try app.performAccessibilityAudit(for: checks, reportIssue)
+            } catch let error as NSError
+                where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+                // On iPadOS 26 XCTest can time out before it finishes inspecting the
+                // screen. Repeat just that unfinished pass once. Reported issues remain
+                // failures, and a second timeout or any other error fails the test.
+                print("\(scene) audit \(checks.rawValue) timed out. Repeating the unfinished pass once.")
+                try app.performAccessibilityAudit(for: checks, reportIssue)
+            }
+        }
 
         func reportIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-            // A recycled caption may briefly have no snapshot after the form resizes.
-            // Never ignore an issue unless the original element can be identified.
-            var element = try? issue.element?.snapshot()
-            if element == nil, issue.auditType == .dynamicType {
-                for _ in 0..<3 where element == nil {
-                    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
-                    element = try? issue.element?.snapshot()
-                }
-            }
-            if bounds.isKnownIssue(issue, element: element) { return true }
-            let frame = element.map { String(describing: $0.frame) } ?? "unavailable"
-            let report = """
-                \(scene) \(issue.auditType.rawValue) \(issue.compactDescription)
-                id=\(element?.identifier ?? "unavailable") frame=\(frame)
-                type=\(element?.elementType.rawValue.description ?? "unavailable")
-                \(issue.detailedDescription)
-                """
-            let detail = XCTAttachment(string: report)
-            detail.name = "\(scene) \(issue.compactDescription)"
-            detail.lifetime = .keepAlways
-            self.add(detail)
-            print(report)
-            return false
+            self.recordIssue(issue, in: scene, bounds: bounds)
         }
+    }
+
+    private func recordIssue(_ issue: XCUIAccessibilityAuditIssue, in scene: String, bounds: AuditBounds) -> Bool {
+        // A recycled caption may briefly have no snapshot after the form resizes.
+        // Never ignore an issue unless the original element can be identified.
+        var element = try? issue.element?.snapshot()
+        if element == nil, issue.auditType == .dynamicType {
+            for _ in 0..<3 where element == nil {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+                element = try? issue.element?.snapshot()
+            }
+        }
+        if bounds.isKnownIssue(issue, element: element) { return true }
+        let frame = element.map { String(describing: $0.frame) } ?? "unavailable"
+        let report = """
+            \(scene) \(issue.auditType.rawValue) \(issue.compactDescription)
+            id=\(element?.identifier ?? "unavailable") frame=\(frame)
+            type=\(element?.elementType.rawValue.description ?? "unavailable")
+            \(issue.detailedDescription)
+            """
+        let detail = XCTAttachment(string: report)
+        detail.name = "\(scene) \(issue.compactDescription)"
+        detail.lifetime = .keepAlways
+        add(detail)
+        print(report)
+        return false
     }
 
     private func bottomBar(in scene: String) -> CGRect {
@@ -120,13 +137,21 @@ private struct AuditBounds {
            ["Frame number", "Invoice of the shop.pdf"].contains(element.label) {
             return true
         }
+        // On iPadOS 26, Organize leaves the short landscape window when Inventory
+        // stacks. FieldRowTests measures this heading through every larger text size.
+        if #unavailable(iOS 27), scene == "G18-settings", issue.auditType == .dynamicType,
+           auditSize == "large", UIDevice.current.userInterfaceIdiom == .pad,
+           let element, element.elementType == .staticText, element.identifier.isEmpty, element.label == "Organize" {
+            return true
+        }
         // At the default size these rows leave the iPad's viewport as their icons
         // move above the text. XCTest stops measuring their labels. The account test
         // scrolls each row into view and checks its growth on both launches.
         if scene == "G18-account", issue.auditType == .dynamicType, auditSize == "large",
            UIDevice.current.userInterfaceIdiom == .pad, let element, element.elementType == .staticText,
            element.identifier.isEmpty, [
-               "Devices", "Where you are signed in", "Sign-in history", "When and where your account was used",
+               "Connected accounts", "Devices", "Where you are signed in",
+               "Sign-in history", "When and where your account was used",
                "Access tokens", "Access for scripts and other apps",
                "Copy of my data", "Everything the server keeps about your account"
            ].contains(element.label) {

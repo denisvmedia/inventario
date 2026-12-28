@@ -18,6 +18,11 @@ struct FieldRowTests {
         checkGrowth(PickLabel(name: "Item type", value: "Other", symbol: "shippingbox"))
     }
 
+    @Test
+    func theOrganizeHeadingFollowsTheTextSize() {
+        checkGrowth(SectionName(.Settings.organize))
+    }
+
     private func checkGrowth(_ view: some View) {
         func height(_ size: DynamicTypeSize) -> CGFloat {
             let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, size))

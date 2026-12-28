@@ -1134,7 +1134,10 @@ Run `tools/test.sh --audit` for both apps, or add `--only iphone` or `--only ipa
 Use the same simulator and server options as for `--ui`. As with other UI tests, use a dedicated
 simulator. Test launches clear the app's local state. Xcode runs every audit type
 in light and dark appearances, at the default and largest accessibility text sizes. The script restores
-both simulator settings. Inspect the named scenes in `build/results/screenshots/` and the audit
+both simulator settings. If XCTest times out while inspecting a screen
+(audit error -56 on iPadOS 26), the test logs the timeout and repeats only
+the unfinished check once. Any reported issues still fail the test, as does a
+second timeout. Inspect the named scenes in `build/results/screenshots/` and the audit
 diagnostics in the result bundles. The scheduled build checks both apps and the iOS 26 lane runs
 the same audits.
 
@@ -1157,10 +1160,16 @@ can move below the window when the rows stack. Only its static label at the
 default size is exempt from the iPad Dynamic Type check. The test scrolls to the
 area and checks its frame at both launch sizes.
 
+On iPadOS 26, the Organize heading can move out of the short landscape
+window when the Inventory rows stack. Only that heading at the default
+size is exempt from the Dynamic Type check there. A hosted test measures
+it at every larger size.
+
 On the iPad Account page the icons move above the text as the rows grow.
 XCTest loses the two labels of each row that moves below the window. The
 default-size Dynamic Type exception matches only the specific titles and
-descriptions of Devices, Sign-in history, Access tokens and Copy of my data.
+descriptions of Connected accounts (when present), Devices, Sign-in history,
+Access tokens and Copy of my data.
 The test scrolls to each button and measures its height at both sizes. All
 checks still apply to the buttons and to the labels at the largest size.
 

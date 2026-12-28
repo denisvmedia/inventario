@@ -4,20 +4,6 @@ final class AccessibilityTests: AppTestCase {
     private var world = StubInventario.World()
     private var server: StubServer!
 
-    private func startAudit() throws {
-        try requireAudit()
-        server = try finish { [world] in
-            try await StubInventario.start(in: world) { request in
-                // Keep the sample on screen as it grows. The real long name, service and warranty
-                // marks and the single item counted in Kitchen are all present, without filler boxes.
-                guard request.method == "GET", let url = URLComponents(string: request.target),
-                      url.path == "/api/v1/g/home/commodities" else { return nil }
-                let items = StubItems.all.filter { [1, 2, 3, 7].contains($0.id) }
-                return StubItems.answer("commodities", url.queryItems ?? [], of: items).map { .json($0) }
-            }
-        }
-    }
-
     func testConnectAndSignIn() throws {
         try startAudit()
         launch()
@@ -144,24 +130,6 @@ final class AccessibilityTests: AppTestCase {
         try auditPage("G13-area")
     }
 
-    // When the text size changes, iPadOS replaces the five labels of the floating
-    // tab bar. Audit them in place first, then resize with the full sidebar visible.
-    private func auditPage(_ name: String) throws {
-        let toggle = button("ToggleSideBar")
-        guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
-        let close = app.systemButton("ToggleSideBar", "Hide Sidebar", "Hide sidebar")
-        try audit(name) {
-            XCUIDevice.shared.orientation = .landscapeLeft
-            self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
-            self.press(toggle)
-            self.keepPicture(name + "-sidebar")
-        }
-        press(close)
-        reach(toggle)
-        XCUIDevice.shared.orientation = .portrait
-        wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
-    }
-
     func testActivityFilesAndInbox() throws {
         // At the default size a tile deliberately shows one line. XCTest reports every
         // ellipsis as clipping without providing an element. Audit all file kinds and
@@ -199,13 +167,21 @@ final class AccessibilityTests: AppTestCase {
         try auditPage("G17-inbox")
     }
 
-    func testSettingsAndAccount() throws {
+    func testSettings() throws {
         try startAudit()
         launch(on: server.address)
         openSettings()
         checkFrame(app.navigationBars["Settings"].staticTexts["Settings"].firstMatch)
         checkFrame(button("open-account"))
         try auditPage("G18-settings")
+    }
+
+    // On iPadOS 26 the clipping audit can stall if a second screen starts
+    // resizing in the process that just rotated and resized Settings.
+    func testAccount() throws {
+        try startAudit()
+        launch(on: server.address)
+        openSettings()
         press(button("open-account"))
         see(button("edit-profile"))
         let email = app.staticTexts["account-email"].firstMatch
@@ -214,6 +190,15 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertEqual(email.value as? String, StubInventario.email)
         try auditPage("G18-account")
         if UIDevice.current.userInterfaceIdiom == .pad {
+            // At maximum size the list has not created the rows below Two-step sign-in yet.
+            // Bring Devices into view before looking for the optional provider row above it.
+            scroll(to: button("devices"))
+            let provider = button("connected-accounts")
+            if provider.exists {
+                let height = provider.frame.height
+                print("G18 connected-accounts at \(auditSize ?? ""): \(height) pt")
+                XCTAssertGreaterThanOrEqual(height, auditSize == "large" ? 44 : 100)
+            }
             for id in ["devices", "sign-in-history", "access-tokens", "personal-export"] {
                 let row = button(id)
                 scroll(to: row)
@@ -280,6 +265,38 @@ final class AccessibilityTests: AppTestCase {
 }
 
 private extension AccessibilityTests {
+    func startAudit() throws {
+        try requireAudit()
+        server = try finish { [world] in
+            try await StubInventario.start(in: world) { request in
+                // Keep the sample on screen as it grows. The real long name, service and warranty
+                // marks and the single item counted in Kitchen are all present, without filler boxes.
+                guard request.method == "GET", let url = URLComponents(string: request.target),
+                      url.path == "/api/v1/g/home/commodities" else { return nil }
+                let items = StubItems.all.filter { [1, 2, 3, 7].contains($0.id) }
+                return StubItems.answer("commodities", url.queryItems ?? [], of: items).map { .json($0) }
+            }
+        }
+    }
+
+    // When the text size changes, iPadOS replaces the five labels of the floating
+    // tab bar. Audit them in place first, then resize with the full sidebar visible.
+    func auditPage(_ name: String) throws {
+        let toggle = button("ToggleSideBar")
+        guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
+        let close = app.systemButton("ToggleSideBar", "Hide Sidebar", "Hide sidebar")
+        try audit(name) {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
+            self.press(toggle)
+            self.keepPicture(name + "-sidebar")
+        }
+        press(close)
+        reach(toggle)
+        XCUIDevice.shared.orientation = .portrait
+        wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
+    }
+
     func turnToLandscape() {
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The device did not turn") { self.app.frame.width > self.app.frame.height }
