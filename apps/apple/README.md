@@ -1221,11 +1221,12 @@ the whole square preview in the contrast sample for the caption. The caption sit
 below it. Its contrast is 20.05:1 in light mode and 17.98:1 in dark mode. Only
 contrast findings on these two file names with the combined bounds are excluded.
 
-At the default size, file tiles use a single line. XCTest reports the intended
-ellipsis as clipped text without identifying the affected element. The Files audit
-uses short names at that size. The search test checks the full spoken names on the
-original tiles. Hosted tests measure wrapping above the default size, and the
-largest-size audit uses the original long names.
+File tiles grow to show the full name at every text size. Hosted tests measure
+wrapping across all Dynamic Type sizes. The Files audit uses the six original
+samples at both text sizes, including all four long names. On iOS 26 the next
+row of repeated PDFs sits behind the upload button and the tab bar fade.
+The search test includes all 44 extra PDFs for pagination and checks the full
+spoken names of the four long files.
 
 At the default size, the new item form runs the Dynamic Type audit
 in landscape. In portrait, SwiftUI can recycle the lower rows as the captions

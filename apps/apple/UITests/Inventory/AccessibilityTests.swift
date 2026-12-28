@@ -150,22 +150,9 @@ final class AccessibilityTests: AppTestCase {
     }
 
     func testActivityFilesAndInbox() throws {
-        // At the default size a tile deliberately shows one line. XCTest reports every
-        // ellipsis as clipping without providing an element. Audit all file kinds and
-        // owner counts with compact names here. FilesTests checks the full spoken names
-        // of the four elided files, and FileTileTests measures wrapping. At maximum size
-        // also run every audit on the original long names.
-        let compact = auditSize == "large"
-        if compact {
-            world = StubInventario.World(StubFiles([
-                .init(id: "71", name: "Bill.pdf", type: "application/pdf", kind: "documents", tags: ["receipt"]),
-                .init(id: "67", name: "Bicycle", type: "image/jpeg"),
-                .init(id: "73", name: "Book.pdf", type: "application/pdf", kind: "documents", tags: ["manual"]),
-                .init(id: "14", name: "Frame number", type: "image/jpeg", items: ["2"]),
-                .init(id: "74", name: "Lease.pdf", type: "application/pdf", items: ["office", "7"], kind: "documents"),
-                .init(id: "75", name: "Data.xml", type: "application/xml", kind: "other", isBackup: true)
-            ]))
-        }
+        // Keep every sample name and owner count. FilesTests exercises the extra pages of
+        // repeated PDFs, whose third row scrolls behind the upload button and tab bar on iOS 26.
+        world = StubInventario.World(StubFiles(StubFiles.samples))
         try startAudit()
         world.inbox.add(item: "8", "Fridge", type: "white_goods")
         launch(on: server.address)
@@ -177,7 +164,7 @@ final class AccessibilityTests: AppTestCase {
         try auditPage("G14-activity")
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
-            .matching(NSPredicate(format: "label BEGINSWITH %@", compact ? "Bill.pdf" : "Invoice of the shop.pdf"))
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Invoice of the shop.pdf"))
             .firstMatch
         reach(invoice)
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
