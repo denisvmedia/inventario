@@ -36,7 +36,7 @@ android.issue = 3451
 android.expires = 2027-12-01
 apple.status = "done"
 apple.evidence = ["InventoryCommands.swift#InventoryCommands", "InventoryCommands.swift#keyboardRow", "ItemSelectionLayer.swift#ItemSelectionLayer"]
-apple.tests = ["KeyboardTests.swift#testTabsSearchReloadAndSettings", "KeyboardTests.swift#testDeleteAsksBeforeMovingTheSelectionToTrash"]
+apple.tests = ["KeyboardTests.swift#testTabsSearchReloadAndSettings", "KeyboardTests.swift#testRotatedSelectionStillAsksBeforeMovingToTrash", "ItemListTests+Keyboard.swift#deleteOnlyAsksForTheVisibleSelection", "ItemListTests+Keyboard.swift#escapeClearsTheSelectionWithoutAnAction"]
 
 [[capability]]
 id = "apple.platform.resizing"
