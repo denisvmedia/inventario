@@ -1,4 +1,4 @@
-<!-- sourceHash: a10233cc531278fdb45c45e8c7b3f64887675959 -->
+<!-- sourceHash: b7d72f0a85bac4216b1d4e8aed4fff065add645c -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -134,3 +134,7 @@ cd inventario/example
 распространяется по [лицензии PolyForm Strict 1.0.0 (на английском)](apps/android/LICENSE).
 [Версия Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 была выпущена по MIT.
+
+Приложения [Inventario](https://denisvmedia.github.io/inventario/edge/ru/ios/) и
+[Inventario Admin](https://denisvmedia.github.io/inventario/edge/ru/ios-admin/)
+для iPhone и iPad распространяются по [лицензии PolyForm Strict 1.0.0 (на английском)](apps/apple/LICENSE).
