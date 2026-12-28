@@ -15,6 +15,7 @@ struct InventoryFrame: View {
     var body: some View {
         TabView(selection: Binding { navigator.tab } set: { navigator.choose($0) }) {
             ForEach(AppTab.allCases) { tab in
+                let count = badge(of: tab)
                 Tab(value: tab) {
                     TabStack(tab: tab, workspace: workspace, navigator: navigator, windowTop: windowTop) {
                         root(of: tab)
@@ -23,7 +24,9 @@ struct InventoryFrame: View {
                 } label: {
                     Label { Text(tab.title) } icon: { Image(systemName: tab.symbol) }
                 }
-                .badge(badge(of: tab))
+                .badge(count)
+                // A visible badge on iOS 26 can leave the tab's accessibility value empty.
+                .accessibilityValue(count ?? Text(verbatim: ""), isEnabled: count != nil)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
