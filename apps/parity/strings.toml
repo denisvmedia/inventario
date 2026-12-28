@@ -85,6 +85,12 @@ issue = 3481
 expires = 2027-12-01
 
 [[apple_only]]
+key = "upload_paused"
+reason = "Only iOS lets the person stop continued processing from the system progress display."
+issue = 3506
+expires = 2027-12-01
+
+[[apple_only]]
 key = "unsent_files_lost"
 reason = "The Android app deletes the files that wait for an account that is gone without a message."
 issue = 3483
@@ -296,4 +302,10 @@ expires = 2027-12-01
 key = "reload"
 reason = "The View menu on iPad offers the same action as pulling down a list."
 issue = 3507
+expires = 2027-12-01
+
+[[apple_only]]
+key = "acting_expired"
+reason = "The operator stays signed in after a support session ends, so the alert omits the instruction to sign in again."
+issue = 3505
 expires = 2027-12-01

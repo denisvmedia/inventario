@@ -6,6 +6,19 @@ import Testing
 
 struct OfficeRowTests {
     @Test
+    func onlyAnActiveUserWhoIsNotAnAdministratorCanBeOpened() throws {
+        let eligible = try OfficeRow(["id": "u", "is_active": true, "is_system_admin": false])
+        let waiting = try OfficeRow([
+            "id": "u", "is_active": true, "is_system_admin": false, "awaits_email_confirmation": true
+        ])
+        #expect(eligible.canActAsUser)
+        #expect(!waiting.canActAsUser)
+        #expect(try !OfficeRow(["id": "u", "is_active": false, "is_system_admin": false]).canActAsUser)
+        #expect(try !OfficeRow(["id": "u", "is_active": true, "is_system_admin": true]).canActAsUser)
+        #expect(try !OfficeRow(["id": "u", "is_active": true]).canActAsUser)
+    }
+
+    @Test
     func inventoryMemberships() throws {
         let group = try OfficeRow(["id": "g1", "attributes": ["tenant_id": "t1", "status": "active"]])
         let member = try OfficeRow(["id": "m1", "member_user_id": "u1", "role": "owner"])

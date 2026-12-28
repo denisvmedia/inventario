@@ -101,6 +101,7 @@ extension FileList {
 struct FileFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
     @AppStorage(ListShape.keyOfFiles) private var shape = ListShape.tiles
     let list: FileList
 
@@ -108,7 +109,7 @@ struct FileFilterSheet: View {
         NavigationStack {
             Form {
                 Group {
-                    Section { ShapePicker(shape: $shape) }
+                    Section { ShapePicker(shape: visit.map { Bindable($0).files } ?? $shape) }
                     Section {
                         Picker(
                             .Files.fileCategory,

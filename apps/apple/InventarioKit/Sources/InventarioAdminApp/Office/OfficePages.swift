@@ -124,6 +124,7 @@ struct OfficeUserPage: View {
                 NavigationLink(value: OfficeRoute.tenant(user.tenantID)) { Text(.Office.openTenant) }
             }
             Section {
+                ActAsButton(user: user)
                 if user.waiting || user.blocked {
                     Button(user.waiting ? .Office.activate : .Office.unblock) { blocking = false }
                 }

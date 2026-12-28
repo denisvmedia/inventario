@@ -655,6 +655,29 @@
         }
       }
     },
+    "upload_paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávání se zastavilo. Soubor zůstal v zařízení. Zkuste to znovu nebo aplikaci znovu spusťte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload stopped. The file is still on this device. Try again or restart the app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка остановлена. Файл остался на устройстве. Повторите попытку или перезапустите приложение."
+          }
+        }
+      }
+    },
     "upload_refused" : {
       "extractionState" : "manual",
       "localizations" : {

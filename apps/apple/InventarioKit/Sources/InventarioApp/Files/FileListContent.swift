@@ -7,6 +7,7 @@ struct FileListContent: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.open) private var open
     @Environment(Uploads.self) private var uploads: Uploads?
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
     @AppStorage(ListShape.keyOfFiles) private var shape = ListShape.tiles
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     let list: FileList
@@ -15,7 +16,7 @@ struct FileListContent: View {
     let chooseTags: () -> Void
 
     var body: some View {
-        let form = ListForm(shape, in: layout, scale: scale)
+        let form = ListForm(visit?.files ?? shape, in: layout, scale: scale)
         let cell = cell(form)
         Group {
             if form.kind == .rows {

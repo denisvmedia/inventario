@@ -155,6 +155,8 @@ extension Connection {
         with password: Secret, after change: APIOperation, body: JSONValue, unfit: Failure
     ) async throws {
         let start = try current()
+        // A password change must never turn a support session into a renewable sign-in.
+        guard start.session.refresh != nil else { throw Failure.forbidden }
         let url = try endpoint.api(change)
         let work = Task {
             try await authorized(as: start) { session in
@@ -245,7 +247,7 @@ extension Connection {
         defer { calls.end() }
         if !isStored { await storeAgain() }
         var present = try latest(of: start)
-        if present.session.expiresAt.timeIntervalSince(now()) < Self.shortestRest {
+        if present.session.refresh != nil, present.session.expiresAt.timeIntervalSince(now()) < Self.shortestRest {
             present = try await renewed(present)
         }
         do {

@@ -36,7 +36,7 @@ extension UploadQueue {
             Entry(
                 record: UploadRecord(
                     id: id, number: first + offset, target: target, title: "", mimeType: "", isDocument: false
-                )
+                ), continues: true
             )
         }
         tell()
@@ -65,7 +65,11 @@ extension UploadQueue {
             mimeType: staged.mimeType, isDocument: staged.isDocument
         )
         try store.add(record)
-        entries[index] = Entry(record: record, stored: record, isStaged: true, isQueued: true)
+        // The system can stop the batch while a picker is still copying a file.
+        entries[index].record = record
+        entries[index].stored = record
+        entries[index].isStaged = true
+        entries[index].isQueued = !entries[index].paused
         tell()
         work()
     }

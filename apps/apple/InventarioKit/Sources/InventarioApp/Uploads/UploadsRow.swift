@@ -43,7 +43,7 @@ struct UploadsRow: View {
         }
     }
 
-    private var failed: [Upload] { files.filter { $0.failure != nil } }
+    private var failed: [Upload] { files.filter { $0.needsAttention } }
     /// The reason of the first failure. The others most often have the same.
     private var note: LocalizedStringResource? { failed.first?.note() }
 
@@ -94,7 +94,7 @@ struct UploadsLine: View {
 extension [Upload] {
     /// How many of the files are on their way, or how many did not arrive.
     fileprivate var summary: LocalizedStringResource {
-        let failed = count { $0.failure != nil }
+        let failed = count { $0.needsAttention }
         return failed == 0 ? .Uploads.uploadingFiles(count) : .Uploads.filesNotUploaded(failed)
     }
 }

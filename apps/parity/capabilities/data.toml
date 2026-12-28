@@ -4,8 +4,8 @@ title = "Captured photos, cached files, drafts and queued uploads of another ser
 apps = ["inventory"]
 android.status = "done"
 android.evidence = ["AppUi.kt#KeepOnlyFilesOf", "Uploads.kt#OtherAccount"]
-apple.status = "pending"
-apple.issue = 3488
+apple.status = "done"
+apple.evidence = ["OtherAccount.swift#OtherAccount", "Housekeeper.swift#Housekeeper", "RootView.swift#RootView"]
 
 [[capability]]
 id = "data.no-backup"

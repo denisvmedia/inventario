@@ -88,7 +88,10 @@ extension UploadQueue {
     var uploads: [Upload] {
         load()
         return entries.map {
-            Upload(id: $0.record.id, target: $0.record.target, failure: $0.failure, triesAgain: $0.again != nil)
+            Upload(
+                id: $0.record.id, target: $0.record.target, failure: $0.failure,
+                triesAgain: $0.again != nil, paused: $0.paused
+            )
         }
     }
 
