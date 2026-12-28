@@ -15,6 +15,7 @@ struct AccountButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .accessibilityLabel(Text(label))
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: "person.crop.circle") }
         .accessibilityIdentifier("account")

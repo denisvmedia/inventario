@@ -138,6 +138,7 @@ private struct InboxEntries: View {
             Section {
                 ForEach(entries ?? []) { entry in
                     row(entry, symbols)
+                        .contextMenu { discardButton(entry) }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) { discardButton(entry) }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.brandSurface)

@@ -30,6 +30,7 @@ struct ItemSelectionLayer: ViewModifier {
                 ],
                 more: more
             )
+            .focusedSceneValue(\.trashSelection, canTrash ? KeyboardAction { begin(.trash) } : nil)
             .sheet(item: $request) { chosen in
                 BulkSheet(task: chosen.id, items: chosen.items, workspace: workspace) { list.selection.end() }
             }
@@ -39,6 +40,11 @@ struct ItemSelectionLayer: ViewModifier {
                     request = nil
                 }
             }
+    }
+
+    private var canTrash: Bool {
+        request == nil && workspace.canWrite && list.selection.isActive && !list.selection.ids.isEmpty
+            && list.answered == list.query
     }
 
     private func begin(_ task: BulkTask) {

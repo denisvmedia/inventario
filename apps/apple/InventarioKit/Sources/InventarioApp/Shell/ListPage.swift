@@ -56,13 +56,7 @@ struct ListPage<Content: View>: View {
         page
             .navigationTitle(title)
             .onChange(of: active == nil) { if active != nil { isSearching = false } }
-            .background {
-                // For a keyboard. The system lists the text next to the keys.
-                Button { isSearching = true } label: { search.prompt }
-                    .keyboardShortcut("f")
-                    .opacity(0)
-                    .accessibilityHidden(true)
-            }
+            .focusedSceneValue(\.searchList, active == nil ? KeyboardAction { isSearching = true } : nil)
     }
 
     private var field: SearchField { SearchField(search: search, focus: $isSearching) }
@@ -209,6 +203,7 @@ struct FilterButton: View {
             .barSymbol()
         }
         .accessibilityValue(filter.count > 0 ? Text(filter.count, format: .number) : Text(verbatim: ""))
+        .hoverEffect(.highlight)
         .accessibilityIdentifier("filters")
     }
 }

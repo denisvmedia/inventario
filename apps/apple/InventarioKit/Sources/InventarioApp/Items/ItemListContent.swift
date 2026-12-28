@@ -41,6 +41,7 @@ struct ItemListContent<Header: View>: View {
             workspace.reload()
             await list.finish(workspace.version)
         }
+        .focusedSceneValue(\.itemArea, list.query.area.isEmpty ? nil : list.query.area)
         .modifier(ItemSelectionLayer(list: list, workspace: workspace))
         .modifier(ItemListLoading(list: list, workspace: workspace))
         // The rows in sight can be near the end already, for example after a reload.
@@ -205,6 +206,7 @@ struct ItemCell: View {
             }
         }
         .buttonStyle(ItemButtonStyle(sight: sight, item: look.id, corner: kind == .rows ? 0 : 16))
+        .keyboardRow(open: open)
         // Let List handle taps and two-finger drags on rows in edit mode.
         .allowsHitTesting(kind != .rows || isSelected == nil)
         // The cover of a card is on the leading side. The other corner belongs to its name.
