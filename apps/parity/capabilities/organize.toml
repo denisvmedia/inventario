@@ -61,7 +61,11 @@ operations = [
 ]
 vectors = ["custom-fields.json"]
 android.status = "done"
-android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#keepOptions"]
+android.evidence = ["Organize.kt#CustomFieldsScreen", "Organize.kt#editedChoices"]
+android.tests = [
+  "OrganizeTest.kt#changingAndMovingAChoiceKeepsItsId",
+  "OrganizeTest.kt#removingAndRetypingAChoiceStartsANewIdentity",
+]
 android.routes = ["fields"]
 apple.status = "pending"
 apple.issue = 3496
