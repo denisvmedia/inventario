@@ -149,4 +149,9 @@
         <item quantity="many">Ze seznamu zmizí %d selhání</item>
         <item quantity="other">Ze seznamu zmizí %d selhání</item>
     </plurals>
+    <string name="ai_source_own">Tento tenant používá vlastní poskytovatele</string>
+    <string name="ai_custom_tenant_hint">Použít klíče uložené pro tohoto tenanta</string>
+    <string name="ai_not_allowed_tenants">Tento server nedovoluje tenantům vlastní poskytovatele.</string>
+    <string name="ai_groups_allowed">Inventáře si mohou zvolit vlastní</string>
+    <string name="ai_groups_allowed_hint">Správce inventáře pak může nastavit jeho poskytovatele nebo rozpoznávání vypnout.</string>
 </resources>
