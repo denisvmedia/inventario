@@ -19,6 +19,12 @@ issue = 3498
 expires = 2027-12-01
 
 [[apple_only]]
+key = "report_too_many"
+reason = "Apple stops at the 100-page limit and asks for a smaller selection. Android prints the first 100 pages without saying which items it omitted."
+issue = 3502
+expires = 2027-12-01
+
+[[apple_only]]
 key = "changed_elsewhere"
 reason = "The Android app asks the person to open the item again, which loses what they have entered."
 issue = 3489
@@ -109,8 +115,8 @@ issue = 3504
 expires = 2027-12-01
 
 [[apple_only]]
-key = "tenants_later"
-reason = "The Android app has the pages for tenants. The text goes when the Apple app has them."
+key = "system_administrator"
+reason = "Apple marks system administrators on the user page. Android only checks that status when offering actions."
 issue = 3504
 expires = 2027-12-01
 
@@ -220,13 +226,6 @@ issue = 3488
 expires = 2027-12-01
 android_sha = "b1147401"
 
-[[wording]]
-key = "lock_summary_off"
-reason = "The Apple text is that of the Android inventory app. The Android administration app has another text for this key."
-issue = 3497
-expires = 2027-12-01
-android_sha = "c1cfd5b4"
-
 [[apple_only]]
 key = "files_not_changed"
 reason = "The Android app calls the files that it could not change items."
@@ -238,13 +237,6 @@ key = "scan_not_set_up"
 reason = "The Android app says that the server has a problem, and that the person should try again later."
 issue = 3493
 expires = 2027-12-01
-
-[[wording]]
-key = "lock_about"
-reason = "The administration on Apple does not keep the operator signed in yet, and the Android text says so."
-issue = 3504
-expires = 2027-12-01
-android_sha = "7edb6069"
 
 [[wording]]
 key = "lock_fingerprint"

@@ -3,11 +3,13 @@ import SwiftUI
 
 /// The texts of the sign-in that differ between the two kinds of accounts.
 public struct SignInTexts {
+    let hint: LocalizedStringResource?
     let intro: LocalizedStringResource?
     let email: LocalizedStringResource
 
     /// `intro` says which account is meant, and `email` is the name of the field.
-    public init(intro: LocalizedStringResource?, email: LocalizedStringResource) {
+    public init(intro: LocalizedStringResource?, email: LocalizedStringResource, hint: LocalizedStringResource? = nil) {
+        self.hint = hint
         self.intro = intro
         self.email = email
     }
@@ -171,6 +173,12 @@ public struct SignInScreen<Remedy: View>: View {
                 Section { ServerRow(connection.endpoint) }
                 if !typeSize.isAccessibilitySize { providers }
                 if model.providerStep == nil { form }
+                if let hint = texts.hint {
+                    Section {
+                        Text(hint).font(.note).foregroundStyle(.brandMuted)
+                            .accessibilityIdentifier("sign-in-hint")
+                    }
+                }
             } action: {
                 if model.providerStep == nil {
                     VStack(spacing: 4) {

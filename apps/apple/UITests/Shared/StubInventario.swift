@@ -36,12 +36,14 @@ enum StubInventario {
     /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
         delay: Duration = .zero, offersProvider: Bool = false, redirects: Bool = false,
-        in world: World = World(), port: Int = 0
+        in world: World = World(), port: Int = 0,
+        respond: @escaping @Sendable (StubServer.Request) -> Reply? = { _ in nil }
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         let account = StubAccount()
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
+            if let reply = respond(request) { return reply }
             if offersProvider, let answer = providerAnswer(request, account, redirects) { return answer }
             return await answer(request, in: world, account)
         }

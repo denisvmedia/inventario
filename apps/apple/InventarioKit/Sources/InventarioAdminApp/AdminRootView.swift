@@ -5,6 +5,7 @@ import SwiftUI
 /// The first view of the admin app.
 public struct AdminRootView: View {
     private let connections: Connections
+    @State private var storageFailure = false
     private let lock: LockKeeper
 
     /// `connections` is the only one of its plane in the process, also with several windows.
@@ -21,12 +22,29 @@ public struct AdminRootView: View {
                 OfficeView(active, account) { try await connections.signOut(of: active) }
             }
         }
+        .onChange(of: lock.isOn) { updateSession() }
+        .alert(Text(Failure.storage.text), isPresented: $storageFailure) {
+            Button(.Office.retry) { updateSession() }
+            Button(.Shared.cancel, role: .cancel) {}
+        }
         .chosenTheme()
+    }
+
+    private func updateSession() {
+        Task {
+            do {
+                try await connections.lockChanged()
+            } catch {
+                storageFailure = true
+            }
+        }
     }
 }
 
 extension LockTexts {
-    static let `operator` = LockTexts(title: .Office.lockTitle, about: .Office.lockAbout)
+    static let `operator` = LockTexts(
+        title: .Office.lockTitle, about: .Office.lockAbout, whenOff: .Office.lockSummaryOff
+    )
 }
 
 extension ServerTexts {

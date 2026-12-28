@@ -139,6 +139,29 @@
         }
       }
     },
+    "currency_changing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Měna se právě mění"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The currency is being changed"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Валюта меняется"
+          }
+        }
+      }
+    },
     "delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -319,6 +342,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Неверная почта или пароль."
+          }
+        }
+      }
+    },
+    "error_currency_fixed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na tomto serveru nelze měnu inventáře změnit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this server the currency of an inventory cannot be changed."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом сервере нельзя сменить валюту инвентаря."
+          }
+        }
+      }
+    },
+    "error_currency_limit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Měnu lze změnit dvakrát za den. Zkuste to znovu zítra."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The currency can change twice a day. Try again tomorrow."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Валюту можно сменить два раза в день. Попробуйте снова завтра."
+          }
+        }
+      }
+    },
+    "error_currency_preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceny se změnily, nebo se výsledek ukázal už příliš dávno. Nechte si ho ukázat znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The prices have changed, or the result was shown too long ago. Show it again."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цены изменились, или результат показан слишком давно. Покажите его ещё раз."
           }
         }
       }
@@ -1055,6 +1147,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Этот сервер не принимает новые аккаунты. Если вас пригласили, вставьте ссылку из приглашения."
+          }
+        }
+      }
+    },
+    "error_restore_running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V tomto inventáři se právě obnovuje záloha. Zkuste to znovu potom."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A backup is being restored in this inventory. Try again after that."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом инвентаре восстанавливается резервная копия. Попробуйте снова после этого."
           }
         }
       }

@@ -306,9 +306,11 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
-- **Operators.** The session of an operator is only in memory, also with an app lock.
-  `OperatorStore` keeps the server and the scope in the
-  Keychain. It erases a session that it finds there and does not use it.
+- **Operators.** `OperatorStore` keeps the server and the scope in the Keychain. It
+  saves the session only while the app has a PIN. Setting a PIN saves the running
+  session. Removing the PIN erases the stored session and keeps the operator signed
+  in until the app closes. On launch without a PIN, the app erases any stored session
+  before opening the connection.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
   neither. An app without this file deletes every Keychain item it has, also the app
@@ -537,11 +539,12 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
 - **Second step.** `SignInScreen` begins with the code when `Active.secondStep` is set.
   The code is then the first page of the stack, not one that is pushed.
 
-`OfficeView` is the root view of the admin app. `OperatorModel` has the role of the
-operator: first the one from the sign-in, then the one in the profile, which it asks the
-server for. The role is nil when the app does not know it, and a control that needs a role
-is left out then. `OperatorPage` has no title and no navigation of its own, so another
-page can open it.
+`OfficeView` shows tenants, inventories and failed tasks in a stack on iPhone and
+beside their details on a wide iPad. `OfficePager` refreshes all the pages already
+loaded when an operator changes a record. `OperatorModel` first has the role from
+sign-in, then the one from the server profile. Controls for platform administrators
+appear only after that profile confirms the role. The account picture opens
+`OperatorPage` with the profile, app settings and sign-out.
 
 `Design/` has the parts that every form uses: `ActionForm` keeps its `MainButton`
 above the keyboard, scrolls to an `ErrorRow` and lets VoiceOver read it. In a sheet
@@ -992,6 +995,14 @@ initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 ## Checks on a device
 
 The tests cannot see some things. Try these on a real iPhone before a release.
+
+**Printing.** Open an item and choose Print label. Print an A4 sheet on Avery
+L7160 or a Letter sheet on Avery 5160, with one position skipped. Check that the
+first position stays empty and the code fits the second label. Use matching
+paper, since a printer can scale a sheet to another size. Scan the printed
+code with the app and check that it opens the same item. Repeat with an area
+label from Settings. Then open Reports and print an insurance report. Check
+the photos, totals, inventory name, date and page numbers on the paper.
 
 **A sign-in with a provider.** It needs a server with a provider, for example single
 sign-on. Go through each of these:

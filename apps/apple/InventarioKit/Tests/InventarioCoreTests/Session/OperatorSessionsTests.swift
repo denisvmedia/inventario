@@ -75,7 +75,7 @@ struct OperatorSessionsTests {
     }
 
     @Test
-    func theDeviceNeverHasTheSession() async throws {
+    func theDeviceNeverHasTheSessionWithoutAPIN() async throws {
         let server = try await StubServer { request in
             request.target.hasSuffix("login") ? .operator("old", lifetime: 0) : .operator("new")
         }
@@ -93,6 +93,50 @@ struct OperatorSessionsTests {
         let active = try #require(await office(device).active)
         #expect(active.connection.endpoint.address == server.address + "/api/v1")
         #expect(active.account == nil && !active.hasEnded)
+    }
+
+    @Test
+    func aPINStoresTheRenewedSessionAndRoleForTheNextStart() async throws {
+        let server = try await StubServer { request in
+            request.target.hasSuffix("login") ? .operator("old", lifetime: 0) : .operator("renewed")
+        }
+        let device = Device(try SavedConnection(server, session: nil))
+        func launch() async throws -> Connections {
+            let store = OperatorStore(device) { true }
+            let office = Connections(plane: .operator, client: .sample, store: store)
+            try await office.restore()
+            return office
+        }
+        let connections = try await launch()
+        try await signIn(to: connections)
+        _ = try await connections.connection.api(Things.list)
+        let restarted = try await launch()
+        #expect(await restarted.active?.account == .operator)
+        _ = try await restarted.connection.api(Things.list)
+        #expect(try server.sent(3)["Cookie"] == "backoffice_refresh_token=refresh-renewed")
+        #expect(try server.sent(3)["Origin"] == server.address)
+        #expect(try server.sent(3)["X-CSRF-Token"] == nil)
+    }
+
+    @Test
+    func onlyAPINKeepsTheOperatorSignedIn() async throws {
+        let server = try await StubServer { _ in .operator("running") }
+        let device = Device(try SavedConnection(server, session: nil))
+        let pin = Watched(false)
+        let store = OperatorStore(device) { pin.value }
+        let connections = Connections(plane: .operator, client: .sample, store: store)
+        try await connections.restore()
+        try await signIn(to: connections)
+        #expect(device.read()?.session == nil)
+
+        pin.change { $0 = true }
+        try await connections.lockChanged()
+        #expect(device.read()?.session?.account == .operator)
+        pin.change { $0 = false }
+        try await connections.lockChanged()
+        #expect(device.read()?.session == nil)
+        #expect(await connections.active?.account == .operator)
+        #expect(try await office(device).active?.account == nil)
     }
 
     @Test
