@@ -3996,7 +3996,11 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Open the SSO provider in an external browser */
+        /**
+         * Open the SSO provider in an external browser
+         * @description If the provider cannot be prepared, the app receives error=provider_unavailable
+         *     through the Open Inventario button or a direct redirect when return=redirect.
+         */
         get: {
             parameters: {
                 query: {
@@ -4004,10 +4008,12 @@ export type paths = {
                     code_challenge: string;
                     /** @description Random base64url-encoded app state (32 bytes) */
                     state: string;
-                    /** @description Set to debug to return to the Android debug app */
+                    /** @description Set to debug to return to the debug app */
                     client?: string;
                     /** @description Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link */
                     purpose?: "link";
+                    /** @description Set to redirect to return directly to the app. Omit to show the Open Inventario button. */
+                    return?: "redirect";
                 };
                 header?: never;
                 path: {
@@ -4018,14 +4024,23 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description Redirect to the provider */
+                /** @description Native browser handoff page when the provider is unavailable */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": string;
+                    };
+                };
+                /** @description Redirect to the provider or, if unavailable and return=redirect, to the fixed app URL */
                 302: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Invalid challenge, state, or purpose */
+                /** @description Invalid challenge, state, purpose, or return mode */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -4176,7 +4191,8 @@ export type paths = {
          *     with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
          *     account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
          *     ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
-         *     Native app requests receive a browser page that returns an opaque grant or provider error to the app.
+         *     Native apps receive an opaque grant or provider error through an Open Inventario button by default.
+         *     A mobile start with return=redirect sends the browser directly to the fixed app URL instead.
          */
         get: {
             parameters: {
@@ -4206,7 +4222,7 @@ export type paths = {
                         "*/*": string;
                     };
                 };
-                /** @description Redirect to the FE redirect path the state carried */
+                /** @description Redirect to the web app or the fixed native app URL */
                 302: {
                     headers: {
                         [name: string]: unknown;

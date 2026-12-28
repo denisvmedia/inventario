@@ -13,9 +13,10 @@ extension View {
     /// Shows a bar with `actions` at the lower edge while somebody selects rows. In a narrow window it takes the place
     /// of the tabs. `isBusy` is for a change that is under way.
     func selectionBar(
-        _ selection: Selection, isBusy: Bool, selectAll: @escaping () -> Void, actions: [SelectionAction]
+        _ selection: Selection, isBusy: Bool, selectAll: @escaping () -> Void, actions: [SelectionAction],
+        more: [SelectionAction] = []
     ) -> some View {
-        modifier(SelectionBar(selection: selection, isBusy: isBusy, selectAll: selectAll, actions: actions))
+        modifier(SelectionBar(selection: selection, isBusy: isBusy, selectAll: selectAll, actions: actions, more: more))
     }
 }
 
@@ -25,6 +26,7 @@ private struct SelectionBar: ViewModifier {
     let isBusy: Bool
     let selectAll: () -> Void
     let actions: [SelectionAction]
+    let more: [SelectionAction]
 
     func body(content: Content) -> some View {
         content
@@ -35,7 +37,21 @@ private struct SelectionBar: ViewModifier {
                     ToolbarSpacer(.flexible, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) { middle }
                     ToolbarSpacer(.flexible, placement: .bottomBar)
-                    ToolbarItemGroup(placement: .bottomBar) { ForEach(actions.suffix(1), content: button) }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        ForEach(actions.suffix(1), content: button)
+                        if !more.isEmpty {
+                            Menu {
+                                ForEach(more) { action in
+                                    Button(action.title, systemImage: action.symbol, action: action.run)
+                                        .accessibilityIdentifier(action.id)
+                                }
+                            } label: {
+                                Label(.Places.moreActions, systemImage: "ellipsis")
+                            }
+                            .disabled(selection.ids.isEmpty || isBusy)
+                            .accessibilityIdentifier("bulk-more")
+                        }
+                    }
                 }
             }
     }
@@ -56,7 +72,7 @@ private struct SelectionBar: ViewModifier {
     /// The room between the buttons with a symbol. When a text needs more, the system moves it and Trash into a menu.
     private var textWidth: CGFloat {
         let width = layout.isNarrowed ? layout.listWidth : layout.size.width
-        return max(width - 120 - 48 * CGFloat(actions.count), 60)
+        return max(width - 120 - 48 * CGFloat(actions.count + (more.isEmpty ? 0 : 1)), 60)
     }
 
     private func button(_ action: SelectionAction) -> some View {

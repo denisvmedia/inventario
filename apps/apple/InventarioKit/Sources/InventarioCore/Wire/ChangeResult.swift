@@ -17,6 +17,7 @@ public struct ChangeResult: Sendable, Equatable {
     public enum Reason: Sendable, Equatable {
         /// It is in Trash or deleted.
         case missing
+        case lent
         case refused
     }
 
@@ -50,10 +51,14 @@ extension ChangeResult: WireModel {
     init(_ data: JSONValue) {
         changed = data[Field.succeeded].texts + data[Field.skipped].list.map { $0[RefusalField.id].text }
         refused = data[Field.failed].list.map { row in
-            let isMissing = ["not_found", "in_trash"].contains(row[RefusalField.code].text)
+            let reason: Reason = switch row[RefusalField.code].text {
+            case "not_found", "in_trash": .missing
+            case "lent_out": .lent
+            default: .refused
+            }
             return Refusal(
                 id: row[RefusalField.id].text, name: row[RefusalField.name].text,
-                reason: isMissing ? .missing : .refused
+                reason: reason
             )
         }
         failure = nil

@@ -28,6 +28,9 @@ struct PlaceContent: View {
             .modifier(PlaceEditLayer(edited: $edited, workspace: workspace) { close() })
             .attaches(page.attaching, to: workspace.target(page.id, page.kind.uploads), in: workspace)
             .environment(\.newItemArea, page.list.query.area)
+            .focusedSceneValue(
+                \.searchList, page.part == .items && !page.list.selection.isActive ? KeyboardAction(perform: find) : nil
+            )
     }
 
     // MARK: - The parts
@@ -52,12 +55,16 @@ struct PlaceContent: View {
 
     private var bar: some View {
         VStack(spacing: 0) {
-            Group {
-                if page.isSearching { search } else { parts }
+            if page.part == .items, page.list.selection.isActive {
+                SelectionHead(selection: page.list.selection)
+            } else {
+                Group {
+                    if page.isSearching { search } else { parts }
+                }
+                .padding(.horizontal, BarSize.margin)
+                .padding(.bottom, 8)
+                if page.part == .items, page.list.isFiltered { FilterRow(list: page.list, workspace: workspace) }
             }
-            .padding(.horizontal, BarSize.margin)
-            .padding(.bottom, 8)
-            if page.part == .items, page.list.isFiltered { FilterRow(list: page.list, workspace: workspace) }
         }
     }
 
@@ -69,6 +76,10 @@ struct PlaceContent: View {
         }
         .pickerStyle(.segmented)
         .frame(minHeight: BarSize.button)
+    }
+
+    private func find() {
+        if page.isSearching { isFieldFocused = true } else { page.isSearching = true }
     }
 
     private var search: some View {
@@ -123,7 +134,7 @@ struct PlaceContent: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             switch page.part {
             case .items:
-                Button(.Items.search, systemImage: "magnifyingglass") { page.isSearching = true }
+                Button(.Items.search, systemImage: "magnifyingglass", action: find)
                     .accessibilityIdentifier("search-items")
                 FilterButton(filter: ListFilter(count: page.list.filterCount) { isFiltering = true })
             case .areas:
@@ -148,6 +159,9 @@ struct PlaceContent: View {
 
     private func actions(_ areas: [Area]) -> some View {
         Menu {
+            if page.part == .items, workspace.canWrite {
+                Button(.Items.chooseSeveral, systemImage: "checkmark.circle") { page.list.selection.begin() }
+            }
             if let edit {
                 Button(page.kind == .area ? .Places.editArea : .Places.editLocation, systemImage: "pencil") {
                     edit(.place(page.kind, page.id))

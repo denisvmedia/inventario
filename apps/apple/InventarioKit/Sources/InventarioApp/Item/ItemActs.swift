@@ -8,16 +8,19 @@ final class ItemActs {
     enum Form: Identifiable {
         /// The item as the person has seen it. Somebody else's change in the meantime refuses the new status.
         case status(Item)
+        case move(Item)
         case link
 
         var id: String {
             switch self {
             case .status: "status"
+            case .move: "move"
             case .link: "link"
             }
         }
     }
 
+    var canMove: Bool { workspace.canWrite && workspace.canMoveItems }
     var form: Form?
     var asksForTrash = false
     /// The link that goes away when the person agrees.
@@ -136,6 +139,9 @@ struct ItemPageMenu: View {
             }
             if canWrite {
                 Section {
+                    if acts.canMove, let item {
+                        Button(.Bulk.moveToInventory, systemImage: "shippingbox") { acts.form = .move(item) }
+                    }
                     Button(.Items.moveToTrash, systemImage: "trash", role: .destructive) { acts.asksForTrash = true }
                 }
             }
@@ -165,6 +171,8 @@ struct ItemActsLayer: ViewModifier {
                 switch form {
                 case .status(let item):
                     StatusSheet(item, currency: workspace.inventory.currency) { try await acts.change($0, of: item) }
+                case .move(let item):
+                    BulkSheet(task: .inventory, items: [item.summary], workspace: workspace)
                 case .link:
                     LinkSheet { try await acts.link($0, title: $1) }
                 }

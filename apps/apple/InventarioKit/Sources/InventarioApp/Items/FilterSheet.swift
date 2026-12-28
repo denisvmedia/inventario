@@ -60,6 +60,13 @@ struct FilterSheet: View {
     private var look: some View {
         Section {
             ShapePicker(shape: $shape)
+            if workspace.canWrite, !list.selection.isActive {
+                Button(.Items.chooseSeveral, systemImage: "checkmark.circle") {
+                    list.selection.begin()
+                    dismiss()
+                }
+                .accessibilityIdentifier("select-items")
+            }
             if let archive = query.archive {
                 Button {
                     dismiss()
