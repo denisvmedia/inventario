@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 struct FileTileTests {
     @Test
-    func aLargerFontLetsTheFileNameWrap() throws {
+    func fileNamesWrapAtEveryTextSize() throws {
         func height(_ title: String, _ size: DynamicTypeSize) throws -> CGFloat {
             let file = try InventarioCore.Attachment.sample("book", title: title)
             let tile = NamedFilePicture(file: file).environment(\.dynamicTypeSize, size)
@@ -16,10 +16,7 @@ struct FileTileTests {
         }
         let short = "Book"
         let long = "Service book of the bicycle, all pages in one file.pdf"
-        let compact = try height(short, .large)
-        let regular = try height(long, .large)
-        #expect(regular == compact)
-        for size in DynamicTypeSize.allCases where size > .large {
+        for size in DynamicTypeSize.allCases {
             let single = try height(short, size)
             let wrapped = try height(long, size)
             #expect(wrapped > single, "File title at \(size)")

@@ -32,7 +32,6 @@ struct FilePicture: View {
 
 /// The picture of a file with its name below it.
 struct NamedFilePicture: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let file: Attachment
 
     var body: some View {
@@ -41,13 +40,8 @@ struct NamedFilePicture: View {
             Text(verbatim: file.title)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
-                // The compact grid uses one line. Once the reader asks for larger text,
-                // grow the tile with its name instead of losing more letters at each step.
-                .lineLimit(typeSize > .large ? nil : 1)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
-                // Keep the visible prefix contiguous with the full spoken title. The preview
-                // already identifies the file type, even if the extension is out of sight.
-                .truncationMode(.tail)
                 .padding(.horizontal, 4)
                 .accessibilityIdentifier("file-name")
         }
