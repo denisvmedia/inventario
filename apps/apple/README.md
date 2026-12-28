@@ -987,10 +987,9 @@ server has said so far.
 | `Uploads/` | The files on their way to the server |
 | `Design/` | Parts that every feature uses |
 
-Each screen has a file of its own. A screen that is not built yet has a
-`PlaceholderPage`, which says what it will show, with the ID of its capability in
-[`apps/parity`](../parity/README.md). To build it, replace the body and keep the
-initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
+When adding a screen, connect it to `Route` and `RouteView` in `Shell/` and
+record its capability and evidence in [the parity catalog](../parity/README.md).
+The release check rejects pending capabilities.
 
 ## Checks on a device
 
