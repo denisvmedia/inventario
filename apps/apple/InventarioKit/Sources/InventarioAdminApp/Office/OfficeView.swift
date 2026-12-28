@@ -73,9 +73,9 @@ struct OfficeView: View {
     }
 
     private func showExpiry() {
-        guard office.visitExpired else { return }
-        office.visitExpired = false
-        office.notice = .Acting.actingExpired
+        guard let message = office.expiryNotice else { return }
+        office.expiryNotice = nil
+        office.notice = message
     }
 
     private var home: some View {

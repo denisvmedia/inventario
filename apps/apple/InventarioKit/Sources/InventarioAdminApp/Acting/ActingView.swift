@@ -75,7 +75,10 @@ struct ActingView: View {
             for await state in await session.connections.updates() {
                 guard case .active(let active) = state, active.account == nil else { continue }
                 await office.connections.endActing(session)
-                office.visitExpired = active.hasEnded
+                if active.hasEnded {
+                    let lost = session.filesNotSent
+                    office.expiryNotice = lost > 0 ? .Acting.filesNotSent(lost) : .Acting.actingExpired
+                }
                 office.borrowed = nil
                 return
             }

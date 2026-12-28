@@ -1,7 +1,11 @@
 import Foundation
+import Synchronization
 
 /// A temporary inventory, never shared with the operator or a later visitor.
-package struct Borrowed: Sendable {
+package final class Borrowed: Sendable {
+    private let discarded = Mutex(0)
+    package var filesNotSent: Int { discarded.withLock { $0 } }
+
     package let connections: Connections
     package let active: Connections.Active
     package let account: Account
@@ -32,7 +36,8 @@ package struct Borrowed: Sendable {
 
     fileprivate func close(expired: Bool) async {
         await connections.closeBorrowed(active, expired: expired)
-        _ = await queue.keepOnly([])
+        let count = await queue.keepOnly([])
+        discarded.withLock { $0 = count }
         try? active.folders.keepOnly([])
         try? FileManager.default.removeItem(at: root)
     }

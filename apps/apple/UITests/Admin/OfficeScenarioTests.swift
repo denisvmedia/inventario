@@ -26,7 +26,10 @@ final class OfficeScenarioTests: ScenarioTestCase {
         XCTAssertFalse(button("access-tokens").exists)
         XCTAssertFalse(button("personal-export").exists)
         keepPicture("A01-account")
-        goBack()
+        // The operator's own navigation stack remains mounted behind this inventory.
+        let accountBar = app.navigationBars["Account"]
+        press(accountBar.buttons["BackButton"].firstMatch)
+        wait("The account stays open") { !accountBar.exists }
         scroll(to: button("about"))
         see(button("about"))
         XCTAssertFalse(button("change-server").exists)

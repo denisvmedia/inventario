@@ -26,7 +26,7 @@ final class Office {
     let connections: Connections
     var borrowed: Borrowed?
     var opening = false
-    var visitExpired = false
+    var expiryNotice: LocalizedStringResource?
     var path: [OfficeRoute] = []
     var tab = OfficeTab.tenants
     var revision = 0

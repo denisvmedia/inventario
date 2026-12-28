@@ -165,9 +165,11 @@ struct SupportSessionsTests {
         #expect(!FileManager.default.fileExists(atPath: file.path()))
         #expect(try folders.existing("uploads", in: .lasting).isEmpty)
         #expect(await session.queue.uploads.isEmpty)
+        #expect(session.filesNotSent == 1)
         #expect(throws: Failure.storage) { try folders.folder("camera", of: owner, in: .lasting) }
         let next = try await start(office)
         #expect(next.active.scope != session.active.scope)
+        #expect(next.filesNotSent == 0)
         #expect(await office.unsentWhileActing() == 0)
         await office.endActing(next)
     }
