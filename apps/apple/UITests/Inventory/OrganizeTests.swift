@@ -73,6 +73,34 @@ final class OrganizeTests: AppTestCase {
         keepPicture("O04-file-tags")
     }
 
+    func testMovingAndRenamingAChoiceKeepsItsId() throws {
+        let field = KeptEntry("custom-fields", initial: """
+            {"id":"kept","attributes":{"name":"Color","type":"select","options":[
+                {"id":"a","label":"Red","item_count":4},{"id":"b","label":"Green"}
+            ]}}
+            """)
+        server = try finish { try await StubInventario.start(respond: field.reply) }
+        launch(on: server.address)
+        openSettings()
+        openSection("custom-fields")
+        press(button("entry-kept"))
+        press(button("choice-menu-b"))
+        press(app.buttons["Move up"].firstMatch)
+        replaceText(of: self.field("choice-a"), with: "Crimson")
+        press(button("main-action"))
+        wait("The updated field was not saved") {
+            self.server.targets.contains("PATCH /api/v1/g/home/custom-fields/kept") && self.button("entry-kept").exists
+        }
+        press(button("entry-kept"))
+        let green = self.field("choice-b")
+        let crimson = self.field("choice-a")
+        see(green)
+        see(crimson)
+        XCTAssertLessThan(green.frame.minY, crimson.frame.minY)
+        XCTAssertEqual(green.value as? String, "Green")
+        XCTAssertEqual(crimson.value as? String, "Crimson")
+    }
+
     func testTypeSymbolsAndTemplates() throws {
         server = try startServer()
         launch(on: server.address)
@@ -108,12 +136,15 @@ final class OrganizeTests: AppTestCase {
     }
 }
 
-/// Keeps one seller or one saved view. The list returns exactly what the form sent.
+/// Keeps one seller, custom field or saved view. The list returns exactly what the form sent.
 private final class KeptEntry: Sendable {
     private let path: String
     private let row = Mutex<String?>(nil)
 
-    init(_ list: String) { path = "/api/v1/g/home/\(list)" }
+    init(_ list: String, initial: String? = nil) {
+        path = "/api/v1/g/home/\(list)"
+        row.withLock { $0 = initial }
+    }
 
     func reply(_ request: StubServer.Request) -> Reply? {
         switch (request.method, request.target) {

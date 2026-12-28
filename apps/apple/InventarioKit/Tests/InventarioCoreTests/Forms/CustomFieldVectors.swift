@@ -27,9 +27,7 @@ final class CustomFieldVectors: VectorRunner {
             let currency = vector.has("currency") ? try vector.text("currency") : ""
             return try VectorValue(try kind(vector).sent(try vector.text("typed"), currency: currency))
         case "options":
-            let before = try vector.list("before").map { try pair($0) }
-            let kept = CustomField.ids(of: try vector.texts("written"), among: before)
-            return .list(kept.map { .list([VectorValue($0.id), .text($0.label)]) })
+            return try editedOptions(vector)
         case "defaults":
             var values = try vector.value("values").json.object
             for (id, value) in CustomField.defaults(try fields(vector), for: try vector.text("type"), in: values) {
@@ -56,10 +54,29 @@ final class CustomFieldVectors: VectorRunner {
         try CustomField(["id": row["id"], "attributes": row])
     }
 
-    private static func pair(_ value: VectorValue) throws -> (id: String, label: String) {
+    private static func editedOptions(_ vector: VectorCase) throws -> VectorValue {
+        var definition = FieldDefinition(nil, currency: "")
+        definition.kind = .select
+        definition.savedChoices = try vector.list("before").map(pair)
+        if vector.has("remove") {
+            let removed = try vector.texts("remove")
+            definition.savedChoices.removeAll { removed.contains($0.id) }
+        }
+        if vector.has("up") {
+            for id in try vector.texts("up") { definition.moveChoice(id, by: -1) }
+        }
+        let written = try vector.texts("written")
+        let count = definition.savedChoices.count
+        guard written.count >= count else { throw VectorProblem("a saved choice has no label") }
+        for index in definition.savedChoices.indices { definition.savedChoices[index].label = written[index] }
+        definition.choices = written.dropFirst(count).joined(separator: "\n")
+        return .list(definition.options.map { .list([VectorValue($0.id), .text($0.label)]) })
+    }
+
+    private static func pair(_ value: VectorValue) throws -> FieldDefinition.SavedChoice {
         guard case .list(let pair) = value, case .text(let id) = pair.first, case .text(let label) = pair.last else {
             throw VectorProblem("a choice is no pair of texts")
         }
-        return (id, label)
+        return FieldDefinition.SavedChoice(id: id, label: label)
     }
 }
