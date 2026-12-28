@@ -26,17 +26,13 @@ final class ProviderSignInTests: AppTestCase {
     func testConnectThenDisconnectInTheAccount() throws {
         let server = try startServer(offersProvider: true)
         launch(on: server.address)
-        seeInventory()
-        openSettings()
-        press(button("open-account"))
-        press(button("connected-accounts"))
-        see(button("connect-oidc"))
-        keepPicture("P20-provider-offer")
+        openConnections()
+        showAction("connect-oidc", in: "P20-provider-offer")
         press(button("connect-oidc"))
         press(springboard.systemButton("Continue", "Продолжить"))
         press(app.webViews.links["Open Inventario"].firstMatch)
         see("linked@example.org")
-        keepPicture("P21-connected-accounts")
+        showAction("disconnect-oidc", in: "P21-connected-accounts")
         press(button("disconnect-oidc"))
         press(button("confirm"))
         see(button("connect-oidc"))
@@ -49,10 +45,16 @@ final class ProviderSignInTests: AppTestCase {
         seeInventory()
         openSettings()
         press(button("open-account"))
-        see(button("devices"))
+        see(button("edit-profile"))
         wait("The account page has not loaded") {
             server.targets.contains("GET /api/v1/auth/oauth/mobile/providers")
         }
+        // The provider row would be between Two-step sign-in and Devices. A short screen can
+        // leave all three rows outside the list's loaded cells.
+        scroll(to: button("two-step"))
+        see(button("two-step"))
+        scroll(to: button("devices"))
+        see(button("devices"))
         XCTAssertFalse(button("connected-accounts").exists)
     }
 
@@ -63,11 +65,11 @@ final class ProviderSignInTests: AppTestCase {
         else { throw XCTSkip("No loopback OIDC test fixture") }
         launch(on: address, as: ScenarioTestCase.Seed.owner, with: ScenarioTestCase.Seed.password)
         openConnections()
+        scroll(to: button("connect-oidc"))
         press(button("connect-oidc"))
         press(springboard.systemButton("Continue", "Продолжить"))
         press(app.webViews.links["Open Inventario"].firstMatch)
-        see(button("disconnect-oidc"))
-        keepPicture("P22-linked-oidc")
+        showAction("disconnect-oidc", in: "P22-linked-oidc")
 
         // A fresh start resets the local app. The provider should now open that same account.
         app.terminate()
@@ -76,15 +78,33 @@ final class ProviderSignInTests: AppTestCase {
         visitProvider()
         press(app.webViews.links["Open Inventario"].firstMatch)
         openConnections()
+        scroll(to: button("disconnect-oidc"))
         press(button("disconnect-oidc"))
         press(button("confirm"))
         see(button("connect-oidc"))
+    }
+
+    private func showAction(_ identifier: String, in picture: String) {
+        let action = button(identifier)
+        scroll(to: action)
+        reach(action)
+        // The collapsed tab bar can overlap the text even when the button accepts a tap.
+        let bar = app.tabBars.firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone, bar.exists, bar.frame.minY > app.frame.midY,
+           action.frame.maxY > bar.frame.minY {
+            app.swipeUp(velocity: .slow)
+            reach(action)
+            XCTAssertLessThanOrEqual(action.frame.maxY, bar.frame.minY)
+        }
+        keepPicture(picture)
     }
 
     private func openConnections() {
         seeInventory()
         openSettings()
         press(button("open-account"))
+        see(button("edit-profile"))
+        scroll(to: button("connected-accounts"))
         press(button("connected-accounts"))
     }
 
