@@ -103,6 +103,11 @@ targets:
     templates: [App]
     templateAttributes:
       display_name: Inventario
+    info:
+      properties:
+        UIBackgroundModes: [processing]
+        BGTaskSchedulerPermittedIdentifiers:
+          - $(PRODUCT_BUNDLE_IDENTIFIER).uploads.*
     settings:
       configs:
         Debug:

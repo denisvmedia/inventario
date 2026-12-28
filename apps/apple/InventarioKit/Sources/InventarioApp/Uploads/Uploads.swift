@@ -9,6 +9,8 @@ final class Uploads {
 
     private(set) var state: UploadQueue.State
     @ObservationIgnored private let queue: UploadQueue?
+    @ObservationIgnored private var connections: Connections?
+    @ObservationIgnored private var owner: DataOwner?
     /// The places whose files are in sight, for each `UploadsRow` on the screen.
     @ObservationIgnored private var rows: [UUID: Set<UploadTarget>] = [:]
 
@@ -16,6 +18,7 @@ final class Uploads {
     static func ofThisApp(_ connections: Connections) -> Uploads {
         if let ofThisApp { return ofThisApp }
         let uploads = Uploads(UploadQueue(connections, folders: .ofThisApp))
+        uploads.connections = connections
         ofThisApp = uploads
         return uploads
     }
@@ -47,7 +50,7 @@ final class Uploads {
 
     /// How many photos and documents of an inventory did not arrive. The list of the files has no backups.
     func failed(in workspace: Workspace) -> Int {
-        files(in: workspace).count { $0.failure != nil && !$0.target.isBackup }
+        files(in: workspace).count { $0.needsAttention && !$0.target.isBackup }
     }
 
     /// Goes up when the last file of a place in this inventory has arrived.
@@ -93,8 +96,22 @@ final class Uploads {
         guard let queue else { return }
         let states = await queue.updates()
         async let work: Void = queue.run()
-        for await state in states { self.state = state }
+        async let session: Void = watchAccount(queue)
+        for await state in states {
+            self.state = state
+            if connections != nil { ContinuedUploads.shared.update(state, owner: owner, queue: queue) }
+        }
+        await session
         await work
+    }
+
+    /// A signed-out account can still have local records but no longer owns system progress.
+    private func watchAccount(_ queue: UploadQueue) async {
+        guard let connections else { return }
+        for await change in await connections.updates() {
+            if case .active(let active) = change { owner = active.owner } else { owner = nil }
+            ContinuedUploads.shared.update(state, owner: owner, queue: queue)
+        }
     }
 
     /// The server may be in reach again.
@@ -142,6 +159,7 @@ extension Upload {
     /// What a person reads about a file that did not arrive. Nil while nothing has gone wrong. `offline` says that the
     /// server is out of reach.
     func note(offline: LocalizedStringResource = .Uploads.uploadWaits) -> LocalizedStringResource? {
+        if paused { return .Uploads.uploadPaused }
         guard let failure else { return nil }
         if failure == .network { return offline }
         return triesAgain || failure == .rateLimited ? .Uploads.uploadAgain : failure.uploadText
