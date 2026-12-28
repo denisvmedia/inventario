@@ -15,6 +15,25 @@ struct NavigatorTests {
     private var modal: Navigator.Page { .modal(navigator.modal?.id ?? UUID()) }
 
     @Test
+    func pageChoicesSurviveAColumnChangeButNotClosingOrRestoringThePage() {
+        let labels = Route.labels(.items(["1"]))
+        navigator.open(.item(id: "1"), after: root)
+        navigator.open(labels, after: page(1))
+        let choices = navigator.state(of: page(2), initial: 0)
+        choices.value = 3
+
+        let detail = navigator.steps(of: .items, from: 1)
+        navigator.setSteps(detail, of: .items, from: 1)
+        #expect(navigator.state(of: page(2), initial: 0).value == 3)
+        let restored = Navigator(navigator.place(in: "home"), in: "home")
+        #expect(restored.state(of: page(2), initial: 0).value == 0)
+
+        navigator.close(page(2))
+        navigator.open(labels, after: page(1))
+        #expect(navigator.state(of: page(2), initial: 0).value == 0)
+    }
+
+    @Test
     func aSecondTapDoesNotOpenThePageTwice() {
         navigator.open(.item(id: "1"), after: root)
         navigator.open(.item(id: "1"), after: root)
