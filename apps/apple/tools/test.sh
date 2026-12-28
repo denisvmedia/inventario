@@ -40,7 +40,9 @@ Without a part it runs all of them:
 INVENTARIO_APPLE_BUILD is the folder for build output and result bundles. The default is
 apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which tests that write
 nothing are ended, and then this script ends, too, with the status 124, or with 1 when a test had
-failed before. Without it there is no limit.
+failed before. Without it there is no limit on test silence. On CI, INVENTARIO_SIMULATOR_TIMEOUT
+limits each boot to 900 seconds by default, including a boot that still prints progress.
+Shutdown after a test run has a 60-second limit.
 EOF
 }
 
@@ -145,12 +147,21 @@ passed_tests() {
     | .. | objects | select(.nodeType? == "Test Case" and .result? == "Passed").name'
 }
 
+# The crash check and screenshot collector read the same attachments. A failed test can skip the
+# crash check, so either caller can export them. A partial export never counts as a complete one.
+attachments() {
+  local files="${1%.xcresult}-attachments"
+  if [[ -f "$files/.complete" ]]; then return; fi
+  rm -rf "$files"
+  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 1
+  touch "$files/.complete"
+}
+
 # Whether no app has crashed. A test that passes the second time keeps the crash report of its first try. When the
 # reports cannot be read, the answer is no.
 is_without_crash() {
   local files="${1%.xcresult}-attachments"
-  rm -rf "$files"
-  xcrun xcresulttool export attachments --path "$1" --output-path "$files" >/dev/null || return 1
+  attachments "$1" || return 1
   jq -e '[.. | objects | .suggestedHumanReadableName? // empty | select(endswith(".ips"))] | length == 0' \
     "$files/manifest.json" >/dev/null
 }
@@ -181,7 +192,7 @@ run_tests() {
   bundle="$results/$scheme-$device-$kind.xcresult"
   log="$results/$scheme-$device-$kind.log"
   mkdir -p "$results"
-  rm -rf "$bundle"
+  rm -rf "$bundle" "${bundle%.xcresult}-attachments"
   echo "== $* on $device"
   # Each UI test gets a line as soon as it ends, so that a run which is cut off shows how far it came.
   unless_silent xcodebuild test-without-building -project Inventario.xcodeproj -scheme "$scheme" \
@@ -192,7 +203,7 @@ run_tests() {
     [[ -e "$bundle/Info.plist" ]] || tail -n 30 "$log" >&2
     if ((status == 124)); then
       echo "$scheme on $device: xcodebuild wrote nothing for $INVENTARIO_TEST_SILENCE seconds, so the tests end." >&2
-      xcrun simctl shutdown "$udid" || true
+      INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
       # Whoever starts the tests again after a hang must not lose a test that has failed before it.
       if [[ -n "$failed" ]]; then
         echo "Failed before that:$failed" >&2
@@ -259,18 +270,17 @@ trap 'exit 143' TERM
 
 # Copies the pictures of the UI tests on DEVICE to results/screenshots/DEVICE. No picture is a failure.
 export_pictures() {
-  local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="$build/exported-pictures"
-  rm -rf "$pictures" "$exported"
+  local device="$1" bundle="$2" pictures="$results/screenshots/$1" exported="${2%.xcresult}-attachments"
+  rm -rf "$pictures"
   mkdir -p "$pictures"
-  xcrun xcresulttool export attachments --path "$bundle" --output-path "$exported" >/dev/null || return 1
+  attachments "$bundle" || return 1
   # The name in the list is the one that the test gave, then a number and a UUID. A second try has the later picture.
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$exported/manifest.json" |
     while IFS=$'\t' read -r file name; do
       if [[ "$name" =~ ^([A-Z][0-9]{2}-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
-        mv "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
+        cp "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
       fi
     done || return 1
-  rm -rf "$exported"
   if [[ -z "$(ls "$pictures")" ]]; then
     echo "The scenario tests on the $device have kept no picture." >&2
     return 1
@@ -366,7 +376,7 @@ if [[ -n "$unit$ui" ]]; then
       # The first start of a simulator takes minutes on a runner, longer than a UI test waits for it.
       echo "== Start the $device"
       tools/password-autofill-off.sh "$udid"
-      unless_silent xcrun simctl bootstatus "$udid" -b >/dev/null
+      tools/simulator-start.sh bootstatus "$udid" -b
     fi
     if [[ -n "$ui" ]]; then start_servers "$device"; fi
     for app in "${apps[@]}"; do
@@ -390,7 +400,12 @@ if [[ -n "$unit$ui" ]]; then
     fi
     if [[ -n "${CI:-}" ]]; then
       # Two simulators at once are too much for a runner.
-      xcrun simctl shutdown "$udid"
+      # A shutdown timeout must not turn a failed test into a retry of the entire suite.
+      if [[ -z "$failed" ]]; then
+        INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid"
+      else
+        INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
+      fi
     fi
   done
   if [[ -n "$failed" ]]; then

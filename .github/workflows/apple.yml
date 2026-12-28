@@ -452,15 +452,13 @@ jobs:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
         run: |
-          # Ends a command after a number of seconds, with status 142.
-          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # When macOS mounts the runtime again, the simulator that runs on it shuts down, so the tests start again. They
           # also do after a simulator that hangs.
           losses() { grep -c 'a path is on an unmounting volume' ~/Library/Logs/CoreSimulator/CoreSimulator.log || true; }
           # A simulator that loses its runtime while it starts stays in that state, and bootstatus waits for it without
           # an end. A new service of the simulators lets it start from the beginning.
           reset() {
-            limit 60 xcrun simctl shutdown "ios26-$DEVICE" || true
+            INVENTARIO_SIMULATOR_TIMEOUT=60 apps/apple/tools/simulator-start.sh shutdown "ios26-$DEVICE" || true
             killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
           }
           tests() {
@@ -470,15 +468,17 @@ jobs:
             for _ in {1..30}; do
               booted=0
               # A start that is only slow gets five minutes more each time.
-              limit $((300 * (hung + 1))) xcrun simctl bootstatus "ios26-$DEVICE" -b > /dev/null || booted=$?
+              INVENTARIO_SIMULATOR_TIMEOUT=$((300 * (hung + 1))) \
+                apps/apple/tools/simulator-start.sh bootstatus "ios26-$DEVICE" -b || booted=$?
               if ((booted == 0)); then break; fi
-              if ((booted == 142)); then
+              if ((booted == 124)); then
                 hung=$((hung + 1))
                 if ((hung == 4)); then return 124; fi
                 reset
               fi
               sleep 10
             done
+            if ((booted != 0)); then return 124; fi
             apps/apple/tools/test.sh --unit --ui --only "$DEVICE" --iphone ios26-iphone --ipad ios26-ipad
           }
           for try in 1 2 3; do

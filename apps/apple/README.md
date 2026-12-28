@@ -156,7 +156,11 @@ workflow by hand on GitHub.
 `tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
 simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
 test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
-offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
+offers a strong one. The first boot that writes those preferences, the shutdown to apply
+them and the boot for the tests each have a time limit. If a detached runtime leaves the
+simulator stuck, `tools/simulator-start.sh` exits with status 124 even when the simulator
+still prints progress. The iOS 26 workflow restarts the simulator service and retries.
+Local runs of `tools/test.sh` leave the password settings alone.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.

@@ -63,6 +63,30 @@ final class InventoryScenarioTests: ScenarioTestCase {
     /// A row is as wide as the list, and a card is wider than high, too.
     private func isTile(_ item: XCUIElement) -> Bool { item.frame.height > item.frame.width }
 
+    // parity:S09
+    func testS09SwitchingInventoriesKeepsTheTab() throws {
+        let names = try finish { [server] in try await WebStep.s09(server) }
+        XCTAssertNotEqual(names.own, names.other)
+        launch()
+        connect(to: server)
+        signIn(as: Seed.owner, with: Seed.password)
+        see(item("Bicycle"))
+        savePasswordLater()
+        press(tab("Files"))
+        press(button("account"))
+        for (index, name) in [names.other, names.own].enumerated() {
+            let row = button("inventory-\(name)")
+            see(row)
+            XCTAssertFalse(row.isSelected)
+            press(row)
+            wait("The inventory chooser stays open") { !row.exists }
+            wait("Another tab is open") { self.tab("Files").isSelected }
+            press(button("account"))
+            wait("The chosen inventory is not selected") { row.exists && row.isSelected }
+            keepPicture("S09-selection-\(index + 1)")
+        }
+    }
+
     // parity:S10
     func testS10SettingsLeadToAboutAndOut() {
         launch()
