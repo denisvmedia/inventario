@@ -74,10 +74,14 @@ struct ListPage<Content: View>: View {
                 .contentMargins(.top, 0, for: .scrollContent)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
-                        field
-                            .padding(.horizontal, BarSize.margin)
-                            .padding(.bottom, pinned == nil ? 8 : 2)
-                        pinned
+                        if let active {
+                            SelectionHead(selection: active)
+                        } else {
+                            field
+                                .padding(.horizontal, BarSize.margin)
+                                .padding(.bottom, pinned == nil ? 8 : 2)
+                            pinned
+                        }
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +134,8 @@ struct ListPage<Content: View>: View {
         if let corner {
             content.modifier(ButtonBelow(button: corner))
         } else if layout.hasScanButton {
-            content.modifier(ButtonBelow(button: AnyView(ScanButton())))
+            // Keep the list and its scroll position when the bar for the selection appears.
+            content.modifier(ButtonBelow(button: active == nil ? AnyView(ScanButton()) : AnyView(EmptyView())))
         } else {
             content
         }

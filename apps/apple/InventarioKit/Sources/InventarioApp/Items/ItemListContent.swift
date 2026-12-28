@@ -20,7 +20,7 @@ struct ItemListContent<Header: View>: View {
         let cell = cell(form)
         Group {
             if form.kind == .rows {
-                ListRows(list: list, form: form) {
+                ListRows(list: list, form: form, selection: canSelect ? list.selection.ofList : nil) {
                     top(form)
                 } bottom: {
                     bottom
@@ -29,6 +29,7 @@ struct ItemListContent<Header: View>: View {
                 } line: {
                     line($0)
                 }
+                .environment(\.editMode, canSelect ? list.selection.editMode : nil)
             } else {
                 ListGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
             }
@@ -40,12 +41,15 @@ struct ItemListContent<Header: View>: View {
             workspace.reload()
             await list.finish(workspace.version)
         }
+        .modifier(ItemSelectionLayer(list: list, workspace: workspace))
         .modifier(ItemListLoading(list: list, workspace: workspace))
         // The rows in sight can be near the end already, for example after a reload.
         .task(id: list.catalog.isLoading ? 0 : list.catalog.rows?.count ?? 0) { await list.loadMore() }
     }
 
     // MARK: - An item
+
+    private var canSelect: Bool { workspace.canWrite && list.answered == list.query }
 
     private func cell(_ form: ListForm) -> (ListedItem, ListSight) -> ItemCell {
         let looks = ItemLooks(workspace, start: list.start)
@@ -54,12 +58,23 @@ struct ItemListContent<Header: View>: View {
         return { [openItem, canWrite = workspace.canWrite] item, sight in
             ItemCell(
                 item: item, look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem),
-                kind: form.kind, card: card, canWrite: canWrite, sight: sight,
+                kind: form.kind, card: card, canWrite: canWrite, isSelected: list.selection.mark(of: item.id),
+                sight: sight,
                 open: {
+                    if list.selection.isActive {
+                        list.selection.toggle(item.id)
+                        return
+                    }
                     workspace.items.opened = item
                     open(.item(id: item.id))
                 },
-                act: { act($0, item) },
+                act: { action in
+                    if action == .select {
+                        if canSelect { withAnimation { list.selection.begin(with: item.id) } }
+                    } else {
+                        act(action, item)
+                    }
+                },
                 nearEnd: { if list.catalog.tail.contains(item.id) { Task { await list.loadMore() } } }
             )
         }
@@ -69,11 +84,14 @@ struct ItemListContent<Header: View>: View {
         cell
             .equatable()
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if cell.canWrite {
+                if cell.canWrite, cell.isSelected == nil {
                     Button(.Items.moveToTrash, systemImage: "trash") { cell.act(.trash) }.tint(.brandDanger)
                 }
             }
-            .listRowBackground(cell.look.isOpen ? Color.accentColor.opacity(0.15) : Color.brandSurface)
+            .foregroundStyle(Color(.label))
+            .listRowBackground(
+                (cell.isSelected ?? cell.look.isOpen) ? Color.accentColor.opacity(0.15) : Color.brandSurface
+            )
             .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
     }
 
@@ -172,6 +190,7 @@ struct ItemCell: View {
     let kind: ListForm.Kind
     let card: CardSize
     let canWrite: Bool
+    var isSelected: Bool?
     let sight: ListSight
     let open: () -> Void
     let act: (ItemAction) -> Void
@@ -186,8 +205,16 @@ struct ItemCell: View {
             }
         }
         .buttonStyle(ItemButtonStyle(sight: sight, item: look.id, corner: kind == .rows ? 0 : 16))
-        .contextMenu { ItemMenu(canWrite: canWrite, open: open, act: act) }
-        .accessibilityAddTraits(look.isOpen ? .isSelected : [])
+        // Let List handle taps and two-finger drags on rows in edit mode.
+        .allowsHitTesting(kind != .rows || isSelected == nil)
+        // The cover of a card is on the leading side. The other corner belongs to its name.
+        .overlay(alignment: kind == .cards ? .topLeading : .topTrailing) {
+            if let isSelected, kind != .rows {
+                SelectionMark(isSelected: isSelected).padding(8).allowsHitTesting(false)
+            }
+        }
+        .contextMenu { if isSelected == nil { ItemMenu(canWrite: canWrite, open: open, act: act) } }
+        .accessibilityAddTraits((isSelected ?? look.isOpen) ? .isSelected : [])
         .accessibilityIdentifier("item")
         .background { SightMark(sight: sight, item: look.id, nearEnd: nearEnd) }
         .onDisappear { sight.leave(look.id) }
@@ -221,7 +248,7 @@ extension ItemCell: nonisolated Equatable {
     /// bound to it is not used there, and each cell counts as changed.
     nonisolated static func == (left: ItemCell, right: ItemCell) -> Bool {
         left.look == right.look && left.item == right.item && left.kind == right.kind && left.card == right.card
-            && left.canWrite == right.canWrite && left.sight === right.sight
+            && left.canWrite == right.canWrite && left.sight === right.sight && left.isSelected == right.isSelected
     }
 }
 
