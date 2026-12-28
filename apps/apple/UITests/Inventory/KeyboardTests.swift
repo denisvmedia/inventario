@@ -15,6 +15,12 @@ final class KeyboardTests: AppTestCase {
         app.typeKey(key, modifierFlags: .command)
     }
 
+    /// SwiftUI's KeyEquivalent.delete and the iPad backspace key use U+0008.
+    /// XCUIKeyboardKey.delete.rawValue sends U+007F through typeKey on iPad.
+    private func pressDelete() {
+        app.typeKey("\u{8}", modifierFlags: [])
+    }
+
     func testTabsSearchReloadAndSettings() throws {
         try startOnPad()
         for (key, title) in [("2", "Places"), ("3", "Activity"), ("4", "Files"), ("5", "Inbox"), ("1", "Items")] {
@@ -29,7 +35,8 @@ final class KeyboardTests: AppTestCase {
         command("f")
         seeFocus(search)
         search.typeText("bikex")
-        app.typeKey(XCUIKeyboardKey.delete.rawValue, modifierFlags: [])
+        wait("The query did not reach the search field") { self.search.value as? String == "bikex" }
+        pressDelete()
         wait("Delete should edit the search") { self.search.value as? String == "bike" }
         XCTAssertFalse(button("confirm-trash").exists)
         command(",")
@@ -65,7 +72,8 @@ final class KeyboardTests: AppTestCase {
         turn()
         let count = app.staticTexts["selected-count"].firstMatch
         wait("The list lost the selection") { count.exists && count.label == "2 selected" }
-        app.typeKey(XCUIKeyboardKey.delete.rawValue, modifierFlags: [])
+        reach(button("trash-selected"))
+        pressDelete()
         see(button("confirm-trash"))
         press(button("cancel"))
         reach(button("end-selection"))
