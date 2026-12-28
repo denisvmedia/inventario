@@ -272,11 +272,12 @@ jobs:
           servers="$(head -n 1 <<< "$released")" ios26=false
           archive=false
           if [[ ("$EVENT" == push && "$GITHUB_REF" == refs/tags/apple/v*) || "$DRY_RUN" == true ]]; then
-            tag="$GITHUB_REF_NAME"
+            tag="$GITHUB_REF_NAME" option=--tag
             if [[ "$DRY_RUN" == true ]]; then
+              option=--proposed-tag
               tag="apple/v$(awk '$1 == "MARKETING_VERSION" {print $3}' apps/apple/version.xcconfig)"
             fi
-            python3 -B apps/parity/tools/route_ci.py --app apple --tag "$tag" --output "$GITHUB_OUTPUT"
+            python3 -B apps/parity/tools/route_ci.py --app apple "$option" "$tag" --output "$GITHUB_OUTPUT"
             python3 -B apps/parity/tools/parity.py check --release apple
             python3 - <<'PYTHON'
           import tomllib

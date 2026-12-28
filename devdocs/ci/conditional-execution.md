@@ -213,7 +213,8 @@ A push of an `apple/v*` tag starts `apple.yml` regardless of the changed files.
 A manual run with `release_dry_run` selected runs the same checks and packaging
 without a tag. Both paths use the full tag history to check the version in
 `apps/apple/version.xcconfig` and require a build number higher than every
-earlier Apple build. The manual run derives its proposed tag from the version.
+earlier Apple build. The manual run derives its proposed tag from the version
+and refuses a tag that already exists, even if the build number increased.
 
 - `changes` runs `python3 apps/parity/tools/parity.py check --release apple`.
   The Apple phase must be complete. Both apps run against the first release
