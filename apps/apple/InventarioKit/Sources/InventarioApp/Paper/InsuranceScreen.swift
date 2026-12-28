@@ -7,7 +7,8 @@ struct InsuranceScreen: View {
         var large = false
     }
 
-    @State private var options: Options
+    @Environment(\.open) private var open
+    private let start: Options
     @Environment(\.dynamicTypeSize) private var typeSize
     private let workspace: Workspace
     private let scope: InsuranceScope
@@ -17,11 +18,12 @@ struct InsuranceScreen: View {
         self.scope = scope
         var start = Options()
         if case .location(let location) = scope { start.location = location }
-        _options = State(initialValue: start)
+        self.start = start
     }
 
     var body: some View {
-        let current = options
+        @Bindable var choices = open.state(initial: start)
+        let current = choices.value
         PaperScreen(
             title: .Paper.reportFile, name: .Paper.reportFile, edition: current,
             previewID: current.large ? "preview-large" : "preview-report"
@@ -31,7 +33,7 @@ struct InsuranceScreen: View {
                 if case .items = scope {
                     EmptyView()
                 } else {
-                    Picker(selection: $options.location) {
+                    Picker(selection: $choices.value.location) {
                         Text(.Paper.wholeInventory).tag("")
                         ForEach(workspace.locations) { location in Text(verbatim: location.name).tag(location.id) }
                     } label: {
@@ -40,7 +42,7 @@ struct InsuranceScreen: View {
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("report-location")
                 }
-                Toggle(isOn: $options.large) { Label(.Paper.largePhotos, systemImage: "photo") }
+                Toggle(isOn: $choices.value.large) { Label(.Paper.largePhotos, systemImage: "photo") }
                     .toggleStyle(.button)
                     .accessibilityIdentifier("report-large-photos")
             }
