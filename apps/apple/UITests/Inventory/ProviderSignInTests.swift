@@ -23,6 +23,19 @@ final class ProviderSignInTests: AppTestCase {
         seeInventory()
     }
 
+    /// A redirect on newer servers closes the sheet without a tap on a return page.
+    func testARedirectLeadsStraightToTheSecondStep() throws {
+        let server = try finish { try await StubInventario.start(offersProvider: true, redirects: true) }
+        launch()
+        connect(to: server.address)
+        press(button("provider-oidc"))
+        press(springboard.systemButton("Continue", "Продолжить"))
+        seeFocus(field("code"))
+        XCTAssertFalse(app.webViews.links["Open Inventario"].firstMatch.exists)
+        field("code").typeText(StubInventario.code)
+        seeInventory()
+    }
+
     /// iOS asks each time whether the app may use the page.
     private func visitProvider() {
         press(button("provider-oidc"))

@@ -465,8 +465,10 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   second step on the server. The keyboard stays away while a remedy is on the screen.
 - **Provider.** `Connection.authorize` sends the person to a provider such as Google and
   returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
-  which is the sheet of the system in the app and a fake one in tests. The return page
-  of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
+  which is the sheet of the system in the app and a fake one in tests. The app asks for
+  `return=redirect` on sign-in and linking. The server redirects to
+  `uk.vojt.denis.inventario:/oauth2redirect` or, on an older server, shows a button
+  that leads to the same address. The sheet notices
   that address itself, so no build registers the scheme, and a Debug build uses the same
   one. `ProviderReturn` accepts only what the server writes. A visit whose server or
   account has changed meanwhile ends with a `CancellationError`, and the sheet closes when
@@ -827,8 +829,9 @@ sign-on. Go through each of these:
 1. Tap "Continue with …" and "Cancel" in the question of iOS. The screen says that the
    sign-in was canceled.
 2. Tap it again, tap "Continue", and close the sheet. The screen says the same.
-3. Tap it again and sign in at the provider. "Open Inventario" on the last page closes
-   the sheet, and the app is signed in.
+3. Tap it again and sign in at the provider. On a server with automatic return,
+   the sheet closes and the app signs in without a tap. Repeat on v0.12.0 or earlier
+   and tap "Open Inventario" on the last page to return to the app.
 4. Do the same with an account that has a second step in Inventario. The app asks for
    the code after the sheet has closed.
 
