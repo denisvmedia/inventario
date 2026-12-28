@@ -252,6 +252,18 @@ struct NavigatorTests {
         #expect(next.path(of: .items) == [.item(id: "1")])
     }
 
+    /// It would ask for the PIN right after the lock screen.
+    @Test
+    func thePageOfTheLockDoesNotComeBack() {
+        navigator.open(.settings, after: root)
+        navigator.open(.appLock, after: page(1))
+        #expect(navigator.path(of: .items) == [.settings, .appLock])
+
+        let next = Navigator(navigator.place(in: "home"), in: "home")
+
+        #expect(next.path(of: .items) == [.settings])
+    }
+
     /// The device knows which form was open, also when the app had no time to keep its place.
     @Test
     func aFormThatIsStillOpenIsOverThePath() {

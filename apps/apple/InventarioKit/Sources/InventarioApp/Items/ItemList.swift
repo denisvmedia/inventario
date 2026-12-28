@@ -14,8 +14,6 @@ final class ItemList {
         var item: ListedItem.ID?
     }
 
-    /// How long the person has to stop typing before the list looks for the text.
-    static let pause = Duration.milliseconds(250)
     /// A list that was longer than this starts at its top after the app has left the memory.
     static let longest = 7 * Catalog.bundle
 
@@ -23,23 +21,12 @@ final class ItemList {
     /// What the list was opened for. It is the subject of the page, so it is no filter that the person can take away.
     let start: CatalogQuery
     private(set) var query: CatalogQuery
-    /// Goes up when the list has to begin at its top, because it looks for something else.
     private(set) var beginnings = 0
-    /// Goes up when the person asks for the top.
     private(set) var returns = 0
     @ObservationIgnored let place = ListPlace()
-    /// What the rows are the answer to.
-    @ObservationIgnored private var read: Request?
-    /// The version that the last load was for.
-    @ObservationIgnored private var version: Int?
-    @ObservationIgnored private let clock: any Clock<Duration>
+    @ObservationIgnored private let course: ListCourse<CatalogQuery>
 
-    /// Two of them are the same when nothing has to be loaded.
-    struct Request: Hashable {
-        let query: CatalogQuery
-        /// The version of the workspace.
-        let version: Int
-    }
+    typealias Request = ListCourse<CatalogQuery>.Request
 
     /// `wanted` is the query that the list was opened with.
     init(
@@ -52,7 +39,7 @@ final class ItemList {
         let pages = kept?.pages ?? 1
         catalog = Catalog(inventory, service: service, pages: pages > Self.longest ? 1 : pages)
         if pages <= Self.longest { place.awaited = kept?.item }
-        self.clock = clock
+        course = ListCourse(clock: clock)
     }
 
     /// Whether the person has chosen something that narrows the list.
@@ -81,32 +68,14 @@ final class ItemList {
 
     /// Loads the list, unless it is here already: a page that another one has covered comes back as it was.
     func load(_ request: Request) async {
-        guard request != read || catalog.failure != nil else { return }
-        // Only typing waits. A chosen filter shows at once.
-        if let asked = catalog.asked, asked.query.search != request.query.search {
-            guard (try? await clock.sleep(for: Self.pause)) != nil else { return }
-        }
-        // A load that is canceled halfway can already have changed the rows.
-        read = nil
-        version = request.version
-        await catalog.load(request.query)
-        if !Task.isCancelled { read = request }
+        let isTyped = catalog.asked.map { $0.query.search != request.query.search } ?? false
+        await course.load(request, again: catalog.failure != nil, isTyped: isTyped, catalog.load)
     }
 
     /// Waits until the rows are those of this version or of a later one, so that the sign of a pull goes away with the
     /// old rows.
     func finish(_ version: Int) async {
-        while (self.version ?? -1) < version || catalog.isLoading {
-            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
-        }
-    }
-
-    /// The item that has to come into sight now that the first rows are there.
-    func takeAwaited() -> ListedItem.ID? {
-        defer { place.awaited = nil }
-        guard let item = place.awaited, catalog.rows?.contains(where: { $0.id == item }) == true else { return nil }
-        place.hold(item)
-        return item
+        await course.finish(version) { catalog.isLoading }
     }
 
     /// Loads more pages until none of the rows in sight is near the end.
@@ -124,6 +93,11 @@ final class ItemList {
             returns += 1
         }
     }
+}
+
+extension ItemList: PlacedList {
+    var rows: [ListedItem]? { catalog.rows }
+    var answered: CatalogQuery? { catalog.query }
 }
 
 extension ItemList: KeptPage {

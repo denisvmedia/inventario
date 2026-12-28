@@ -2,17 +2,42 @@ import SwiftUI
 
 /// How far a list has scrolled. Only the views around the list read it, so the list does not change in each frame.
 @Observable
-private final class ScrollOffset {
+final class ScrollOffset {
     private(set) var value: CGFloat = 0
     /// How far the rows are in sight above the place that the field has at the top of the list. It changes in steps.
     private(set) var room: CGFloat = 0
+    @ObservationIgnored private var pause: Task<Void, Never>?
 
     func move(to new: CGFloat, height: CGFloat) {
+        guard pause == nil else { return }
         value = new
         let step = height / 3
         let new = (min(max(new, 0), height) / step).rounded(.down) * step
         if new != room { room = new }
     }
+
+    /// A list that takes the place of another one calls this when it begins at its top. SwiftUI does not tell the first
+    /// offset of a new list, and of the ones that follow while it gets its rows it can leave out the last. So for a
+    /// moment the header stays at the top, whatever SwiftUI says.
+    func reset() {
+        (value, room) = (0, 0)
+        pause?.cancel()
+        pause = Task {
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            pause = nil
+        }
+    }
+
+    /// The list is about to move, so each offset counts again.
+    func resume() {
+        pause?.cancel()
+        pause = nil
+    }
+}
+
+extension EnvironmentValues {
+    /// Where the header of the list is.
+    @Entry var scrollOffset: ScrollOffset?
 }
 
 /// Lets VoiceOver find the rows up to the field, which moves with them.
@@ -33,6 +58,8 @@ struct NarrowListRoot<Content: View>: View {
     let isSearching: FocusState<Bool>.Binding
     let filter: ListFilter?
     let pinned: AnyView?
+    /// The selection that somebody makes right now.
+    let selection: Selection?
     let content: Content
 
     var body: some View {
@@ -47,11 +74,14 @@ struct NarrowListRoot<Content: View>: View {
             } action: { [room] _, new in
                 offset.move(to: new, height: room)
             }
+            .environment(\.scrollOffset, offset)
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     // They leave during a search. After a time as hidden ones, each would have the frame of both for
                     // VoiceOver, and a tap would go between them.
-                    if isSearching.wrappedValue {
+                    if let selection {
+                        SelectionHead(selection: selection).transition(.opacity)
+                    } else if isSearching.wrappedValue {
                         Color.clear.frame(height: BarSize.row).accessibilityHidden(true)
                     } else {
                         TopButtons(filter: filter) { Spacer() }.transition(.opacity)
@@ -62,11 +92,13 @@ struct NarrowListRoot<Content: View>: View {
             }
             .overlay(alignment: .top) {
                 CollapsingHeader(
-                    title: title, search: search, isSearching: isSearching, pinned: pinned, offset: offset,
-                    titleHeight: titleHeight, way: way, trailing: trailing
+                    title: title, search: search, isSearching: isSearching, pinned: pinned,
+                    isSelecting: selection != nil, offset: offset, titleHeight: titleHeight, way: way,
+                    trailing: trailing
                 )
             }
             .animation(reduceMotion ? nil : .snappy, value: isSearching.wrappedValue)
+            .animation(reduceMotion ? nil : .default, value: selection == nil)
     }
 
     /// The title has one line, and its size is limited as in the bars of the system.
@@ -86,6 +118,9 @@ private struct CollapsingHeader: View {
     let search: ListSearch
     let isSearching: FocusState<Bool>.Binding
     let pinned: AnyView?
+    /// Somebody who selects rows has another row at the top. The title and the field stay where they are, so that the
+    /// rows do not move away from the finger.
+    let isSelecting: Bool
     let offset: ScrollOffset
     let titleHeight: CGFloat
     let way: CGFloat
@@ -94,8 +129,8 @@ private struct CollapsingHeader: View {
     var body: some View {
         let moved = isSearching.wrappedValue ? way : min(offset.value, way)
         // 1 when the field is next to the buttons. With less motion it makes room for them in one step.
-        let way = min(max((moved - way + BarSize.button) / BarSize.button, 0), 1)
-        let near = reduceMotion ? way.rounded(.up) : way
+        let last = min(max((moved - way + BarSize.button) / BarSize.button, 0), 1)
+        let near = reduceMotion ? last.rounded(.up) : last
         VStack(alignment: .leading, spacing: 4) {
             title
                 .font(.pageTitle)
@@ -113,6 +148,10 @@ private struct CollapsingHeader: View {
             }
             .padding(.horizontal, BarSize.margin)
             .padding(.trailing, isSearching.wrappedValue ? 0 : near * trailing)
+            .disabled(isSelecting)
+            // The row of the selection is where the field would go.
+            .opacity(isSelecting ? 0.5 * max(1 - Double(moved / (way - BarSize.button)), 0) : 1)
+            .accessibilityHidden(isSelecting)
             pinned
         }
         .offset(y: BarSize.row - moved)
@@ -146,6 +185,8 @@ struct WideListRoot<Content: View>: View {
     let field: SearchField
     let filter: ListFilter?
     let pinned: AnyView?
+    /// The selection that somebody makes right now.
+    let selection: Selection?
     let content: Content
 
     var body: some View {
@@ -173,7 +214,8 @@ struct WideListRoot<Content: View>: View {
             } action: { _, new in
                 isScrolled = new
             }
-            .onAppear { topRow?.isUsed = true }
+            .onAppear { topRow?.isUsed = selection == nil }
+            .onChange(of: selection == nil) { topRow?.isUsed = selection == nil }
             .onDisappear { topRow?.isUsed = false }
             .onChange(of: filter?.count, initial: true) { topRow?.filter = filter }
     }
@@ -184,10 +226,16 @@ struct WideListRoot<Content: View>: View {
         HStack(spacing: BarSize.spacing) {
             // Nothing keeps it readable over the pictures, and the tab has the same name.
             if layout.hasRoomOnTop {
-                name.opacity(isFieldOnTop && isScrolled ? 0 : 1).animation(.default, value: isScrolled)
+                if let selection {
+                    SelectionCount(selection: selection)
+                } else {
+                    name.opacity(isFieldOnTop && isScrolled ? 0 : 1).animation(.default, value: isScrolled)
+                }
             }
             Spacer()
-            if isFieldOnTop {
+            if let selection {
+                EndSelectionButton(selection: selection)
+            } else if isFieldOnTop {
                 field.floated
                     .frame(width: layout.fieldWidth)
                     .padding(.trailing, (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing))
@@ -197,10 +245,15 @@ struct WideListRoot<Content: View>: View {
         .frame(height: BarSize.row, alignment: .top)
     }
 
+    /// It keeps its height while somebody selects rows, so that they do not move away from the finger.
     private var below: some View {
         HStack(spacing: 16) {
-            if !layout.hasRoomOnTop && !layout.isNarrowed { name }
-            field
+            if let selection, !layout.hasRoomOnTop {
+                SelectionCount(selection: selection)
+            } else if !layout.hasRoomOnTop, !layout.isNarrowed {
+                name
+            }
+            field.disabled(selection != nil).opacity(selection == nil ? 1 : 0.5)
         }
     }
 

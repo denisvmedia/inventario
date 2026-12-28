@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Tells whether the app is new on this device.
 ///
@@ -9,7 +10,21 @@ import Foundation
 struct Installation: Sendable {
     static let ofThisApp = Installation(mark: .applicationSupportDirectory.appending(path: "installation"))
 
+    /// Everything that reads the Keychain shares the mark and the Keychain.
+    private static let launch = Mutex(())
+
     let mark: URL
+
+    /// Deletes the items of an installation that is gone. Everybody calls it before the first look at the Keychain.
+    ///
+    /// The mark comes after the deletion. When one of the two fails, the next call does both again.
+    func clearIfNew(_ vault: any Vault) throws(Failure) {
+        try Self.launch.withLock { _ throws(Failure) in
+            guard try !isMarked() else { return }
+            try vault.clear()
+            try setMark()
+        }
+    }
 
     /// False only when it is certain that there is no mark. An error means that nobody can tell now.
     func isMarked() throws(Failure) -> Bool {

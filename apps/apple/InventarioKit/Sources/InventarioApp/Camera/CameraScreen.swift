@@ -7,6 +7,7 @@ import SwiftUI
 /// a wide window they are at its sides, as on a phone that is held with both hands.
 struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLocked) private var isLocked
     /// Goes up when the camera may work now.
     @State private var tries = 0
     @State private var isChoosingPhotos = false
@@ -34,7 +35,8 @@ struct CameraScreen: View {
         .background { Color.black.ignoresSafeArea() }
         .preferredColorScheme(.dark)
         .tint(.accentColor)
-        .task(id: tries) { await model.run() }
+        // Behind the lock it neither sees labels nor shows that it is on.
+        .task(id: isLocked ? -1 : tries) { if !isLocked { await model.run() } }
         .task {
             for await _ in Observations({ model.end != nil }) {
                 if let end = model.end { return done(end) }
@@ -42,7 +44,7 @@ struct CameraScreen: View {
         }
         // The person comes back from Settings.
         .onChange(of: scenePhase) { if scenePhase == .active, model.sight == .denied { tries += 1 } }
-        .onCameraCaptureEvent(isEnabled: model.canShoot) { if $0.phase == .ended { model.shoot() } }
+        .onCameraCaptureEvent(isEnabled: model.canShoot && !isLocked) { if $0.phase == .ended { model.shoot() } }
         .modifier(CameraFeedback(model: model))
         // `current` leaves a photo as it is in the library. The system would turn it into a JPEG otherwise.
         .photosPicker(

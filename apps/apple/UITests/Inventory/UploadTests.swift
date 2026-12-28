@@ -10,9 +10,7 @@ final class UploadTests: AppTestCase {
         let files = world.files
         var server = try finish { try await StubInventario.start(in: world) }
         let port = server.port
-        launch("-inventario-sample-photo")
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address, ["-inventario-sample-photo"])
         openItem("Bicycle")
 
         try finish { [server] in await server.stop() }
@@ -41,8 +39,13 @@ final class UploadTests: AppTestCase {
         try finish { [server] in await server.stop() }
         press(button("add-files"))
         press(app.buttons["Choose a photo"].firstMatch)
-        see(button("uploads-line"))
-        press(button("uploads-line"))
+        // The upload line precedes the tiles. The new card can push it outside the visible part of the page.
+        let line = button("uploads-line")
+        see(line)
+        for _ in 0..<4 where !line.isHittable {
+            if line.frame.midY < page.frame.midY { page.swipeDown() } else { page.swipeUp() }
+        }
+        press(line)
         wait("The line does not lead to the card") { self.button("discard-uploads").isHittable }
         app.terminate()
         server = try finish { try await StubInventario.start(in: world, port: port) }
@@ -55,9 +58,7 @@ final class UploadTests: AppTestCase {
         let world = StubInventario.World()
         let files = world.files
         let server = try finish { try await StubInventario.start(in: world) }
-        launch()
-        connect(to: server.address)
-        signIn()
+        launch(on: server.address)
         openItem("Bicycle")
 
         press(button("add-photo"))

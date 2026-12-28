@@ -59,9 +59,7 @@
   },
   "lock.json": {
     "android": "done",
-    "apple": {
-      "pending": 3503
-    }
+    "apple": "done"
   },
   "oauth-return.json": {
     "android": "done",
