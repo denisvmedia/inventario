@@ -43,8 +43,8 @@ pass_through = [
 ]
 
 [apple]
-# "building": pending entries are allowed. The issue that releases the apps sets it to "complete".
-phase = "building"
+# All Apple capabilities, texts, vectors and scenarios must stay accounted for.
+phase = "complete"
 root = "apps/apple"
 sources = ["apps/apple/InventarioKit/Sources"]
 admin_sources = ["apps/apple/InventarioKit/Sources/InventarioAdminApp"]
@@ -60,6 +60,10 @@ android_call_sites = 150
 android_operations = 190
 android_texts = 950
 android_routes = 45
+apple_call_sites = 240
+apple_operations = 195
+apple_texts = 1100
+apple_routes = 37
 
 # The languages of the apps with their plural categories. The first one is the source.
 [languages]
