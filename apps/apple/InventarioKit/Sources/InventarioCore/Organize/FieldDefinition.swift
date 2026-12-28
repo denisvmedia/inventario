@@ -57,6 +57,14 @@ public struct FieldDefinition: Sendable, Equatable {
 
     private func value(of type: String) -> JSONValue {
         let text = self[type]
+        // A stored empty string is distinct from a missing default. Renaming a field
+        // must also preserve the spaces of a long text, even when they are its only content.
+        if kind == .longText, !text.isEmpty { return .text(text) }
+        if kind == .text || kind == .longText,
+           let stored = original?.templates.first(where: { $0.itemType == type })?.defaultValue,
+           stored == .text(text) {
+            return stored
+        }
         guard allowsDefaults, !text.isBlank else { return .null }
         switch kind {
         case .boolean: return Bool(text).map(JSONValue.flag) ?? .null

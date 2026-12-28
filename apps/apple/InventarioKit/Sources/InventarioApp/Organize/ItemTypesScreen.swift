@@ -20,8 +20,8 @@ struct ItemTypesScreen: View {
                 query: type.itemCount > 0 ? query.text : nil, deletion: type.deletion(in: all)
             )
         } editor: { type, all in
-            let icon = type?.icon ?? ""
-            TypeEditor(workspace: workspace, type: type, all: all, icon: icon.isEmpty ? "package" : icon)
+            // An empty stored icon uses the symbol of the type. Only new types start with Package.
+            TypeEditor(workspace: workspace, type: type, all: all, icon: type?.icon ?? "package")
         }
     }
 }

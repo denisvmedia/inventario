@@ -34,9 +34,19 @@ struct OrganizeTests {
         ])
         let first = try JSONValue(json: server.requests[0].body)
         let second = try JSONValue(json: server.requests[1].body)
-        #expect(first["data"]["attributes"] == ["label": "Red", "color": "muted", "kind": "file"])
+        #expect(first["data"]["attributes"] == ["label": "Red", "color": "muted", "kind": "file", "slug": "red"])
         #expect(second["data"]["attributes"] == ["label": "New", "color": "blue"])
         #expect(second["data"]["id"] == "red")
+    }
+
+    @Test
+    func aNewItemTagGetsTheCanonicalSlug() {
+        let request = OrganizationChange.tag(nil, forFiles: false, label: "Žluťoučký Жёлтый 123", color: .green)
+        #expect(request.body?["data"]["attributes"]["kind"] == "commodity")
+        #expect(request.body?["data"]["attributes"]["slug"] == "žluťoučký-жёлтый-123")
+        #expect(OrganizationChange.tagSlug("  Kuchyne\u{30c} / USB---📦 書類! ") == "kuchyně-usb-書類")
+        #expect(OrganizationChange.tagSlug("\u{301}नमस्ते / \u{301}ΟΣ") == "नमस्ते-ος")
+        #expect(OrganizationChange.tagSlug("📦") == "")
     }
 
     @Test
@@ -53,6 +63,8 @@ struct OrganizeTests {
         let type = try ItemType(["id": "one", "attributes": ["slug": "other", "draft_count": 1]])
         let target = try ItemType(["id": "two", "attributes": ["slug": "tools", "trashed_item_count": 1]])
         #expect(type.isUsed && target.isUsed)
+        let nameOnly = OrganizationChange.type(type, shownAs: "Other", name: "Parts", icon: type.icon)
+        #expect(nameOnly.body?["data"]["attributes"] == ["name": "Parts"])
         let icon = OrganizationChange.type(type, shownAs: "Other", name: "Other ", icon: "car")
         #expect(icon.body?["data"]["attributes"] == ["icon": "car"])
         let renamed = OrganizationChange.type(type, shownAs: "Other", name: "Cars", icon: "car")
@@ -96,6 +108,34 @@ struct OrganizeTests {
         #expect(OrganizationChange.delete(field).query == [
             URLQueryItem(name: "delete_values", value: "true"), URLQueryItem(name: "expected_values", value: "7")
         ])
+    }
+
+    @Test(arguments: ["text", "long_text"])
+    func aRenameKeepsEmptyTextDefaults(kind: String) throws {
+        let value: JSONValue = kind == "text" ? "" : "   "
+        let field = try CustomField(["id": "one", "attributes": [
+            "type": .text(kind), "templates": [
+                ["item_type_id": "a", "default_value": value], ["item_type_id": "b", "default_value": nil],
+                ["item_type_id": "c", "default_value": "Clear me"]
+            ]
+        ]])
+        var draft = FieldDefinition(field, currency: "CZK")
+        draft["c"] = ""
+        #expect(draft.attributes("Title")["templates"] == [
+            ["item_type_id": "a", "default_value": value], ["item_type_id": "b", "default_value": nil],
+            ["item_type_id": "c", "default_value": nil]
+        ])
+    }
+
+    @Test
+    func longTextKeepsItsSpacesUntilCleared() {
+        var draft = FieldDefinition(nil, currency: "CZK")
+        draft.kind = .longText
+        draft.types = ["a"]
+        draft["a"] = "   "
+        #expect(draft.attributes("Title")["templates"] == [["item_type_id": "a", "default_value": "   "]])
+        draft["a"] = ""
+        #expect(draft.attributes("Title")["templates"] == [["item_type_id": "a", "default_value": nil]])
     }
 
     @Test

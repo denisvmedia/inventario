@@ -27,8 +27,34 @@ public struct OrganizationChange: Sendable {
 
     public static func tag(_ tag: ItemTag?, forFiles: Bool, label: String, color: TagColor) -> Self {
         var fields: JSONObject = ["label": .text(label.trimmed), "color": .text(color.rawValue)]
-        if tag == nil { fields["kind"] = forFiles ? "file" : "commodity" }
+        if tag == nil {
+            fields["kind"] = forFiles ? "file" : "commodity"
+            fields["slug"] = .text(tagSlug(label))
+        }
         return Self("tags", tag?.id, Organize.addTag, Organize.editTag, fields)
+    }
+
+    /// Match NormalizeTagSlug on the server. Keep combining marks only inside a word.
+    static func tagSlug(_ label: String) -> String {
+        // Swift's basic lowercased() misses the final sigma. Use the same root locale as the server.
+        let lower = label.precomposedStringWithCanonicalMapping
+            .lowercased(with: Locale(identifier: "und")).precomposedStringWithCanonicalMapping
+        var slug = String.UnicodeScalarView()
+        var inWord = false
+        for scalar in lower.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+                 .decimalNumber, .letterNumber, .otherNumber:
+                if !inWord && !slug.isEmpty { slug.append("-") }
+                slug.append(scalar)
+                inWord = true
+            case .spacingMark, .nonspacingMark, .enclosingMark:
+                if inWord { slug.append(scalar) }
+            default:
+                inWord = false
+            }
+        }
+        return String(slug)
     }
 
     public static func delete(_ tag: ItemTag) -> Self {
@@ -46,7 +72,8 @@ public struct OrganizationChange: Sendable {
 
     /// The translated name of a built-in type must not become its permanent name when only its icon changed.
     public static func type(_ type: ItemType?, shownAs label: String, name: String, icon: String) -> Self {
-        var fields: JSONObject = ["icon": .text(icon)]
+        var fields: JSONObject = [:]
+        if type?.icon != icon { fields["icon"] = .text(icon) }
         if type == nil || name.trimmed != label { fields["name"] = .text(name.trimmed) }
         return Self("item_types", type?.id, Organize.addType, Organize.editType, fields)
     }
