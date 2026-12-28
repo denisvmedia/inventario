@@ -178,6 +178,14 @@ The camera, on an iPhone and on an iPad:
 - Refuse the access, choose a photo, and allow the access in Settings. iOS can end the app
   at that. The camera works when the app is back.
 
+**Uploads with the screen locked.** On a real iPhone, add five photos to an existing
+item and immediately lock the screen. Check the system progress, unlock and verify
+that the item has each photo once. Repeat with airplane mode on during the wait, then
+restore the connection. Stop a third batch from the system progress display and use
+Retry in the app. Repeat after closing and reopening the app. Look for duplicate photos
+after each run. Switch servers during another upload and verify that the second server
+receives none of the first server’s photos.
+
 ### Signing
 
 Simulator builds are signed ad hoc. That needs no identity, team or provisioning
@@ -828,14 +836,6 @@ initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 ## Checks on a device
 
 The tests cannot see some things. Try these on a real iPhone before a release.
-
-**Uploads with the screen locked.** On a real iPhone, add five photos to an existing
-item and immediately lock the screen. Check the system progress, unlock and verify
-that the item has each photo once. Repeat with airplane mode on during the wait, then
-restore the connection. Stop a third batch from the system progress display and use
-Retry in the app. Repeat after closing and reopening the app. Look for duplicate photos
-after each run. Switch servers during another upload and verify that the second server
-receives none of the first server’s photos.
 
 **A sign-in with a provider.** It needs a server with a provider, for example single
 sign-on. Go through each of these:

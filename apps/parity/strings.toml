@@ -19,12 +19,6 @@ issue = 3498
 expires = 2027-12-01
 
 [[apple_only]]
-key = "upload_paused"
-reason = "Only iOS lets the person stop continued processing from the system progress display."
-issue = 3506
-expires = 2027-12-01
-
-[[apple_only]]
 key = "changed_elsewhere"
 reason = "The Android app asks the person to open the item again, which loses what they have entered."
 issue = 3489
@@ -82,6 +76,12 @@ expires = 2027-12-01
 key = "restore_failed"
 reason = "The Android app has no screen for a saved server that cannot be read."
 issue = 3481
+expires = 2027-12-01
+
+[[apple_only]]
+key = "upload_paused"
+reason = "Only iOS lets the person stop continued processing from the system progress display."
+issue = 3506
 expires = 2027-12-01
 
 [[apple_only]]
