@@ -85,6 +85,13 @@ Most UI tests use a small server inside the test. The scenario tests, such as
 the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
 has their list.
 
+Use `tools/test.sh --smoke --only ipad` or `--only iphone` to check S01 and S02
+on their own. The password sign-in is the only one on that server, so no other
+test can satisfy its sign-in check. The run needs all four pictures of About,
+the connection screen, sign-in and the open inventory. Each pull request that
+runs the Apple tests gets this check on both devices with a 20-minute limit
+per device. The full unit and UI jobs still exercise every scenario.
+
 Some scenarios have a step that somebody else does on the web in the meantime.
 `UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
 `oracle.py act`.
