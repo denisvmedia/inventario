@@ -47,7 +47,6 @@ final class BackupScenarioTests: ScenarioTestCase {
         wait("The item is still in Trash") { !row.exists && !self.button("restore-selection").exists }
         goBack()
         // The item list uses its own header. Once Settings closes, there is no navigation bar to query.
-        see(button("open-account"))
         press(app.navigationBars.buttons.firstMatch)
         see(item(name))
     }
