@@ -5,6 +5,36 @@ import Testing
 @testable import InventarioCore
 
 struct ListPlaceTests {
+    @MainActor
+    @Test
+    func aShortPhoneFitsTwoCardsOnlyWhenThereIsRoom() {
+        var layout = FrameLayout(size: CGSize(width: 667, height: 375), isLow: true)
+        let landscape = ListForm(.list, in: layout, scale: 1)
+        #expect(landscape.kind == .cards)
+        #expect(landscape.columns == 2)
+        #expect(!layout.hasTwoColumns)
+
+        layout.size.width = 620
+        let narrower = ListForm(.list, in: layout, scale: 1)
+        #expect(narrower.kind == .rows)
+        #expect(narrower.columns == 1)
+    }
+
+    @MainActor
+    @Test
+    func largerTextGrowsCardsAndKeepsAtLeastTwoTiles() {
+        var layout = FrameLayout(size: CGSize(width: 375, height: 667), isLargeText: true)
+        let tiles = ListForm(.tiles, in: layout, scale: 3)
+        #expect(tiles.columns == 2)
+        layout.size = CGSize(width: 1024, height: 768)
+        let cards = ListForm(.list, in: layout, scale: 3)
+        let smaller = ListForm(.list, in: layout, scale: 1)
+        #expect(cards.step > smaller.step)
+        layout.isNarrowed = true
+        #expect(ListForm(.list, in: layout, scale: 3).kind == .rows)
+        #expect(ListForm(.tiles, in: layout, scale: 3).columns == 2)
+    }
+
     private let rows = ListedItem.samples(100)
     private let place = ListPlace()
     private let list = ListForm(kind: .rows, columns: 1, isNarrowed: false, step: 72)

@@ -71,10 +71,14 @@ struct LockScreen: View {
     }
 
     private var forgot: some View {
-        Button(.Lock.lockForgot) {
+        Button {
             Task { question = Self.question(unsent: await exit.countUnsent()) }
+        } label: {
+            Text(.Lock.lockForgot)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
-        .frame(minHeight: 44)
         .accessibilityIdentifier("forgot-pin")
     }
 

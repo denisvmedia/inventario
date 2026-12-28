@@ -45,9 +45,9 @@ open Inventario.xcodeproj
 
 The schemes `Inventario` and `InventarioAdmin` run one app each.
 
-`tools/test.sh` runs everything CI runs: SwiftLint, the core tests on the Mac,
+By default `tools/test.sh` runs SwiftLint, the core tests on the Mac,
 then the unit and UI tests on one iPhone and one iPad simulator. It generates the
-project itself. Options pick a part or a simulator:
+project itself. Use `--audit` for the additional accessibility matrix. Options pick a part or a simulator:
 
 ```bash
 tools/test.sh
@@ -106,8 +106,8 @@ Some scenarios have a step that somebody else does on the web in the meantime.
 Inventario servers with the seeded data in memory, runs the tests, and lets
 `apps/parity/tools/oracle.py` check what they left on the server. It also fails when a
 scenario that is done on Apple has no test that passed, or when there is no picture.
-With `--app admin` it wants no picture, and it checks nothing on the server until a
-scenario of that app is done.
+Each app must keep a picture. The admin screenshots are in the device’s `admin/`
+subfolder. With `--app admin` the server checks cover only completed admin scenarios.
 The server is the first release in [`tools/fixture.txt`](tools/fixture.txt). It is
 downloaded once, into `build/servers/`, and compared with the checksums of the
 release. `--server` takes another release or a program that you built:
@@ -152,6 +152,29 @@ The comment `// parity:<id>` above it is for `parity.py check`. All tests of a r
 also pass after the others and after its own first try. `keepPicture` takes a picture
 under a fixed name. The names of the items that S03 and S04 add contain "smoke drill", and
 S05 and S06 use the last one with a photo, or a seeded item when S04 did not run.
+
+### Screenshot gallery
+
+The **Apple screenshot gallery** workflow runs nightly and on request. The
+`inventario-apple-gallery` artifact contains six folders, one for each combination
+of iPhone portrait, iPad portrait or iPad landscape and light or dark appearance.
+Each folder has the 29 scenes listed in the [Android gallery](../android/screenshots/README.md).
+The final job checks the names, PNG dimensions and orientation of all 174 pictures.
+Review the pictures for clipped text, hidden controls and the expected screen in each language you test.
+
+To reproduce one layout from `apps/apple`, pass the absolute path to the server
+binary for the first version in `tools/fixture.txt`. Leave ports 33470 and 33471 free.
+
+```bash
+tools/gallery.sh phone-portrait /absolute/path/to/inventario
+```
+
+Use `tablet-portrait` or `tablet-landscape` for the other two layouts. Run one at a
+time. Each invocation creates a temporary simulator, starts a fresh in-memory
+server for each appearance and leaves pictures and test results in the directory
+it prints under `build/gallery/`. The camera uses sample photos. Ordinary UI tests
+skip the gallery. To check a downloaded artifact, run
+`python3 -B tools/gallery.py --verify /path/to/unpacked/artifact` on its six folders.
 
 ### CI
 
@@ -1126,6 +1149,114 @@ CI has no Apple signing identity and uploads nothing to Apple.
    server, which determines the sign-in providers. In Inventario, direct
    reviewers to Settings → Delete account. Give the admin app a
    separate test environment with sample tenants.
+
+## Accessibility audits
+
+Run `tools/test.sh --audit` for both apps, or add `--only iphone` or `--only ipad` to choose a device.
+Use the same simulator and server options as for `--ui`. As with other UI tests, use a dedicated
+simulator. Test launches clear the app's local state. Xcode runs every audit type
+in light and dark appearances, at the default and largest accessibility text sizes. The script restores
+both simulator settings. If XCTest times out while inspecting a screen
+(audit error -56 on iPadOS 26), the test logs the timeout and repeats only
+the unfinished check once. Any reported issues still fail the test, as does a
+second timeout. Inspect the named scenes in `build/results/screenshots/` and the audit
+diagnostics in the result bundles. The scheduled build checks both apps and the iOS 26 lane runs
+the same audits.
+
+On iPad the system replaces the five floating tab labels during a text size
+change. The tests audit the tab bar in portrait, then open the sidebar in
+landscape for the Dynamic Type check. On narrow pages without a sidebar
+button, all checks use the original layout. Each screen keeps a picture
+before resizing, plus a separate capture when the sidebar is open.
+
+The item list uses four items, including the long camera name and both service
+and warranty marks. The Kitchen list has exactly the one item counted in its
+heading. This keeps the sample visible while the cards grow. Hosted tests also
+measure how the same long name wraps on a wide card and in the narrowed row
+beside an open item. The search test checks the clear button's 44-point target.
+
+On iPad the system fade can cover the text document's size at the bottom of the
+camera item. The contrast exclusion requires the exact detail label and a frame
+ending within four points of the bottom edge. In Places the last area, Attic,
+can move below the window when the rows stack. Only its static label at the
+default size is exempt from the iPad Dynamic Type check. The test scrolls to the
+area and checks its frame at both launch sizes.
+
+On iPadOS 26, the Organize heading can move out of the short landscape
+window when the Inventory rows stack. Only that heading at the default
+size is exempt from the Dynamic Type check there. A hosted test measures
+it at every larger size.
+
+On the iPad Account page the icons move above the text as the rows grow.
+XCTest loses the two labels of each row that moves below the window. The
+default-size Dynamic Type exception matches only the specific titles and
+descriptions of Connected accounts (when present), Devices, Sign-in history,
+Access tokens and Copy of my data.
+The test scrolls to each button and measures its height at both sizes. All
+checks still apply to the buttons and to the labels at the largest size.
+
+The toolbar avatar has a spoken button name and a large content viewer. XCTest sometimes treats
+the initials as running text on the toolbar. Their actual contrast against the badge is 7.17:1
+in light mode and 7.69:1 in dark mode. The audit handler disregards contrast and Dynamic Type
+warnings only at the exact bounds of that named button.
+
+After switching to tiles on iPhone, XCTest can report a second “Items” label over
+the first two thumbnails. The captured area contains only the pictures. The contrast
+check ignores that duplicate between the measured heading and the tab bar. It still
+checks the visible heading and the tab label.
+
+For the file tiles named “Frame number” and “Invoice of the shop.pdf”, XCTest includes
+the whole square preview in the contrast sample for the caption. The caption sits
+below it. Its contrast is 20.05:1 in light mode and 17.98:1 in dark mode. Only
+contrast findings on these two file names with the combined bounds are excluded.
+
+At the default size, file tiles use a single line. XCTest reports the intended
+ellipsis as clipped text without identifying the affected element. The Files audit
+uses short names at that size. The search test checks the full spoken names on the
+original tiles. Hosted tests measure wrapping above the default size, and the
+largest-size audit uses the original long names.
+
+At the default size, the new item form runs the Dynamic Type audit
+in landscape. In portrait, SwiftUI can recycle the lower rows as the captions
+grow, before XCTest can inspect them. All other checks run in portrait.
+When the Item type and Quantity row stacks in landscape, it moves beneath
+the sheet. Only Dynamic Type warnings for the static Item type, Other and
+Quantity labels on iPhone are excluded. On iPad the next section moves out of
+view instead. The corresponding exclusion covers only its static Brand, Model
+and Notes labels. Hosted tests measure the growth of
+the type picker and the Quantity, Brand, Model and Notes captions.
+The UI test moves focus through Quantity, Brand, Model, Serial number and Notes
+and checks each frame.
+
+On iPad the admin sidebar uses the selected tab as its title so that the
+account and sidebar buttons leave enough space for the text. At maximum
+size on iOS 26, XCTest can flag the empty Search prompt on both devices
+and the Tenants title in the iPad sidebar as clipped. The captures show
+the full text on iPhone 17 and iPad mini. The test checks the two frames
+and their separation. Only the matching sidebar title and empty field
+at those dimensions or larger are exempt from the clipping check.
+
+On the tenant page, the Suspend tenant and Delete tenant buttons move off the first screen as
+the text grows. The default-size Dynamic Type audit loses track of them. The test scrolls to
+both buttons, checks that their frames fit the screen and requires at least 64 points of
+height at the largest size. The largest-size audit still checks both actions.
+
+On iPhone the item list and tiles, area, files and account pages can scroll behind the bottom tab bar.
+XCTest sometimes samples the bar instead of the row background. The contrast check
+excludes unnamed static text nodes and file captions centered behind the measured
+bar on those screens. It keeps the tab titles, controls and text in the visible part of the list.
+
+At maximum size the Quantity label can sit under the bottom fade of the new item
+sheet. Only its contrast warning within four points of the bottom edge is excluded.
+The test then focuses Quantity, checks its position and captures `G12-quantity`.
+
+VoiceOver should read each item and its state together. The Actions rotor offers the menu
+commands for items, places, files, service records, activities and drafts. Lists also expose
+their swipe actions. Check that viewers have no editing actions and selecting files only
+changes the selection. The photo viewer supports zoom actions,
+and the lock announces only the number of digits. With Reduce Transparency or Increase Contrast,
+the viewer puts a black background behind its controls. On iOS 26, the camera button stays above
+the minimized tab bar because the bar can intercept touches beside it.
 
 ## Conventions
 

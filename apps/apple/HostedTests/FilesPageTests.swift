@@ -5,6 +5,28 @@ import UIKit
 @testable import InventarioApp
 @testable import InventarioCore
 
+@MainActor
+struct FileTileTests {
+    @Test
+    func aLargerFontLetsTheFileNameWrap() throws {
+        func height(_ title: String, _ size: DynamicTypeSize) throws -> CGFloat {
+            let file = try InventarioCore.Attachment.sample("book", title: title)
+            let tile = NamedFilePicture(file: file).environment(\.dynamicTypeSize, size)
+            return UIHostingController(rootView: tile).sizeThatFits(in: CGSize(width: 128, height: 3000)).height
+        }
+        let short = "Book"
+        let long = "Service book of the bicycle, all pages in one file.pdf"
+        let compact = try height(short, .large)
+        let regular = try height(long, .large)
+        #expect(regular == compact)
+        for size in DynamicTypeSize.allCases where size > .large {
+            let single = try height(short, size)
+            let wrapped = try height(long, size)
+            #expect(wrapped > single, "File title at \(size)")
+        }
+    }
+}
+
 /// What the tab Files does with the lists of the system, and the head around them. They work only in a window.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(5)))

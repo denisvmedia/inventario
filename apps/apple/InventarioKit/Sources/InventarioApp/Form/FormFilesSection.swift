@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The photos and documents of a form: one card while there are none, and a row of pictures after that.
 struct FormFilesSection: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 84
     let model: FormModel
     let attaching: Attaching
@@ -14,11 +15,18 @@ struct FormFilesSection: View {
         Section {
             if files.isEmpty, model.copying.isEmpty, model.draftFiles.isEmpty {
                 AttachMenu(attaching: attaching) {
-                    Label(.Uploads.addPhotosAndDocuments, systemImage: "photo.badge.plus")
-                        .fontWeight(.medium)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .contentShape(.rect)
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                    layout {
+                        Image(systemName: "photo.badge.plus").accessibilityHidden(true)
+                        Text(.Uploads.addPhotosAndDocuments)
+                            .fontWeight(.medium)
+                            .lineLimit(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .contentShape(.rect)
                 }
                 .disabled(model.isBusy)
                 .listRowBackground(Color.brandSurface)
@@ -129,7 +137,7 @@ struct RemoveButton: View {
                 .font(.system(size: 20))
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, .black.opacity(0.55))
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

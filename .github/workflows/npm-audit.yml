@@ -22,6 +22,7 @@ on:
       - 'apps/apple/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/apple.yml'
+      - '.github/workflows/apple-gallery.yml'
     branches: [master]
   pull_request:
     paths-ignore:
@@ -31,6 +32,7 @@ on:
       - 'apps/apple/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/apple.yml'
+      - '.github/workflows/apple-gallery.yml'
   # Weekly, because the tree does not change but the advisory database does.
   # The whole point is catching a vulnerability in a dependency nobody has
   # touched.

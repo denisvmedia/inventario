@@ -48,6 +48,7 @@ struct OfficePage<Rows: View>: View {
 struct TenantPage: View {
     @Environment(Office.self) private var office
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let id: String
 
     private enum Action: Identifiable {
@@ -56,6 +57,14 @@ struct TenantPage: View {
     }
 
     @State private var action: Action?
+
+    @ViewBuilder private func destination(_ name: LocalizedStringResource, symbol: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            Text(name).fixedSize(horizontal: false, vertical: true)
+        } else {
+            Label(name, systemImage: symbol)
+        }
+    }
 
     var body: some View {
         OfficePage(operation: OfficeCalls.tenant, id: id) { tenant in
@@ -68,23 +77,34 @@ struct TenantPage: View {
                 if let status = tenant.tenantState { NoticeRow(status, detail: .Office.tenantStoppedText) }
             }
             Section {
-                NavigationLink(value: OfficeRoute.users(id)) { Label(.Office.users, systemImage: "person.2") }
+                NavigationLink(value: OfficeRoute.users(id)) { destination(.Office.users, symbol: "person.2") }
                     .accessibilityIdentifier("tenant-users")
-                NavigationLink(value: OfficeRoute.groups(id)) { Label(.Office.inventories, systemImage: "shippingbox") }
-                NavigationLink(value: OfficeRoute.recognition(id)) {
-                    Label(.Office.recognition, systemImage: "viewfinder")
+                NavigationLink(value: OfficeRoute.groups(id)) {
+                    destination(.Office.inventories, symbol: "shippingbox")
                 }
-                    .accessibilityIdentifier("tenant-recognition")
+                NavigationLink(value: OfficeRoute.recognition(id)) {
+                    destination(.Office.recognition, symbol: "viewfinder")
+                }
+                .accessibilityIdentifier("tenant-recognition")
             }
             if office.full {
                 Section {
-                    Button(.Office.edit) { action = .edit }.accessibilityIdentifier("edit-tenant")
-                    if tenant.active {
-                        Button(.Office.suspendTenant, role: .destructive) { action = .suspend }
-                    } else {
-                        Button(.Office.reactivate) { action = .reactivate }
+                    Button { action = .edit } label: {
+                        Text(.Office.edit).foregroundStyle(.primary)
                     }
-                    Button(.Office.deleteTenant, role: .destructive) { action = .delete }
+                    .accessibilityIdentifier("edit-tenant")
+                    if tenant.active {
+                        Button(role: .destructive) { action = .suspend } label: {
+                            Text(.Office.suspendTenant).foregroundStyle(.brandDanger)
+                        }
+                    } else {
+                        Button { action = .reactivate } label: {
+                            Text(.Office.reactivate).foregroundStyle(.primary)
+                        }
+                    }
+                    Button(role: .destructive) { action = .delete } label: {
+                        Text(.Office.deleteTenant).foregroundStyle(.brandDanger)
+                    }
                 }
                 .sheet(item: $action) { action in
                     switch action {

@@ -16,7 +16,7 @@ struct FilePicture: View {
                         Image(systemName: file.symbol).font(.system(size: 34)).foregroundStyle(.tint)
                         Text(verbatim: file.kindText)
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.brandMuted)
+                            .foregroundStyle(.primary)
                             .lineLimit(1)
                     }
                     .padding(8)
@@ -25,7 +25,8 @@ struct FilePicture: View {
             .background(Color.brandSurface)
             .clipShape(.rect(cornerRadius: 14))
             .viewerSource(.list(file.id), corner: 14)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: file.kindText))
     }
 }
 
@@ -39,9 +40,16 @@ struct NamedFilePicture: View {
             FilePicture(file: file)
             Text(verbatim: file.title)
                 .font(.subheadline.weight(.medium))
-                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                .truncationMode(.middle)
+                .foregroundStyle(.primary)
+                // The compact grid uses one line. Once the reader asks for larger text,
+                // grow the tile with its name instead of losing more letters at each step.
+                .lineLimit(typeSize > .large ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
+                // Keep the visible prefix contiguous with the full spoken title. The preview
+                // already identifies the file type, even if the extension is out of sight.
+                .truncationMode(.tail)
                 .padding(.horizontal, 4)
+                .accessibilityIdentifier("file-name")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -58,7 +66,12 @@ struct OwnerLine: View {
             HStack(spacing: 4) {
                 Image(systemName: first.symbol).imageScale(.small)
                 Text(verbatim: first.entityName).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                if owners.count > 1 { Text(verbatim: "+\(owners.count - 1)").layoutPriority(1) }
+                if owners.count > 1 {
+                    Text(verbatim: "+\(owners.count - 1)")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary)
+                        .layoutPriority(1)
+                }
             }
             .font(.footnote)
             .foregroundStyle(.tint)

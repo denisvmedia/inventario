@@ -27,7 +27,13 @@ struct ButtonBelow: ViewModifier {
 
     /// In a wide window the tabs are at the top or in the sidebar.
     private func look() {
-        if layout.isWide { tabBar.rest() } else { tabBar.lookSoon() }
+        // On iOS 26 the minimized tab bar can still intercept taps beside it after scrolling.
+        // Keep the action inside the list's safe area there, including for VoiceOver.
+        if #available(iOS 27, *), !layout.isWide {
+            tabBar.lookSoon()
+        } else {
+            tabBar.rest()
+        }
     }
 
     private var placed: some View {

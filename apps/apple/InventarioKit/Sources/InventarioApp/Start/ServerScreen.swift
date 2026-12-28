@@ -26,6 +26,7 @@ struct ServerScreen: View {
         case address
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @FocusState private var focus: Field?
@@ -95,7 +96,8 @@ struct ServerScreen: View {
 
     @ViewBuilder private var address: some View {
         FieldRow(
-            .Start.serverAddress, text: $model.address, prompt: "inventory.example.org", focus: $focus, .address
+            .Start.serverAddress, text: $model.address,
+            prompt: typeSize.isAccessibilitySize ? "example.org" : "inventory.example.org", focus: $focus, .address
         )
         .keyboardType(.URL)
         .textContentType(.URL)

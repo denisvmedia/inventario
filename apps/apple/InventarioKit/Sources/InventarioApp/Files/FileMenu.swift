@@ -14,7 +14,7 @@ struct FileMenu: View {
         }
     }
 
-    @ViewBuilder private func entry(_ action: FileAction) -> some View {
+    @ViewBuilder func entry(_ action: FileAction) -> some View {
         switch action {
         case .open(let owner):
             Button(.Viewer.openNamed(owner.entityName), systemImage: owner.symbol) { act(action) }

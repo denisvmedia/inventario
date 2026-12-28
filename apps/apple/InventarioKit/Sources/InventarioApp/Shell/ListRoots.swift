@@ -50,7 +50,7 @@ private struct BelowHeader: ViewModifier {
 
 /// The root of a tab on an iPhone and in a narrow window.
 struct NarrowListRoot<Content: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .largeTitle) private var titleLine: CGFloat = 42
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset = ScrollOffset()
     let title: Text
@@ -87,7 +87,7 @@ struct NarrowListRoot<Content: View>: View {
                         TopButtons(filter: filter) { Spacer() }.transition(.opacity)
                     }
                     // The row itself is in the header, which moves.
-                    if pinned != nil { Color.clear.frame(height: BarSize.chips).accessibilityHidden(true) }
+                    if pinned != nil { Color.clear.modifier(ChipRowHeight()).accessibilityHidden(true) }
                 }
             }
             .overlay(alignment: .top) {
@@ -101,8 +101,8 @@ struct NarrowListRoot<Content: View>: View {
             .animation(reduceMotion ? nil : .default, value: selection == nil)
     }
 
-    /// The title has one line, and its size is limited as in the bars of the system.
-    private var titleHeight: CGFloat { typeSize.isAccessibilitySize ? 56 : 44 }
+    /// The title, its reserved space and the distance it moves use the same scaled line height.
+    private var titleHeight: CGFloat { max(44, titleLine) }
     /// The height of the title and the field.
     private var room: CGFloat { titleHeight + BarSize.button + 8 }
     /// How far the field moves until it is in the row of the buttons.
@@ -136,7 +136,6 @@ private struct CollapsingHeader: View {
                 .font(.pageTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(height: titleHeight)
                 .opacity(1 - Double(moved / titleHeight))
                 .accessibilityAddTraits(.isHeader)
@@ -196,6 +195,9 @@ struct WideListRoot<Content: View>: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     Group {
+                        if layout.isLargeText && !layout.isNarrowed && selection == nil {
+                            name.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
+                        }
                         if !layout.hasTabsOnTop { top }
                         if !isFieldOnTop { below.padding(.bottom, pinned == nil ? 8 : 2) }
                     }
@@ -228,7 +230,7 @@ struct WideListRoot<Content: View>: View {
             if layout.hasRoomOnTop {
                 if let selection {
                     SelectionCount(selection: selection)
-                } else {
+                } else if !layout.isLargeText {
                     name.opacity(isFieldOnTop && isScrolled ? 0 : 1).animation(.default, value: isScrolled)
                 }
             }
@@ -250,7 +252,7 @@ struct WideListRoot<Content: View>: View {
         HStack(spacing: 16) {
             if let selection, !layout.hasRoomOnTop {
                 SelectionCount(selection: selection)
-            } else if !layout.hasRoomOnTop, !layout.isNarrowed {
+            } else if !layout.hasRoomOnTop, !layout.isNarrowed, !layout.isLargeText {
                 name
             }
             field.disabled(selection != nil).opacity(selection == nil ? 1 : 0.5)
@@ -260,8 +262,7 @@ struct WideListRoot<Content: View>: View {
     private var name: some View {
         title
             .font(.title.bold())
-            .lineLimit(1)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }

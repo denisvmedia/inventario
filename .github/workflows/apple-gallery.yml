@@ -1,0 +1,69 @@
+name: Apple screenshot gallery
+
+on:
+  schedule:
+    - cron: '15 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep these long UI runs off the pull request path. Schedule this workflow after #3482 (bounded
+# simulator startup in password-autofill-off.sh), #3501 (backups), #3502 (reports) and #3505 (support).
+jobs:
+  pictures:
+    name: Gallery on ${{ matrix.form }}
+    runs-on: xcode-27
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        form: [phone-portrait, tablet-portrait, tablet-landscape]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - name: Collect both appearances
+        working-directory: apps/apple
+        env:
+          FORM: ${{ matrix.form }}
+        run: |
+          version="$(grep -m 1 '^v' tools/fixture.txt)"
+          server="$(tools/released-server.sh "$version" "$RUNNER_TEMP/servers")"
+          tools/gallery.sh "$FORM" "$server"
+          mv build/gallery/"$FORM".*/screenshots "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gallery-${{ matrix.form }}
+          path: ${{ runner.temp }}/screenshots/
+          overwrite: true
+          if-no-files-found: error
+      - name: Keep the failed test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: failed-gallery-${{ matrix.form }}
+          path: apps/apple/build/gallery/*/*.xcresult/
+          retention-days: 7
+
+  gallery:
+    name: Combine all six gallery folders
+    needs: pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: gallery-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/screenshots
+      - name: Verify the 174 pictures before uploading the complete gallery
+        run: python3 -B apps/apple/tools/gallery.py --verify "$RUNNER_TEMP/screenshots"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inventario-apple-gallery
+          path: ${{ runner.temp }}/screenshots/
+          if-no-files-found: error
+          overwrite: true

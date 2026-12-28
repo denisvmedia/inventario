@@ -115,19 +115,15 @@ struct CareDetailLabel: View {
     let detail: CareDetail
 
     var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                // Beside the symbol, or in one line with the next word, a large word would break in the middle.
-                VStack(alignment: .leading, spacing: 2) {
-                    if detail.isLate { symbol }
-                    Text(verbatim: detail.text.replacing("\u{A0}", with: " "))
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if detail.isLate { symbol }
-                    Text(verbatim: detail.text)
-                }
-            }
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
+        layout {
+            if detail.isLate { symbol }
+            // Let the date wrap between its parts instead of splitting a number.
+            Text(verbatim: large ? detail.text.replacing("\u{A0}", with: " ") : detail.text)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(detail.isLate ? .brandDanger : .brandMuted)
         .accessibilityElement(children: .ignore)

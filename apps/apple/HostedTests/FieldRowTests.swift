@@ -6,6 +6,37 @@ import Testing
 /// Runs inside the app, because only there a text field takes keys.
 @MainActor
 struct FieldRowTests {
+    /// Measure just the caption. The text field below it can grow independently.
+    @Test
+    func formCaptionsFollowTheTextSize() {
+        for caption: LocalizedStringResource in [.Form.brand, .Form.model, .Item.notes, .Item.quantityLabel] {
+            checkGrowth(NamedRow(name: caption, hint: nil) {
+            } field: {
+                Color.clear.frame(height: 0)
+            })
+        }
+        checkGrowth(PickLabel(name: "Item type", value: "Other", symbol: "shippingbox"))
+    }
+
+    @Test
+    func theOrganizeHeadingFollowsTheTextSize() {
+        checkGrowth(SectionName(.Settings.organize))
+    }
+
+    private func checkGrowth(_ view: some View) {
+        func height(_ size: DynamicTypeSize) -> CGFloat {
+            let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, size))
+            return host.sizeThatFits(in: CGSize(width: 300, height: 1000)).height
+        }
+        var previous = height(.large)
+        for size in DynamicTypeSize.allCases where size > .large {
+            let current = height(size)
+            #expect(current > previous, "Caption at \(size)")
+            previous = current
+        }
+        #expect(previous > 2 * height(.large))
+    }
+
     @Observable
     final class Page {
         /// Takes digits only, as the page for a code does.
