@@ -1,5 +1,7 @@
 package uk.vojt.denis.inventario
 
+import android.view.KeyEvent
+import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -11,10 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -36,9 +39,11 @@ class SheetTest {
     private var busy by mutableStateOf(true)
     private var error by mutableStateOf(false)
     private lateinit var back: OnBackPressedDispatcher
+    private lateinit var sheetView: View
 
     @Before fun show() = show("What was typed") {
         AppSheet({ open = false }, "Title", busy) {
+            sheetView = LocalView.current
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             if (error) Text("An error\nin two lines")
             Text("What was typed")
@@ -51,7 +56,15 @@ class SheetTest {
         ui.waitForIdle()
     }
 
-    @Test fun backWaitsForTheAnswer() = waits(Espresso::pressBackUnconditionally)
+    @Test fun backWaitsForTheAnswer() = waits {
+        // Espresso can wait on the activity underneath the modal window on Android 16.
+        // Send the system key only once the sheet itself owns window focus.
+        ui.waitUntil(conditionDescription = "the sheet has window focus", timeoutMillis = 10_000) {
+            ui.runOnUiThread { sheetView.hasWindowFocus() }
+        }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        ui.waitForIdle()
+    }
 
     @Test fun theBackGestureWaitsForTheAnswer() = waits {
         ui.runOnUiThread {
