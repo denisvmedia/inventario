@@ -18,13 +18,35 @@ struct WebStep {
         "User-Agent": "inventario-oracle", "Content-Type": "application/json"
     ]
 
-    private init(_ server: String) async throws {
+    private init(_ server: String, office: Bool = false) async throws {
         self.server = server
         // swiftlint:disable:next url_session_outside_transport
         session = URLSession(configuration: .ephemeral)
-        let answer = try await send("POST", "/auth/login", ["email": Seed.owner, "password": Seed.password])
+        let email = office ? "operator@backoffice.test" : Seed.owner
+        let path = office ? "/backoffice/auth/login" : "/auth/login"
+        let answer = try await send("POST", path, ["email": email, "password": Seed.password])
         headers["Authorization"] = "Bearer \(answer["access_token"] as? String ?? "")"
         headers["X-CSRF-Token"] = answer["csrf_token"] as? String
+    }
+
+    /// The seeded organization initially chooses recognition for every inventory. Only the local test
+    /// server with its empty provider list is suitable for exercising the other policy.
+    static func allowInventoryProviders(_ enabled: Bool, on server: String) async throws {
+        guard server.hasPrefix("http://127.0.0.1:"), UInt16(server.dropFirst("http://127.0.0.1:".count)) != nil
+        else { throw Refused(description: "The test needs the loopback smoke server") }
+        let office = try await WebStep(server, office: true)
+        let tenants = try await office.rows("/admin/tenants?sort=name")
+        guard let tenant = tenants.first(where: { $0["slug"] as? String == "test-org" }),
+              let id = tenant["id"] as? String else { throw Refused(description: "Missing test organization") }
+        let path = "/admin/tenants/\(id)/ai-vision"
+        let answer = try await office.send("GET", path)
+        guard let settings = answer["data"] as? [String: Any], let revision = settings["revision"] as? Int,
+              settings["mode"] as? String == "inherit", (settings["providers"] as? [Any] ?? []).isEmpty
+        else { throw Refused(description: "Expected the seeded recognition settings") }
+        if settings["groups_allowed"] as? Bool == enabled { return }
+        _ = try await office.send("PUT", path, [
+            "mode": "inherit", "revision": revision, "providers": [], "groups_allowed": enabled
+        ])
     }
 
     /// What a step on the web has changed.

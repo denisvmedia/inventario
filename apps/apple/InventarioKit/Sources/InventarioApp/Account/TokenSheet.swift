@@ -8,26 +8,32 @@ struct TokenSheet: View {
     @State private var secret: TokenSecret?
     private let service: any TokenService
     private let inventories: [Inventory]
+    private let delivery: Inventory?
     private let onCreated: () -> Void
 
-    init(_ service: any TokenService, inventories: [Inventory], onCreated: @escaping () -> Void) {
+    init(
+        _ service: any TokenService, inventories: [Inventory], delivery: Inventory? = nil,
+        onCreated: @escaping () -> Void
+    ) {
         self.service = service
         self.inventories = inventories
+        self.delivery = delivery
         self.onCreated = onCreated
         _needs = State(initialValue: PageLoader { try await TokenNeeds(of: service) })
     }
 
     var body: some View {
         if let secret {
-            TokenSecretPage(secret: secret)
+            TokenSecretPage(secret: secret, delivery: delivery != nil)
         } else if let needs = needs.value {
-            TokenFormPage(service: service, needs: needs, inventories: inventories) { new in
+            TokenFormPage(service: service, needs: needs, inventories: inventories, delivery: delivery) { new in
                 secret = new
                 onCreated()
             }
         } else {
             SheetPage(
-                title: .Account.createToken, isBusy: false, isEdited: false, error: nil, focus: Int?.none
+                title: delivery == nil ? .Account.createToken : .Delivery.deliveryToken,
+                isBusy: false, isEdited: false, error: nil, focus: Int?.none
             ) {
                 if let failure = needs.failure {
                     FailureRow(failure) { Task { await needs.load() } }.listRowBackground(Color.brandSurface)
@@ -50,21 +56,24 @@ private struct TokenFormPage: View {
     @State private var submission = Submission()
     private let service: any TokenService
     private let inventories: [Inventory]
+    private let delivery: Inventory?
     private let onCreated: (TokenSecret) -> Void
 
     init(
-        service: any TokenService, needs: TokenNeeds, inventories: [Inventory],
+        service: any TokenService, needs: TokenNeeds, inventories: [Inventory], delivery: Inventory?,
         onCreated: @escaping (TokenSecret) -> Void
     ) {
         self.service = service
         self.inventories = inventories
+        self.delivery = delivery
         self.onCreated = onCreated
-        _form = State(initialValue: TokenForm(needs))
+        _form = State(initialValue: TokenForm(needs, delivery: delivery))
     }
 
     var body: some View {
         SheetPage(
-            title: .Account.createToken, isBusy: submission.isBusy, isEdited: form.isEdited,
+            title: delivery == nil ? .Account.createToken : .Delivery.deliveryToken,
+                isBusy: submission.isBusy, isEdited: form.isEdited,
             error: submission.failure?.text, focus: focus
         ) {
             Section {
@@ -73,13 +82,18 @@ private struct TokenFormPage: View {
                     .accessibilityIdentifier("token-name")
             }
             Section {
-                Picker(.Account.tokenScope, selection: $form.scope) {
-                    ForEach(TokenScope.allCases, id: \.self) { Text($0.title) }
+                if let delivery {
+                    Text(.Account.tokenIntake)
+                    Text(verbatim: delivery.name)
+                } else {
+                    Picker(.Account.tokenScope, selection: $form.scope) {
+                        ForEach(TokenScope.allCases, id: \.self) { Text($0.title) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    .accessibilityIdentifier("token-scope")
+                    if form.scope == .intake { inventory }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .accessibilityIdentifier("token-scope")
-                if form.scope == .intake { inventory }
             } header: {
                 SectionName(.Account.tokenScope)
             }
@@ -109,7 +123,7 @@ private struct TokenFormPage: View {
         }
         .onAppear {
             focus = .name
-            form.inventory = inventories.count == 1 ? inventories.first?.id : nil
+            if delivery == nil, inventories.count == 1 { form.inventory = inventories.first?.id }
         }
         .onChange(of: form, submission.reset)
         .onChange(of: refused) { if let refused { focus = refused } }
@@ -158,11 +172,15 @@ private struct TokenFormPage: View {
 
 private struct TokenSecretPage: View {
     let secret: TokenSecret
+    let delivery: Bool
 
     var body: some View {
         OncePage(title: .Account.apiToken, button: .Common.close) {
             Section { NoticeRow(.Account.tokenOnce) }
-            Section { SecretRow(name: .Account.apiToken, secret: secret.text) }
+            Section {
+                SecretRow(name: .Account.apiToken,
+                          secret: delivery ? "Authorization: Bearer " + secret.text : secret.text)
+            }
         }
     }
 }
