@@ -2,8 +2,11 @@ import Vision
 import XCTest
 
 final class LockTests: AppTestCase {
+    // The app reconnects to the same server after a restart.
+    private var server: StubServer!
+
     private func openInventory() throws {
-        let server = try startServer()
+        server = try startServer()
         launch(on: server.address)
         seeInventory()
     }
