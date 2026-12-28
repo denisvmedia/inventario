@@ -313,8 +313,6 @@ final class FormModel {
 extension FormStore {
     /// The forms of the signed-in person. An operator who acts as somebody else leaves nothing behind.
     static func ofThisApp(_ workspace: Workspace) -> FormStore {
-        workspace.active.isBorrowed ? FormStore(borrowedIn: borrowed) : FormStore(.ofThisApp, of: workspace.owner)
+        FormStore(workspace.active.folders, of: workspace.owner)
     }
-
-    private static let borrowed = TemporaryFile.picked.url()
 }

@@ -8,6 +8,7 @@ public struct AppSettings: View {
         case lock, about
     }
 
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
     @AppStorage(AppTheme.key) private var theme = AppTheme.system
     @Environment(\.changeServer) private var changeServer
     @Environment(\.openURL) private var openURL
@@ -66,7 +67,7 @@ public struct AppSettings: View {
     }
 
     private var themes: some View {
-        Picker(selection: $theme) {
+        Picker(selection: visit.map { Bindable($0).theme } ?? $theme) {
             ForEach(AppTheme.allCases) { Text($0.title) }
         } label: {
             Label { Text(.Settings.theme) } icon: {

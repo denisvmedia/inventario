@@ -204,5 +204,5 @@ steps = [
 leaves = "An end for each sign-in as a user, a request to sign the operator out, and a teammate who is not blocked."
 android.status = "done"
 android.tests = ["AdminSmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3505
+apple.status = "done"
+apple.tests = ["OfficeScenarioTests.swift"]

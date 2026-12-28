@@ -54,7 +54,7 @@ android.evidence = [
 android.routes = ["home", "tenant/{id}"]
 apple.status = "done"
 apple.evidence = ["OfficePages.swift#TenantPage", "OfficeForms.swift#TenantForm"]
-apple.tests = ["OfficeScenarioTests.swift#testAnOperatorFindsTheTeammateAndSignsOut"]
+apple.tests = ["OfficeScenarioTests.swift#testA01AnOperatorOpensTheTeammateInventoryAndSignsOut"]
 
 [[capability]]
 id = "admin.users"
@@ -71,7 +71,7 @@ android.evidence = ["BackOfficePages.kt#OfficeUserPage", "BackOffice.kt#OfficeHo
 android.routes = ["user/{id}"]
 apple.status = "done"
 apple.evidence = ["OfficePages.swift#OfficeUserPage", "OfficeLists.swift#OfficeUsers"]
-apple.tests = ["OfficeScenarioTests.swift#testAnOperatorFindsTheTeammateAndSignsOut"]
+apple.tests = ["OfficeScenarioTests.swift#testA01AnOperatorOpensTheTeammateInventoryAndSignsOut"]
 
 [[capability]]
 id = "admin.inventories"
@@ -155,8 +155,10 @@ apps = ["admin"]
 operations = ["POST /admin/users/{userID}/impersonate", "POST /admin/impersonation/end"]
 android.status = "done"
 android.evidence = ["Edition.kt#Acting", "BackOffice.kt#ActingBanner"]
-apple.status = "pending"
-apple.issue = 3505
+apple.status = "done"
+apple.evidence = ["ActingView.swift#ActingView", "ActingView.swift#ActAsButton"]
+apple.shared = ["SupportSessions.swift#SupportSessions"]
+apple.tests = ["OfficeScenarioTests.swift#testA01AnOperatorOpensTheTeammateInventoryAndSignsOut"]
 
 [[capability]]
 id = "admin.borrowed-limits"
@@ -165,5 +167,7 @@ apps = ["admin"]
 android.status = "done"
 android.evidence = ["Edition.kt#Acting"]
 android.shared = ["Sessions.kt#Active", "Account.kt#AccountScreen"]
-apple.status = "pending"
-apple.issue = 3505
+apple.status = "done"
+apple.evidence = ["ActingView.swift#ActingView"]
+apple.shared = ["BorrowedHome.swift#BorrowedHome", "SettingsScreen.swift#SettingsScreen", "AccountScreen.swift#AccountScreen"]
+apple.tests = ["OfficeScenarioTests.swift#testA01AnOperatorOpensTheTeammateInventoryAndSignsOut"]

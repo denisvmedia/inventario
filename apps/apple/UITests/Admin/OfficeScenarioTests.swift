@@ -1,7 +1,36 @@
 import XCTest
 
-/// The operator half of A01. The rest of the scenario belongs to the borrowed session.
+/// The back office and the inventory the operator opens for support.
 final class OfficeScenarioTests: ScenarioTestCase {
+    private func visitTeammate() {
+        press(button("act-as"))
+        press(app.alerts.buttons["Sign in as the user"])
+        see(item("Bicycle"))
+        let banner = app.staticTexts["acting-as"].firstMatch
+        see(banner)
+        XCTAssertTrue(banner.label.contains("Test Teammate"))
+        see(app.staticTexts["acting-left"].firstMatch)
+        keepPicture("A01-acting")
+        let account = button("account")
+        see(account)
+        XCTAssertLessThanOrEqual(button("end-acting").frame.maxY, account.frame.minY)
+        openSettings()
+        press(button("open-account"))
+        scroll(to: button("sign-in-history"))
+        see(button("sign-in-history"))
+        XCTAssertFalse(button("access-tokens").exists)
+        XCTAssertFalse(button("personal-export").exists)
+        keepPicture("A01-account")
+        goBack()
+        scroll(to: button("about"))
+        see(button("about"))
+        XCTAssertFalse(button("change-server").exists)
+        XCTAssertFalse(button("sign-out").exists)
+        XCTAssertFalse(button("delete-account").exists)
+        keepPicture("A01-settings")
+        press(button("end-acting"))
+    }
+
     private func openTenant(as email: String) {
         launch()
         connect(to: server)
@@ -12,7 +41,8 @@ final class OfficeScenarioTests: ScenarioTestCase {
         see(button("tenant-users"))
     }
 
-    func testAnOperatorFindsTheTeammateAndSignsOut() {
+    // parity:A01
+    func testA01AnOperatorOpensTheTeammateInventoryAndSignsOut() {
         openTenant(as: "operator@backoffice.test")
         see(button("edit-tenant"))
         keepPicture("admin-tenant")
@@ -24,6 +54,9 @@ final class OfficeScenarioTests: ScenarioTestCase {
         press(teammate)
         see(button("block-user"))
         keepPicture("admin-user")
+        visitTeammate()
+        see(button("block-user"))
+        see(button("act-as"))
 
         let back = app.navigationBars.buttons["BackButton"].firstMatch
         press(back)

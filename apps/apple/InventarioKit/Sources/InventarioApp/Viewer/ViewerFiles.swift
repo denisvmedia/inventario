@@ -37,8 +37,8 @@ final class ViewerStore: ViewerFiles {
     }
 
     convenience init(_ workspace: Workspace) {
-        self.init(workspace.files) { [owner = workspace.owner] in
-            try AccountFolders.ofThisApp.folder("viewer", of: owner, in: .cache)
+        self.init(workspace.files) { [owner = workspace.owner, folders = workspace.active.folders] in
+            try folders.folder("viewer", of: owner, in: .cache)
         }
     }
 

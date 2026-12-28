@@ -70,11 +70,8 @@ final class ItemScan {
 extension CaptureStore {
     /// The photos of the signed-in person. An operator who acts as somebody else leaves nothing behind.
     static func ofThisApp(_ workspace: Workspace) -> CaptureStore {
-        workspace.active.isBorrowed
-            ? CaptureStore(borrowedIn: borrowed) : CaptureStore(.ofThisApp, of: workspace.owner)
+        CaptureStore(workspace.active.folders, of: workspace.owner)
     }
-
-    private static let borrowed = TemporaryFile.picked.url()
 }
 
 extension Workspace {

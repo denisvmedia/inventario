@@ -23,14 +23,19 @@ enum OfficeTab: Int, CaseIterable {
 final class Office {
     let connection: Connection
     let model: OperatorModel
+    let connections: Connections
+    var borrowed: Borrowed?
+    var opening = false
+    var visitExpired = false
     var path: [OfficeRoute] = []
     var tab = OfficeTab.tenants
     var revision = 0
     var notice: LocalizedStringResource?
 
-    init(_ connection: Connection, model: OperatorModel) {
+    init(_ connection: Connection, model: OperatorModel, connections: Connections) {
         self.connection = connection
         self.model = model
+        self.connections = connections
     }
 
     var full: Bool {

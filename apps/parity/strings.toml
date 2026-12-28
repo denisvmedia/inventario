@@ -273,3 +273,9 @@ reason = "The same as lock_fingerprint."
 issue = 3503
 expires = 2027-12-01
 android_sha = "c9e48320"
+
+[[apple_only]]
+key = "acting_expired"
+reason = "The operator stays signed in after a support session ends, so the alert omits the instruction to sign in again."
+issue = 3505
+expires = 2027-12-01

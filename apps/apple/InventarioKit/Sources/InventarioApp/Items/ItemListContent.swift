@@ -7,6 +7,7 @@ struct ItemListContent<Header: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.openItem) private var openItem
     @Environment(\.open) private var open
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
     @AppStorage(ListShape.key) private var shape = ListShape.list
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     let list: ItemList
@@ -16,7 +17,7 @@ struct ItemListContent<Header: View>: View {
     @ViewBuilder let header: Header
 
     var body: some View {
-        let form = ListForm(shape, in: layout, scale: scale)
+        let form = ListForm(visit?.items ?? shape, in: layout, scale: scale)
         let cell = cell(form)
         Group {
             if form.kind == .rows {
