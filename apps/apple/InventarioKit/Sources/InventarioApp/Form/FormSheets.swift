@@ -126,47 +126,25 @@ private struct AreaSheet: View {
     }
 }
 
-/// Finds tags by typing, and adds the ones that are not there. A tap chooses or takes away.
+/// The tags of the item. A tap chooses one or takes it away.
 private struct TagSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: FormModel
 
     var body: some View {
-        let typed = model.view.tag.trimmingCharacters(in: .whitespacesAndNewlines)
         NavigationStack {
-            List {
-                if !typed.isEmpty, tag(named: typed) == nil {
-                    Button { enter(typed) } label: {
-                        Label { Text(verbatim: typed) } icon: { Image(systemName: "plus.circle.fill") }
-                    }
-                    .listRowBackground(Color.brandSurface)
-                    .accessibilityLabel(Text(.Form.addTag))
-                    .accessibilityValue(Text(verbatim: typed))
-                    .accessibilityIdentifier("add-tag")
-                }
-                ForEach(tags(with: typed), id: \.self) { slug in
-                    ChoiceRow(
-                        text: Text(verbatim: model.workspace.label(ofTag: slug)), symbol: "tag",
-                        isChosen: chosen.contains(slug)
-                    ) {
-                        toggle(slug)
-                    }
-                    .accessibilityIdentifier("tag-\(slug)")
-                }
-            }
-            .contentMargins(.top, 4, for: .scrollContent)
-            .scrollContentBackground(.hidden)
-            .pageBackground()
+            TagPage(
+                typed: $model.view.tag, tags: model.workspace.tags, first: chosen, chosen: Set(chosen),
+                toggle: toggle, add: add
+            )
             .navigationTitle(Text(.Items.webTags))
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: search, prompt: Text(.Form.findOrAddTag))
-            .onSubmit(of: .search) { if !typed.isEmpty { enter(typed) } }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     // What was typed belongs to the choice.
                     Button(role: .confirm) {
-                        if !typed.isEmpty { enter(typed) }
+                        if let tag = model.workspace.tags.tag(typed: model.view.tag, among: chosen) { add(tag) }
+                        model.view.tag = ""
                         dismiss()
                     }
                     .accessibilityIdentifier("close-choice")
@@ -176,34 +154,15 @@ private struct TagSheet: View {
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
-    private var search: Binding<String> {
-        Binding { model.view.tag } set: { model.view.tag = $0.cut(to: ItemTag.longestLabel) }
-    }
-
     private var chosen: [String] { model.form?.values.tags ?? [] }
 
-    /// The chosen ones come first, also those that the server does not have yet.
-    private func tags(with typed: String) -> [String] {
-        let others = model.workspace.tags.map(\.slug).filter { !chosen.contains($0) }
-        return (chosen + others).filter { model.workspace.label(ofTag: $0).isFound(by: typed) }
-    }
-
-    /// The slug of the tag with this label, or a new tag that was typed before.
-    private func tag(named label: String) -> String? {
-        model.workspace.tags.first { $0.label.caseInsensitiveCompare(label) == .orderedSame }?.slug
-            ?? chosen.first { $0.caseInsensitiveCompare(label) == .orderedSame }
-    }
-
-    private func enter(_ label: String) {
-        let tag = tag(named: label) ?? label
+    private func add(_ tag: String) {
         if !chosen.contains(tag) { model.change { $0.tags.append(tag) } }
-        model.view.tag = ""
     }
 
     private func toggle(_ tag: String) {
         model.change { values in
             if values.tags.contains(tag) { values.tags.removeAll { $0 == tag } } else { values.tags.append(tag) }
         }
-        model.view.tag = ""
     }
 }

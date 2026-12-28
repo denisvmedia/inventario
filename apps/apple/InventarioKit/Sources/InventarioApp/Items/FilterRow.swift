@@ -17,9 +17,7 @@ extension Workspace {
     }
 
     /// A tag that the app does not know goes by its slug.
-    func label(ofTag slug: String) -> String {
-        tags.first { $0.slug == slug }?.label ?? slug
-    }
+    func label(ofTag slug: String) -> String { tags.label(of: slug) }
 }
 
 /// A condition that the person can take away, or a quick one that they can set.
@@ -244,7 +242,8 @@ struct FilterRow: View {
     }
 }
 
-private struct ChipLabel<Leading: View, Trailing: View>: View {
+/// The look of a chip in the row below the search field.
+struct ChipLabel<Leading: View, Trailing: View>: View {
     let text: String
     let isOn: Bool
     @ViewBuilder let trailing: Trailing

@@ -116,9 +116,7 @@ final class ItemScenarioTests: ScenarioTestCase {
     }
 
     private func open(_ name: String, as email: String, in inventory: String? = nil) {
-        launch()
-        connect(to: server)
-        signIn(as: email, with: Seed.password)
+        launch(on: server, as: email, with: Seed.password)
         if let inventory {
             // The app asks only an account that is in several inventories.
             let choice = button("inventory-\(inventory)")

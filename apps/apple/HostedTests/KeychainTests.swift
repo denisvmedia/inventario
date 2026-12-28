@@ -33,17 +33,24 @@ struct KeychainTests {
         try body()
     }
 
-    /// The attributes of the only generic password of this test.
-    private func attributes() throws -> [String: Any] {
+    /// The attributes of the generic passwords of this test.
+    private func items() throws -> [[String: Any]] {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword, kSecAttrService: suite, kSecReturnAttributes: true,
             kSecAttrSynchronizable: kSecAttrSynchronizableAny, kSecMatchLimit: kSecMatchLimitAll
         ]
         var found: CFTypeRef?
         try #require(SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess)
-        let items = try #require(found as? [[String: Any]])
-        try #require(items.count == 1)
-        return items[0]
+        return try #require(found as? [[String: Any]])
+    }
+
+    /// Whether no other device ever gets them.
+    private func seeStayHere(_ items: [[String: Any]]) {
+        for item in items {
+            let accessible = item[kSecAttrAccessible as String] as? String
+            #expect(accessible == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+            #expect(item[kSecAttrSynchronizable as String] as? Bool != true)
+        }
     }
 
     @Test
@@ -68,9 +75,28 @@ struct KeychainTests {
             try store().write(saved)
             #expect(try store().read() == saved)
 
-            let accessible = try attributes()[kSecAttrAccessible as String] as? String
-            #expect(accessible == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
-            #expect(try attributes()[kSecAttrSynchronizable as String] as? Bool != true)
+            #expect(try items().count == 1)
+            seeStayHere(try items())
+        }
+    }
+
+    @Test
+    func theLockStaysOnThisDeviceAndGoesWithTheApp() throws {
+        try cleaningUp {
+            let store = LockStore(installation: installation, vault: Keychain(service: suite))
+            var lock = AppLock(store)
+            try lock.choose("2580")
+            #expect(try items().count == 2)
+            seeStayHere(try items())
+
+            lock = AppLock(store)
+            #expect(lock.isLocked)
+            #expect(lock.check("1379") == .wrong)
+            #expect(lock.check("2580") == .right)
+
+            // The system removes the files together with the app, and leaves the Keychain items.
+            try FileManager.default.removeItem(at: installation.mark)
+            #expect(!AppLock(store).isLocked)
         }
     }
 

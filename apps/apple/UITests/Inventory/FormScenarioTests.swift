@@ -67,10 +67,7 @@ final class FormScenarioTests: ScenarioTestCase {
     }
 
     private func start(_ arguments: String...) {
-        app.launchArguments = ["-inventario-reset"] + arguments
-        app.launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password, arguments)
         see(search)
     }
 

@@ -12,7 +12,7 @@ source tools/pinned.sh
 usage() {
   cat <<'EOF'
 Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
-                     [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
+                     [--smoke] [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
 
 Without a part it runs all of them:
   --lint    SwiftLint
@@ -23,6 +23,7 @@ Without a part it runs all of them:
             time. The scenario tests get two new Inventario servers on each simulator, and
             apps/parity/tools/oracle.py checks what they left there.
 
+  --smoke   run only S01 and S02 on a fresh server in the inventory app. Use instead of --ui.
   --iphone NAME, --ipad NAME
             the simulator to use, by name or UDID. The default is the first one of the newest
             installed iOS runtime.
@@ -46,9 +47,11 @@ Shutdown after a test run has a 60-second limit.
 EOF
 }
 
+smoke=""
 lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) only_app="" server="" port=33460
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --smoke) smoke=1 ;;
     --lint) lint=1 ;;
     --core) core=1 ;;
     --unit) unit=1 ;;
@@ -82,6 +85,14 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+if [[ -n "$smoke" ]]; then
+  if [[ -n "$ui" || "$only_app" == admin ]]; then
+    echo "--smoke runs only the inventory sign-in checks. Leave out --ui and --app admin." >&2
+    exit 2
+  fi
+  only_app=inventory
+  ui=smoke
+fi
 if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
 # The names of the schemes.
 case "$only_app" in
@@ -187,7 +198,12 @@ unless_silent() {
 run_tests() {
   local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle log status options=()
   shift 4
-  for target in "$@"; do options+=("-only-testing:$target"); done
+  if [[ "$kind" == ui && "$ui" == smoke ]]; then
+    options+=(-only-testing:InventarioUITests/InventoryScenarioTests/testS01AboutOpensBeforeAServerIsChosen
+      -only-testing:InventarioUITests/InventoryScenarioTests/testS02ThePasswordSignsIn)
+  else
+    for target in "$@"; do options+=("-only-testing:$target"); done
+  fi
   if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
   bundle="$results/$scheme-$device-$kind.xcresult"
   log="$results/$scheme-$device-$kind.log"
@@ -251,9 +267,14 @@ start_server() {
 # Starts the servers for the scenario tests on DEVICE. They get the addresses from the environment.
 start_servers() {
   start_server "server-$1" "$port"
-  start_server "quiet-server-$1" "$quiet_port"
   export TEST_RUNNER_INVENTARIO_SERVER="http://127.0.0.1:$port"
-  export TEST_RUNNER_INVENTARIO_QUIET_SERVER="http://127.0.0.1:$quiet_port"
+  if [[ "$ui" == smoke ]]; then
+    # ScenarioTestCase checks both names. Only S13 needs a second server.
+    export TEST_RUNNER_INVENTARIO_QUIET_SERVER="$TEST_RUNNER_INVENTARIO_SERVER"
+  else
+    start_server "quiet-server-$1" "$quiet_port"
+    export TEST_RUNNER_INVENTARIO_QUIET_SERVER="http://127.0.0.1:$quiet_port"
+  fi
 }
 
 stop_servers() {
@@ -281,6 +302,14 @@ export_pictures() {
         cp "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
       fi
     done || return 1
+  if [[ "$ui" == smoke ]]; then
+    for name in S01-notices S02-server S02-sign-in S02-signed-in; do
+      if [[ ! -s "$pictures/$name.png" ]]; then
+        echo "Missing smoke screenshot on $device: $name" >&2
+        return 1
+      fi
+    done
+  fi
   if [[ -z "$(ls "$pictures")" ]]; then
     echo "The scenario tests on the $device have kept no picture." >&2
     return 1
@@ -292,7 +321,12 @@ export_pictures() {
 check_scenarios() {
   local device="$1" app finished passed="" scenario missing="" which=(--done apple)
   if [[ -n "$only_app" ]]; then which+=(--app "$only_app"); fi
-  finished="$(python3 -B ../parity/tools/oracle.py list "${which[@]}")" || return 1
+  if [[ "$ui" == smoke ]]; then
+    # S02 must be the only sign-in on this server. Another scenario could satisfy its oracle.
+    finished=$'S01\nS02'
+  else
+    finished="$(python3 -B ../parity/tools/oracle.py list "${which[@]}")" || return 1
+  fi
   if [[ -z "$finished" ]]; then
     echo "== No scenario of this app is done"
     return

@@ -7,12 +7,10 @@ final class AccountTests: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     private func openTheSettings(with password: String = StubInventario.password) {
-        signIn(with: password)
+        launch(on: server.address, with: password)
         openSettings()
     }
 

@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Puts the scan button over the lower corner of a list, and leaves room below the last row.
-struct ScanButtonBelow: ViewModifier {
+/// Puts a round button over the lower corner of a list, and leaves room below the last row.
+struct ButtonBelow: ViewModifier {
     /// The distance between the button and the bar with the tabs.
     private static let gap: CGFloat = 12
 
     @Environment(\.frameLayout) private var layout
     @State private var tabBar = TabBarWatch()
+    let button: AnyView
 
     func body(content: Content) -> some View {
         content
@@ -17,7 +18,7 @@ struct ScanButtonBelow: ViewModifier {
             .contentMargins(.bottom, ScanButton.size + 2 * Self.gap, for: .scrollContent)
             .overlay {
                 // The keyboard covers the button, as it covers the tabs.
-                Color.clear.overlay(alignment: .bottomTrailing) { button }.ignoresSafeArea(.keyboard)
+                Color.clear.overlay(alignment: .bottomTrailing) { placed }.ignoresSafeArea(.keyboard)
             }
             .background { TabBarFinder(watch: tabBar) }
             .onAppear(perform: look)
@@ -29,13 +30,26 @@ struct ScanButtonBelow: ViewModifier {
         if layout.isWide { tabBar.rest() } else { tabBar.lookSoon() }
     }
 
-    private var button: some View {
-        ScanButton()
+    private var placed: some View {
+        button
             .padding(.trailing, layout.isWide ? 20 : ScanButton.margin)
             // The center comes to the center of the small bar. An offset would move the picture only, and VoiceOver
             // would press what is below it.
             .padding(.bottom, tabBar.shrunkCenter.map { -$0 - ScanButton.size / 2 } ?? Self.gap)
             .animation(.snappy, value: tabBar.shrunkCenter)
+    }
+}
+
+/// The symbol of a round button over the lower corner of a list.
+struct CornerSymbol: View {
+    let name: String
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(.brandOnAccent)
+            .frame(width: ScanButton.size, height: ScanButton.size)
+            .contentShape(.circle)
     }
 }
 
@@ -60,11 +74,7 @@ struct ScanButton: View {
             Button(.Shell.byHand, systemImage: "square.and.pencil") { addItem() }
                 .accessibilityIdentifier("add-by-hand")
         } label: {
-            Image(systemName: "camera.fill")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.brandOnAccent)
-                .frame(width: Self.size, height: Self.size)
-                .contentShape(.circle)
+            CornerSymbol(name: "camera.fill")
         } primaryAction: {
             scan()
         }

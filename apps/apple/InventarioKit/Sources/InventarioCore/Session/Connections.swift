@@ -71,6 +71,8 @@ public actor Connections {
     private var listeners: [UUID: AsyncStream<State>.Continuation] = [:]
     /// Asked before an account signs in.
     private var admits: @Sendable (DataOwner) async -> Bool = { _ in true }
+    /// Told when the device has forgotten a server or a session because the person wanted that.
+    private var forgets: @Sendable () async -> Void = {}
 
     /// The connections of this app, kept in the Keychain. The session of an operator is only in memory. There is one
     /// for each plane, and later calls return it, too: two of them would renew one session with the same token, and the
@@ -115,10 +117,11 @@ public actor Connections {
     /// Forgets the server and the session without reading them. This is the way out when `restore` fails each time, and
     /// the person has to confirm it. When the store can be read after all, this restores the connection and nothing is
     /// lost.
-    public func reset() throws {
+    public func reset() async throws {
         guard state == .unknown, (try? restore()) == nil else { return }
         try store.clear()
         state = .noServer
+        await forgets()
     }
 
     /// The state, now and after each change.
@@ -140,6 +143,12 @@ public actor Connections {
     /// the sign-in with `SignInResult.declined`.
     public func askBeforeSignIn(_ admits: @escaping @Sendable (DataOwner) async -> Bool) {
         self.admits = admits
+    }
+
+    /// `forgets` runs after each sign-out and each change of the server, as soon as the device has forgotten the old
+    /// session. The server can still take some seconds then. A session that ends in another way is not forgotten.
+    public func whenForgotten(_ forgets: @escaping @Sendable () async -> Void) {
+        self.forgets = forgets
     }
 
     private func open(_ saved: SavedConnection) -> Active {
@@ -183,6 +192,14 @@ extension Connections {
         }
     }
 
+    /// Signs out for a person who cannot open the app, so nothing may have restored the connection yet. When it cannot
+    /// be read, forgetting it is what the person has agreed to.
+    public func signOutFromOutside() async throws {
+        if (try? restore()) == nil { try await reset() }
+        // `reset` keeps a session that it can read after all.
+        if let active { try await signOut(of: active) }
+    }
+
     /// Returns when no sign-in, no sign-out, no change of the server and no call that can need a renewal of the session
     /// is under way. The answer to a sign-in or a renewal is lost when the system suspends the app in the middle of it,
     /// and then the person has to sign in again. So an app that leaves the screen asks the system for time until this
@@ -222,6 +239,7 @@ extension Connections {
             throw error
         }
         leaving = previous
+        await forgets()
         if let previous { await end(previous) }
         leaving = nil
         state = .active(open(fresh))

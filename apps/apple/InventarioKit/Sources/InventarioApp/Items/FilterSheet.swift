@@ -34,7 +34,16 @@ struct FilterSheet: View {
                     Button(role: .close) { dismiss() }.accessibilityIdentifier("close")
                 }
             }
-            .safeAreaBar(edge: .bottom) { footer }
+            .safeAreaBar(edge: .bottom) {
+                FilterFooter(text: count, canReset: list.filterCount > 0) {
+                    var next = start
+                    next.search = query.search
+                    list.search(next)
+                } done: {
+                    dismiss()
+                }
+            }
+            .withoutKeyboard()
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
@@ -50,14 +59,7 @@ struct FilterSheet: View {
 
     private var look: some View {
         Section {
-            Picker(selection: $shape) {
-                Label(.Items.viewAsList, systemImage: "list.bullet").tag(ListShape.list)
-                Label(.Items.viewAsTiles, systemImage: "square.grid.2x2").tag(ListShape.tiles)
-            } label: {
-                Text(.Items.listView)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("shape")
+            ShapePicker(shape: $shape)
             if let archive = query.archive {
                 Button {
                     dismiss()
@@ -187,23 +189,53 @@ struct FilterSheet: View {
 
     // MARK: - The end
 
-    private var footer: some View {
+    private var count: LocalizedStringResource {
+        list.total.map { .Items.showItemCount($0) } ?? .Items.applyFilters
+    }
+}
+
+extension View {
+    /// For a sheet with filters, which has no field, around its `safeAreaBar`. On an iPad on its side, iOS can keep the
+    /// room of a keyboard that has gone, and the bar would then cover the filters.
+    func withoutKeyboard() -> some View { ignoresSafeArea(.keyboard) }
+}
+
+/// The choice between rows and tiles.
+struct ShapePicker: View {
+    @Binding var shape: ListShape
+
+    var body: some View {
+        Picker(selection: $shape) {
+            Label(.Items.viewAsList, systemImage: "list.bullet").tag(ListShape.list)
+            Label(.Items.viewAsTiles, systemImage: "square.grid.2x2").tag(ListShape.tiles)
+        } label: {
+            Text(.Items.listView)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("shape")
+    }
+}
+
+/// The buttons below the filters of a list.
+struct FilterFooter: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// What the list shows now.
+    let text: LocalizedStringResource
+    let canReset: Bool
+    let reset: () -> Void
+    let done: () -> Void
+
+    var body: some View {
         let isTall = typeSize.isAccessibilitySize
-        return (isTall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-            Button {
-                var next = start
-                next.search = query.search
-                list.search(next)
-            } label: {
+        (isTall ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
+            Button(action: reset) {
                 Text(.Items.resetFilters).frame(maxWidth: isTall ? .infinity : nil).padding(.vertical, 4)
             }
             .buttonStyle(.glass)
-            .disabled(list.filterCount == 0)
+            .disabled(!canReset)
             .accessibilityIdentifier("reset")
-            Button {
-                dismiss()
-            } label: {
-                Text(count).frame(maxWidth: .infinity).padding(.vertical, 4).contentTransition(.numericText())
+            Button(action: done) {
+                Text(text).frame(maxWidth: .infinity).padding(.vertical, 4).contentTransition(.numericText())
             }
             .buttonStyle(.glassProminent)
             .foregroundStyle(.brandOnAccent)
@@ -215,9 +247,5 @@ struct FilterSheet: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
-    }
-
-    private var count: LocalizedStringResource {
-        list.total.map { .Items.showItemCount($0) } ?? .Items.applyFilters
     }
 }

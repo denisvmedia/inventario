@@ -22,11 +22,14 @@ on:
       - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
+      - 'go/**/bulk*.go'
       - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/document_reference*.go'
+      - 'go/**/file_bulk*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
+      - 'go/**/files_bulk.go'
       - 'go/**/group_invite*.go'
       - 'go/**/group_membership*.go'
       - 'go/**/inbox*.go'
@@ -107,6 +110,7 @@ on:
       - 'go/services/storage_usage_service.go'
       - 'go/services/thumbnail_sizes.go'
       - 'go/services/token_blacklist.go'
+      - 'go/services/trash_service.go'
       # The exceptions come last, because a later entry wins.
       - '!go/registry/registrytest/**'
       - '!go/**/*_test.go'
@@ -125,11 +129,14 @@ on:
       - 'go/**/api_token*.go'
       - 'go/**/area.go'
       - 'go/**/areas.go'
+      - 'go/**/bulk*.go'
       - 'go/**/commodit*.go'
       - 'go/**/custom_field*.go'
       - 'go/**/document_reference*.go'
+      - 'go/**/file_bulk*.go'
       - 'go/**/file_link*.go'
       - 'go/**/files.go'
+      - 'go/**/files_bulk.go'
       - 'go/**/group_invite*.go'
       - 'go/**/group_membership*.go'
       - 'go/**/inbox*.go'
@@ -210,6 +217,7 @@ on:
       - 'go/services/storage_usage_service.go'
       - 'go/services/thumbnail_sizes.go'
       - 'go/services/token_blacklist.go'
+      - 'go/services/trash_service.go'
       - '!go/registry/registrytest/**'
       - '!go/**/*_test.go'
   schedule:
@@ -348,6 +356,59 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Isolate the password sign-in from every other scenario that signs in as the same user.
+  ui:
+    name: Sign-in smoke on ${{ matrix.device }} (server ${{ matrix.server }})
+    needs: [changes, server]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.run == 'true' &&
+      (needs.server.result == 'success' || needs.server.result == 'skipped')
+    runs-on: xcode-27
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.changes.outputs.devices) }}
+        server: ${{ fromJSON(needs.changes.outputs.servers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install XcodeGen and SwiftLint
+        run: apps/apple/tools/install-tools.sh "$RUNNER_TEMP/apple-tools" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: matrix.server == 'built'
+        with:
+          name: apple-server
+          path: ${{ runner.temp }}/server
+      - name: Test the app
+        # Below the limit of the job: a job that reaches its limit is canceled, and the uploads are skipped.
+        timeout-minutes: 17
+        env:
+          DEVICE: ${{ matrix.device }}
+          SERVER: ${{ matrix.server }}
+        run: |
+          if [[ "$SERVER" == built ]]; then
+            SERVER="$RUNNER_TEMP/server/inventario"
+            chmod +x "$SERVER" # An artifact does not keep the mode of a file.
+          fi
+          apps/apple/tools/test.sh --smoke --only "$DEVICE" --server "$SERVER" \
+            --iphone 'iPhone 18 Pro' --ipad 'iPad Pro 11-inch (M5)'
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshots-login-${{ matrix.device }}-${{ matrix.server }}
+          path: apps/apple/build/results/screenshots/${{ matrix.device }}/
+          if-no-files-found: error
+          # When one device runs again, the job below merges its new pictures with the old ones of the others.
+          retention-days: 7
+      - name: Upload the result bundles and the server log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: apple-login-${{ matrix.device }}-${{ matrix.server }}-results
+          path: apps/apple/build/results/
+          if-no-files-found: ignore
+
   # Each device has a runner of its own, because two simulators at once are too much for one.
   device:
     name: >-
@@ -409,7 +470,7 @@ jobs:
 
   screenshots:
     name: Collect the screenshots
-    needs: device
+    needs: [ui, device]
     if: ${{ !cancelled() && needs.device.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

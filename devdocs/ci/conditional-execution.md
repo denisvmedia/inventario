@@ -167,7 +167,11 @@ under `dorny/paths-filter`'s default semantics.
   iPhone. Its pull request has run them all, so this is for two changes that do
   not fit together, and there are few macOS runners for the pull requests that
   wait. The night runs the rest.
-- `device` tests with the pinned release listed first in
+- On routed pull requests the `ui` matrix gives each device 20 minutes for
+  S01 and S02 against its own seeded server. A later sign-in cannot satisfy
+  the password check. Both tests and the four named screenshots must pass.
+  These jobs run alongside the complete `device` matrix.
+- `ui` and `device` test with the pinned release listed first in
   `apps/apple/tools/fixture.txt`. When the change concerns the server, the job
   `server` builds it once for macOS on an Ubuntu runner, and all jobs use that
   one. The prefilter names the Go files behind the few operations that the Apple
