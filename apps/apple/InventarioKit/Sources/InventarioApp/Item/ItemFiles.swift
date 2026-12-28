@@ -55,7 +55,7 @@ struct ItemFilesSection: View {
                         .clipShape(.rect(cornerRadius: 14))
                         .viewerSource(.list(photo.id), corner: 14)
                 }
-                .accessibilityElement()
+                .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
                 .accessibilityAddTraits(.isImage)
                 .accessibilityHint(open == nil ? Text(verbatim: "") : Text(.Item.openPhoto))
