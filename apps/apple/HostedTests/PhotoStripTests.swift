@@ -87,12 +87,13 @@ struct PhotoStripTests {
         let picture = UIGraphicsImageRenderer(bounds: area, format: Self.format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
-        var pixel: [UInt8] = [0, 0, 0, 0]
-        let context = CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        guard let image = picture.cgImage, let context = CGContext(
+            data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )
-        picture.cgImage.map { context?.draw($0, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
+        ), let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        defer { withExtendedLifetime(context) {} }
+        let pixel = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 3)
         return (0..<32).first { number in
             zip(Self.color(number), pixel).allSatisfy { abs($0 - Int($1)) < 25 }
         }
@@ -112,7 +113,23 @@ struct PhotoStripTests {
     }
 
     private func wait(until isMet: () -> Bool) async throws {
-        for _ in 0..<100 where !isMet() { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<100 {
+            if isMet() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    /// Sample only after the strip reaches the page. Return the very pixel that satisfied the
+    /// wait. Drawing the hierarchy another hundred times can stall the next scroll on a busy Mac.
+    private func photoInSight(_ number: Int) async throws -> Int? {
+        var observed: Int?
+        try await wait {
+            guard let strip = scrollView(in: window), strip.bounds.width > 0,
+                  strip.contentOffset.x == CGFloat(number) * strip.bounds.width else { return false }
+            observed = shown
+            return observed == number
+        }
+        return observed
     }
 
     private func scrollView(in view: UIView) -> UIScrollView? {
@@ -177,19 +194,19 @@ struct PhotoStripTests {
         let photos = try Self.photos(30)
         try store(photos)
         place.photos = photos
-        try await wait { shown == 0 }
-        try #require(shown == 0)
+        let first = try await photoInSight(0)
+        try #require(first == 0)
         let before = Self.memory
 
         for (number, photo) in photos.enumerated() {
             place.current = photo.id
-            try await wait { shown == number }
-            #expect(shown == number)
+            let observed = try await photoInSight(number)
+            #expect(observed == number, "Photo \(photo.id)")
         }
 
         #expect(Self.memory - before < 100)
         place.current = "p1"
-        try await wait { shown == 0 }
-        #expect(shown == 0)
+        let returned = try await photoInSight(0)
+        #expect(returned == 0)
     }
 }
