@@ -225,16 +225,19 @@ class AppTestCase: XCTestCase {
 
     /// Moves a list until the element is in sight. A list has no elements for the rows that are far below, and the
     /// button at the lower edge of a form covers what scrolls behind it.
-    func scroll(to element: XCUIElement) {
+    func scroll(to element: XCUIElement, towardTop: Bool = false) {
         let cover = button("main-action")
-        for _ in 0..<12 {
+        // At the largest text size on a landscape phone, twelve half-page drags reach only the
+        // Data heading above Reports. Allow the same number of full pages as in portrait.
+        let drags = app.frame.width > app.frame.height ? 24 : 12
+        for _ in 0..<drags {
             if element.exists && element.isHittable {
                 // The button can go away in between, with its sheet.
                 let (frame, covered) = (element.frame, (try? cover.snapshot())?.frame ?? .null)
                 if covered == frame || !covered.intersects(frame) { return }
             }
             savePasswordLater()
-            app.swipeUp()
+            app.scrollPage(towardTop: towardTop)
         }
     }
 
@@ -319,6 +322,19 @@ class AppTestCase: XCTestCase {
 }
 
 extension XCUIElement {
+    func scrollPage(towardTop: Bool) {
+        guard frame.width > frame.height else {
+            if towardTop { swipeDown() } else { swipeUp() }
+            return
+        }
+        // In landscape a swipe on the whole application can leave the list still.
+        // Drag inside the detail column and above the floating tab bar.
+        let lower = coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.72))
+        let upper = coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.24))
+        let (start, end) = towardTop ? (upper, lower) : (lower, upper)
+        start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
     /// A button of the system, which speaks the language of the device and not of the test. `names` has what it says in
     /// English and in the language of the iPad that the tests run on. One with an identifier needs only that.
     func systemButton(_ names: String...) -> XCUIElement {

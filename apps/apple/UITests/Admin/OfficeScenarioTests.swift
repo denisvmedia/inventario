@@ -16,6 +16,7 @@ final class OfficeScenarioTests: ScenarioTestCase {
         XCTAssertLessThanOrEqual(button("end-acting").frame.maxY, account.frame.minY)
         openSettings()
         press(button("open-account"))
+        scroll(to: button("edit-profile"))
         see(button("edit-profile"))
         XCTAssertFalse(button("change-password").exists)
         scroll(to: button("two-step"))
@@ -52,14 +53,18 @@ final class OfficeScenarioTests: ScenarioTestCase {
     // parity:A01
     func testA01AnOperatorOpensTheTeammateInventoryAndSignsOut() {
         openTenant(as: "operator@backoffice.test")
+        scroll(to: button("edit-tenant"))
         see(button("edit-tenant"))
         keepPicture("admin-tenant")
+        scroll(to: button("tenant-users"), towardTop: true)
         press(button("tenant-users"))
         let field = app.searchFields["Search by name or email"].firstMatch
         type("teammate\n", into: field)
         let teammate = app.buttons.matching(identifier: "tenant-user")
             .matching(NSPredicate(format: "label CONTAINS %@", Seed.teammate)).firstMatch
         press(teammate)
+        see(app.descendants(matching: .any)["user-details"].firstMatch)
+        scroll(to: button("block-user"))
         see(button("block-user"))
         keepPicture("admin-user")
         visitTeammate()
@@ -87,10 +92,23 @@ final class OfficeScenarioTests: ScenarioTestCase {
         see(role)
         XCTAssertTrue(role.label.contains("Platform administrator"))
         keepPicture("admin-settings")
+        signOut(below: role)
+    }
+
+    private func signOut(below role: XCUIElement) {
+        let tablet = UIDevice.current.userInterfaceIdiom == .pad
+        if tablet {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            wait("Settings did not rotate") { self.app.frame.width > self.app.frame.height && role.isHittable }
+        }
         scroll(to: button("sign-out"))
         press(button("sign-out"))
         press(app.alerts.buttons["Sign out"])
         see(self.field("email"))
+        if tablet {
+            XCUIDevice.shared.orientation = .portrait
+            wait("Sign-in did not rotate back") { self.app.frame.height > self.app.frame.width }
+        }
     }
 
     func testSupportSeesTheTenantWithoutControlsForChangingIt() {
@@ -99,6 +117,7 @@ final class OfficeScenarioTests: ScenarioTestCase {
         XCTAssertFalse(button("edit-tenant").exists)
         XCTAssertFalse(button("Delete tenant").exists)
         XCTAssertFalse(button("Suspend tenant").exists)
+        scroll(to: button("tenant-recognition"))
         press(button("tenant-recognition"))
         see(app.descendants(matching: .any)["provider-source"].firstMatch)
         XCTAssertFalse(button("mode-custom").exists)
