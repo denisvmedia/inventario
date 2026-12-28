@@ -11,12 +11,13 @@ source tools/pinned.sh
 
 usage() {
   cat <<'EOF'
-Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--iphone NAME] [--ipad NAME]
+Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--audit] [--iphone NAME] [--ipad NAME]
                      [--smoke] [--only iphone|ipad] [--app inventory|admin] [--server SERVER] [--port PORT]
 
-Without a part it runs all of them:
+Without a part it runs --lint --core --unit --ui. Add --audit explicitly for the audit matrix.
   --lint    SwiftLint
   --core    the tests of InventarioCore, on this Mac
+  --audit   check both appearances at default and maximum text sizes on the selected simulators
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
   --ui      the UI tests of the apps, on the same simulators. A test that fails runs one more
@@ -48,7 +49,7 @@ EOF
 }
 
 smoke=""
-lint="" core="" unit="" ui="" iphone="" ipad="" devices=(iphone ipad) only_app="" server="" port=33460
+lint="" core="" unit="" audit="" ui="" iphone="" ipad="" devices=(iphone ipad) only_app="" server="" port=33460
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --smoke) smoke=1 ;;
@@ -56,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     --core) core=1 ;;
     --unit) unit=1 ;;
     --ui) ui=1 ;;
+    --audit) audit=1 ;;
     --iphone | --ipad)
       [[ $# -ge 2 ]] || { usage >&2; exit 2; }
       if [[ "$1" == --iphone ]]; then iphone="$2"; else ipad="$2"; fi
@@ -86,14 +88,14 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 if [[ -n "$smoke" ]]; then
-  if [[ -n "$ui" || "$only_app" == admin ]]; then
-    echo "--smoke runs only the inventory sign-in checks. Leave out --ui and --app admin." >&2
+  if [[ -n "$ui$audit" || "$only_app" == admin ]]; then
+    echo "--smoke runs only the inventory sign-in checks. Leave out --ui, --audit and --app admin." >&2
     exit 2
   fi
   only_app=inventory
   ui=smoke
 fi
-if [[ -z "$lint$core$unit$ui" ]]; then lint=1 core=1 unit=1 ui=1; fi
+if [[ -z "$lint$core$unit$ui$audit" ]]; then lint=1 core=1 unit=1 ui=1; fi
 # The names of the schemes.
 case "$only_app" in
   inventory) apps=(Inventario) ;;
@@ -219,10 +221,12 @@ run_tests() {
     [[ -e "$bundle/Info.plist" ]] || tail -n 30 "$log" >&2
     if ((status == 124)); then
       echo "$scheme on $device: xcodebuild wrote nothing for $INVENTARIO_TEST_SILENCE seconds, so the tests end." >&2
+      # Let the audit restore simulator settings before shutdown.
+      if [[ "$kind" == audit-* ]]; then return 124; fi
       INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
       # Whoever starts the tests again after a hang must not lose a test that has failed before it.
-      if [[ -n "$failed" ]]; then
-        echo "Failed before that:$failed" >&2
+      if [[ -n "$failed${failed_audit:-}" ]]; then
+        echo "Failed before that:$failed${failed_audit:-}" >&2
         exit 1
       fi
       exit 124
@@ -238,7 +242,7 @@ run_tests() {
     return 1
   fi
   for target in "$@"; do
-    passed="$(passed_tests "$bundle" "$target")" || return 1
+    passed="$(passed_tests "$bundle" "${target##*/}")" || return 1
     if [[ -z "$passed" ]]; then
       echo "$target ran no test." >&2
       return 1
@@ -298,7 +302,7 @@ export_pictures() {
   # The name in the list is the one that the test gave, then a number and a UUID. A second try has the later picture.
   jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$exported/manifest.json" |
     while IFS=$'\t' read -r file name; do
-      if [[ "$name" =~ ^([A-Z][0-9]{2}-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
+      if [[ "$name" =~ ^(([A-Z][0-9]{2}|admin)-.*)_[0-9]+_[0-9A-F-]{36}\.png$ ]]; then
         cp "$exported/$file" "$pictures/${BASH_REMATCH[1]}.png" || exit 1
       fi
     done || return 1
@@ -352,6 +356,47 @@ check_scenarios() {
   [[ -z "$missing" ]]
 }
 
+# Use the simulator settings for both the app and UIKit. A launch override pins the
+# app's text size even while an audit tries to change it.
+run_audits() (
+  local device="$1" udid="$2" original original_size theme size app kind status failed_audit="" timed_out=""
+  original="$(xcrun simctl ui "$udid" appearance)" || return 1
+  case "$original" in light|dark) ;; *) echo "Unexpected appearance: $original" >&2; return 1 ;; esac
+  original_size="$(xcrun simctl ui "$udid" content_size)" || return 1
+  case "$original_size" in unknown|unsupported|"") echo "Cannot read simulator text size" >&2; return 1 ;; esac
+  trap '
+    status=$?
+    xcrun simctl ui "$udid" content_size "$original_size" || { ((status != 0)) || status=1; }
+    xcrun simctl ui "$udid" appearance "$original" || { ((status != 0)) || status=1; }
+    if [[ -n "$timed_out" ]]; then INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true; fi
+    exit "$status"
+  ' EXIT
+  for theme in light dark; do
+    xcrun simctl ui "$udid" appearance "$theme" || return 1
+    [[ "$(xcrun simctl ui "$udid" appearance)" == "$theme" ]] || return 1
+    for size in large accessibility-extra-extra-extra-large; do
+      xcrun simctl ui "$udid" content_size "$size" || return 1
+      [[ "$(xcrun simctl ui "$udid" content_size)" == "$size" ]] || return 1
+      export TEST_RUNNER_INVENTARIO_AUDIT_SIZE="$size"
+      kind="audit-$theme-$size"
+      for app in "${apps[@]}"; do
+        run_tests "$app" "$device" "$udid" "$kind" "${app}UITests/AccessibilityTests" || {
+          status=$?
+          if ((status == 124)); then
+            timed_out=1
+            # A retry cannot erase a previous failure.
+            [[ -z "$failed$failed_audit" ]] || return 1
+            return 124
+          fi
+          failed_audit=1
+        }
+        export_pictures "$device/$app-$kind" "$results/$app-$device-$kind.xcresult" || failed_audit=1
+      done
+    done
+  done
+  [[ -z "$failed_audit" ]]
+)
+
 if [[ -n "$lint" ]]; then
   echo "== SwiftLint"
   require_pinned swiftlint
@@ -371,14 +416,14 @@ if [[ -n "$core" ]]; then
   fi
 fi
 
-if [[ -n "$unit$ui" ]]; then
+if [[ -n "$unit$ui$audit" ]]; then
   for device in "${devices[@]}"; do
     case "$device" in
       iphone) iphone="$(simulator iPhone "$iphone")" ;;
       ipad) ipad="$(simulator iPad "$ipad")" ;;
     esac
   done
-  if [[ -n "$ui" ]]; then
+  if [[ -n "$ui$audit" ]]; then
     python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
       echo "Python 3.11 or newer is needed for the scenario tests, found $(python3 --version)." >&2
       exit 1
@@ -412,7 +457,7 @@ if [[ -n "$unit$ui" ]]; then
       tools/password-autofill-off.sh "$udid"
       tools/simulator-start.sh bootstatus "$udid" -b
     fi
-    if [[ -n "$ui" ]]; then start_servers "$device"; fi
+    if [[ -n "$ui$audit" ]]; then start_servers "$device"; fi
     for app in "${apps[@]}"; do
       if [[ -n "$unit" ]]; then
         case "$app" in
@@ -429,9 +474,20 @@ if [[ -n "$unit$ui" ]]; then
       if [[ "$only_app" != admin ]]; then
         export_pictures "$device" "$results/Inventario-$device-ui.xcresult" || failed="$failed $device-pictures"
       fi
+      if [[ "$only_app" != inventory ]]; then
+        export_pictures "$device/admin" "$results/InventarioAdmin-$device-ui.xcresult" || failed="$failed $device-admin-pictures"
+      fi
       check_scenarios "$device" || failed="$failed $device-scenarios"
-      stop_servers
     fi
+    if [[ -n "$audit" ]]; then
+      if [[ -z "${CI:-}" ]]; then unless_silent xcrun simctl bootstatus "$udid" -b >/dev/null; fi
+      run_audits "$device" "$udid" || {
+        status=$?
+        if ((status == 124)); then exit 124; fi
+        failed="$failed $device-audits"
+      }
+    fi
+    if [[ -n "$ui$audit" ]]; then stop_servers; fi
     if [[ -n "${CI:-}" ]]; then
       # Two simulators at once are too much for a runner.
       # A shutdown timeout must not turn a failed test into a retry of the entire suite.

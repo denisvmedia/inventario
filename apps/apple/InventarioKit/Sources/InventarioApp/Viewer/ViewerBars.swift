@@ -3,6 +3,11 @@ import SwiftUI
 
 /// The title, the buttons and the small pictures around a file.
 struct ViewerBars: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var solid: Bool { reduceTransparency || contrast == .increased }
+
     /// The row at the top.
     static let height: CGFloat = BarSize.row + 6
 
@@ -16,16 +21,16 @@ struct ViewerBars: View {
             if model.hasStrip { ViewerStrip(model: model) }
         }
         .background(alignment: .top) { shade }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .tint(.white)
     }
 
     /// The color behind the file, so that the row and the status bar can be read over a white page.
     private var shade: some View {
-        let color = model.file?.isPhoto == false ? Color(ViewerColor.paper) : .black
+        let color = solid || model.file?.isPhoto != false ? Color.black : Color(ViewerColor.paper)
         return LinearGradient(
             stops: [
-                .init(color: color.opacity(0.8), location: 0), .init(color: color.opacity(0.6), location: 0.7),
+                .init(color: color.opacity(solid ? 1 : 0.8), location: 0),
+                .init(color: color.opacity(solid ? 1 : 0.6), location: 0.7),
                 .init(color: color.opacity(0), location: 1)
             ],
             startPoint: .top, endPoint: .bottom
@@ -66,13 +71,15 @@ struct ViewerBars: View {
         VStack(spacing: 1) {
             Text(verbatim: model.file?.title ?? "")
                 .font(.subheadline.weight(.semibold))
+                .minimumScaleFactor(0.65)
                 .lineLimit(1)
                 .truncationMode(.middle)
             if model.files.count > 1 {
                 Text(.Viewer.position(model.current + 1, model.files.count))
-                    .font(.caption)
+                    .font(.footnote.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.65)
                     .lineLimit(1)
             }
         }

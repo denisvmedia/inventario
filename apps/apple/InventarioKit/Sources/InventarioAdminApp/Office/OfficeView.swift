@@ -98,7 +98,7 @@ struct OfficeView: View {
             }
         }
         .pageBackground()
-        .navigationTitle(Text(.Office.office))
+        .navigationTitle(Text(wide || typeSize.isAccessibilitySize ? office.tab.title : .Office.office))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if office.tab == .tenants && office.full {
@@ -110,6 +110,7 @@ struct OfficeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { open(.settings) } label: { InitialsBadge(account: account) }
                     .accessibilityLabel(Text(.Office.settings))
+                    .accessibilityShowsLargeContentViewer { Label(.Office.settings, systemImage: "person.crop.circle") }
                     .accessibilityIdentifier("account")
             }
         }

@@ -18,14 +18,29 @@ final class FilesTests: AppTestCase {
     func testAPersonFindsAFile() throws {
         try openFiles()
         keepPicture("F01-files")
+        let invoice = file("Invoice of the shop.pdf")
+        XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
+        let book = file("Service book of the bicycle, all pages in one file.pdf")
+        see(book)
+        XCTAssertEqual(book.label, "Service book of the bicycle, all pages in one file.pdf, PDF")
+        for name in ["Bicycle in the garden", "Backup of November.xml"] {
+            let named = file(name)
+            if !named.exists { scroll(to: named) }
+            see(named)
+            XCTAssertTrue(named.label.hasPrefix(name + ", "), named.label)
+        }
         press(button("filters"))
         press(app.segmentedControls.buttons["List"].firstMatch)
         press(button("apply"))
-        reach(file("Frame number"))
+        // In the largest text size the fourth row may not be loaded yet. Wait for
+        // the first row, then require that the search removes it and shows the match.
+        reach(invoice)
 
         type("bicycle\n", into: search)
         wait("The search finds something else") { !self.file("Invoice of the shop").exists }
-        press(file("Frame number"))
+        let frame = file("Frame number")
+        scroll(to: frame)
+        press(frame)
         let title = app.descendants(matching: .any)["viewer-title"].firstMatch
         see(title)
         XCTAssertTrue(title.label.contains("Frame number"), title.label)
@@ -46,7 +61,9 @@ final class FilesTests: AppTestCase {
         press(button("kind-documents"))
         wait("The filter finds something else") { !self.file("Bicycle in the garden").exists }
         for _ in 0..<8 where !file("Paper 40").exists { app.swipeUp() }
-        see(file("Paper 40"))
+        let paper = file("Paper 40.pdf")
+        see(paper)
+        XCTAssertTrue(paper.label.contains("PDF"), paper.label)
         reach(button("kind-documents"))
         XCTAssertTrue(button("kind-documents").isSelected)
         reach(search)

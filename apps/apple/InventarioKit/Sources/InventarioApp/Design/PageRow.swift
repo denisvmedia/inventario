@@ -54,13 +54,13 @@ struct RowLabelStyle: LabelStyle {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeBody(configuration: Configuration) -> some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 8) {
-                configuration.icon
-                configuration.title
-            }
-        } else {
-            Label(configuration)
+        // Keep the title and its VoiceOver identity when the icon moves above it.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            configuration.icon.frame(minWidth: typeSize.isAccessibilitySize ? nil : 26)
+            configuration.title
         }
     }
 }

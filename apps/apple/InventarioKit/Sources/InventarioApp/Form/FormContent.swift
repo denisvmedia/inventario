@@ -72,7 +72,10 @@ struct FormContent: View {
             if model.expectsRecognition { focus = nil }
             model.askForTheName()
         }
-        .onAppear { if !model.isRestored { model.askForTheName() } }
+        .onAppear {
+            // At accessibility sizes, automatic focus scrolls the first action under the sheet header.
+            if !model.isRestored, !typeSize.isAccessibilitySize { model.askForTheName() }
+        }
     }
 
     /// The way from one field to the next for the keyboards without Return, and for the texts in which it begins a new

@@ -165,6 +165,7 @@ extension ListForm {
     init(_ shape: ListShape, in layout: FrameLayout, scale: CGFloat) {
         let width = (layout.isNarrowed ? layout.listWidth : layout.size.width) - 2 * BarSize.margin
         let card = CardSize(layout, scale: scale)
+        let cards = GridSize.count(in: width, of: card.width)
         isNarrowed = layout.isNarrowed
         if shape == .tiles {
             // Three on an iPhone, and never less than two.
@@ -172,8 +173,9 @@ extension ListForm {
             columns = max(2, GridSize.count(in: width, of: least))
             kind = .tiles
             step = width / CGFloat(columns) + 12 + 36 * scale
-        } else if layout.size.width >= FrameLayout.wide, !layout.isNarrowed {
-            columns = GridSize.count(in: width, of: card.width)
+        } else if !layout.isNarrowed, layout.size.width >= FrameLayout.wide || (layout.isLow && cards > 1) {
+            // Two short cards already fit on a 667-point phone, below the split view threshold.
+            columns = cards
             kind = .cards
             step = card.height + GridSize.gap
         } else {

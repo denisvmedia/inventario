@@ -297,6 +297,8 @@ public struct SignInScreen<Remedy: View>: View {
     /// Opens the keyboard when no provider is known, or an email is there already. Otherwise it could hide the buttons
     /// of the providers. A request for the providers that has failed counts as none, and operators never have one.
     private func begin() {
+        // A keyboard would cover the server and account actions when the fields need several lines.
+        guard !typeSize.isAccessibilitySize else { return }
         if !model.email.isBlank || !offersAccounts || offer.providers?.isEmpty == true { type() }
     }
 

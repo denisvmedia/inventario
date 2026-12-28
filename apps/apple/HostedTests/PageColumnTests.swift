@@ -7,6 +7,33 @@ import Testing
 /// Only a window lays a page out again when something on it changes.
 @MainActor
 struct PageColumnTests {
+    @Test
+    func aPairStacksBeforeItsLabelsWouldOverlap() {
+        func size(_ kind: ItemPair.Kind, width: CGFloat) -> CGSize {
+            let pair = ItemPair(kind: kind) {
+                Color.clear.frame(width: 90, height: 22)
+                Color.clear.frame(width: 70, height: 30)
+            }
+            return UIHostingController(rootView: pair).sizeThatFits(in: CGSize(width: width, height: 500))
+        }
+        #expect(size(.fact, width: 176).height == 30)
+        #expect(size(.fact, width: 175).height == 54)
+        #expect(size(.chips, width: 168).height == 30)
+        #expect(size(.chips, width: 167).height == 60)
+    }
+
+    @Test
+    func aLongFactCanTakeSeveralLines() async throws {
+        let sample = try await SampleUploads(.network)
+        let item = try Item.sample("1", ["serial_number": "Series 2025, edition 18, no. 789"])
+        let fact = try #require(ItemFact.all(of: item, in: sample.workspace).first)
+        func height(_ size: DynamicTypeSize) -> CGFloat {
+            let row = ItemFactRow(fact: fact).environment(\.dynamicTypeSize, size)
+            return UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: 300, height: 3000)).height
+        }
+        #expect(height(.accessibility5) > height(.large))
+    }
+
     @MainActor
     @Observable
     final class Stage {

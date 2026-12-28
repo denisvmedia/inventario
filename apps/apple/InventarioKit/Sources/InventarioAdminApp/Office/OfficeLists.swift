@@ -108,6 +108,7 @@ struct OfficeLink<Content: View>: View {
 /// A changed search forgets the old results. Coming back from an edit asks again for the pages already on screen.
 struct OfficeRows<Header: View, Row: View>: View {
     @Environment(Office.self) private var office
+    @Environment(\.dynamicTypeSize) private var typeSize
     let list: OfficeList
     var filter = ""
     var excluding: Set<String> = []
@@ -127,7 +128,8 @@ struct OfficeRows<Header: View, Row: View>: View {
                 rows.searchable(text: Binding {
                     search
                 } set: { search = String($0.prefix(100)) }, placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(prompt))
+                // At accessibility sizes the selected tab already names the search scope.
+                prompt: typeSize.isAccessibilitySize && list == .tenants ? nil : Text(prompt))
             } else {
                 rows
             }

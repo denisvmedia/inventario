@@ -33,7 +33,7 @@ struct ListPage<Content: View>: View {
     private let selection: Selection?
     private let content: Content
 
-    /// `pinned` is a row that stays below the field, `BarSize.chips` high. `isBusy` shows in the field that the list
+    /// `pinned` is a row that stays below the field, `ChipRowHeight` high. `isBusy` shows in the field that the list
     /// is loading while it still has its old rows. `corner` is a round button over the lower corner of a root. While
     /// somebody selects rows for `selection`, a root shows how many there are in its top row.
     /// A scan button in the search field reads QR labels when scanLabel is set.
@@ -241,9 +241,13 @@ struct SearchField: View {
                     search.text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.brandMuted)
+                        .frame(width: BarSize.button, height: BarSize.button)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .padding(.trailing, -12)
                 .accessibilityLabel(Text(.Shell.clearSearch))
+                .accessibilityIdentifier("clear-search")
             } else if let scanLabel = search.scanLabel {
                 Button(action: scanLabel) {
                     Image(systemName: "qrcode.viewfinder")

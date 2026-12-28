@@ -126,6 +126,7 @@ extension ItemList {
 /// The conditions of a list and the quick filters, in a row that moves to the side. The filters that are on come first.
 struct FilterRow: View {
     @Environment(\.open) private var open
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isSaving = false
     let list: ItemList
     let workspace: Workspace
@@ -166,8 +167,7 @@ struct FilterRow: View {
             }
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(height: BarSize.chips)
+        .modifier(ChipRowHeight())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("filter-row")
     }
@@ -227,9 +227,14 @@ struct FilterRow: View {
             ChipLabel(text: current?.name ?? String(localized: .Items.views), isOn: current != nil) {
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
             } leading: {
-                Image(systemName: "bookmark").font(.caption.weight(.semibold))
+                // Keep the menu arrow but give the name the space of the decorative icon at large sizes.
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "bookmark").font(.caption.weight(.semibold))
+                }
             }
         }
+        .accessibilityLabel(Text(verbatim: current?.name ?? String(localized: .Items.views)))
+        .accessibilityAddTraits(current == nil ? [] : .isSelected)
         .accessibilityIdentifier("views")
         .sheet(isPresented: $isSaving) {
             ViewForm(workspace, query: list.query.text)
@@ -264,10 +269,10 @@ struct ChipLabel<Leading: View, Trailing: View>: View {
         .padding(.horizontal, 13)
         .frame(maxWidth: 260)
         .fixedSize()
-        .frame(height: 34)
+        .padding(.vertical, 4)
+        .frame(minHeight: 34)
         .background(isOn ? Color.accentColor : Color.brandSurface, in: .capsule)
-        // The chip is lower than what a finger needs.
-        .frame(height: BarSize.button)
+        .frame(minHeight: BarSize.button)
         .contentShape(.rect)
     }
 }

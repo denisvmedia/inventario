@@ -4,6 +4,7 @@ import SwiftUI
 /// The parts of a place below its name.
 struct PlaceContent: View {
     @Environment(\.close) private var close
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isFieldFocused: Bool
     @State private var isFiltering = false
     @State private var pending: PendingAction?
@@ -17,7 +18,7 @@ struct PlaceContent: View {
         part
             .modifier(BelowBar())
             .contentMargins(.top, 0, for: .scrollContent)
-            .safeAreaBar(edge: .top, spacing: 0) { bar }
+            .filtersBelowTitle { bar }
             .navigationTitle(Text(verbatim: [look.icon, look.name].filter { !$0.isBlank }.joined(separator: " ")))
             .navigationSubtitle(Text(verbatim: look.about ?? ""))
             .toolbar { tools }
@@ -115,9 +116,12 @@ struct PlaceContent: View {
                     .minimumScaleFactor(0.5)
                     .accessibilityAddTraits(.isHeader)
             }
+            // The navigation bar proposes a smaller content size than the surrounding page.
+            .dynamicTypeSize(typeSize)
             .padding(.top, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+            .accessibilityShowsLargeContentViewer { Text(verbatim: look.name) }
         }
         // The system writes the line below a large title in a very small size.
         ToolbarItem(placement: .largeSubtitle) {
@@ -128,7 +132,9 @@ struct PlaceContent: View {
                     .lineLimit(1)
                     // An iPad would put it into the middle.
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .dynamicTypeSize(typeSize)
                     .accessibilityIdentifier("place-about")
+                    .accessibilityShowsLargeContentViewer { Text(verbatim: about) }
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {

@@ -49,8 +49,6 @@ struct PinPad<Footer: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // The keys do not grow, so the texts have to leave them the room.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background { HardwareKeys(entry: entry, isEnabled: canType).accessibilityHidden(true) }
         .sensoryFeedback(.impact(weight: .light), trigger: entry.presses)
         .sensoryFeedback(.error, trigger: entry.refusals)
@@ -125,7 +123,13 @@ struct PinPad<Footer: View>: View {
         PadKey(Text(verbatim: String(digit)), id: "digit-\(digit)", size: size) {
             entry.type(digit)
         } face: {
-            Text(verbatim: String(digit)).font(.system(size: size * 0.44, design: .rounded))
+            // The keypad stays within the window, even with the largest text in landscape.
+            Text(verbatim: String(digit))
+                .font(.largeTitle.monospacedDigit())
+                .fontDesign(.rounded)
+                .lineLimit(1)
+                .minimumScaleFactor(0.25)
+                .frame(width: size * 0.8, height: size * 0.8)
         }
         .disabled(!canType)
     }
@@ -148,7 +152,8 @@ private struct PinDots: View {
                     .frame(width: isNeeded ? 14 : 8, height: isNeeded ? 14 : 8)
             }
         }
-        .frame(height: 24)
+        .frame(height: 44)
+        .contentShape(.accessibility, .rect)
         .keyframeAnimator(initialValue: CGFloat.zero, trigger: entry.refusals) { [reduceMotion] dots, shift in
             dots.offset(x: reduceMotion ? 0 : shift)
         } keyframes: { _ in

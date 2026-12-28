@@ -4,6 +4,7 @@ import SwiftUI
 /// one.
 struct StartPage<Content: View>: View {
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let hasArtwork: Bool
     private let content: Content
 
@@ -14,7 +15,7 @@ struct StartPage<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if hasArtwork && width == .regular {
+            if hasArtwork && width == .regular && !typeSize.isAccessibilitySize {
                 Color.clear
                     .aspectRatio(1, contentMode: .fit)
                     .overlay { Image(.welcome).resizable().scaledToFill() }
@@ -63,8 +64,7 @@ struct PageHeader: View {
                 Text(title)
                     .font(.pageTitle)
                     .foregroundStyle(Color.primary)
-                    // It is large at every size, and the field below has to stay in sight.
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if let text {
                     Text(text).font(.body).foregroundStyle(.brandMuted)
