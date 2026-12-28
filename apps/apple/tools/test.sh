@@ -43,7 +43,7 @@ apps/apple/build. INVENTARIO_TEST_SILENCE is the number of seconds after which t
 nothing are ended, and then this script ends, too, with the status 124, or with 1 when a test had
 failed before. Without it there is no limit on test silence. On CI, INVENTARIO_SIMULATOR_TIMEOUT
 limits each boot to 900 seconds by default, including a boot that still prints progress.
-Shutdown after a test run has a 60-second limit.
+CI allows 180 seconds for shutdown after a successful run and 60 after a failure or timeout.
 EOF
 }
 
@@ -436,7 +436,9 @@ if [[ -n "$unit$ui" ]]; then
       # Two simulators at once are too much for a runner.
       # A shutdown timeout must not turn a failed test into a retry of the entire suite.
       if [[ -z "$failed" ]]; then
-        INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid"
+        # The first shutdown after the UI tests can take over a minute on a hosted Mac.
+        # Keep a hard limit and propagate any failure before starting another device.
+        INVENTARIO_SIMULATOR_TIMEOUT=180 tools/simulator-start.sh shutdown "$udid"
       else
         INVENTARIO_SIMULATOR_TIMEOUT=60 tools/simulator-start.sh shutdown "$udid" || true
       fi
