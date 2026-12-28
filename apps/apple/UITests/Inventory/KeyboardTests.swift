@@ -16,7 +16,16 @@ final class KeyboardTests: AppTestCase {
     }
 
     func testTabsSearchReloadAndSettings() throws {
+        let replacingWindow = app.state != .notRunning
         try startOnPad()
+        // When XCTest replaces an already running app on iPadOS 26, the
+        // first synthesized key can be lost before reaching the app. Send
+        // Escape on the root list, where there is nothing to dismiss. Keep
+        // the first shortcut on a cold launch and never retry a shortcut.
+        if #unavailable(iOS 27), replacingWindow {
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            reach(item("Armchair"))
+        }
         for (key, title) in [("2", "Places"), ("3", "Activity"), ("4", "Files"), ("5", "Inbox"), ("1", "Items")] {
             command(key)
             wait("\(title) is not selected") { self.tab(title).isSelected }

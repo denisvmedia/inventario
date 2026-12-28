@@ -76,7 +76,7 @@ struct ViewerBars: View {
                 .truncationMode(.middle)
             if model.files.count > 1 {
                 Text(.Viewer.position(model.current + 1, model.files.count))
-                    .font(.caption)
+                    .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.65)

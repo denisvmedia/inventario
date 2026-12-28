@@ -23,7 +23,7 @@ struct InboxScreen: View {
                 await board.list.finish(workspace.version)
             }
             .modifier(BelowBar())
-            .safeAreaBar(edge: .top, spacing: 0) { ReasonsRow(board: board) }
+            .filtersBelowTitle { ReasonsRow(board: board) }
             .pageBackground()
             .rootBar(.Shell.inbox)
     }

@@ -29,7 +29,7 @@ struct ActivityScreen: View {
                 await board.list.finish(workspace.version)
             }
             .modifier(BelowBar())
-            .safeAreaBar(edge: .top, spacing: 0) { PartsRow(board: board) }
+            .filtersBelowTitle { PartsRow(board: board) }
             .pageBackground()
             .rootBar(.Shell.activity)
             .toolbar {

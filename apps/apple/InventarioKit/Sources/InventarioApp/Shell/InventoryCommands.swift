@@ -79,9 +79,16 @@ extension AppTab {
 extension View {
     /// Let the system move focus by the actual positions of the rows and tiles, including after a resize. Only
     /// the row with focus offers Return. A field in the same window keeps its own Return and arrow keys.
-    func keyboardRow(open: @escaping () -> Void) -> some View {
-        hoverEffect(.highlight)
-            .focusable()
-            .focusedValue(\.openRow, KeyboardAction(perform: open))
+    @ViewBuilder func keyboardRow(open: @escaping () -> Void) -> some View {
+        // Every caller is a Button. On iPadOS 26 a second focus target can outlive
+        // the List when rotation switches to cards. UIKit then asks the removed
+        // row for its frame while detaching the refresh control.
+        let row = hoverEffect(.highlight)
+        let action = KeyboardAction(perform: open)
+        if #available(iOS 27, *) {
+            row.focusable().focusedValue(\.openRow, action)
+        } else {
+            row.focusedValue(\.openRow, action)
+        }
     }
 }

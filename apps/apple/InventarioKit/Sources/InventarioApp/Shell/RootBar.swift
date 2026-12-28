@@ -1,6 +1,18 @@
 import SwiftUI
 
 extension View {
+    /// A filter bar directly below the system's large title. On iOS 26 a second
+    /// scroll edge above the filters blurs the title and subtitle at rest.
+    @ViewBuilder func filtersBelowTitle<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 27, *) {
+            safeAreaBar(edge: .top, spacing: 0) { bar() }
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) {
+                bar().frame(maxWidth: .infinity).background { Color.brandBackground }
+            }
+        }
+    }
+
     /// The bar at the root of a tab without a search field: the title and the account button.
     func rootBar(_ title: LocalizedStringResource) -> some View {
         navigationTitle(Text(title))
