@@ -127,7 +127,7 @@ extension UIApplication {
 extension UIView {
     /// The view that has the keyboard, if it is this one or inside of it. A lazy sequence would look into each view
     /// twice, and so twice as often with each level: a form in a sheet has so many that one look took seconds.
-    fileprivate var firstResponder: UIView? {
+    var firstResponder: UIView? {
         if isFirstResponder { return self }
         for view in subviews {
             if let found = view.firstResponder { return found }

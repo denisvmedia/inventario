@@ -138,4 +138,9 @@
         <item quantity="one">%d failure will leave the list</item>
         <item quantity="other">%d failures will leave the list</item>
     </plurals>
+    <string name="ai_source_own">This tenant uses its own providers</string>
+    <string name="ai_custom_tenant_hint">Use the keys saved for this tenant</string>
+    <string name="ai_not_allowed_tenants">This server does not let tenants set their own providers.</string>
+    <string name="ai_groups_allowed">Inventories may choose their own</string>
+    <string name="ai_groups_allowed_hint">An administrator of an inventory can then set its providers or turn recognition off.</string>
 </resources>

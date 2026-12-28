@@ -295,7 +295,14 @@ class AppTestCase: XCTestCase {
         type(address, into: field("address"))
         // A busy simulator sometimes loses a key.
         wait("The address is not complete") { self.field("address").value as? String == address }
-        field("address").typeText("\n")
+        // On iPad, submitting with Return can leave XCTest waiting a minute for the keyboard
+        // animation at every later step. StartTests.testReturnConnects still exercises Return.
+        let connect = button("main-action")
+        if UIDevice.current.userInterfaceIdiom == .pad && connect.exists && connect.isHittable {
+            press(connect)
+        } else {
+            field("address").typeText("\n")
+        }
         // The keyboard opens only when the server is quick, and `type` taps a field that does not have it.
         see(field("email"))
     }

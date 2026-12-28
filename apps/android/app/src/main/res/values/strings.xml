@@ -1012,11 +1012,6 @@
         <item quantity="one">%d item has no amount</item>
         <item quantity="other">%d items have no amount</item>
     </plurals>
-    <string name="ai_source_own">This tenant uses its own providers</string>
-    <string name="ai_custom_tenant_hint">Use the keys saved for this tenant</string>
-    <string name="ai_not_allowed_tenants">This server does not let tenants set their own providers.</string>
-    <string name="ai_groups_allowed">Inventories may choose their own</string>
-    <string name="ai_groups_allowed_hint">An administrator of an inventory can then set its providers or turn recognition off.</string>
     <string name="error_last_owner">This is the last owner. Make somebody else an owner first.</string>
     <string name="error_last_member">This is the last member. Delete the inventory instead.</string>
     <string name="error_owner_role">Only an owner of the inventory can do this.</string>

@@ -293,3 +293,21 @@ reason = "The same as lock_fingerprint."
 issue = 3503
 expires = 2027-12-01
 android_sha = "c9e48320"
+
+[[apple_only]]
+key = "find"
+reason = "The Edit menu on iPad needs a short command name for the search field of the current list."
+issue = 3507
+expires = 2027-12-01
+
+[[apple_only]]
+key = "go"
+reason = "The Go menu on iPad lists the tabs and their keyboard shortcuts."
+issue = 3507
+expires = 2027-12-01
+
+[[apple_only]]
+key = "reload"
+reason = "The View menu on iPad offers the same action as pulling down a list."
+issue = 3507
+expires = 2027-12-01
