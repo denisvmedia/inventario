@@ -259,16 +259,8 @@ private struct FilterMenu: View {
     @Bindable var board: ActivityBoard
 
     var body: some View {
-        HStack(spacing: 0) {
-            menu
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, BarSize.margin)
-        // Without this, VoiceOver finds a button as wide as the row, and a tap on its empty middle opens nothing.
-        .accessibilityElement(children: .contain)
-    }
-
-    private var menu: some View {
+        // In a List, iPadOS 26 gives the menu the whole row as its accessibility
+        // frame. Make the center of that frame a working tap target too.
         let part = board.part
         return Menu {
             Picker(selection: $board.filter) {
@@ -286,7 +278,8 @@ private struct FilterMenu: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
             }
             .foregroundStyle(.tint)
-            .frame(minHeight: BarSize.button)
+            .padding(.horizontal, BarSize.margin)
+            .frame(maxWidth: .infinity, minHeight: BarSize.button, alignment: .leading)
             .contentShape(.rect)
         }
         .accessibilityIdentifier("activity-filter")
