@@ -19,6 +19,12 @@ issue = 3498
 expires = 2027-12-01
 
 [[apple_only]]
+key = "report_too_many"
+reason = "Apple stops at the 100-page limit and asks for a smaller selection. Android prints the first 100 pages without saying which items it omitted."
+issue = 3502
+expires = 2027-12-01
+
+[[apple_only]]
 key = "changed_elsewhere"
 reason = "The Android app asks the person to open the item again, which loses what they have entered."
 issue = 3489

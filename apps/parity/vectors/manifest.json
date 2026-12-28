@@ -9,9 +9,7 @@
   },
   "csv.json": {
     "android": "done",
-    "apple": {
-      "pending": 3502
-    }
+    "apple": "done"
   },
   "custom-fields.json": {
     "android": "done",
