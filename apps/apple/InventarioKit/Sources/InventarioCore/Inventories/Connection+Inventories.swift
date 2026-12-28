@@ -78,14 +78,14 @@ extension Connection {
     /// Reads a list to its end. `count` names the field with the number of all rows.
     func whole<Row>(
         _ operation: APIOperation, in inventory: Inventory? = nil, query: KeyValuePairs<String, String> = [:],
-        count: String, read: (JSONValue) throws(Failure) -> Row
+        count: String, pageSize: Int = PageSize.whole, read: (JSONValue) throws(Failure) -> Row
     ) async throws -> [Row] {
         var rows: [Row] = []
         var page = 1
         while true {
             let query = query.map { URLQueryItem(name: $0, value: $1) } + [
                 URLQueryItem(name: "page", value: String(page)),
-                URLQueryItem(name: "per_page", value: String(PageSize.whole))
+                URLQueryItem(name: "per_page", value: String(pageSize))
             ]
             let answer = if let inventory {
                 try await api(operation, inventory.slug, query: query)

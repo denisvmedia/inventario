@@ -35,12 +35,14 @@ enum StubInventario {
     /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step. A
     /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
-        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0
+        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0,
+        respond: @escaping @Sendable (StubServer.Request) -> Reply? = { _ in nil }
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         let account = StubAccount()
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
+            if let reply = respond(request) { return reply }
             if offersProvider, let answer = providerAnswer(request) { return answer }
             return await answer(request, in: world, account)
         }
