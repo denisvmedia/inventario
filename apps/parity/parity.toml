@@ -48,7 +48,7 @@ phase = "building"
 root = "apps/apple"
 sources = ["apps/apple/InventarioKit/Sources"]
 admin_sources = ["apps/apple/InventarioKit/Sources/InventarioAdminApp"]
-tests = ["apps/apple/InventarioKit/Tests", "apps/apple/UITests"]
+tests = ["apps/apple/InventarioKit/Tests", "apps/apple/UITests", "apps/apple/HostedTests"]
 network = ["InventarioCore/API/Transport.swift"]
 # The only directory that declares operations.
 operations = "apps/apple/InventarioKit/Sources/InventarioCore/API/Operations"

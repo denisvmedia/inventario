@@ -45,6 +45,7 @@ struct InboxRow: View {
     var body: some View {
         if let open {
             Button(action: open) { content }
+                .keyboardRow(open: open)
                 .buttonStyle(QuietPress())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: look.spoken))

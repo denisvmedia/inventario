@@ -10,5 +10,6 @@ struct InventarioMain: App {
         WindowGroup {
             RootView(connections)
         }
+        .commands { InventoryCommands() }
     }
 }

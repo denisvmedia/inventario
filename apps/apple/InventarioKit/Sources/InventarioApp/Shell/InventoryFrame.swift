@@ -4,6 +4,8 @@ import SwiftUI
 /// An open inventory: its five tabs, and the sheets and covers over them. The tabs are at the bottom of a narrow window
 /// and in the top row of a wide one, where the person can also show them in a sidebar.
 struct InventoryFrame: View {
+    @Environment(Home.self) private var home: Home?
+    @Environment(\.isCovered) private var isCovered
     @State private var windowTop: CGFloat = 0
     let workspace: Workspace
     let navigator: Navigator
@@ -28,6 +30,9 @@ struct InventoryFrame: View {
         .defaultAdaptableTabBarPlacement(.tabBar)
         .tabBarMinimizeBehavior(.onScrollDown)
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
+        .focusedSceneValue(
+            \.inventoryHome, isCovered || home?.isChoosing == true || navigator.modal != nil ? nil : home
+        )
         .modifier(ModalLayer(workspace: workspace, navigator: navigator))
         .task(id: workspace.version) { await workspace.loadLists() }
         .modifier(UploadNews(uploads: uploads, workspace: workspace))

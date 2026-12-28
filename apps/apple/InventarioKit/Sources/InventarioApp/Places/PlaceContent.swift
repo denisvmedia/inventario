@@ -28,6 +28,9 @@ struct PlaceContent: View {
             .modifier(PlaceEditLayer(edited: $edited, workspace: workspace) { close() })
             .attaches(page.attaching, to: workspace.target(page.id, page.kind.uploads), in: workspace)
             .environment(\.newItemArea, page.list.query.area)
+            .focusedSceneValue(
+                \.searchList, page.part == .items && !page.list.selection.isActive ? KeyboardAction(perform: find) : nil
+            )
     }
 
     // MARK: - The parts
@@ -73,6 +76,10 @@ struct PlaceContent: View {
         }
         .pickerStyle(.segmented)
         .frame(minHeight: BarSize.button)
+    }
+
+    private func find() {
+        if page.isSearching { isFieldFocused = true } else { page.isSearching = true }
     }
 
     private var search: some View {
@@ -127,7 +134,7 @@ struct PlaceContent: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             switch page.part {
             case .items:
-                Button(.Items.search, systemImage: "magnifyingglass") { page.isSearching = true }
+                Button(.Items.search, systemImage: "magnifyingglass", action: find)
                     .accessibilityIdentifier("search-items")
                 FilterButton(filter: ListFilter(count: page.list.filterCount) { isFiltering = true })
             case .areas:

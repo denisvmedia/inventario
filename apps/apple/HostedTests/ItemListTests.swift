@@ -30,7 +30,7 @@ struct ItemListTests {
     }
 
     /// Not the items of the app that runs around the tests. It draws its own ones.
-    private func samples(_ count: Int, hasCovers: Bool = false) -> [ListedItem] {
+    func samples(_ count: Int, hasCovers: Bool = false) -> [ListedItem] {
         ListedItem.samples(count, prefix: "test-", hasCovers: hasCovers)
     }
 
@@ -39,15 +39,15 @@ struct ItemListTests {
 
     // MARK: - The window
 
-    private func list(_ items: [ListedItem], clock: any Clock<Duration> = ContinuousClock()) -> ItemList {
+    func list(_ items: [ListedItem], clock: any Clock<Duration> = ContinuousClock()) -> ItemList {
         service.change { $0.items = items }
         return ItemList(in: workspace.inventory, service: service, clock: clock)
     }
 
-    private let around = Surroundings()
+    let around = Surroundings()
 
     /// Waits until the first rows are there.
-    private func show(_ list: ItemList, _ size: CGSize = CGSize(width: 390, height: 800)) async throws {
+    func show(_ list: ItemList, _ size: CGSize = CGSize(width: 390, height: 800)) async throws {
         hide()
         around.window = try HostedWindow(
             Page(list: list, workspace: workspace, around: around).files(cache).environment(home)
@@ -66,13 +66,13 @@ struct ItemListTests {
         around.window?.rootViewController = nil
     }
 
-    private func close() {
+    func close() {
         hide()
         UserDefaults.standard.removeObject(forKey: ListShape.key)
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func wait(_ what: Comment, until isMet: () -> Bool) async throws {
+    func wait(_ what: Comment, until isMet: () -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(20)
         while !isMet() {
             try #require(ContinuousClock.now < end, what)
