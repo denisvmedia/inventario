@@ -216,6 +216,15 @@ struct ItemCell: View {
             }
         }
         .contextMenu { if isSelected == nil { ItemMenu(canWrite: canWrite, open: open, act: act) } }
+        .accessibilityActions {
+            // VoiceOver already exposes the primary tap and the row's swipe action.
+            if canWrite, isSelected == nil {
+                Button(.Items.changeStatus) { act(.status) }
+                Button(.Items.moveToArea) { act(.area) }
+                Button(.Items.chooseSeveral) { act(.select) }
+                if kind != .rows { Button(.Items.moveToTrash) { act(.trash) } }
+            }
+        }
         .accessibilityAddTraits((isSelected ?? look.isOpen) ? .isSelected : [])
         .accessibilityIdentifier("item")
         .background { SightMark(sight: sight, item: look.id, nearEnd: nearEnd) }
