@@ -66,7 +66,9 @@ struct AccountScreen: View {
                     banners?.show(.Account.changesSaved)
                 }
             case .password(let profile):
-                PasswordSheet(workspace.connection, profile: profile) { banners?.show(.Account.passwordChanged) }
+                PasswordSheet(workspace.connection, profile: profile, twoStep: twoStep.value) {
+                    banners?.show(.Account.passwordChanged)
+                }
             }
         }
     }

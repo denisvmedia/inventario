@@ -51,6 +51,8 @@ struct DeleteAccountSheet: View {
                         PasswordRow($password, focus: $focus, .password)
                             .textContentType(.password)
                             .submitLabel(.done)
+                    } else {
+                        Text(.Settings.deleteNoPassword).foregroundStyle(.brandMuted)
                     }
                     if let failure = submission.failure { ErrorRow(failure.text) }
                 } else if let failure = loader.failure {

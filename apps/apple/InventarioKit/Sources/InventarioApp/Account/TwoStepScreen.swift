@@ -70,7 +70,9 @@ struct TwoStepScreen: View {
             case .newCodes: NewCodesSheet(service: service)
             case .off: TurnOffSheet(service: service)
             case .password(let profile):
-                PasswordSheet(workspace.connection, profile: profile) { banners?.show(.Account.passwordChanged) }
+                PasswordSheet(workspace.connection, profile: profile, twoStep: loader.value) {
+                    banners?.show(.Account.passwordChanged)
+                }
             }
         }
     }
@@ -132,7 +134,7 @@ private struct SetupSheet: View {
     private var form: some View {
         SheetPage(
             title: .Account.twoStep, isBusy: model.submission.isBusy, isEdited: !model.code.isEmpty,
-            error: model.submission.failure?.text, focus: focus
+            error: model.submission.failure?.accountText, focus: focus
         ) {
             Section {
                 Text(.Account.twoStepScan).listRowBackground(Color.brandSurface)
@@ -148,7 +150,7 @@ private struct SetupSheet: View {
             }
             Section {
                 CodeRow(name: .Account.verificationCode, code: $model.code, focus: $focus, id: .code)
-                if let failure = model.submission.failure { ErrorRow(failure.text) }
+                if let failure = model.submission.failure { ErrorRow(failure.accountText) }
             }
         } action: {
             MainButton(.Account.turnOn, isBusy: model.submission.isBusy, action: model.turnOn)
@@ -202,12 +204,12 @@ private struct NewCodesSheet: View {
     private var form: some View {
         SheetPage(
             title: .Account.newBackupCodes, isBusy: submission.isBusy, isEdited: false,
-            error: submission.failure?.text, focus: focus
+            error: submission.failure?.accountText, focus: focus
         ) {
             Section { NoticeRow(.Account.newBackupCodesHint) }
             Section {
                 CodeRow(name: .Account.verificationCode, code: $code.digits, focus: $focus, id: .code)
-                if let failure = submission.failure { ErrorRow(failure.text) }
+                if let failure = submission.failure { ErrorRow(failure.accountText) }
             }
         } action: {
             MainButton(.Shell.create, isBusy: submission.isBusy, action: create)
@@ -242,25 +244,26 @@ private struct TurnOffSheet: View {
     var body: some View {
         SheetPage(
             title: .Account.turnOff, isBusy: submission.isBusy, isEdited: !password.isEmpty,
-            error: submission.failure?.text, focus: focus
+            error: submission.failure?.accountText, focus: focus
         ) {
             Section { NoticeRow(.Account.turnOffHint) }
             Section {
                 PasswordRow($password, focus: $focus, .password, next: .code).textContentType(.password)
-                CodeRow(name: .Account.verificationCode, code: $code.digits, focus: $focus, id: .code)
-                if let failure = submission.failure { ErrorRow(failure.text) }
+                CodeRow(name: .Account.verificationCode, code: $code, focus: $focus, id: .code, acceptsBackup: true)
+                if let failure = submission.failure { ErrorRow(failure.accountText) }
             }
         } action: {
             MainButton(.Account.turnOff, isBusy: submission.isBusy, action: turnOff)
-                .disabled((password.isEmpty || code.count < SignInModel.codeLength) && !submission.isBusy)
+                .disabled((password.isEmpty || Secret(verificationCode: code) == nil) && !submission.isBusy)
         }
         .onAppear { focus = .password }
         .onChange(of: [password, code]) { submission.reset() }
     }
 
     private func turnOff() {
-        submission.run { [service, password, code] in
-            try await service.turnOffTwoStep(password: Secret(password), code: Secret(code))
+        guard let proof = Secret(verificationCode: code) else { return }
+        submission.run { [service, password] in
+            try await service.turnOffTwoStep(password: Secret(password), code: proof)
         } onSuccess: {
             dismiss()
         }

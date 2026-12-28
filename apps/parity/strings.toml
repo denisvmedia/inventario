@@ -7,6 +7,18 @@ issue = 3451
 expires = 2027-12-01
 
 [[android_only]]
+key = "leave_codes"
+reason = "Apple's OncePage blocks interactive dismissal. Its only exit is the explicit I saved them acknowledgment."
+issue = 3508
+expires = 2027-12-01
+
+[[android_only]]
+key = "leave_codes_hint"
+reason = "The backup_codes_hint on the Apple sheet says that the codes are shown only now, before the acknowledgment."
+issue = 3508
+expires = 2027-12-01
+
+[[android_only]]
 key = "wallpaper_colors_hint"
 reason = "iOS gives apps no colors of the wallpaper, so the switch does not exist there."
 issue = 3451
