@@ -18,27 +18,24 @@ struct CoverImageTests {
         init(_ picture: CGImage?) { self.picture = picture }
     }
 
-    @Observable
-    final class Position {
-        var row = 0
-    }
-
     private struct Rows: View {
+        static let height: CGFloat = 60
         let covers: [ItemCover]
-        let position: Position
 
         var body: some View {
-            ScrollViewReader { reader in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(covers, id: \.fileID) { cover in
-                            CoverImage(cover, size: .row, symbol: "shippingbox").frame(height: 60).id(cover.fileID)
-                        }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(covers, id: \.fileID) { cover in
+                        CoverImage(cover, size: .row, symbol: "shippingbox").frame(height: Self.height)
                     }
                 }
-                .onChange(of: position.row) { reader.scrollTo(covers[position.row].fileID, anchor: .top) }
             }
         }
+    }
+
+    private func list(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.contentSize.height > scroll.bounds.height { return scroll }
+        return view.subviews.lazy.compactMap(list).first
     }
 
     private let folder = URL.cachesDirectory.appending(path: "CoverImageTests-\(UUID().uuidString)")
@@ -100,14 +97,23 @@ struct CoverImageTests {
         let covers = (0..<150).map { cover("photo-\($0)") }
         for cover in covers.dropFirst() { try store(cover.fileID) }
         try store(covers[0].fileID, .row, .blue)
-        let position = Position()
-        let window = try show(Rows(covers: covers, position: position))
+        let window = try show(Rows(covers: covers))
         defer { window.isHidden = true }
+        try await wait("The rows did not appear") { list(in: window) != nil }
+        let scroll = try #require(list(in: window))
 
+        // A prefetched picture can enter the cache before SwiftUI delivers the next
+        // scroll request. Move the actual list and require the target rows to be
+        // on screen as well as cached before moving on.
         for row in stride(from: 0, to: covers.count, by: 5) {
-            position.row = row
-            try await wait("Row \(row) has no picture") {
-                covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
+            let top = CGFloat(row) * Rows.height
+            let bottom = top + 5 * Rows.height
+            let last = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+            scroll.contentOffset.y = min(top - scroll.adjustedContentInset.top, last)
+            try await wait("Row \(row) has no picture at \(scroll.contentOffset.y)") {
+                let visible = scroll.bounds.inset(by: scroll.adjustedContentInset)
+                return visible.minY <= top + 1 && visible.maxY >= bottom - 1
+                    && covers[row..<row + 5].allSatisfy { cache.cached($0.fileID, .row) != nil }
             }
         }
         let pictures = covers.map { Weak(cache.cached($0.fileID, .row)) }
@@ -120,7 +126,7 @@ struct CoverImageTests {
         }
         #expect(pictures[145].picture != nil)
 
-        position.row = 0
+        scroll.contentOffset.y = -scroll.adjustedContentInset.top
         try await wait("The first row has no picture") { Self.color(of: window) == .blue }
     }
 
