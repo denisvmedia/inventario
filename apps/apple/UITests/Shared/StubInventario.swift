@@ -144,7 +144,7 @@ enum StubInventario {
             return world.files.answer(request, path) ?? world.inbox.answer(request, path)
                 ?? world.formAnswer(request, path)
                 ?? world.places.answer(request, path) ?? careAnswer(method, path, request.target, body, in: world)
-                ?? itemAnswer(method, path, request.target)
+                ?? world.bulk.answer(request, path) ?? itemAnswer(method, path, request.target)
         }
     }
 
@@ -253,6 +253,7 @@ enum StubInventario {
         fileprivate let failures = Mutex<Set<Request>>([.invitation])
         let files: StubFiles
         let places = StubPlaces()
+        let bulk = StubBulk()
         /// The drafts, and the items that tests add.
         let forms: StubForms
         /// It has the drafts, and nothing else before a test adds something.

@@ -16,6 +16,30 @@ struct ItemListTests {
         await list.load(ItemList.Request(query: list.query, version: version))
     }
 
+    @Test(.timeLimit(.minutes(5)))
+    func onlyLoadedItemsOfThisQueryCanBeChanged() async {
+        let first = list()
+        await load(first)
+        first.selection.begin()
+        first.selection.choose(Set(first.selectable.map(\.id)))
+        #expect(first.selected.count == PageSize.scrolled)
+        let kept = ItemList.kept(first.kept)
+        let viewer = ItemList(kept: kept, in: .sample("home", role: .viewer), service: service)
+        #expect(!viewer.selection.isActive)
+        let restored = list(kept: kept)
+        #expect(restored.selected.isEmpty)
+        service.change { $0.items = [.sample("2"), .sample("1"), .sample("34")] }
+        await load(restored)
+        #expect(restored.selected.map(\.id) == ["2", "1"])
+        #expect(restored.selection.ids == ["1", "2"])
+        restored.change { $0.search = "other" }
+        #expect(restored.selected.isEmpty)
+        #expect(!restored.selection.isActive)
+        #expect(restored.selectable.isEmpty)
+        await load(restored)
+        #expect(restored.selection.ids.isEmpty)
+    }
+
     // MARK: - Loading
 
     @Test(.timeLimit(.minutes(5)))

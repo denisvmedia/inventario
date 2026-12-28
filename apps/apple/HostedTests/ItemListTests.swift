@@ -104,6 +104,18 @@ struct ItemListTests {
         return around.window.flatMap(search)
     }
 
+    /// The system asks before it starts a two-finger selection. Only a writer has the binding for it.
+    @Test(arguments: [Role.owner, .viewer])
+    func aViewerCannotBeginASelection(role: Role) async throws {
+        defer { close() }
+        workspace.update(.sample("home", role: role), among: [.sample("home", role: role)])
+        try await show(list(samples(35)))
+        let rows = try #require(scrollView as? UICollectionView)
+        let row = IndexPath(item: 1, section: 1)
+        let begins = rows.delegate?.collectionView?(rows, shouldBeginMultipleSelectionInteractionAt: row) ?? false
+        #expect(begins == role.canWrite)
+    }
+
     /// Moves the list as a finger does, `step` points in each frame.
     private func scroll(by distance: CGFloat, step: CGFloat = 40) async throws {
         let view = try #require(scrollView)
