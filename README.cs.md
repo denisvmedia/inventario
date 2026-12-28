@@ -1,4 +1,4 @@
-<!-- sourceHash: a10233cc531278fdb45c45e8c7b3f64887675959 -->
+<!-- sourceHash: b7d72f0a85bac4216b1d4e8aed4fff065add645c -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -134,3 +134,7 @@ jsou šířeny pod [licencí MIT (anglicky)](LICENSE). Aplikace pro Android je �
 [licencí PolyForm Strict 1.0.0 (anglicky)](apps/android/LICENSE).
 [Vydání Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 bylo zveřejněno pod licencí MIT.
+
+Aplikace [Inventario](https://denisvmedia.github.io/inventario/edge/cs/ios/) a
+[Inventario Admin](https://denisvmedia.github.io/inventario/edge/cs/ios-admin/)
+pro iPhone a iPad jsou šířeny pod [licencí PolyForm Strict 1.0.0 (anglicky)](apps/apple/LICENSE).
