@@ -951,6 +951,14 @@ initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 
 The tests cannot see some things. Try these on a real iPhone before a release.
 
+**Printing.** Open an item and choose Print label. Print an A4 sheet on Avery
+L7160 or a Letter sheet on Avery 5160, with one position skipped. Check that the
+first position stays empty and the code fits the second label. Use matching
+paper, since a printer can scale a sheet to another size. Scan the printed
+code with the app and check that it opens the same item. Repeat with an area
+label from Settings. Then open Reports and print an insurance report. Check
+the photos, totals, inventory name, date and page numbers on the paper.
+
 **A sign-in with a provider.** It needs a server with a provider, for example single
 sign-on. Go through each of these:
 

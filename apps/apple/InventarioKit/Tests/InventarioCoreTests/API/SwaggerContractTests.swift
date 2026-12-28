@@ -89,6 +89,7 @@ struct SwaggerContractTests {
         ScanReview.Unread.self,
         ArrivedFile.self,
         PlaceTotal.self,
+        InventoryReport.self,
         ItemDraft.self,
         SignInProvider.self,
         AccountProfile.self,

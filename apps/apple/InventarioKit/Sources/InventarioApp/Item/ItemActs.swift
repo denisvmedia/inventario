@@ -115,10 +115,8 @@ extension Connection: ItemWriting {}
 
 /// The menu in the bar of the page. A person who may only look finds nothing in it that changes something. A test finds
 /// an entry by its title, because the system drops the identifier of an entry in a section.
-///
-/// Its other entries belong here: Print label and Item report (#3502) after the link to share, and Move to another
-/// inventory (#3495) before Trash.
 struct ItemPageMenu: View {
+    @Environment(\.open) private var open
     let acts: ItemActs
     let item: Item?
     let address: URL?
@@ -133,6 +131,10 @@ struct ItemPageMenu: View {
             }
             if let address {
                 ShareLink(item: address) { Label(.Item.shareLink, systemImage: "square.and.arrow.up") }
+            }
+            if let item {
+                Button(.Paper.printLabel, systemImage: "qrcode") { open(.labels(.items([item.id]))) }
+                Button(.Paper.itemReport, systemImage: "doc.text") { open(.insurance(.items([item.id]))) }
             }
             if canWrite {
                 Section {

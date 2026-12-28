@@ -75,6 +75,24 @@ enum StubItems {
                 let attributes = #""name": "\#(view.0)", "query": "\#(view.1)", "query_error": \#(view.2)"#
                 return "{\"id\": \"\(number)\", \"attributes\": {\(attributes)}}"
             })
+        default: report(path)
+        }
+    }
+
+    private static func report(_ path: String) -> String? {
+        switch path {
+        case "commodities/counts":
+            """
+            {"data":{"types":{"equipment":4,"furniture":3,"other":67,"electronics":4,"music":1,"white_goods":1},
+                     "warranty_statuses":{"active":1,"expiring":0,"expired":1}}}
+            """
+        case "commodities/values":
+            """
+            {"data":{"attributes":{"global_total":"139000","valued_count":11,"unvalued_count":67,
+             "location_totals":[{"id":"flat","name":"Flat","value":"125500","valued_count":9},
+                                {"id":"cabin","name":"Cabin","value":"7300","valued_count":1}],
+             "area_totals":[{"id":"kitchen","name":"Kitchen","value":"16400","valued_count":1}]}}}
+            """
         default: nil
         }
     }
