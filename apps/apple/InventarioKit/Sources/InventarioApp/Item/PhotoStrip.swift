@@ -31,6 +31,7 @@ struct PhotoStrip: View {
         .overlay(alignment: .bottomTrailing) { if photos.count > 1 { counter } }
         .accessibilityElement()
         .accessibilityLabel(Text(.Item.photoOf(name)))
+        .accessibilityHint(open == nil ? Text(verbatim: "") : Text(.Item.openPhoto))
         .accessibilityValue(photos.count > 1 ? Text(verbatim: position) : Text(verbatim: ""))
         .accessibilityAddTraits(open == nil ? .isImage : [.isImage, .isButton])
         .accessibilityAdjustableAction { direction in

@@ -13,7 +13,12 @@ struct ActivityLook: Equatable {
         name = entry.item.name
         switch entry.event {
         case .record(let record):
-            what = record.heading
+            if record.kind == .reminders {
+                let reminder = String(localized: .Care.reminder)
+                what = record.heading.isEmpty ? reminder : "\(reminder), \(record.heading)"
+            } else {
+                what = record.heading
+            }
             symbol = record.kind.symbol
             detail = record.isOpen
                 ? record.detail(on: today) : entry.day.map { CareDetail(text: $0.shown, isLate: false) }

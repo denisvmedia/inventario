@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The ready-made item types and custom fields for collections.
 struct CollectionSetScreen: View {
+    @Environment(Banners.self) private var banners: Banners?
     @State private var loader: PageLoader<CollectionSet>
     @State private var submission = Submission()
     @State private var question: Question?
@@ -21,8 +22,12 @@ struct CollectionSetScreen: View {
                 Text(.Inventory.collectionSetIntro)
                 if workspace.canManagePlaces, !set.isComplete { add }
             }
-            Section { rows(set.types) } header: { SectionName(.Settings.webItemTypes) }
-            Section { rows(set.fields) } header: { SectionName(.Settings.webCustomFields) }
+            Section {
+                rows(set.types, taken: .Inventory.collectionTakenType)
+            } header: { SectionName(.Settings.webItemTypes) }
+            Section {
+                rows(set.fields, taken: .Inventory.collectionTakenField)
+            } header: { SectionName(.Settings.webCustomFields) }
             if workspace.canManagePlaces, set.types.contains(where: \.isUnused) {
                 Section {
                     Button(.Inventory.collectionRemove, role: .destructive) { question = removal(from: set) }
@@ -50,10 +55,14 @@ struct CollectionSetScreen: View {
         .accessibilityIdentifier("add-set")
     }
 
-    private func rows(_ entries: [CollectionSet.Entry]) -> some View {
+    private func rows(_ entries: [CollectionSet.Entry], taken: LocalizedStringResource) -> some View {
         ForEach(entries) { entry in
             HStack(spacing: 12) {
-                Text(verbatim: entry.name).frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: entry.name)
+                    if entry.isTaken { Text(taken).font(.subheadline).foregroundStyle(.brandMuted) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if entry.isPresent {
                     Image(systemName: "checkmark")
                         .fontWeight(.semibold)
@@ -74,7 +83,9 @@ struct CollectionSetScreen: View {
             text: String(localized: .Inventory.collectionRemoveConfirmation(names.formatted())),
             button: .Common.delete
         ) {
-            changed(try await workspace.connection.removeUnused(of: set, from: workspace.inventory))
+            let result = try await workspace.connection.removeUnused(of: set, from: workspace.inventory)
+            changed(result)
+            banners?.show(result.kept.isEmpty ? .Files.deleted : .Inventory.collectionKept(result.kept.formatted()))
         }
     }
 

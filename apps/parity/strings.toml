@@ -30,6 +30,18 @@ reason = "The system of Apple shows the page of the provider itself, so no brows
 issue = 3498
 expires = 2027-12-01
 
+[[android_only]]
+key = "error_open"
+reason = "Apple offers a system share sheet. It has no Android app chooser failure when no external viewer is installed."
+issue = 3508
+expires = 2027-12-01
+
+[[android_only]]
+key = "all_schedules"
+reason = "The Apple Activity tab omits the filter menu for Maintenance because it always lists all schedules."
+issue = 3508
+expires = 2027-12-01
+
 [[apple_only]]
 key = "report_too_many"
 reason = "Apple stops at the 100-page limit and asks for a smaller selection. Android prints the first 100 pages without saying which items it omitted."

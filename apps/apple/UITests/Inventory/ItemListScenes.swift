@@ -32,7 +32,7 @@ final class ItemListScenes: AppTestCase {
             self.isInSight(self.item("Box 14")) && self.item("Box 14").frame.minY < search.frame.maxY + 120
         }
         search.typeText("\n")
-        press(app.buttons["Clear"].firstMatch)
+        press(app.buttons["Clear search"].firstMatch)
         see(item("Armchair"))
         // A tap of VoiceOver goes to the middle of a frame.
         XCTAssertFalse(button("filters").frame.intersects(button("account").frame))

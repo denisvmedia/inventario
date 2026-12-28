@@ -97,7 +97,7 @@ final class ItemActs {
         } onSuccess: { [self] in
             isTrashed = true
             onDone()
-            banners?.show(.Item.movedToTrash)
+            banners?.show(.Item.itemTrashed)
             workspace.reload()
         } onFailure: { [banners] in
             banners?.show($0.text)

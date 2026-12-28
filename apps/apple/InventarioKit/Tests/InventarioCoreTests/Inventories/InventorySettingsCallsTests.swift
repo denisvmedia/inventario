@@ -226,12 +226,35 @@ struct InventorySettingsCallsTests {
         _ = try await connection.removeUnused(of: set, from: home)
 
         #expect(set.types.map(\.isPresent) == [true, true, false, false])
+        #expect(set.kept.isEmpty)
+        #expect(set.types.map(\.isTaken) == [false, false, false, true])
         #expect(set.types.map(\.isUnused) == [true, false, false, false])
         #expect(!set.isComplete)
         #expect(server.targets == ["GET", "POST", "DELETE"].map { "\($0) /api/v1/groups/home/collection-set" })
         #expect(try server.sent(2).text == """
             {"data":{"type":"item_sets","attributes":{"item_type_ids":["t1"],"custom_field_ids":["f1"]}}}
             """)
+    }
+
+    @Test
+    func removingTheSetReportsEntriesThatBecameUsedAndConflictsWithRenamedFields() async throws {
+        let server = try await server(.json("""
+            {"data":{"attributes":{"complete":false,"item_types":[],"custom_fields":[
+                {"key":"signed","name":"Signed","state":"taken"}
+            ]}},"meta":{"kept_item_types":["Books"],"kept_custom_fields":["Edition","Format"]}}
+            """))
+        let connection = try Connection.sample(server)
+        let set = CollectionSet(
+            isComplete: true, types: [.init(id: "books", name: "Books", isPresent: true, removable: "t1")],
+            fields: [
+                .init(id: "edition", name: "Edition", isPresent: true, removable: "f1"),
+                .init(id: "format", name: "Format", isPresent: true, removable: "f2")
+            ]
+        )
+        let result = try await connection.removeUnused(of: set, from: home)
+        #expect(result.kept == ["Books", "Edition", "Format"])
+        #expect(result.fields.first?.isTaken == true)
+        #expect(result.fields.first?.isPresent == false)
     }
 
     @Test

@@ -58,6 +58,7 @@ struct ItemFilesSection: View {
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
                 .accessibilityAddTraits(.isImage)
+                .accessibilityHint(open == nil ? Text(verbatim: "") : Text(.Item.openPhoto))
                 .accessibilityIdentifier("photo-tile")
             }
         }
