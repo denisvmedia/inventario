@@ -104,6 +104,9 @@ class ChangedFiles(unittest.TestCase):
             "go/models/custom_field.go",
             "go/apiserver/exports.go",
             "go/apiserver/export_restores.go",
+            "go/jsonapi/trash.go",
+            "go/services/trash_service.go",
+            "go/registry/memory/trash.go",
             "go/backup/restore/service.go",
             "go/apiserver/maintenance_schedules.go",
             "go/apiserver/commodity_supply_links.go",
@@ -174,7 +177,15 @@ class ChangedFiles(unittest.TestCase):
             "go/services/file_signing_service.go",
             "go/services/inbox_checks.go",
         ], (True, True), "apple")
-        self.expect(["go/apiserver/trash.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
+        self.expect([
+            "go/apiserver/trash.go",
+            "go/apiserver/exports.go",
+            "go/apiserver/export_restores.go",
+            "go/jsonapi/trash.go",
+            "go/services/trash_service.go",
+            "go/registry/memory/trash.go",
+        ], (True, True), "apple")
+        self.expect(["go/apiserver/search.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
 
     def test_a_change_of_the_seeded_data_uses_the_changed_server(self) -> None:
         for app in router.APPS:
