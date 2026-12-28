@@ -65,11 +65,8 @@ final class InventoryScenarioTests: ScenarioTestCase {
     func testS09SwitchingInventoriesKeepsTheTab() throws {
         let names = try finish { [server] in try await WebStep.s09(server) }
         XCTAssertNotEqual(names.own, names.other)
-        launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password)
         see(item("Bicycle"))
-        savePasswordLater()
         press(tab("Files"))
         press(button("account"))
         for (index, name) in [names.other, names.own].enumerated() {
