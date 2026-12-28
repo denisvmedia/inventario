@@ -149,4 +149,9 @@
         <item quantity="many">Из списка исчезнут %d сбоев</item>
         <item quantity="other">Из списка исчезнут %d сбоя</item>
     </plurals>
+    <string name="ai_source_own">Тенант использует своих провайдеров</string>
+    <string name="ai_custom_tenant_hint">Использовать ключи этого тенанта</string>
+    <string name="ai_not_allowed_tenants">Этот сервер не разрешает тенантам своих провайдеров.</string>
+    <string name="ai_groups_allowed">Инвентари могут выбрать своих</string>
+    <string name="ai_groups_allowed_hint">Тогда администратор инвентаря сможет задать своих провайдеров или выключить распознавание.</string>
 </resources>
