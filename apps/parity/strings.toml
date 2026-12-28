@@ -327,3 +327,15 @@ key = "acting_expired"
 reason = "The operator stays signed in after a support session ends, so the alert omits the instruction to sign in again."
 issue = 3505
 expires = 2027-12-01
+
+[[android_only]]
+key = "app_name"
+reason = "Xcode sets each app's CFBundleDisplayName from the display_name in apps/apple/project.yml."
+issue = 3508
+expires = 2027-12-01
+
+[[android_only]]
+key = "guide_page"
+reason = "GuidePage.swift maps the two apps to ios and ios-admin. These URL components stay the same in all languages."
+issue = 3508
+expires = 2027-12-01
