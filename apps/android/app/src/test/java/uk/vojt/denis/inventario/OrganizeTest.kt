@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OrganizeTest {
+    @Test fun changingAndMovingAChoiceKeepsItsId() {
+        val edited = editedChoices(listOf("b" to "Green", "a" to " Crimson "), " Blue\nGold")
+        assertEquals(listOf("b" to "Green", "a" to "Crimson", null to "Blue", null to "Gold"), edited)
+        assertTrue(validChoices(edited))
+    }
+
+    @Test fun removingAndRetypingAChoiceStartsANewIdentity() {
+        val edited = editedChoices(listOf("b" to "Green"), "\nRed\n")
+        assertEquals(listOf("b" to "Green", null to "Red"), edited)
+        assertFalse(validChoices(editedChoices(listOf("a" to "  "), "Red")))
+        assertFalse(validChoices(editedChoices(listOf("a" to "Červená"), " Červená ")))
+        assertFalse(validChoices(editedChoices(listOf("a" to "á"), "a\u0301")))
+    }
+
     @Test fun creatingEitherKindOfTagSendsItsCanonicalSlug() {
         for (kind in listOf("file", "commodity")) {
             val label = "Žluťoučký Жёлтый 123"
