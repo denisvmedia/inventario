@@ -20,9 +20,17 @@ struct ItemListContent<Header: View>: View {
         let cell = cell(form)
         Group {
             if form.kind == .rows {
-                ItemRows(list: list, form: form) { top(form) } bottom: { bottom } cell: { cell($0, $1) }
+                ListRows(list: list, form: form) {
+                    top(form)
+                } bottom: {
+                    bottom
+                } cell: {
+                    cell($0, $1)
+                } line: {
+                    line($0)
+                }
             } else {
-                ItemGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
+                ListGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
             }
         }
         .id(form.arrangement)
@@ -55,6 +63,18 @@ struct ItemListContent<Header: View>: View {
                 nearEnd: { if list.catalog.tail.contains(item.id) { Task { await list.loadMore() } } }
             )
         }
+    }
+
+    private func line(_ cell: ItemCell) -> some View {
+        cell
+            .equatable()
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if cell.canWrite {
+                    Button(.Items.moveToTrash, systemImage: "trash") { cell.act(.trash) }.tint(.brandDanger)
+                }
+            }
+            .listRowBackground(cell.look.isOpen ? Color.accentColor.opacity(0.15) : Color.brandSurface)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
     }
 
     // MARK: - Around the items
@@ -177,9 +197,9 @@ struct ItemCell: View {
 
 /// Tells the list whether the cell around it is in sight. It is a view of its own, so a new one can report again and
 /// the cell is not drawn for that.
-private struct SightMark: View {
+struct SightMark: View {
     let sight: ListSight
-    let item: ListedItem.ID
+    let item: String
     let nearEnd: () -> Void
 
     var body: some View {

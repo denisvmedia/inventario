@@ -18,7 +18,9 @@ class AppTestCase: XCTestCase {
     }
 
     /// Starts the app as it is after its installation.
-    func launch(_ arguments: String...) {
+    func launch(_ arguments: String...) { launch(arguments) }
+
+    private func launch(_ arguments: [String]) {
         app.launchArguments = ["-inventario-reset"] + arguments
         app.launch()
     }
@@ -29,6 +31,14 @@ class AppTestCase: XCTestCase {
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
+    }
+
+    /// Signs in with a test account without typing into the sign-in form.
+    func launch(
+        on address: String, as email: String = StubInventario.email, with secret: String = StubInventario.password,
+        _ arguments: [String] = []
+    ) {
+        launch(["-inventario-sign-in", address, email, secret] + arguments)
     }
 
     /// Waits for asynchronous work, such as the start of a server.
@@ -303,8 +313,8 @@ class AppTestCase: XCTestCase {
 
 extension XCUIElement {
     /// A button of the system, which speaks the language of the device and not of the test. `names` has what it says in
-    /// English and in the language of the iPad that the tests run on.
+    /// English and in the language of the iPad that the tests run on. One with an identifier needs only that.
     func systemButton(_ names: String...) -> XCUIElement {
-        buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+        buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
     }
 }

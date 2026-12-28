@@ -123,6 +123,8 @@ extension Failure {
         "auth.delete.owns_content": .ownsContent,
         "auth.delete.groups_changed": .inventoriesChanged,
         "feedback.not_configured": .feedbackClosed,
+        "commodity_scan.provider_disabled": .scanUnavailable,
+        "intake.queue_full": .rateLimited,
         "backoffice.mfa_not_implemented": .operatorTwoStep,
         "admin.role_required": .operatorRole,
         "tenant.slug_taken": .slugTaken,

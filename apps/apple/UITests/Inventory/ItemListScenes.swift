@@ -7,12 +7,10 @@ final class ItemListScenes: AppTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         server = try startServer()
-        launch()
-        connect(to: server.address)
     }
 
     func testTheHeadStaysWhileTheItemsScroll() {
-        signIn()
+        launch(on: server.address)
         see(item("Armchair"))
         let (lent, search) = (button("filter-lent"), search)
         see(lent)
@@ -61,13 +59,13 @@ final class ItemListScenes: AppTestCase {
     }
 
     func testAPersonWhoMayOnlyLook() {
-        signIn(with: StubInventario.passwordOfViewer)
+        launch(on: server.address, with: StubInventario.passwordOfViewer)
         checkActions(canWrite: false)
         checkPlaces(canWrite: false)
     }
 
     func testTheArchiveAndTheViewsOfAList() {
-        signIn()
+        launch(on: server.address)
         checkActions(canWrite: true)
 
         press(button("views"))

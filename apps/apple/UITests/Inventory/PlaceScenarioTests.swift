@@ -4,9 +4,7 @@ final class PlaceScenarioTests: ScenarioTestCase {
     // parity:S11
     func testS11BackLeadsFromTheItemOverThePlaceToPlaces() {
         XCUIDevice.shared.orientation = .landscapeLeft
-        launch()
-        connect(to: server)
-        signIn(as: Seed.owner, with: Seed.password)
+        launch(on: server, as: Seed.owner, with: Seed.password)
         press(tab("Places"))
         let area = button("area")
         see(area)

@@ -212,7 +212,7 @@ struct ItemTile: View {
 /// Shows that the finger is on an item, and remembers where the item was.
 struct ItemButtonStyle: ButtonStyle {
     let sight: ListSight
-    let item: ListedItem.ID
+    let item: String
     var corner: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {

@@ -7,14 +7,25 @@ public struct RootView: View {
     @State private var otherAccount = OtherAccount()
     private let connections: Connections
     private let uploads: Uploads
+    private let lock: LockKeeper
 
     /// `connections` is the only one of its plane in the process, also with several windows.
     public init(_ connections: Connections) {
         self.connections = connections
         uploads = .ofThisApp(connections)
+        lock = .ofThisApp(.inventory)
     }
 
     public var body: some View {
+        LockGate(lock, connections: connections) { [uploads] in
+            await uploads.countUnsent()
+        } content: {
+            app
+        }
+        .chosenTheme()
+    }
+
+    private var app: some View {
         ServerGate(connections, texts: .inventory, hasArtwork: true) { active in
             SignInScreen(active)
                 .onAppear { banners.bottom = nil }
@@ -25,7 +36,6 @@ public struct RootView: View {
         .environment(banners)
         .environment(uploads)
         .modifier(BannerLayer(banners: banners))
-        .chosenTheme()
         .modifier(UploadWork(uploads: uploads))
         .task {
             await connections.askBeforeSignIn { [otherAccount, uploads] in await otherAccount.admits($0, uploads) }

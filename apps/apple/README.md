@@ -186,6 +186,26 @@ Retry in the app. Repeat after closing and reopening the app. Look for duplicate
 after each run. Switch servers during another upload and verify that the second server
 receives none of the first server’s photos.
 
+The app lock, on an iPhone with Face ID and on an iPad with Touch ID:
+
+- Set a PIN and turn the shortcut on. iOS asks whether the app may use Face ID. Leave the
+  app for the chosen time: the prompt opens by itself, and the app opens after it.
+- Cancel the prompt. It does not come again by itself, and its key next to the 0 opens it.
+- Enter the PIN with two thumbs, as fast as you can. No digit is lost, each one gives a
+  tap that you can feel, and a wrong PIN gives another one.
+- Add another face or finger in the settings of the device. The lock screen says so and
+  wants the PIN, and the switch in the settings of the app is off.
+- Forbid Face ID for the app in the settings of the device. The key says so, and so does
+  the switch.
+- Fail with Face ID until iOS wants the passcode. The key says that it is paused.
+- Enter five wrong PINs, change the date of the device, and restart it. The wait is not
+  shorter.
+- Open the app switcher with an item, with a form and its keyboard, and with the camera
+  open. Its picture shows the symbol of the lock and nothing else.
+- Lock with a form open and a hardware keyboard connected. The digits go to the lock, its
+  Delete key takes one away, and afterwards the text is still there.
+- Restart the device and open the app as soon as it can be unlocked. It asks for the PIN.
+
 ### Signing
 
 Simulator builds are signed ad hoc. That needs no identity, team or provisioning
@@ -277,13 +297,13 @@ The rules, in short:
   after the first unlock and on this device only. An item that cannot be read is
   `Failure.storage` and never an app without a server. `Connections.reset()` forgets
   it, after a question to the person.
-- **Operators.** The session of an operator is only in memory, because nothing in the app
-  asks who holds the device. `OperatorStore` keeps the server and the scope in the
+- **Operators.** The session of an operator is only in memory, also with an app lock.
+  `OperatorStore` keeps the server and the scope in the
   Keychain. It erases a session that it finds there and does not use it.
 - **First launch.** Keychain items outlive the app, and an encrypted backup brings them
   back to the same device. The file `installation` in Application Support does
-  neither. An app without this file deletes every Keychain item it has, and creates
-  the file. If the app cannot tell whether the file is there, it deletes nothing.
+  neither. An app without this file deletes every Keychain item it has, also the app
+  lock, and creates the file. If the app cannot tell whether the file is there, it deletes nothing.
   Other features keep their files in the folder `accounts` beside it, see
   [Data of an account](#data-of-an-account). A cleanup works only inside that folder and
   never removes `installation`, because everybody would be signed out at the next start.
@@ -350,6 +370,7 @@ it or the person deletes it, also when the app ends in between.
 | Offer the menu "Add photos and documents" | `AttachMenu(attaching:title:)` for the button, and `.attaches(attaching, to: target, in: workspace)` once on the page |
 | Offer the camera and the pickers without a target, as in a form | `.picksFiles(attaching, captures:onFailure:take:)`, which hands over each `PickedFile` |
 | Add picked files | `uploads.take(files, to: target, onFailure:)`. The target is `workspace.target(id, kind)` |
+| Offer it where files belong to nothing | `AttachMenu(attaching:offersExisting:title:)` with `offersExisting: false`, and the target `workspace.target(nil)` |
 | Show the files of a page | `UploadsRow(uploads.files(for: target))`, and `UploadsLine` where files are added out of its sight |
 
 - **Before the first request.** A file is copied into the folder `uploads` of the account.
@@ -527,7 +548,8 @@ owner of the text at once, through `Entry`. A row that copies its text in `onCha
 keys that come quickly. `FailureRow` offers to try again, `EmptyState` stands in for an
 empty list, and `Failure.text` is the text of a failure. `Brand.swift` has the colors. A page gets its color with `pageBackground()`,
 which goes behind the keyboard. Otherwise a page of an iPad in landscape can have a black
-or white part below, after a sheet with a keyboard.
+or white part below, after a sheet with a keyboard. A page with a button at its lower edge and
+without a field needs `ignoresSafeArea(.keyboard)` for the same reason.
 
 `Resources/Common.xcstrings` has the texts that more than one feature uses. Xcode
 makes a symbol of each key: `connect_title` in `Start.xcstrings` is
@@ -539,10 +561,13 @@ as it is after its installation. `UITests/Shared/StubInventario.swift` is a serv
 with one made-up account, and the password says which inventories it has. "Home" and
 "Library" have the items of `UITests/Shared/StubItems.swift` and the loans, repairs and
 reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
-`StubAccount.swift` has the pages of the account, and `UITests/Admin/StubOffice.swift` is
-a server with a made-up operator. Elements are found by accessibility identifiers, which
-are the same in every language. After a
-sign-in, iOS sometimes offers to save the password. That question covers the app, and
+`StubAccount.swift` has the pages of the account, `StubInbox.swift` the Inbox, which has
+only drafts until a test adds something, and `UITests/Admin/StubOffice.swift` is a server
+with a made-up operator. Elements are found by accessibility identifiers, which are the
+same in every language. Tests that skip the sign-in form call
+`launch(on:as:with:_:)`. In a debug build, the app reads the server address and test
+account from `-inventario-sign-in` and signs in with them. After a sign-in with the
+keyboard, iOS sometimes offers to save the password. That question covers the app, and
 `AppTestCase.press` and `AppTestCase.scroll` say no to it. On a real device, `press` also
 waits for the keyboard, which iOS hides while a test types. Text goes into a field through
 `AppTestCase.type`, which does not tap a field that has the focus. The tap would open the
@@ -588,7 +613,8 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   window of 1,000 points.
 - **Scan button.** The root of Items has it for people who can write. A tap opens the
   camera, a long press a menu with the form as the second choice. When the bar with the
-  tabs shrinks, the button moves down into its row.
+  tabs shrinks, the button moves down into its row. Files has the button to upload at the
+  same place, which is the `corner` of `ListPage`.
 
 ### Routes
 
@@ -614,6 +640,7 @@ Button("Open") { open(.item(id: id)) }
 - `\.openItem` is the ID of the item next to the list, for the mark in its row.
 - `\.returns[tab]` changes when the person taps a tab whose root is in sight.
 - A screen whose subject is gone (`Failure.missing`) shows `GonePage`.
+- A review of scanned files is a page of the tab Inbox, from wherever it is opened.
 - The message about work that has left its screen, such as a saved draft, goes to
   `Banners`, which is in the environment.
 
@@ -696,10 +723,53 @@ saved view or a report opens as `Route.items(query:)`.
   `onScrollVisibilityChange` loses reports for good, as does
   `onScrollTargetVisibilityChange`. So a view of its own in each cell reports, the
   `SightMark`, and all of them are renewed when the list is at rest.
+- **Side.** SwiftUI can move a grid to the side by its margin when it scrolls to the top, and
+  it does not tell that. `StraightScroll` takes the grid back.
 - **Work per frame.** A row is drawn once while it is in sight. `ItemCell` compares what it
   shows, so a new page does not draw the rows around it again. No `@State` changes while
   the list moves. `HostedTests/ItemListTests.swift` counts this.
 - **Icons.** `ItemType.symbol` has a system symbol for each icon of the server.
+
+Other lists can use most of this, as the files do. `Pages` in `Design/` loads any rows page
+by page, and `ListCourse` waits while somebody types and loads nothing twice. A model that is
+a `PlacedList` gets `ListRows` and `ListGrid`, which keep the place.
+
+## Files
+
+The tab Files has all files of the inventory. `FileList` is its model, and `FileQuery` in the
+core is what it looks for.
+
+- **Forms.** `FileCell` is a file as a row, a card or a tile. The device keeps the choice
+  apart from the one for items. A cell has several buttons: the file, the line with what
+  it belongs to, and the menu.
+- **Menu.** `Attachment.actions(others:canWrite:isInPlace:)` says what the menu has, for the
+  tab and for the page of a place. `FileActs` does it, and `FileActsLayer` shows the questions
+  and the forms.
+- **Scan.** `FileActs` gives a review a key and keeps it until the server has answered. A second
+  try after a lost answer opens the same review.
+- **Edit.** `FileEditor` saves nothing before it has read the file, because a server up to
+  version 0.10.0 deletes what a request leaves out. That server also keeps the kind of a file.
+  The answer tells whether it did.
+- **Uploads** from here belong to nothing. The tab shows all uploads of the inventory
+  except backups.
+
+## Selecting several
+
+`Bulk/` has the parts for changes to several rows. The files use them, and the items will
+(#3495).
+
+- `Selection` has the IDs. `ListPage(selection:)` shows how many there are in its top row, and
+  `ListRows(selection:)` lets the system select, also with two fingers. A grid draws a
+  `SelectionMark`.
+- `.selectionBar(_:isBusy:selectAll:actions:)` is the bar at the lower edge. In a narrow window
+  it takes the place of the tabs. The system moves buttons of a bar into a menu when a text is
+  too long, so the text in the middle gets smaller before that.
+- `TagChangeSheet` gives back `TagChanges`: the tags to add and the tags to take away.
+- `RefusalSheet` names the rows that stayed as they were.
+- `Connection.change` in the core sends the IDs in parts of 100 and returns a `ChangeResult`. A part
+  that fails ends the change, and the result still has what was done before.
+- A list clears the selection when its query changes, and drops the rows that are gone after a
+  reload. So an action never changes a row that is out of sight.
 
 ## Places
 
@@ -720,7 +790,26 @@ are tiles, with several each location stands above the rows of its areas.
   area. `workspace.places.deleted` has the places that this device has deleted. Every item
   list drops a filter for one of them.
 - **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
-  its other owners.
+  its other owners, and the menu is the one of the tab Files.
+
+## Inbox
+
+`InboxBoard` has one `InboxList` for each filter of the tab, and `BatchReview` is the model of the page
+with what the server has found on scanned files.
+
+- **Badge.** `Workspace.inboxCount` comes with the shared lists. The list without a filter tells its
+  total, too, so the badge has the same number as the list.
+- **Discarding a draft** takes its row away at once. When the server refuses it, the row comes back and a
+  banner says why.
+- **Names.** The server has no name for scanned files. Their row says when they came.
+- **Waiting.** `BatchReview.follow` looks at the review every 2.5 seconds while the server reads the files.
+  The page runs it in a `.task`, which ends when the page is out of sight or the app is in the background.
+- **One choice for all.** The members of an inventory share the review and what is chosen in it, and the
+  server makes the drafts of what is chosen at that moment. So `Connection.createDrafts(from:)` gets the
+  review that the person has seen. It compares it with the present one before, and the new drafts with the
+  choice after. Both can end with `Failure.batchChanged`, and then the page shows what is there now.
+- **Late answers.** A switch moves before the server has the choice (`InstantSwitches`). An answer to a
+  look from before that does not turn it back.
 
 ## Settings and account
 
@@ -762,6 +851,46 @@ belongs to the root view of an app and applies the theme, which is in `UserDefau
   iOS with the link. An invitation is for one person and for a day.
 - **Emails.** The server keeps these settings for the account, although it wants to be asked in
   an inventory. A list of days that is blank goes back to the default with a bare `null`.
+
+## App lock
+
+Both apps have a PIN of their own. `AppLock` in the core has the rules, `LockKeeper` drives
+them for the screens, and `LockGate` puts the lock in front of the app: `RootView` and
+`AdminRootView` are inside of it.
+
+- **Stored.** One Keychain item has a random salt, an HMAC of the PIN, the settings, the wrong
+  tries and the end of a wait. Another one has the key. A state or a key that cannot be read
+  keeps the app closed.
+- **Tries.** `AppLock.check` stores a try before it looks at the PIN. So closing the app gives
+  no try back, and a device that cannot store anything answers no PIN at all.
+- **Time** is the one since the start of the device, with the time in which it slept. A change
+  of the clock does not touch it. After a restart of the device a wait is at most its own
+  length.
+- **Before the first unlock** the content of `LockGate` does not exist: no request, no upload,
+  no picture. When the app locks again, its views stay as they are.
+- **The window.** `LockWindow` is a window of its own above everything in the app: sheets,
+  questions, the camera, the viewer and the keyboard. It shows the lock screen, or a cover
+  while the app is not in front of the person. While it is locked, the window of the app is
+  invisible, takes no touch, and VoiceOver does not find it. The field that had the keyboard
+  has it again after the unlock.
+- **Away** begins when the app goes to the background. A question of the system, the
+  notification center or a turn is not away, but the first two bring the cover. The prompt of
+  Face ID that the app opens itself brings none.
+- **Face ID and Touch ID.** `DeviceBiometrics` asks with the prompt and then reads a Keychain
+  item that belongs to the faces and fingers of the moment in which the person turned it on.
+  The system does not give this item to a new one. A match counts only while the app is on the
+  screen.
+- **Sign-out.** `Connections.whenForgotten` removes the lock as soon as the device has
+  forgotten the session. "Forgot PIN?" does the same from the lock screen, which stays until
+  the old session is gone. A session that ends by itself keeps the lock.
+- **Under the lock.** `\.isLocked` in the environment is for what must not go on there. The
+  camera rests, and the sign-in does not ask for the keyboard. A field that asks for it
+  nevertheless does not get it.
+- **Tests.** `LockSteps` has the steps for the UI tests. A Debug build with the argument
+  `-inventario-pin` and a PIN starts as if somebody had set it before. A UI test can leave a
+  PIN, so the scheme starts the app of the hosted tests with `-inventario-reset`. The Face ID
+  of a simulator answers to `xcrun simctl spawn UDID notifyutil -p NAME`, where the name is
+  `com.apple.BiometricKit_Sim.pearl.match` or `com.apple.BiometricKit_Sim.pearl.nomatch`.
 
 ## Item form
 
@@ -821,6 +950,7 @@ server has said so far.
 | `Start/`, `About/` | The server, the sign-in, the licenses |
 | `Shell/` | The frame: inventories, tabs, routes, the workspace, sign-out |
 | `Items/`, `Item/`, `Form/`, `Camera/` | The item list, an item, its form and the scan |
+| `Bulk/` | Selecting several rows of a list and changing them together |
 | `Places/`, `Care/`, `Files/`, `Inbox/`, `Viewer/` | The other tabs, and the pictures in full size |
 | `Paper/`, `Reports/` | Labels and insurance, the values |
 | `Inventory/`, `Organize/`, `Data/` | The settings of an inventory, its lists, Trash and backups |

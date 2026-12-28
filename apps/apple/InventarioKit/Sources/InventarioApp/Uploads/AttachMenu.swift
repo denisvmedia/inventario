@@ -38,6 +38,8 @@ final class Attaching {
 /// The ways to add files to an item or a place. The page shows what they open with `attaches`.
 struct AttachMenu<Title: View>: View {
     let attaching: Attaching
+    /// Whether a file that is on the server already makes sense here.
+    var offersExisting = true
     @ViewBuilder let title: Title
 
     var body: some View {
@@ -50,7 +52,11 @@ struct AttachMenu<Title: View>: View {
                 }
                 Button(.Uploads.pickPhoto, systemImage: "photo.on.rectangle", action: attaching.choosePhotos)
                 Button(.Uploads.pickDocument, systemImage: "doc") { attaching.isChoosingDocuments = true }
-                Button(.Uploads.attachExistingFile, systemImage: "paperclip") { attaching.isChoosingExisting = true }
+                if offersExisting {
+                    Button(.Uploads.attachExistingFile, systemImage: "paperclip") {
+                        attaching.isChoosingExisting = true
+                    }
+                }
             }
         } label: {
             title

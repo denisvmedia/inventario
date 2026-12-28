@@ -39,9 +39,11 @@ struct InstantSwitchesTests {
         try await wait { server.requests == ["a false"] }
         #expect(!isOn("a"))
         #expect(server.isOn["a"] == true)
+        #expect(!switches.isSettled)
 
         hold.end()
-        try await wait { server.isOn["a"] == false }
+        try await wait { switches.isSettled }
+        #expect(server.isOn["a"] == false)
         #expect(!isOn("a"))
         #expect(switches.refusal == nil)
     }
