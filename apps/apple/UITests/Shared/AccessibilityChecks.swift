@@ -157,7 +157,26 @@ private struct AuditBounds {
            ].contains(element.label) {
             return true
         }
-        return isReflowIssue(issue, element: element)
+        return isSidebarIssue(issue, element: element) || isReflowIssue(issue, element: element)
+    }
+
+    @MainActor
+    private func isSidebarIssue(_ issue: XCUIAccessibilityAuditIssue, element: (any XCUIElementSnapshot)?) -> Bool {
+        // On iOS 26 the audit flags the empty system Search prompt and sometimes the
+        // iPad sidebar title. Both fit at AX5 in the iPhone 17 and iPad mini captures.
+        // The admin test measures the frames. Keep checking smaller frames and typed text.
+        if #available(iOS 27, *) { return false }
+        let sidebar = UIDevice.current.userInterfaceIdiom == .pad
+        guard issue.auditType == .textClipped, scene == "G27-administration" || (sidebar && scene == "G28-tenant"),
+              auditSize == "accessibility-extra-extra-extra-large",
+              let element, element.identifier.isEmpty else { return false }
+        let frame = element.frame
+        if element.elementType == .searchField, element.label == "Search", element.placeholderValue == "Search",
+           element.value == nil {
+            return frame.width >= 308 && frame.height >= 124
+        }
+        return sidebar && element.elementType == .staticText && element.label == "Tenants"
+            && frame.maxY < 87 && frame.width >= 76 && frame.height >= 25
     }
 
     @MainActor

@@ -9,6 +9,19 @@ final class AccessibilityTests: ScenarioTestCase {
         let tenant = app.buttons.matching(identifier: "tenant")
             .matching(NSPredicate(format: "label CONTAINS 'Default Tenant'")).firstMatch
         reach(tenant)
+        if #unavailable(iOS 27), auditSize == "accessibility-extra-extra-extra-large" {
+            let title = app.navigationBars.staticTexts["Tenants"].firstMatch
+            let search = app.searchFields["Search"].firstMatch
+            checkFrame(title)
+            checkFrame(search)
+            XCTAssertGreaterThanOrEqual(search.frame.width, 308)
+            XCTAssertGreaterThanOrEqual(search.frame.height, 124)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                XCTAssertGreaterThanOrEqual(title.frame.width, 76)
+                XCTAssertGreaterThanOrEqual(title.frame.height, 25)
+            }
+            XCTAssertLessThan(title.frame.maxY, search.frame.minY)
+        }
         try audit("G27-administration")
         press(tenant)
         reach(button("tenant-users"))

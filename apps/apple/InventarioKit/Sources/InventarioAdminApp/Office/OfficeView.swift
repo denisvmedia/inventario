@@ -98,7 +98,7 @@ struct OfficeView: View {
             }
         }
         .pageBackground()
-        .navigationTitle(Text(typeSize.isAccessibilitySize ? office.tab.title : .Office.office))
+        .navigationTitle(Text(wide || typeSize.isAccessibilitySize ? office.tab.title : .Office.office))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if office.tab == .tenants && office.full {

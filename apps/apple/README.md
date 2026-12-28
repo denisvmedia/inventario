@@ -1206,6 +1206,14 @@ the type picker and the Quantity, Brand, Model and Notes captions.
 The UI test moves focus through Quantity, Brand, Model, Serial number and Notes
 and checks each frame.
 
+On iPad the admin sidebar uses the selected tab as its title so that the
+account and sidebar buttons leave enough space for the text. At maximum
+size on iOS 26, XCTest can flag the empty Search prompt on both devices
+and the Tenants title in the iPad sidebar as clipped. The captures show
+the full text on iPhone 17 and iPad mini. The test checks the two frames
+and their separation. Only the matching sidebar title and empty field
+at those dimensions or larger are exempt from the clipping check.
+
 On the tenant page, the Suspend tenant and Delete tenant buttons move off the first screen as
 the text grows. The default-size Dynamic Type audit loses track of them. The test scrolls to
 both buttons, checks that their frames fit the screen and requires at least 64 points of
