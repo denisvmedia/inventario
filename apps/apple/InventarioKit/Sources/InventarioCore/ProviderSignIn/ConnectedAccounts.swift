@@ -1,8 +1,8 @@
 import Foundation
 
 /// A provider may stop accepting new connections while people still have linked identities.
-public struct ConnectedAccounts: Sendable, Equatable {
-    public struct Identity: Identifiable, Equatable, Sendable {
+public struct ConnectedAccounts: Sendable, Equatable, Confidential {
+    public struct Identity: Identifiable, Equatable, Sendable, Confidential {
         public let provider: SignInProvider
         public let email: String
 
@@ -20,15 +20,28 @@ public struct ConnectedAccounts: Sendable, Equatable {
         let labels = Dictionary(uniqueKeysWithValues: providers.map { ($0.id, $0.label) })
         let defaults = ["google": "Google", "github": "GitHub"]
         var seen = Set<String>()
-        linked = identities["identities"].list.compactMap { row in
-            let name = row["provider"].text
+        linked = identities[Field.identities].list.compactMap { row in
+            let name = row[Field.provider].text
             guard let provider = SignInProvider(name: name, label: labels[name] ?? defaults[name] ?? name),
                   seen.insert(name).inserted else { return nil }
-            return Identity(provider: provider, email: row["email"].text)
+            return Identity(provider: provider, email: row[Field.email].text)
         }
         available = providers.filter { !seen.contains($0.id) }
-        canLink = offer["can_link"].flag == true
+        canLink = offer[Field.canLink].flag == true
     }
+}
+
+extension ConnectedAccounts: WireModel {
+    enum Field: String {
+        case identities, provider, email
+        case canLink = "can_link"
+    }
+
+    static let schemas = [
+        WireSchema("apiserver.linkedIdentitiesResponse", [Field.identities]),
+        WireSchema("apiserver.linkedIdentityEntry", [Field.provider, .email]),
+        WireSchema("apiserver.mobileProviderListResponse", [Field.canLink])
+    ]
 }
 
 extension Connection {

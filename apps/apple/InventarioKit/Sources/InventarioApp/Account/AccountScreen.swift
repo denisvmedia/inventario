@@ -107,12 +107,20 @@ struct AccountScreen: View {
     }
 
     private func load() async {
-        async let providers: Void = accounts.load()
-        async let status: Void = twoStep.load()
+        async let providers: Void = accounts.load(in: workspace)
+        async let status: Void = twoStep.load(in: workspace)
         await person.load()
         await status
         await providers
-        if let failure = person.failure ?? twoStep.failure { workspace.missed(failure) }
+        if let failure = person.failure { workspace.missed(failure) }
+    }
+}
+
+extension PageLoader {
+    /// Each request can lose the connection independently while the other account rows still load.
+    func load(in workspace: Workspace) async {
+        await load()
+        if let failure { workspace.missed(failure) }
     }
 }
 

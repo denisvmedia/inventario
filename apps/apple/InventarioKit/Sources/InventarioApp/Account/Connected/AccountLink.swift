@@ -37,9 +37,10 @@ final class AccountLink {
             }
             guard let self, visit == current else { return }
             failure = refusal
+            await done(refusal)
+            guard visit == current else { return }
             step = nil
             task = nil
-            await done(refusal)
         }
     }
 

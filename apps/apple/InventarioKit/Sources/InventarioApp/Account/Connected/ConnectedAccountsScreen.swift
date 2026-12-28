@@ -83,7 +83,10 @@ struct ConnectedAccountsScreen: View {
             try await workspace.connection.connect(provider, in: ProviderSheet(), finishing: finishing)
         } done: { failure in
             if failure == nil { banners?.show(.Connected.connectedDone(provider.label)) }
-            if failure == nil || failure == .ssoSecondAccount { await accounts.load() }
+            if failure == nil || failure == .ssoSecondAccount {
+                accounts.invalidate()
+                await accounts.load(in: workspace)
+            }
         }
     }
 
@@ -95,7 +98,8 @@ struct ConnectedAccountsScreen: View {
             guard !workspace.active.isBorrowed else { throw Failure.forbidden }
             try await workspace.connection.disconnect(provider)
             attempt.leave()
-            await accounts.load()
+            accounts.invalidate()
+            await accounts.load(in: workspace)
         }
     }
 }

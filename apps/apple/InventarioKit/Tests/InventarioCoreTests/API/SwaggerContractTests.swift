@@ -91,6 +91,7 @@ struct SwaggerContractTests {
         PlaceTotal.self,
         ItemDraft.self,
         SignInProvider.self,
+        ConnectedAccounts.self,
         AccountProfile.self,
         TwoStepStatus.self,
         TwoStepSetup.self,
