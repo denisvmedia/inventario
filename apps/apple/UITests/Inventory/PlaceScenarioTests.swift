@@ -15,7 +15,6 @@ final class PlaceScenarioTests: ScenarioTestCase {
         see(item)
         XCTAssertFalse(item.isSelected)
         let name = item.label
-        keepPicture("S11-items")
 
         press(item)
         let title = app.staticTexts["item-name"].firstMatch
@@ -27,6 +26,10 @@ final class PlaceScenarioTests: ScenarioTestCase {
         wait("The items of the place are not back") { !title.exists && item.exists }
         reach(item)
         XCTAssertFalse(item.isSelected)
+        // A row can appear before the navigation buttons finish fading in. Capture the
+        // same list on return, when the Back button is ready and the covers have had time to load.
+        reach(app.navigationBars.buttons.firstMatch)
+        keepPicture("S11-items")
         back()
         wait("Places is not back") { !item.exists && area.exists }
         reach(area)
