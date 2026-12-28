@@ -1,0 +1,121 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "delivery_address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL webhooku"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook URL"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL вебхука"
+          }
+        }
+      }
+    },
+    "delivery_guide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volba spouštěčů a filtrů"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose triggers and filters"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроить триггеры и фильтры"
+          }
+        }
+      }
+    },
+    "delivery_intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jiný program sem může posílat účtenky, faktury a návody. Objeví se v Doručených."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another program can send receipts, invoices and manuals here. They appear in Inbox."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другая программа может присылать сюда чеки, счета и инструкции. Они появятся во входящих."
+          }
+        }
+      }
+    },
+    "delivery_paperless" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze 3.6.2 nebo novější. Do pracovního postupu přidejte webhook s touto adresou a hlavičkou Authorization. „Use parameters for webhook body“ nechte zapnuté, „Send webhook payload as JSON“ vypnuté a přidejte tyto parametry. Tlačítkem Sdílet je pošlete do počítače."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 3.6.2 or later. In a workflow add a webhook with this URL and the Authorization header. Keep “Use parameters for webhook body” on, “Send webhook payload as JSON” off, and add these parameters. The Share button sends them to your computer."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версия 3.6.2 или новее. Добавьте в рабочий процесс вебхук с этим адресом и заголовком Authorization. Оставьте «Use parameters for webhook body» включённым, «Send webhook payload as JSON» выключенным и добавьте эти параметры. Кнопка «Поделиться» отправит их на компьютер."
+          }
+        }
+      }
+    },
+    "delivery_token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vytvořit token pro doručování"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create delivery token"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать токен для доставки"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

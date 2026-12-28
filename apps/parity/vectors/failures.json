@@ -35,57 +35,43 @@
       "name": "a currency that is being changed",
       "rule": "refusal",
       "input": {"status": 423, "answer": {"errors": [{"code": "currency_migration.locked"}]}},
-      "expect": "CurrencyChanging",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyChanging"
     },
     {
       "name": "a change of the currency that somebody else has begun",
       "rule": "refusal",
       "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.migration_in_progress"}]}},
-      "expect": "CurrencyChanging",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyChanging"
     },
     {
       "name": "a change of the currency whose result is too old",
       "rule": "refusal",
       "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.preview_expired"}]}},
-      "expect": "CurrencyPreview",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyPreview"
     },
     {
       "name": "a change of the currency after the prices have changed",
       "rule": "refusal",
       "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.state_changed"}]}},
-      "expect": "CurrencyPreview",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyPreview"
     },
     {
       "name": "one change of the currency too many",
       "rule": "refusal",
       "input": {"status": 429, "answer": {"errors": [{"code": "currency_migration.daily_cap_reached"}]}},
-      "expect": "CurrencyLimit",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyLimit"
     },
     {
       "name": "a server that changes no currencies",
       "rule": "refusal",
       "input": {"status": 404, "answer": {"errors": [{"code": "currency_migration.feature_disabled"}]}},
-      "expect": "CurrencyFixed",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "CurrencyFixed"
     },
     {
       "name": "a change of the currency while a backup is restored",
       "rule": "refusal",
       "input": {"status": 409, "answer": {"errors": [{"code": "currency_migration.restore_in_progress"}]}},
-      "expect": "RestoreRunning",
-      "platforms": ["android"],
-      "reason": "The Apple app cannot change the currency yet."
+      "expect": "RestoreRunning"
     },
     {
       "name": "an operator without the role",
@@ -766,41 +752,31 @@
       "name": "the text of CurrencyChanging",
       "rule": "text",
       "input": {"failure": "CurrencyChanging"},
-      "expect": "currency_changing",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "currency_changing"
     },
     {
       "name": "the text of CurrencyPreview",
       "rule": "text",
       "input": {"failure": "CurrencyPreview"},
-      "expect": "error_currency_preview",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_currency_preview"
     },
     {
       "name": "the text of CurrencyLimit",
       "rule": "text",
       "input": {"failure": "CurrencyLimit"},
-      "expect": "error_currency_limit",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_currency_limit"
     },
     {
       "name": "the text of CurrencyFixed",
       "rule": "text",
       "input": {"failure": "CurrencyFixed"},
-      "expect": "error_currency_fixed",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_currency_fixed"
     },
     {
       "name": "the text of RestoreRunning",
       "rule": "text",
       "input": {"failure": "RestoreRunning"},
-      "expect": "error_restore_running",
-      "platforms": ["android"],
-      "reason": "The Apple app has no such failure."
+      "expect": "error_restore_running"
     }
   ]
 }
