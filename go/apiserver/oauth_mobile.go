@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -72,14 +73,18 @@ func (api *OAuthAPI) handleMobileProviders(w http.ResponseWriter, _ *http.Reques
 }
 
 // @Summary Open the SSO provider in an external browser
+// @Description If the provider cannot be prepared, the app receives error=provider_unavailable
+// @Description through the Open Inventario button or a direct redirect when return=redirect.
 // @Tags oauth
 // @Param provider path string true "Configured OAuth provider"
 // @Param code_challenge query string true "Base64url-encoded S256 challenge"
 // @Param state query string true "Random base64url-encoded app state (32 bytes)"
-// @Param client query string false "Set to debug to return to the Android debug app"
+// @Param client query string false "Set to debug to return to the debug app"
 // @Param purpose query string false "Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link" Enums(link)
-// @Success 302 "Redirect to the provider"
-// @Failure 400 {string} string "Invalid challenge, state, or purpose"
+// @Param return query string false "Set to redirect to return directly to the app. Omit to show the Open Inventario button." Enums(redirect)
+// @Success 200 {string} string "Native browser handoff page when the provider is unavailable"
+// @Success 302 "Redirect to the provider or, if unavailable and return=redirect, to the fixed app URL"
+// @Failure 400 {string} string "Invalid challenge, state, purpose, or return mode"
 // @Failure 404 {string} string "Unknown provider"
 // @Router /auth/oauth/mobile/{provider}/start [get]
 func (api *OAuthAPI) handleMobileStart(w http.ResponseWriter, r *http.Request) {
@@ -91,13 +96,20 @@ func (api *OAuthAPI) handleMobileStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unknown OAuth provider", http.StatusNotFound)
 		return
 	}
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	mode, specified := query["return"]
+	if err != nil || (specified && (len(mode) != 1 || mode[0] != "redirect")) {
+		http.Error(w, "Invalid native sign-in request", http.StatusBadRequest)
+		return
+	}
 	st := oauthsvc.MobileState{
 		Provider:  string(providerName),
 		Tenant:    TenantIDFromContext(r.Context()),
-		Challenge: r.URL.Query().Get("code_challenge"),
-		AppState:  r.URL.Query().Get("state"),
-		Debug:     r.URL.Query().Get("client") == "debug",
-		Purpose:   r.URL.Query().Get("purpose"),
+		Challenge: query.Get("code_challenge"),
+		AppState:  query.Get("state"),
+		Debug:     query.Get("client") == "debug",
+		Purpose:   query.Get("purpose"),
+		Redirect:  specified,
 	}
 	if (st.Purpose != mobileSignInPurpose && st.Purpose != mobileLinkPurpose) || st.Tenant == "" || !oauthsvc.ValidMobileProof(st.Challenge) || !oauthsvc.ValidMobileProof(st.AppState) {
 		http.Error(w, "Invalid native sign-in request", http.StatusBadRequest)
@@ -164,15 +176,33 @@ func (api *OAuthAPI) handleMobileCallback(w http.ResponseWriter, r *http.Request
 
 type mobileReturnPageData struct {
 	Language, Title, Body, Action string
-	State, Grant, Error           string
-	Debug                         bool
+	Link                          template.URL
+}
+
+func mobileReturnURL(state oauthsvc.MobileState, grant, reason string) string {
+	scheme := "uk.vojt.denis.inventario"
+	if state.Debug {
+		scheme += ".debug"
+	}
+	link := scheme + ":/oauth2redirect?state=" + url.QueryEscape(state.AppState)
+	if grant != "" {
+		return link + "&grant=" + url.QueryEscape(grant)
+	}
+	return link + "&error=" + url.QueryEscape(reason)
 }
 
 func writeMobileReturn(w http.ResponseWriter, r *http.Request, state oauthsvc.MobileState, grant, reason string) {
+	link := mobileReturnURL(state, grant, reason)
+	if state.Redirect {
+		w.Header().Set("Location", link)
+		w.WriteHeader(http.StatusFound)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// The pre-rendered page is self-contained and cannot load external resources.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-	page := mobileReturnPageData{State: state.AppState, Grant: grant, Error: reason, Debug: state.Debug}
+	// #nosec G203 -- mobileReturnURL fixes the custom scheme and path and escapes each query value.
+	page := mobileReturnPageData{Link: template.URL(link)}
 	switch uiLanguageFromAcceptLanguage(r.Header.Get("Accept-Language")) {
 	case "cs":
 		page.Language, page.Title = "cs", "Návrat do Inventaria"

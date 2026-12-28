@@ -35,18 +35,19 @@ enum StubInventario {
     /// `delay` is the time that each answer takes. `offersProvider` adds a provider whose person has a second step. A
     /// server that has stopped can start again with its `world` and on its `port`.
     static func start(
-        delay: Duration = .zero, offersProvider: Bool = false, in world: World = World(), port: Int = 0
+        delay: Duration = .zero, offersProvider: Bool = false, redirects: Bool = false,
+        in world: World = World(), port: Int = 0
     ) async throws -> StubServer {
         isRefusing.withLock { $0 = false }
         let account = StubAccount()
         return try await StubServer(port: port) { request in
             try? await Task.sleep(for: delay)
-            if offersProvider, let answer = providerAnswer(request) { return answer }
+            if offersProvider, let answer = providerAnswer(request, redirects: redirects) { return answer }
             return await answer(request, in: world, account)
         }
     }
 
-    private static func providerAnswer(_ request: StubServer.Request) -> Reply? {
+    private static func providerAnswer(_ request: StubServer.Request, redirects: Bool) -> Reply? {
         let path = "/api/v1/auth/oauth/mobile"
         switch request.target.split(separator: "?").first.map(String.init) {
         case "\(path)/providers":
@@ -55,6 +56,10 @@ enum StubInventario {
             // The provider and the return page of the server in one.
             let query = URLComponents(string: request.target)?.queryItems ?? []
             let state = query.first { $0.name == "state" }?.value ?? ""
+            if redirects, query.contains(URLQueryItem(name: "return", value: "redirect")) {
+                let location = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&grant=stub-grant"
+                return .whole(302, Data(), headers: ["Location: \(location)", "Cache-Control: no-store"])
+            }
             let back = "uk.vojt.denis.inventario:/oauth2redirect?state=\(state)&amp;grant=stub-grant"
             let page = "<!doctype html><title>Sample ID</title><h1><a href=\"\(back)\">Open Inventario</a></h1>"
             return .whole(200, Data(page.utf8), headers: ["Content-Type: text/html; charset=utf-8"])

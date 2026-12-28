@@ -42,6 +42,12 @@ In [the Android app](../android/#sign-in-with-a-provider), they can sign in
 with the provider and complete the Inventario second factor in the app.
 Android uses the same server callback URL registered with the provider.
 
+On iPhone and iPad, the first server release after v0.12.0 that includes
+[automatic return](https://github.com/denisvmedia/inventario/issues/3509)
+takes you back to the app after you sign in with a provider. On earlier
+servers, tap **Open Inventario**. If your account uses two-step sign-in,
+enter the code in the app.
+
 ## Settings every provider needs
 
 The settings are environment variables, and each has a command-line flag of the
