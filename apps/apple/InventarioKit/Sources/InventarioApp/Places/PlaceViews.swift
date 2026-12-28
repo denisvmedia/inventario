@@ -20,6 +20,7 @@ struct LocationLine: View {
             .contentShape(.rect)
         }
         .buttonStyle(QuietPress())
+        .keyboardRow(open: open)
         .accessibilityIdentifier("location")
     }
 }
@@ -57,6 +58,7 @@ struct LocationHeader: View {
         }
         .buttonStyle(QuietPress())
         .accessibilityElement(children: .combine)
+        .keyboardRow(open: open)
         .accessibilityIdentifier("location")
     }
 
@@ -156,6 +158,7 @@ struct AreaRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(CardPress(shape: edge.shape))
+        .keyboardRow(open: open)
         .contentShape(.contextMenuPreview, edge.shape)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("area")
@@ -189,6 +192,7 @@ struct AreaTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(CardPress(shape: .rect(cornerRadius: 22)))
+        .keyboardRow(open: open)
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("area")
@@ -211,7 +215,6 @@ struct CardPress<Card: Shape>: ButtonStyle {
             .background(configuration.isPressed ? Color(.systemFill) : .clear)
             .background(Color.brandSurface)
             .clipShape(shape)
-            .hoverEffect(.highlight)
     }
 }
 

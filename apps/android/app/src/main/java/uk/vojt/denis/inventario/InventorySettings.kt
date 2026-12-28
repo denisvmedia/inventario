@@ -460,13 +460,22 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
     }
 }
 
+/** Strings supplied only by the admin app when editing a tenant's recognition policy. */
+internal data class TenantProviderLabels(
+    val own: Int,
+    val customHint: Int,
+    val unavailable: Int,
+    val allowInventories: Int,
+    val allowInventoriesHint: Int,
+)
+
 /**
  * Which provider reads the photos of one inventory, or of all inventories of a [tenant]. A stored key never comes back from
  * the server. [extra] stands at the end of the list.
  */
 @Composable
 internal fun Providers(
-    api: InventoryApi, path: Array<String>, message: SnackbarHostState, padding: PaddingValues, tenant: Boolean = false,
+    api: InventoryApi, path: Array<String>, message: SnackbarHostState, padding: PaddingValues, tenant: TenantProviderLabels? = null,
     editable: Boolean = true, extra: @Composable () -> Unit = {},
 ) {
     val resources = LocalResources.current
@@ -483,7 +492,7 @@ internal fun Providers(
         "base_url" to row.text("base_url"), "effort" to row.text("effort"), "api_key" to row.text("api_key"))
     suspend fun put(mode: String, rows: List<JSONObject>, groups: Boolean = current!!.optBoolean("groups_allowed")) {
         val body = obj("revision" to current!!.optInt("revision"), "mode" to mode, "providers" to JSONArray(rows.map(::input)))
-        settings = api.call(*path, method = "PUT", body = if (tenant) body.put("groups_allowed", groups) else body).resource()
+        settings = api.call(*path, method = "PUT", body = if (tenant != null) body.put("groups_allowed", groups) else body).resource()
     }
     fun save(mode: String, rows: List<JSONObject>, done: () -> Unit = {}) = mutation.run(done) { put(mode, rows) }
     // Somebody else was faster. The list shows what they saved, and the reason stays below it.
@@ -499,15 +508,15 @@ internal fun Providers(
                     "group" -> R.string.ai_source_group
                     "group_off", "off" -> R.string.ai_source_off
                     "none" -> R.string.ai_source_none
-                    "tenant" -> if (tenant) R.string.ai_source_own else R.string.ai_source_tenant
+                    "tenant" -> tenant?.own ?: R.string.ai_source_tenant
                     else -> R.string.ai_source_server
                 }
-                val allowed = current.optBoolean(if (tenant) "tenant_providers_allowed" else "allowed")
-                val custom = if (tenant) R.string.ai_custom_tenant_hint else R.string.ai_custom_hint
+                val allowed = current.optBoolean(if (tenant != null) "tenant_providers_allowed" else "allowed")
+                val custom = tenant?.customHint ?: R.string.ai_custom_hint
                 val mode = current.text("mode")
                 item {
                     Notice(Glyph.Sparkle, stringResource(source))
-                    if (!allowed) Text(stringResource(if (tenant) R.string.ai_not_allowed_tenants else R.string.ai_not_allowed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!allowed) Text(stringResource(tenant?.unavailable ?: R.string.ai_not_allowed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (editing == null) Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
                 }
                 if (allowed) {
@@ -538,9 +547,9 @@ internal fun Providers(
                     }
                     if (editable && providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = "" } }
                 }
-                if (tenant && allowed) item {
+                if (tenant != null && allowed) item {
                     HorizontalDivider()
-                    ToggleRow(Glyph.Box, R.string.ai_groups_allowed, R.string.ai_groups_allowed_hint, current.optBoolean("groups_allowed"),
+                    ToggleRow(Glyph.Box, tenant.allowInventories, tenant.allowInventoriesHint, current.optBoolean("groups_allowed"),
                         editable && !mutation.busy) { on -> mutation.run({}) { put(mode, providers, on) } }
                 }
                 item { extra() }

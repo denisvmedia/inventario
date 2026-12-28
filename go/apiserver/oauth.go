@@ -346,14 +346,15 @@ func (api *OAuthAPI) prepareProvider(w http.ResponseWriter, r *http.Request, pro
 // @Description with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
 // @Description account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
 // @Description ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
-// @Description Native app requests receive a browser page that returns an opaque grant or provider error to the app.
+// @Description Native apps receive an opaque grant or provider error through an Open Inventario button by default.
+// @Description A mobile start with return=redirect sends the browser directly to the fixed app URL instead.
 // @Tags oauth
 // @Param provider path string true "Provider name (google|github|oidc)"
 // @Param code query string false "Authorization code returned by the provider"
 // @Param error query string false "Provider refusal when no code is returned"
 // @Param state query string true "Signed state token issued by /start"
 // @Success 200 {string} string "Native browser handoff page"
-// @Success 302 "Redirect to the FE redirect path the state carried"
+// @Success 302 "Redirect to the web app or the fixed native app URL"
 // @Failure 400 {string} string "Bad Request - invalid state or code"
 // @Failure 404 {string} string "Unknown provider"
 // @Failure 500 {string} string "Internal error during exchange or user provisioning"

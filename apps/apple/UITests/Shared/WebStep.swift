@@ -179,6 +179,20 @@ struct WebStep {
         return field["id"] as? String ?? ""
     }
 
+    /// S09 uses the names of the two seeded inventories as the picker does.
+    static func s09(_ server: String) async throws -> (own: String, other: String) {
+        let web = try await WebStep(server)
+        let groups = try await web.rows("/groups").map(attributes)
+        func name(_ role: String) throws -> String {
+            guard let group = groups.first(where: { $0["current_user_role"] as? String == role }),
+                  let name = group["name"] as? String, !name.isEmpty else {
+                throw Refused(description: "No seeded inventory with role \(role)")
+            }
+            return name
+        }
+        return try (name("owner"), name("user"))
+    }
+
     private struct Inventory {
         let id: String
         let name: String

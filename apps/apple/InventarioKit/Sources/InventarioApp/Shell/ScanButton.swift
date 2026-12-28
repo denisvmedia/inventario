@@ -81,6 +81,7 @@ struct ScanButton: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+        .hoverEffect(.highlight)
         .accessibilityLabel(Text(.Shell.scanItem))
         .accessibilityAction(named: Text(.Shell.addItem)) { addItem() }
         .accessibilityShowsLargeContentViewer { Label(.Shell.scanItem, systemImage: "camera") }

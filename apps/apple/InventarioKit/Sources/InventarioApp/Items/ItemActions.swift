@@ -56,8 +56,8 @@ struct ItemActionLayer: ViewModifier {
                 if let pending {
                     if pending.action == .status {
                         LoadedStatusSheet(id: pending.item.id, workspace: workspace)
-                    } else {
-                        unbuilt(pending.action)
+                    } else if pending.action == .area {
+                        BulkSheet(task: .area, items: [pending.item], workspace: workspace)
                     }
                 }
             }
@@ -66,23 +66,5 @@ struct ItemActionLayer: ViewModifier {
 
     private func isPending(_ matches: @escaping (ItemAction) -> Bool) -> Binding<Bool> {
         Binding { pending.map { matches($0.action) } ?? false } set: { if !$0 { pending = nil } }
-    }
-
-    /// The actions whose sheets are not built yet.
-    private func unbuilt(_ action: ItemAction) -> some View {
-        NavigationStack {
-            if action == .area {
-                ModalPlaceholder(
-                    title: Text(.Items.moveToArea), symbol: "arrow.right.square",
-                    text: "Here you will choose where the item is now.", capability: "bulk.move-area"
-                )
-            } else {
-                ModalPlaceholder(
-                    title: Text(.Items.chooseSeveral), symbol: "checkmark.circle",
-                    text: "Here you will select several items and change them together.", capability: "bulk.select"
-                )
-            }
-        }
-        .presentationDetents([.medium])
     }
 }

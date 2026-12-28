@@ -101,6 +101,7 @@ struct ProviderSignInTests {
         #expect(visit.scheme == "uk.vojt.denis.inventario")
         #expect(visit["purpose"] == nil)
         #expect(visit["client"] == nil)
+        #expect(visit["return"] == "redirect")
         #expect(grant.value == Secret("valid-grant"))
         // The server compares the verifier with the challenge in this way.
         let hash = Data(SHA256.hash(data: Data(grant.verifier.value.utf8)))
@@ -126,6 +127,7 @@ struct ProviderSignInTests {
         _ = try await connection.authorize(with: provider, for: .link, in: web)
 
         #expect(try await web.visit["purpose"] == "link")
+        #expect(try await web.visit["return"] == "redirect")
     }
 
     @Test(arguments: [

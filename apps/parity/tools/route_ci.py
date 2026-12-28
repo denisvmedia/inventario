@@ -142,13 +142,17 @@ def route(app: str, base: str, head: str) -> tuple[bool, bool]:
     return own or server, server
 
 
-def check_tag(app: str, tag: str) -> None:
+def check_tag(app: str, tag: str, *, proposed: bool = False) -> None:
     """The tag has the version of the app, and the build number is higher than in every release before."""
     rules = APPS[app]
     current = _version(Path(rules.version_file).read_text("utf-8").splitlines())
     if tag != f"{app}/v{current[rules.version]}" or not re.fullmatch(rf"{app}/v\d+\.\d+\.\d+", tag):
         raise SystemExit(f"The tag {tag} must be {app}/v<{rules.version} of {rules.version_file}>, with three numbers.")
+    if not re.fullmatch(r"[1-9][0-9]*", current.get(rules.build, "")):
+        raise SystemExit(f"Set {rules.build} in {rules.version_file} to a positive integer.")
     for previous in git("tag", "--list", f"{app}/v*").decode().splitlines():
+        if proposed and previous == tag:
+            raise SystemExit(f"The proposed tag {tag} already exists. Increase {rules.version} and {rules.build}.")
         if previous != tag:
             older = _version(git("show", f"{previous}:{rules.version_file}").decode().splitlines())
             if int(older[rules.build]) >= int(current[rules.build]):
@@ -166,11 +170,13 @@ def main() -> None:
     change = parser.add_mutually_exclusive_group(required=True)
     change.add_argument("--base", help="the commit to compare with")
     change.add_argument("--tag", help="the tag of a release")
+    change.add_argument("--proposed-tag", help="the unused tag for a release rehearsal")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.tag:
-        check_tag(args.app, args.tag)
+    if args.tag is not None or args.proposed_tag is not None:
+        proposed = args.proposed_tag is not None
+        check_tag(args.app, args.proposed_tag if proposed else args.tag, proposed=proposed)
         run, server = True, False
     else:
         try:

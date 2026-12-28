@@ -10,6 +10,6 @@ android.evidence = [
   "Paper.kt#LabelSheet",
 ]
 android.routes = ["labels"]
-apple.status = "pending"
-apple.issue = 3502
+apple.status = "done"
+apple.evidence = ["LabelsScreen.swift#LabelsScreen", "LabelPDF.swift#LabelPDF", "PaperScreen.swift#PaperScreen"]
 apple.routes = ["labels"]

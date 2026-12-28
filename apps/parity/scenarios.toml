@@ -130,8 +130,8 @@ steps = [
 leaves = "Nothing new. The owner still has both inventories, one as its owner and one as a member."
 android.status = "done"
 android.tests = ["InventorySmokeTest.kt"]
-apple.status = "pending"
-apple.issue = 3483
+apple.status = "done"
+apple.tests = ["InventoryScenarioTests.swift"]
 
 [[scenario]]
 id = "S10"

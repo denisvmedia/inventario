@@ -35,7 +35,11 @@ create() {
     sleep 10
   done
   [[ -n "$udid" ]] || give_up "The simulator $1 could not be created."
-  tools/password-autofill-off.sh "$udid" || give_up "The simulator $1 is not ready."
+  # On CI the first boot belongs to the test retry loop. A runtime lost here would abort installation
+  # before the workflow has a chance to restart the simulator service.
+  if [[ -z "${CI:-}" ]]; then
+    tools/password-autofill-off.sh "$udid" || give_up "The simulator $1 is not ready."
+  fi
   echo "Runtime ${runtime##*.} ($build) on: $2" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 

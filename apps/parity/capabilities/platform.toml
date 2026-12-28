@@ -34,8 +34,9 @@ android.kind = "platform"
 android.reason = "The menu bar, the pointer effects and the keyboard focus are parts of iPadOS."
 android.issue = 3451
 android.expires = 2027-12-01
-apple.status = "pending"
-apple.issue = 3507
+apple.status = "done"
+apple.evidence = ["InventoryCommands.swift#InventoryCommands", "InventoryCommands.swift#keyboardRow", "ItemSelectionLayer.swift#ItemSelectionLayer"]
+apple.tests = ["KeyboardTests.swift#testTabsSearchReloadAndSettings", "KeyboardTests.swift#testRotatedSelectionStillAsksBeforeMovingToTrash", "ItemListTests+Keyboard.swift#deleteOnlyAsksForTheVisibleSelection", "ItemListTests+Keyboard.swift#escapeClearsTheSelectionWithoutAnAction"]
 
 [[capability]]
 id = "apple.platform.resizing"
@@ -46,5 +47,6 @@ android.kind = "platform"
 android.reason = "Windows of any size, Stage Manager and Split View are parts of iPadOS."
 android.issue = 3451
 android.expires = 2027-12-01
-apple.status = "pending"
-apple.issue = 3507
+apple.status = "done"
+apple.evidence = ["TabStack.swift#TabStack", "InventoryFrame.swift#ModalLayer", "Layout.swift#FrameLayout"]
+apple.tests = ["NavigatorTests.swift#twoStacksShareOnePath", "KeyboardTests.swift#testNewItemKeepsTheEditsAndTheOpenItemWhenTheWindowTurns"]

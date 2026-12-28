@@ -1,15 +1,14 @@
 # Inventario for iPhone and iPad
 
-This project builds two apps from the same code:
+The two apps share a Swift and SwiftUI package with no third-party dependencies.
 
-- **Inventario** is for the inventories of an account. It has nothing about
-  running a server.
-- **Inventario Admin** is the back office for the people who run a server.
-
-Both run on iPhone and iPad with iOS or iPadOS 26 or later. They are written in
-Swift and SwiftUI and use no third-party code. The apps are being built: a screen
-that does not exist yet says so. What they will do and in which order is in
-[#3451](https://github.com/denisvmedia/inventario/issues/3451).
+- **Inventario** is for items, places, photos, documents, loans, maintenance,
+  reports, backups and account settings. The camera can read QR labels and send
+  photos for recognition through the server.
+  [User guide and privacy](https://denisvmedia.github.io/inventario/edge/ios/#privacy)
+- **Inventario Admin** is for server operators. It manages tenants, users and
+  inventories and lets an operator see the inventory as a user sees it.
+  [Admin guide and privacy](https://denisvmedia.github.io/inventario/edge/ios-admin/#privacy)
 
 ## License
 
@@ -19,6 +18,13 @@ and the [third-party notices](THIRD_PARTY_NOTICES) are bundled into both apps.
 The server and web app use the repository's [MIT License](../../LICENSE).
 
 ## Requirements
+
+Both apps run on iPhone and iPad with iOS or iPadOS 26 or later. They support
+Inventario v0.10.0 and later. On v0.10.0, Files searches titles only and saves
+edits without changing the kind of file. Starting with v0.11.0, search also
+matches the name of the item or place and the server accepts a new file kind.
+
+To build and test on a Mac, use the following tools.
 
 - Xcode 27.2 with an iOS simulator runtime.
 - XcodeGen and SwiftLint in the versions of [`mise.toml`](mise.toml). With
@@ -84,6 +90,13 @@ Most UI tests use a small server inside the test. The scenario tests, such as
 `UITests/Inventory/InventoryScenarioTests.swift`, use a real one and go through
 the scenarios that both mobile apps share. [`apps/parity`](../parity/README.md#scenarios)
 has their list.
+
+Use `tools/test.sh --smoke --only ipad` or `--only iphone` to check S01 and S02
+on their own. The password sign-in is the only one on that server, so no other
+test can satisfy its sign-in check. The run needs all four pictures of About,
+the connection screen, sign-in and the open inventory. Each pull request that
+runs the Apple tests gets this check on both devices with a 20-minute limit
+per device. The full unit and UI jobs still exercise every scenario.
 
 Some scenarios have a step that somebody else does on the web in the meantime.
 `UITests/Shared/WebStep.swift` does these steps from inside the test, the same way as
@@ -156,12 +169,16 @@ workflow by hand on GitHub.
 `tools/password-autofill-off.sh` keeps iOS from filling in and saving passwords on every
 simulator of CI. Its questions come at any moment after a sign-in and take the tap of a
 test, and the simulator of iOS 26.0 keeps only the first letter of a new password while it
-offers a strong one. `tools/test.sh` leaves the simulators of your Mac as they are.
+offers a strong one. The first boot that writes those preferences, the shutdown to apply
+them and the boot for the tests each have a time limit. If a detached runtime leaves the
+simulator stuck, `tools/simulator-start.sh` exits with status 124 even when the simulator
+still prints progress. The iOS 26 workflow restarts the simulator service and retries.
+Local runs of `tools/test.sh` leave the password settings alone.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
 of iOS about access to the local network, the camera, and the speed of an old iPad.
 
-### Checks on a device
+### Camera checks on a device
 
 The camera, on an iPhone and on an iPad:
 
@@ -488,8 +505,10 @@ connections with `Connections.ofThisApp(plane:)` and hands them down.
   second step on the server. The keyboard stays away while a remedy is on the screen.
 - **Provider.** `Connection.authorize` sends the person to a provider such as Google and
   returns a grant, and `signIn(with:)` redeems it. The page opens in a `WebSession`,
-  which is the sheet of the system in the app and a fake one in tests. The return page
-  of the server leads to `uk.vojt.denis.inventario:/oauth2redirect`. The sheet notices
+  which is the sheet of the system in the app and a fake one in tests. The app asks for
+  `return=redirect` on sign-in and linking. The server redirects to
+  `uk.vojt.denis.inventario:/oauth2redirect` or, on an older server, shows a button
+  that leads to the same address. The sheet notices
   that address itself, so no build registers the scheme, and a Debug build uses the same
   one. `ProviderReturn` accepts only what the server writes. A visit whose server or
   account has changed meanwhile ends with a `CancellationError`, and the sheet closes when
@@ -563,6 +582,29 @@ a finished animation for a running one. Each later step of that test then waits 
 The log says "App animations complete notification not received", and the test goes on.
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
 only after the first change of the bar.
+
+## Accessibility and keyboard
+
+On an iPad, the menu bar lists the shortcuts for the open inventory.
+
+- **File** opens a new item with Command-N if you can add one. Arrow keys move the focus
+  between rows and tiles. Return opens the focused row.
+- **Edit** gives the list's search field the focus with Command-F. Delete asks before
+  moving selected items to Trash. In a text field, Delete edits the text.
+- **View** reloads the inventory with Command-R. Command-comma opens Settings from the app menu.
+- **Go** opens Items, Places, Activity, Files or Inbox with Command-1 through Command-5.
+- Escape closes a sheet or ends a selection. The form still asks before discarding edits.
+  A secondary click opens the same menu as a long press. For a check with Full Keyboard
+  Access, move through the buttons in the bar, the rows and their menus with the keyboard.
+
+Each app has one window. To check a resize, open an item, start a new one and type a
+name. Turn the iPad, then narrow the window in Split View. Check that the name stays
+and that closing the form takes you back to the same item. `KeyboardTests` checks
+rotation, selection and shortcuts. XCTest cannot reliably send bare Delete to a view
+outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dispatches
+Delete and Escape through the responder chain in a window. Verify both keys with a
+physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
+changes the width while the form is open.
 
 ## Navigation
 
@@ -954,14 +996,23 @@ initializer. `Route`, `RouteView` and the files in `Shell/` then need no change.
 
 The tests cannot see some things. Try these on a real iPhone before a release.
 
+**Printing.** Open an item and choose Print label. Print an A4 sheet on Avery
+L7160 or a Letter sheet on Avery 5160, with one position skipped. Check that the
+first position stays empty and the code fits the second label. Use matching
+paper, since a printer can scale a sheet to another size. Scan the printed
+code with the app and check that it opens the same item. Repeat with an area
+label from Settings. Then open Reports and print an insurance report. Check
+the photos, totals, inventory name, date and page numbers on the paper.
+
 **A sign-in with a provider.** It needs a server with a provider, for example single
 sign-on. Go through each of these:
 
 1. Tap "Continue with …" and "Cancel" in the question of iOS. The screen says that the
    sign-in was canceled.
 2. Tap it again, tap "Continue", and close the sheet. The screen says the same.
-3. Tap it again and sign in at the provider. "Open Inventario" on the last page closes
-   the sheet, and the app is signed in.
+3. Tap it again and sign in at the provider. On a server with automatic return,
+   the sheet closes and the app signs in without a tap. Repeat on v0.12.0 or earlier
+   and tap "Open Inventario" on the last page to return to the app.
 4. Do the same with an account that has a second step in Inventario. The app asks for
    the code after the sheet has closed.
 
@@ -969,6 +1020,90 @@ For a simulator, a server and a provider on the same Mac are enough. The provide
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
 every person is let in at once. `docker-compose.e2e-oauth.yaml` lists the settings of
 the server.
+
+### Before a tag
+
+Use disposable accounts and record the devices, system versions, build number,
+results and any skipped steps in the release pull request.
+
+- **Camera and documents.** Run the [camera checks](#camera-checks-on-a-device).
+  Connect to a server with a recognition provider, scan a sample item and check
+  that you can review and correct the suggestions before saving.
+- **Printing.** Print a sheet of labels and an insurance report. Scan one of
+  the printed codes in Inventario. The matching item should open. Check the
+  page breaks, photos and totals against the report preview.
+- **Uploads.** Add five photos to an item and lock the phone immediately.
+  Verify progress, then unlock and check that each photo arrived once. Repeat
+  with airplane mode on during the wait and restore connectivity. Cancel from
+  the progress display, then retry or reopen the app and check for duplicates.
+- **Lock.** In each app set a PIN, enable Face ID and open a sheet. The app
+  switcher must hide its contents. Unlock with Face ID. On a dedicated test
+  device, change enrollment and confirm the new enrollment cannot open the app
+  until you unlock with the PIN and set up biometrics again.
+- **Providers.** Use a real provider for the sign-in checks above. Sign in
+  with a password, connect a provider in Account, check its email and use it
+  on the next sign-in. Keep a working alternative before disconnecting.
+- **Network.** Connect to a local server after a fresh install and refuse
+  local network access. The app must explain the failure. Allow access in
+  Settings and check that it connects. For a server using a private certificate
+  authority, confirm the app rejects an untrusted chain and works on a test
+  device that already trusts the issuing authority.
+- **VoiceOver.** Connect, sign in, find an item, view a photo, add an item
+  with a photo, lend it and sign out. In Admin, sign in, open a tenant and
+  a user, then sign out. Check names, focus order and announcements on both
+  paths, including errors.
+- **iPad.** Use a keyboard to search, switch tabs and open a new item. Type a
+  name and resize the window in Split View. The draft must keep the name.
+  Rotate with an item open and check that it stays open. Repeat the main
+  paths on iPadOS 26. On an A12 iPad if available, scroll the wide item list,
+  page through photos and take ten shots. Check for stalls, missing shots and
+  lost edits.
+
+## Release
+
+Both apps share `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
+[`version.xcconfig`](version.xcconfig). Use three numbers for the version
+and a positive integer greater than every earlier Apple build for the build
+number. Update [the release notes](RELEASE.md). Run the device checks above.
+
+1. From the repository root run
+   `python3 apps/parity/tools/parity.py check --release apple`. Resolve every
+   pending entry and use the complete Apple phase before tagging.
+2. Run the Apple workflow with **Check and archive both apps without creating
+   a release** selected. It checks the proposed tag and parity, tests both apps
+   against the first release in `tools/fixture.txt` on iOS 26 and 27 and uploads
+   `inventario-apple-release`. Download the artifact and run
+   `shasum -a 256 -c SHA256SUMS` in the folder with the four ZIPs.
+3. The owner tags the verified commit `apple/v<MARKETING_VERSION>`. A push of
+   that tag repeats the checks and publishes the files to GitHub. The server
+   keeps the latest release. For a local packaging run, use `tools/archive.sh`
+   in this folder. Its output goes to `build/release-v<version>-<build>/`.
+   The unsigned archives cannot be installed on devices. The simulator apps
+   use ad hoc signatures for the Keychain.
+
+### TestFlight and App Store Connect
+
+The owner carries out the following steps with an Apple Developer account.
+CI has no Apple signing identity and uploads nothing to Apple.
+
+1. For the first build, create separate app records for
+   `uk.vojt.denis.inventario` and `uk.vojt.denis.inventario.admin`. Answer
+   App Privacy, age rating and export compliance for each app. Review the
+   build's use of HTTPS and standard cryptography. Use each app's public
+   privacy link above after verifying that the guide is live.
+2. At the tag, set the team in [Local.xcconfig](#signing), run
+   `tools/generate.sh` and open the project. For each of the Inventario and
+   InventarioAdmin schemes choose a generic iOS device, check the version,
+   build and team and choose Product → Archive. Upload the signed build from
+   Organizer to App Store Connect, or export it and use Transporter.
+3. Add internal testers in TestFlight. For external testing, describe what to
+   test and submit the build for beta review. Distribute Inventario Admin
+   through TestFlight first.
+4. For App Review, provide a reachable server address and a dedicated review
+   account for the app under review. Explain that users choose their own
+   server, which determines the sign-in providers. In Inventario, direct
+   reviewers to Settings → Delete account. Give the admin app a
+   separate test environment with sample tenants.
 
 ## Conventions
 

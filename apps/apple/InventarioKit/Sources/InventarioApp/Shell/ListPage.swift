@@ -56,13 +56,7 @@ struct ListPage<Content: View>: View {
         page
             .navigationTitle(title)
             .onChange(of: active == nil) { if active != nil { isSearching = false } }
-            .background {
-                // For a keyboard. The system lists the text next to the keys.
-                Button { isSearching = true } label: { search.prompt }
-                    .keyboardShortcut("f")
-                    .opacity(0)
-                    .accessibilityHidden(true)
-            }
+            .focusedSceneValue(\.searchList, active == nil ? KeyboardAction { isSearching = true } : nil)
     }
 
     private var field: SearchField { SearchField(search: search, focus: $isSearching) }
@@ -74,10 +68,14 @@ struct ListPage<Content: View>: View {
                 .contentMargins(.top, 0, for: .scrollContent)
                 .safeAreaBar(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
-                        field
-                            .padding(.horizontal, BarSize.margin)
-                            .padding(.bottom, pinned == nil ? 8 : 2)
-                        pinned
+                        if let active {
+                            SelectionHead(selection: active)
+                        } else {
+                            field
+                                .padding(.horizontal, BarSize.margin)
+                                .padding(.bottom, pinned == nil ? 8 : 2)
+                            pinned
+                        }
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +128,8 @@ struct ListPage<Content: View>: View {
         if let corner {
             content.modifier(ButtonBelow(button: corner))
         } else if layout.hasScanButton {
-            content.modifier(ButtonBelow(button: AnyView(ScanButton())))
+            // Keep the list and its scroll position when the bar for the selection appears.
+            content.modifier(ButtonBelow(button: active == nil ? AnyView(ScanButton()) : AnyView(EmptyView())))
         } else {
             content
         }
@@ -204,6 +203,7 @@ struct FilterButton: View {
             .barSymbol()
         }
         .accessibilityValue(filter.count > 0 ? Text(filter.count, format: .number) : Text(verbatim: ""))
+        .hoverEffect(.highlight)
         .accessibilityIdentifier("filters")
     }
 }

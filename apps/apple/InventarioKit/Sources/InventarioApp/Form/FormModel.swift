@@ -62,7 +62,7 @@ final class FormModel {
     /// The way to more files that the person has begun.
     let attaching = Attaching()
     /// The field that has the keyboard.
-    @ObservationIgnored var focus: FormField?
+    var focus: FormField?
     @ObservationIgnored var recognition: Task<Void, Never>?
     /// Whether the form was open before the app or its page went away.
     @ObservationIgnored private(set) var isRestored = false

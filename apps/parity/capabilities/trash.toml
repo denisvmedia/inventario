@@ -11,8 +11,8 @@ operations = [
 android.status = "done"
 android.evidence = ["TrashScreen.kt#TrashScreen"]
 android.routes = ["trash"]
-apple.status = "pending"
-apple.issue = 3501
+apple.status = "done"
+apple.evidence = ["TrashScreen.swift#TrashScreen", "TrashList.swift#TrashList"]
 apple.routes = ["trash"]
 
 [[capability]]
@@ -26,5 +26,5 @@ operations = [
 ]
 android.status = "done"
 android.evidence = ["TrashScreen.kt#TrashScreen"]
-apple.status = "pending"
-apple.issue = 3501
+apple.status = "done"
+apple.evidence = ["TrashScreen.swift#TrashScreen"]

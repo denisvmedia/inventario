@@ -1,7 +1,7 @@
 ---
 title: Poskytovatelé přihlášení
 description: Umožněte lidem přihlašovat se přes Google, GitHub nebo vlastního poskytovatele OpenID Connect, například Authelia, Keycloak nebo Authentik.
-sourceHash: 85814e9ed212792cd5d3395dde63621bd5e21521
+sourceHash: cc924ca80db02ecf900242020f8bd1952e548d79
 ---
 
 Kromě e-mailu a hesla může Inventario nabízet přihlášení přes Google, přes
@@ -43,6 +43,12 @@ přihlašují heslem a kódem. Poskytovatel zůstane propojený.
 V [aplikaci pro Android](../android/#sign-in-with-a-provider) se mohou přihlásit
 přes poskytovatele a druhý faktor Inventaria potvrdit v aplikaci.
 Android používá stejnou adresu zpětného volání serveru, která je u poskytovatele registrovaná.
+
+Na iPhonu a iPadu vás první vydání serveru po v0.12.0, které podporuje
+[automatický návrat](https://github.com/denisvmedia/inventario/issues/3509),
+po přihlášení přes poskytovatele vrátí do aplikace. Na starších serverech
+klepněte na **Otevřít Inventario**. Pokud máte zapnuté dvoufaktorové ověření,
+zadejte kód v aplikaci.
 
 ## Nastavení, která potřebuje každý poskytovatel {#settings-every-provider-needs}
 

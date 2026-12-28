@@ -104,6 +104,9 @@ class ChangedFiles(unittest.TestCase):
             "go/models/custom_field.go",
             "go/apiserver/exports.go",
             "go/apiserver/export_restores.go",
+            "go/jsonapi/trash.go",
+            "go/services/trash_service.go",
+            "go/registry/memory/trash.go",
             "go/backup/restore/service.go",
             "go/apiserver/maintenance_schedules.go",
             "go/apiserver/commodity_supply_links.go",
@@ -179,7 +182,15 @@ class ChangedFiles(unittest.TestCase):
             "go/services/file_signing_service.go",
             "go/services/inbox_checks.go",
         ], (True, True), "apple")
-        self.expect(["go/apiserver/trash.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
+        self.expect([
+            "go/apiserver/trash.go",
+            "go/apiserver/exports.go",
+            "go/apiserver/export_restores.go",
+            "go/jsonapi/trash.go",
+            "go/services/trash_service.go",
+            "go/registry/memory/trash.go",
+        ], (True, True), "apple")
+        self.expect(["go/apiserver/search.go", "go/apiserver/auth_test.go", "frontend/src/pages/Overview.tsx"], (False, False), "apple")
 
     def test_a_change_of_the_seeded_data_uses_the_changed_server(self) -> None:
         for app in router.APPS:
@@ -411,16 +422,24 @@ class CommandLine(unittest.TestCase):
 
 
 class Tags(unittest.TestCase):
-    def check(self, app: str, tag: str, current: str, earlier: dict[str, str]) -> None:
+    def check(self, app: str, tag: str, current: str, earlier: dict[str, str], *, proposed: bool = False) -> None:
         def git(*args: str) -> bytes:
             if args[0] == "tag":
-                return "\n".join([*earlier, tag]).encode()
+                return "\n".join(earlier if proposed else [*earlier, tag]).encode()
             return earlier[args[1].split(":")[0]].encode()
         with tempfile.TemporaryDirectory() as directory:
             version = Path(directory, "version")
             version.write_text(current, "utf-8")
             with patch.object(router, "git", git), patch.dict(router.APPS, {app: router.APPS[app]._replace(version_file=str(version))}):
-                router.check_tag(app, tag)
+                router.check_tag(app, tag, proposed=proposed)
+
+    def test_apple_rehearsal_requires_an_unused_tag(self) -> None:
+        current = "MARKETING_VERSION = 0.1.0\nCURRENT_PROJECT_VERSION = 2\n"
+        tag = "apple/v0.1.0"
+        self.check("apple", tag, current, {}, proposed=True)
+        for build in (1, 2):
+            with self.subTest(build=build), self.assertRaisesRegex(SystemExit, "already exists"):
+                self.check("apple", tag, current, {tag: f"CURRENT_PROJECT_VERSION = {build}"}, proposed=True)
 
     def test_android(self) -> None:
         earlier = {"android/v0.1.0": "versionName=0.1.0\nversionCode=1\n"}
@@ -434,6 +453,14 @@ class Tags(unittest.TestCase):
         text = '// The version.\nMARKETING_VERSION = 0.2.0\nCURRENT_PROJECT_VERSION = 2\n#include? "Local.xcconfig"\n'
         earlier = {"apple/v0.1.0": "MARKETING_VERSION = 0.1.0\nCURRENT_PROJECT_VERSION = 1\n"}
         self.check("apple", "apple/v0.2.0", text, earlier)
+        with self.assertRaisesRegex(SystemExit, "MARKETING_VERSION"):
+            self.check("apple", "apple/v0.3.0", text, earlier)
+        # Compare against every tag, including a higher build released from another branch.
+        with self.assertRaisesRegex(SystemExit, "apple/v0.1.1"):
+            self.check("apple", "apple/v0.2.0", text, {"apple/v0.1.1": "CURRENT_PROJECT_VERSION = 3", **earlier})
+        for invalid in ("0", "1.5", "-1", "two", ""):
+            with self.subTest(build=invalid), self.assertRaisesRegex(SystemExit, "positive integer"):
+                self.check("apple", "apple/v0.2.0", text.replace("= 2\n", f"= {invalid}\n"), {})
         with self.assertRaisesRegex(SystemExit, "Increase CURRENT_PROJECT_VERSION"):
             self.check("apple", "apple/v0.2.0", text.replace("= 2\n", "= 1\n"), earlier)
 

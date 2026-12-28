@@ -36,6 +36,7 @@ struct FileCell: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) { NamedFilePicture(file: file).padding(.bottom, 2) }
                 .buttonStyle(ItemButtonStyle(sight: sight, item: file.id, corner: 14))
+                .keyboardRow(open: open)
                 .modifier(SpokenFile(file: file, isSelected: isSelected))
             owner.padding(.horizontal, 4)
         }
@@ -126,6 +127,7 @@ struct FileCell: View {
     private var whole: some View {
         Button(action: open) { Color.clear }
             .buttonStyle(ItemButtonStyle(sight: sight, item: file.id))
+            .keyboardRow(open: open)
             .modifier(SpokenFile(file: file, isSelected: isSelected))
     }
 

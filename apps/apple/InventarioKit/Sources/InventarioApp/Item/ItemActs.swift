@@ -8,16 +8,19 @@ final class ItemActs {
     enum Form: Identifiable {
         /// The item as the person has seen it. Somebody else's change in the meantime refuses the new status.
         case status(Item)
+        case move(Item)
         case link
 
         var id: String {
             switch self {
             case .status: "status"
+            case .move: "move"
             case .link: "link"
             }
         }
     }
 
+    var canMove: Bool { workspace.canWrite && workspace.canMoveItems }
     var form: Form?
     var asksForTrash = false
     /// The link that goes away when the person agrees.
@@ -115,10 +118,8 @@ extension Connection: ItemWriting {}
 
 /// The menu in the bar of the page. A person who may only look finds nothing in it that changes something. A test finds
 /// an entry by its title, because the system drops the identifier of an entry in a section.
-///
-/// Its other entries belong here: Print label and Item report (#3502) after the link to share, and Move to another
-/// inventory (#3495) before Trash.
 struct ItemPageMenu: View {
+    @Environment(\.open) private var open
     let acts: ItemActs
     let item: Item?
     let address: URL?
@@ -134,8 +135,15 @@ struct ItemPageMenu: View {
             if let address {
                 ShareLink(item: address) { Label(.Item.shareLink, systemImage: "square.and.arrow.up") }
             }
+            if let item {
+                Button(.Paper.printLabel, systemImage: "qrcode") { open(.labels(.items([item.id]))) }
+                Button(.Paper.itemReport, systemImage: "doc.text") { open(.insurance(.items([item.id]))) }
+            }
             if canWrite {
                 Section {
+                    if acts.canMove, let item {
+                        Button(.Bulk.moveToInventory, systemImage: "shippingbox") { acts.form = .move(item) }
+                    }
                     Button(.Items.moveToTrash, systemImage: "trash", role: .destructive) { acts.asksForTrash = true }
                 }
             }
@@ -165,6 +173,8 @@ struct ItemActsLayer: ViewModifier {
                 switch form {
                 case .status(let item):
                     StatusSheet(item, currency: workspace.inventory.currency) { try await acts.change($0, of: item) }
+                case .move(let item):
+                    BulkSheet(task: .inventory, items: [item.summary], workspace: workspace)
                 case .link:
                     LinkSheet { try await acts.link($0, title: $1) }
                 }

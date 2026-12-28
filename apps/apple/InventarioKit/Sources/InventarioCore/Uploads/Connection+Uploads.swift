@@ -28,9 +28,8 @@ extension Connection {
     func bring(_ upload: UploadTry, as start: SignedIn) async throws {
         calls.begin()
         defer { calls.end() }
+        if upload.record.target.isBackup { return try await importBackup(upload, as: start) }
         var upload = upload
-        // Issue #3501 adds the import. A backup must not end up as a file of the inventory.
-        guard !upload.record.target.isBackup else { throw Failure.unexpected }
         if upload.record.sent == nil, let tried = upload.record.tried {
             upload.record.sent = try await arrivedCopy(of: upload, tried: tried, as: start)
         }
