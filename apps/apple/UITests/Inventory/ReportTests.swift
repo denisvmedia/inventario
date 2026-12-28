@@ -8,7 +8,7 @@ final class ReportTests: AppTestCase {
         scroll(to: button("reports"))
         press(button("reports"))
         see(button("report-expiring"))
-        keepPicture("reports")
+        keepPicture("R01-reports")
         press(button("report-expiring"))
         see(search)
         wait("The warranty filter did not reach the list") {
@@ -26,7 +26,7 @@ final class ReportTests: AppTestCase {
         scroll(to: figure)
         reach(figure)
         XCTAssertGreaterThan(figure.frame.width, app.frame.width / 2)
-        keepPicture("reports-large-text")
+        keepPicture("R02-reports-large-text")
     }
 
     func testALabelIsRebuiltWhenTheSheetChanges() throws {
@@ -37,7 +37,7 @@ final class ReportTests: AppTestCase {
         preview("single-0")
         press(button("sheet-a4"))
         preview("a4-0")
-        keepPicture("labels")
+        keepPicture("R03-labels")
         XCUIDevice.shared.orientation = .landscapeLeft
         preview("a4-0")
     }
@@ -48,7 +48,7 @@ final class ReportTests: AppTestCase {
         openItem("Bicycle")
         choose("Printable report")
         preview("report")
-        keepPicture("insurance")
+        keepPicture("R04-insurance")
         press(app.descendants(matching: .any)["report-large-photos"].firstMatch)
         preview("large")
     }
