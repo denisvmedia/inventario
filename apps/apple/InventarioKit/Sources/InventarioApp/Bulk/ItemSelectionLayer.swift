@@ -10,6 +10,9 @@ struct ItemSelectionLayer: ViewModifier {
     }
 
     @Environment(\.open) private var open
+    @Environment(\.isCovered) private var isCovered
+    @Environment(Home.self) private var home: Home?
+    @State private var isVisible = false
     @State private var request: Request?
     let list: ItemList
     let workspace: Workspace
@@ -30,7 +33,15 @@ struct ItemSelectionLayer: ViewModifier {
                 ],
                 more: more
             )
-            .focusedSceneValue(\.trashSelection, canTrash ? KeyboardAction { begin(.trash) } : nil)
+            .onAppear { isVisible = true }
+            .onDisappear { isVisible = false }
+            .focusedSceneValue(\.trashSelection, trashKey)
+            .background {
+                if acceptsKeys {
+                    SelectionKeys(trash: trashKey, end: list.selection.end)
+                        .frame(width: 0, height: 0)
+                }
+            }
             .sheet(item: $request) { chosen in
                 BulkSheet(task: chosen.id, items: chosen.items, workspace: workspace) { list.selection.end() }
             }
@@ -42,9 +53,14 @@ struct ItemSelectionLayer: ViewModifier {
             }
     }
 
-    private var canTrash: Bool {
-        request == nil && workspace.canWrite && list.selection.isActive && !list.selection.ids.isEmpty
-            && list.answered == list.query
+    private var acceptsKeys: Bool {
+        isVisible && !isCovered && home?.isChoosing != true && home?.navigator?.modal == nil
+            && request == nil && workspace.canWrite && list.selection.isActive
+    }
+
+    private var trashKey: KeyboardAction? {
+        guard acceptsKeys, !list.selection.ids.isEmpty, list.answered == list.query else { return nil }
+        return KeyboardAction { begin(.trash) }
     }
 
     private func begin(_ task: BulkTask) {

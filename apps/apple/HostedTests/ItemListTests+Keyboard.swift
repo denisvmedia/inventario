@@ -1,0 +1,34 @@
+import Testing
+import UIKit
+
+@testable import InventarioApp
+@testable import InventarioCore
+
+extension ItemListTests {
+    /// Send the command up the real responder chain in a window. Only a visible selection
+    /// offers Delete, and its action must reach the same confirmation sheet as the button.
+    @Test
+    func deleteOnlyAsksForTheVisibleSelection() async throws {
+        defer { close() }
+        let items = samples(35)
+        let list = list(items)
+        try await show(list)
+        let window = try #require(around.window)
+        func responder() -> SelectionResponder? { window.firstResponder as? SelectionResponder }
+        #expect(responder() == nil)
+        list.selection.begin(with: items[0].id)
+        try await wait("missing selection keys") { responder() != nil }
+        around.cover = .tab
+        try await wait("the old tab still handles Delete") { responder() == nil }
+        around.cover = nil
+        try await wait("selection keys did not return") { responder() != nil }
+        let commands = try #require(responder()?.keyCommands)
+        let delete = try #require(commands.first { $0.input == UIKeyCommand.inputDelete })
+        #expect(delete.modifierFlags.isEmpty && delete.wantsPriorityOverSystemBehavior)
+        #expect(commands.count == 2 && commands.contains { $0.input == UIKeyCommand.inputEscape })
+        try #require(UIApplication.shared.sendAction(delete.action, to: nil, from: delete, for: nil))
+        try await wait("no confirmation sheet") { window.rootViewController?.presentedViewController != nil }
+        #expect(list.selection.ids == [items[0].id])
+        try await wait("the list kept the keyboard behind its sheet") { responder() == nil }
+    }
+}
