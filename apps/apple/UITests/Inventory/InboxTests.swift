@@ -128,8 +128,7 @@ final class InboxTests: AppTestCase {
     /// before the server answers, so another tap is only for a lost one.
     private func turnOn(_ element: XCUIElement) {
         wait("The switch does not move") {
-            self.reach(element)
-            element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            self.tapSwitch(element)
             let end = Date(timeIntervalSinceNow: 5)
             while element.value as? String != "1" {
                 guard Date() < end else { return false }
