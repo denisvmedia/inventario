@@ -1207,7 +1207,14 @@ could outlive the row when rotation changed a list to a grid. The keyboard
 tests rotate with both an open form and a selection. On iPadOS 26, when
 XCTest replaces a running app it can lose the first synthesized key.
 Start that case with Escape at the root of the list, where no sheet is open.
-A cold launch receives Command-2 immediately. Send each shortcut once. At maximum size on iPad mini the floating tabs can scroll.
+A cold launch in the tab test receives Command-2 immediately.
+
+In the large text warranty test on iPadOS 27.2, the first synthesized key
+could also get lost when XCTest reported that the app had stopped. Send
+Escape on the root list before opening Reports in that test. Send each
+shortcut once.
+
+At maximum size on iPad mini the floating tabs can scroll.
 When Inbox is offscreen, the audit selects it in landscape and returns to
 portrait for the screenshot and the first checks.
 

@@ -12,15 +12,12 @@ final class ReportTests: AppTestCase {
     private func openExpiringWarranties(largeText: Bool) throws {
         let server = try startServer()
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        #if targetEnvironment(simulator)
-        let checkShortcut = largeText && UIDevice.current.userInterfaceIdiom == .pad
-        let replacingWindow = checkShortcut && app.state != .notRunning
-        #endif
         launch(on: server.address, largeText ? size : [])
         #if targetEnvironment(simulator)
-        // As in KeyboardTests, iPadOS 26 can lose the first key when replacing a window.
+        let checkShortcut = largeText && UIDevice.current.userInterfaceIdiom == .pad
+        // XCTest can drop the first key even when it reports that the old app has stopped.
         // Send Escape on the root list before navigating. Never retry Command-F.
-        if #unavailable(iOS 27), replacingWindow {
+        if checkShortcut {
             reach(button("account"))
             app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
             reach(button("account"))
