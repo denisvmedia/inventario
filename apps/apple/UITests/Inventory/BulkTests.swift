@@ -42,7 +42,11 @@ final class BulkTests: AppTestCase {
     func testOnlyTheLentItemStaysBehind() throws {
         try chooseTwo(severalInventories: true)
         press(button("bulk-more"))
-        press(app.buttons["Move to another inventory"].firstMatch)
+        let entry = button("bulk-inventory")
+        see(entry)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard covers the selection menu")
+        XCTAssertEqual(entry.label, "Move to another inventory")
+        press(entry)
         press(button("destination-Office"))
         see(button("bulk-area-none"))
         let move = button("confirm-move")

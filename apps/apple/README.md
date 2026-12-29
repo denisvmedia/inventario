@@ -839,8 +839,10 @@ core is what it looks for.
 
 ## Selecting several
 
-`Bulk/` has the parts for changes to several rows. The files use them, and the items will
-(#3495).
+`Bulk/` handles changes to several items or files at once. The More button presents item
+actions in a system dialog anchored to the button. On iOS 27 the software keyboard could
+cover a menu opened from the bottom bar. `BulkTests` checks that the move action stays
+visible and that the server can refuse one item while moving another.
 
 - `Selection` has the IDs. `ListPage(selection:)` shows how many there are in its top row, and
   `ListRows(selection:)` lets the system select, also with two fingers. A grid draws a
