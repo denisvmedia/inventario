@@ -1176,6 +1176,10 @@ wraps the final letter of Places to a new line at maximum size. The entire
 label is visible, but XCTest reports it as clipped at both starting sizes.
 Keep the sidebar capture and its Dynamic Type check.
 The tile check starts from a new launch after the list audit on iPad.
+On iPadOS 27, reopen Activity, Files and Inbox in landscape before the
+sidebar pass and verify that the same row is reachable. Return to portrait
+with a fresh launch. Rotating a live tab during these audits can leave
+XCTest waiting a minute for each subsequent action.
 Each page keeps a picture before resizing and a separate one with the sidebar
 open. The item and photo checks start from separate launches so that the
 viewer opens at the chosen size. On iPadOS 26, open the item photo from

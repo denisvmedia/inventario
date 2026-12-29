@@ -168,14 +168,14 @@ final class AccessibilityTests: AppTestCase {
         reach(button("activity-entry"))
         waitForTab(button("activity-filter"))
         checkGrowth(button("part-upcoming"), at: 52)
-        try auditPage("G14-activity")
+        try auditPage("G14-activity", reopen: ("Activity", button("activity-entry")))
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Invoice of the shop.pdf"))
             .firstMatch
         reach(invoice)
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
-        try auditPage("G16-files")
+        try auditPage("G16-files", reopen: ("Files", invoice))
         // At the largest text size the floating bar on a mini can put
         // Inbox in its overflow menu. Use the wider bar, then audit in portrait.
         let widen = UIDevice.current.userInterfaceIdiom == .pad && !tab("Inbox").exists
@@ -188,7 +188,7 @@ final class AccessibilityTests: AppTestCase {
         }
         waitForTab(button("inbox-entry"))
         checkGrowth(button("reason-"), at: 52)
-        try auditPage("G17-inbox")
+        try auditPage("G17-inbox", reopen: ("Inbox", button("inbox-entry")))
     }
 
     func testSettings() throws {
@@ -319,20 +319,6 @@ private extension AccessibilityTests {
         }
     }
 
-    // iOS 26 exposes the incoming tab before it finishes fading in.
-    // Wait for the text to stop changing before sampling its contrast.
-    func waitForTab(_ element: XCUIElement) {
-        reach(element)
-        if #unavailable(iOS 27) {
-            var previous = element.screenshot().pngRepresentation
-            wait("The content did not finish appearing") {
-                let current = element.screenshot().pngRepresentation
-                defer { previous = current }
-                return current == previous
-            }
-        }
-    }
-
     func openCameraItem() throws {
         try startAudit()
         launch(on: server.address)
@@ -366,18 +352,32 @@ private extension AccessibilityTests {
 
     // When the text size changes, iPadOS replaces the five labels of the floating
     // tab bar. Audit them in place first, then resize with the full sidebar visible.
-    func auditPage(_ name: String) throws {
+    func auditPage(_ name: String, reopen: (title: String, row: XCUIElement)? = nil) throws {
         let toggle = button("ToggleSideBar")
         guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
+        // A live rotation during the iPadOS 27 tab audits can leave XCTest waiting
+        // a minute for every action. Reopen the same tab and row at the final size.
+        let tabToOpen = needsSidebar ? nil : reopen
         try audit(name) {
+            if tabToOpen != nil { self.app.terminate() }
             XCUIDevice.shared.orientation = .landscapeLeft
+            if let tabToOpen {
+                self.launch(on: self.server.address)
+                self.press(self.tab(tabToOpen.title))
+                self.reach(tabToOpen.row)
+            }
             self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
             self.press(toggle)
             self.keepPicture(name + "-sidebar")
         }
         press(sidebarCloseButton)
         reach(toggle)
+        if tabToOpen != nil { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
+        if tabToOpen != nil {
+            launch(on: server.address)
+            reach(item("Armchair"))
+        }
         wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
     }
 
