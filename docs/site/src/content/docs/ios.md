@@ -57,10 +57,11 @@ Tap a receipt or manual to open it. What you can change depends on
    for upcoming dates. In **Places**, open a location and an area to see
    what you keep there.
 
-To leave a photo out, tap the × on its thumbnail before saving. In the
-camera, VoiceOver identifies each remove button by photo number. In the
-item form, the button includes the file’s position and name, so you can
-tell two files named Photo.jpg apart.
+To remove a photo you just added, tap the × on its thumbnail. Photos
+already saved in a draft have no × when you reopen it. In the camera,
+VoiceOver identifies each remove button by photo number. In the item
+form, the button includes the file’s position and name, so you can tell
+two files named Photo.jpg apart.
 
 **Files** brings photos and documents together. Long file names wrap on
 tiles at every text size. On v0.10.0 you can search by file title. From
