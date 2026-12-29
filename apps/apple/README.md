@@ -200,6 +200,10 @@ Xcode can also lose the booted simulator before the first inventory unit test st
 If its destination error names that simulator, the iOS 26 job saves the attempt and
 uses the same recovery loop, with at most three attempts in total. A failed assertion
 or an app crash does not qualify as a missing destination.
+In the full iOS 27 device jobs, 15 minutes without a line of output from
+`xcodebuild test-without-building` ends the test run and fails the job.
+The upload step keeps the available logs and partial results. The job
+does not restart the suite. The separate sign-in job keeps its 20-minute limit.
 Local runs of `tools/test.sh` leave the password settings alone.
 
 CI has simulators only. Test on a device what a simulator does not have: the question
