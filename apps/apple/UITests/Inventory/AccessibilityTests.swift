@@ -10,12 +10,7 @@ final class AccessibilityTests: AppTestCase {
         see(field("address"))
         try audit("G01-connect")
         connect(to: server.address)
-        let reveal = button("show-password")
-        if !reveal.exists || !reveal.isHittable { scroll(to: reveal) }
-        checkFrame(reveal)
-        XCTAssertGreaterThanOrEqual(reveal.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(reveal.frame.height, 44)
-        XCTAssertEqual(password.label, "Password")
+        checkPasswordButton()
         try audit("G02-sign-in")
     }
 
@@ -24,7 +19,11 @@ final class AccessibilityTests: AppTestCase {
         launch(on: server.address)
         checkFrame(app.staticTexts["Items"].firstMatch)
         checkFrame(item("Armchair"))
+        // After the camera rotates back the hierarchy can already be present behind a blank window.
+        reach(button("filters"))
         try auditPage("G03-items")
+        // Start the tile check without an earlier resize of the floating tab bar.
+        if UIDevice.current.userInterfaceIdiom == .pad { launch(on: server.address) }
         press(button("filters"))
         press(app.buttons["Tiles"].firstMatch)
         press(button("apply"))
@@ -70,36 +69,29 @@ final class AccessibilityTests: AppTestCase {
             }
             press(photo)
         }
-        see(button("share-file"))
+        reach(button("share-file"))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            checkGrowth(app.descendants(matching: .any)["viewer-title"].firstMatch, at: 75)
+        }
         try audit("G08-photo")
     }
 
     func testForm() throws {
         try startAudit()
-        launch(on: server.address)
-        if needsSidebar {
-            reach(item("Armchair"))
-            turnToLandscape()
-            press(button("ToggleSideBar"))
-            app.typeKey("n", modifierFlags: .command)
-        } else {
-            openForm()
-        }
-        checkFrame(app.navigationBars["New item"].staticTexts["New item"].firstMatch)
-        checkFrame(field("form-name"))
-        if button("hide-keyboard").exists {
-            press(button("hide-keyboard"))
-            wait("The keyboard still covers the form") { !self.app.keyboards.firstMatch.exists }
-        }
-        let shortWindow = auditSize == "large" && !needsSidebar
+        launchForm(sidebar: needsSidebar)
         try audit("G12-edit") {
+            guard self.auditSize == "large", !self.needsSidebar else { return }
             // In portrait, enlarging the text recycles the lower rows before XCTest can
-            // resolve their captions. Exercise resizing in the shorter window instead.
-            if shortWindow {
+            // resolve their captions. Keep the portrait contrast and clipping passes.
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                // Start with the sheet at its final width so the rotation does not
+                // replace the labels just before the Dynamic Type pass.
+                self.launchForm(sidebar: true)
+            } else {
                 self.turnToLandscape()
                 self.checkFrame(self.field("form-name"))
-                self.keepPicture("G12-edit-landscape")
             }
+            self.keepPicture("G12-edit-landscape")
         }
     }
 
@@ -132,7 +124,7 @@ final class AccessibilityTests: AppTestCase {
         press(tab("Places"))
         let kitchen = app.buttons.matching(identifier: "area")
             .matching(NSPredicate(format: "label BEGINSWITH 'Kitchen'")).firstMatch
-        reach(kitchen)
+        waitForTab(kitchen)
         try auditPage("G13-places")
         let attic = app.buttons.matching(identifier: "area")
             .matching(NSPredicate(format: "label BEGINSWITH 'Attic'")).firstMatch
@@ -140,12 +132,16 @@ final class AccessibilityTests: AppTestCase {
         checkFrame(attic)
         print("G13 Attic at \(auditSize ?? ""): \(attic.frame.height) pt")
         XCTAssertGreaterThanOrEqual(attic.frame.height, auditSize == "large" ? 44 : 80)
-        if !kitchen.isHittable { app.swipeDown() }
+        // Kitchen can remain tappable after scrolling to Attic. On iOS 27 the compact
+        // navigation bar then carries over and has no separate large subtitle.
+        if UIDevice.current.userInterfaceIdiom == .phone || !kitchen.isHittable { app.swipeDown() }
         press(kitchen)
         // The toolbar exists before the push animation ends and the previous page has left.
         reach(button("place-actions"))
         reach(item("Fridge"))
-        waitForTab(app.staticTexts["place-about"].firstMatch)
+        let about = app.staticTexts["place-about"].firstMatch
+        waitForTab(about)
+        checkGrowth(about, at: 40)
         try auditPage("G13-area")
     }
 
@@ -161,6 +157,7 @@ final class AccessibilityTests: AppTestCase {
         // The tab buttons appear while the rows still contain redacted placeholders.
         reach(button("activity-entry"))
         waitForTab(button("activity-filter"))
+        checkGrowth(button("part-upcoming"), at: 52)
         try auditPage("G14-activity")
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
@@ -180,6 +177,7 @@ final class AccessibilityTests: AppTestCase {
             wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
         }
         waitForTab(button("inbox-entry"))
+        checkGrowth(button("reason-"), at: 52)
         try auditPage("G17-inbox")
     }
 
@@ -266,6 +264,8 @@ final class AccessibilityTests: AppTestCase {
         for language in ["cs", "ru"] {
             XCUIDevice.shared.orientation = .portrait
             launch(on: server.address, ["-inventario-sample-camera", "on", "-AppleLanguages", "(\(language))"])
+            wait("The camera needs a portrait launch") { self.app.frame.width < self.app.frame.height }
+            waitForTab(button("scan"))
             press(button("scan"))
             see(button("shutter"))
             turnToLandscape()
@@ -281,6 +281,24 @@ final class AccessibilityTests: AppTestCase {
 private extension AccessibilityTests {
     // iOS 26 exposes the incoming tab before it finishes fading in.
     // Wait for the text to stop changing before sampling its contrast.
+    func launchForm(sidebar: Bool) {
+        launch(on: server.address)
+        if sidebar {
+            reach(item("Armchair"))
+            turnToLandscape()
+            press(button("ToggleSideBar"))
+            app.typeKey("n", modifierFlags: .command)
+        } else {
+            openForm()
+        }
+        checkFrame(app.navigationBars["New item"].staticTexts["New item"].firstMatch)
+        checkFrame(field("form-name"))
+        if button("hide-keyboard").exists {
+            press(button("hide-keyboard"))
+            wait("The keyboard still covers the form") { !self.app.keyboards.firstMatch.exists }
+        }
+    }
+
     func waitForTab(_ element: XCUIElement) {
         reach(element)
         if #unavailable(iOS 27) {

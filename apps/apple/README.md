@@ -1166,18 +1166,29 @@ the same audits.
 
 On iPad the system replaces the five floating tab labels during a text size
 change. The tests audit the tab bar in portrait, then open the sidebar in
-landscape for the Dynamic Type check. On iPadOS 26, the clipping check can
-also resize the text, so both checks run with the sidebar open on those pages.
+landscape for Dynamic Type. On iPadOS 26, also check clipping in the
+sidebar because either check can resize the floating tabs and hang UIKit.
+On iPadOS 27, check clipping with the portrait tab bar. The system sidebar
+wraps the final letter of Places to a new line at maximum size. The entire
+label is visible, but XCTest reports it as clipped at both starting sizes.
+Keep the sidebar capture and its Dynamic Type check.
+The tile check starts from a new launch after the list audit on iPad.
 Each page keeps a picture before resizing and a separate one with the sidebar
 open. The item and photo checks start from separate launches so that the
 viewer opens at the chosen size. On iPadOS 26, open the item photo from
 a landscape launch where all five tabs fit. The full-screen viewer covers
 the tabs, but resizing them twice can stall UIKit. Request clipping and
-Dynamic Type together on this screen.
+Dynamic Type together on this screen. On iPhone with iOS 26, use the same
+single resize for the viewer, Places, the area, Activity and Inbox. Two
+consecutive resizes sometimes lose the entire group of labels. Keep both
+audit types and measure the viewer title, area subtitle and filter buttons
+on separate launches at default and maximum size.
 
-On iPadOS 26, open the form with Command-N
-from the sidebar. This keeps the floating tabs out of the picture behind the
-sheet. The lock test checks that the PIN screen appears on return, then
+On iPadOS 26, open the form with Command-N from the sidebar. This keeps the
+floating tabs out of the picture behind the sheet. On iPadOS 27, check
+contrast and clipping in the portrait form. At default size, open a fresh
+landscape form with Command-N for the Dynamic Type pass. Rotating the open
+form can replace its lower labels just before XCTest measures them. The lock test checks that the PIN screen appears on return, then
 relaunches without resetting the app to audit the PIN screen on its own.
 
 On iPadOS 26 a row keeps the focus of its own button. A second focus target
@@ -1191,15 +1202,23 @@ portrait for the screenshot and the first checks.
 
 On iOS 26 and iPadOS 26, Activity, Inbox and the place page put the filters
 in a separate inset below the large title. This keeps the top edge of the
-list from blurring the title or subtitle. Check G14, G17 and G13-area at
-rest as well as after scrolling.
+list from blurring the title or subtitle. On iOS 27 the place page also uses
+the inset at accessibility sizes. It puts the count and address above the
+picker because the navigation bar can collapse to a small title even at rest.
+Check G14, G17 and G13-area at rest as well as after scrolling.
 
-On iPhone with iOS 26, the tab bar and the fixed Sign in button can fade
+On iPhone the tab bar can fade rows in item details, Places, Activity and Settings on
+both iOS 26 and 27. On iOS 26 the bar and the fixed Sign in button can also fade
 the last visible caption. If XCTest reports low contrast in that strip on
 a known label, the test scrolls it clear of the bar and repeats the contrast
-check. The same check applies to Notes at the bottom of the New item sheet
-on iPadOS 26. A missing label, a changed label or a label that is still covered
+check. The same check applies to Notes and Model at the bottom of the New item
+sheet on iPad. A missing label, a changed label or a label that is still covered
 fails the test. The additional capture ends in `-contrast`.
+
+In a wide window, keep the two account links in the sign-in form at every
+text size. Moving them into the footer as the text shrinks replaces both
+buttons during the audit. In a narrow window the links fit below Sign in
+at regular sizes in portrait. The form gives their labels room to wrap.
 
 The item list uses four items, including the long camera name and both service
 and warranty marks. The Kitchen list has exactly the one item counted in its
@@ -1211,7 +1230,7 @@ On iPad the system fade can cover the text document's size at the bottom of the
 camera item. The contrast exclusion requires the exact detail label and a frame
 ending within four points of the bottom edge. In Places the last area, Attic,
 can move below the window when the rows stack. Only its static label at the
-default size is exempt from the Dynamic Type check on iPad and on iPhone with iOS 26. The test scrolls to the
+default size is exempt from the Dynamic Type check on iPad and iPhone. The test scrolls to the
 area and checks its frame at both launch sizes.
 
 On iPadOS 26, the Organize heading can move out of the short landscape
@@ -1219,13 +1238,13 @@ window when the Inventory rows stack. Only that heading at the default
 size is exempt from the Dynamic Type check there. A hosted test measures
 it at every larger size.
 
-On the iPad Account page the icons move above the text as the rows grow.
+On the Account page the icons move above the text as the rows grow.
 XCTest loses the two labels of each row that moves below the window. The
 default-size Dynamic Type exception matches only the specific titles and
 descriptions of Connected accounts (when present), Devices, Sign-in history,
-Access tokens and Copy of my data. On iPhone with iOS 26, the matching
-labels are Change password, Connected accounts, Devices and Sign-in history,
-including the descriptions of the last two.
+Access tokens and Copy of my data on iPad. On iPhone it matches Change password,
+Connected accounts, Devices and Sign-in history, including the descriptions of
+the last two. On iOS 26 it also matches the Access tokens title.
 The test scrolls to each button and measures its height at both sizes. All
 checks still apply to the buttons and to the labels at the largest size.
 

@@ -34,9 +34,16 @@ extension AppTestCase {
         var faded = [FadedText]()
         try run(.all.subtracting(textChecks))
         if !faded.isEmpty { try checkContrast(faded, scene: scene, bar: overlay) }
-        // On iPadOS 26 even the clipping pass cycles through text sizes. Resizing
-        // a floating tab bar can hang UIKit in the middle of rebuilding the tabs.
-        // Inspect the bar above, then run both size checks with the sidebar open.
+        // On a busy iOS 26 phone the second resize can miss a whole group of labels,
+        // including both viewer captions. Inspect both text properties in one resize.
+        // Leave the issue handler and the independent default and maximum launches in place.
+        if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone,
+           ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox"].contains(scene) {
+            return try run(textChecks)
+        }
+        // On 26 resizing the floating tab bar can hang the app. On 27 keep the
+        // clipping check on the portrait tabs. The system sidebar wraps Places
+        // after the e and reports the visible final letter as clipped.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .pad {
             beforeResizing()
             // The viewer covers a floating tab bar that iPadOS 26 can hang on
@@ -143,6 +150,30 @@ extension AppTestCase {
         return frame
     }
 
+    // Independently verify the change in height between real launches on iOS 26.
+    // The thresholds lie between the measured default and maximum heights.
+    func checkGrowth(_ element: XCUIElement, at threshold: CGFloat) {
+        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        see(element)
+        let height = element.frame.height
+        print("\(element.identifier) at \(auditSize ?? ""): \(height) pt")
+        XCTAssertGreaterThan(height, 0)
+        if auditSize == "large" {
+            XCTAssertLessThan(height, threshold)
+        } else {
+            XCTAssertGreaterThan(height, threshold)
+        }
+    }
+
+    func checkPasswordButton() {
+        let reveal = button("show-password")
+        if !reveal.exists || !reveal.isHittable { scroll(to: reveal) }
+        checkFrame(reveal)
+        XCTAssertGreaterThanOrEqual(reveal.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(reveal.frame.height, 44)
+        XCTAssertEqual(password.label, "Password")
+    }
+
     func checkFrame(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         let bounds = element.frame
@@ -154,7 +185,7 @@ extension AppTestCase {
     }
 }
 
-/// The iOS 26 fade changes the apparent contrast of the last row, including a
+/// The tab bar fade changes the apparent contrast of the last row, including a
 /// partially visible button at the largest size. Only defer known labels in that strip.
 @MainActor
 private struct FadedText {
@@ -162,11 +193,17 @@ private struct FadedText {
     let label: String
 
     init?(_ issue: XCUIAccessibilityAuditIssue, in scene: String, bar: CGRect) {
-        if #available(iOS 27, *) { return nil }
+        // On iOS 27 the fade reaches Tags, the iPad sheet and three phone lists.
+        if #available(iOS 27, *),
+           !["G06-item", "G12-edit", "G13-places", "G14-activity", "G18-settings"].contains(scene) {
+            return nil
+        }
         guard issue.auditType == .contrast, !bar.isEmpty, let target = issue.element,
               let node = try? target.snapshot(), node.frame.maxY >= bar.minY - 44 else { return nil }
         if scene == "G12-edit" {
-            guard node.elementType == .staticText, node.identifier == "form-notes" else { return nil }
+            guard node.elementType == .staticText, ["form-notes", "form-model"].contains(node.identifier) else {
+                return nil
+            }
         } else if node.elementType == .staticText && node.identifier.isEmpty {
             guard Self.captions(in: scene).contains(node.label) else { return nil }
         } else {
@@ -181,13 +218,15 @@ private struct FadedText {
         switch scene {
         case "G06-item":
             [
-                "Photos and documents", "Current value", "27\u{a0}900\u{a0}€", "Work, Travel", "Add", "A-0003"
+                "Photos and documents", "Current value", "27\u{a0}900\u{a0}€", "€27,900",
+                "Tags", "Work, Travel", "Add", "A-0003"
             ]
         case "G02-sign-in": ["Password"]
         case "G03-items": ["In service", "Camera with a wide lens and a bag for both of them"]
         case "G13-places": ["Office", "Cellar"]
         case "G18-settings": ["Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]
-        case "G18-account": ["Name and the inventory to open first"]
+        case "G18-account":
+            ["Name and the inventory to open first", "Access tokens", "Everything the server keeps about your account"]
         default: []
         }
     }
@@ -236,7 +275,7 @@ private struct AuditBounds {
            let element, element.elementType == .staticText, element.identifier.isEmpty, element.label == "Organize" {
             return true
         }
-        // At the default size these rows leave the iPad's viewport as their icons
+        // At the default size these rows leave the viewport as their icons
         // move above the text. XCTest stops measuring their labels. The account test
         // scrolls each row into view and checks its growth on both launches.
         if scene == "G18-account", issue.auditType == .dynamicType, auditSize == "large",
@@ -249,10 +288,10 @@ private struct AuditBounds {
                     "Copy of my data", "Everything the server keeps about your account"
                 ].contains(element.label)
             }
-            // On iPhone 17 with iOS 26 even the password row scrolls past the edge.
-            if #unavailable(iOS 27) {
-                return shared.contains(element.label) || element.label == "Change password"
-            }
+            // On both phones the password and sign-in rows can move offscreen.
+            // On iOS 26 the last visible row can also be the Access tokens title.
+            if #unavailable(iOS 27), element.label == "Access tokens" { return true }
+            return shared.contains(element.label) || element.label == "Change password"
         }
         return isSidebarIssue(issue, element: element) || isReflowIssue(issue, element: element)
     }
@@ -313,12 +352,11 @@ private struct AuditBounds {
            ["form-brand", "form-model", "form-notes"].contains(element.identifier) {
             return true
         }
-        // In the iPad sidebar and on iPhone 17 with iOS 26, the last area moves
-        // below the window. testPlaces scrolls back to it and measures both sizes.
+        // In the sidebar and on both phone runtimes the last area moves below the window.
+        // testPlaces scrolls back to it and measures both sizes.
         if scene == "G13-places", auditSize == "large", issue.auditType == .dynamicType,
            let element, element.elementType == .staticText, element.identifier.isEmpty, element.label == "Attic" {
-            if #unavailable(iOS 27) { return true }
-            return UIDevice.current.userInterfaceIdiom == .pad
+            return true
         }
         // Growing the metadata scrolls these two actions off the initial screen. XCTest loses
         // their nodes. testAdminHomeAndTenant scrolls to the buttons and measures them again
