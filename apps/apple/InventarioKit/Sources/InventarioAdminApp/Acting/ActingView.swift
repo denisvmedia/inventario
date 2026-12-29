@@ -97,36 +97,79 @@ private struct ActingBanner: View {
     @State private var now = ContinuousClock.now
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "shield.fill").accessibilityHidden(true)
-            VStack(alignment: .leading) {
-                Text(.Acting.actingAs(session.account.displayName))
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .accessibilityIdentifier("acting-as")
-                Text(.Acting.actingLeft(countdown))
-                    .font(.footnote.monospacedDigit())
-                    .accessibilityIdentifier("acting-left")
+        ActingStrip(name: session.account.displayName, countdown: countdown, end: end)
+            .task {
+                while !Task.isCancelled {
+                    now = .now
+                    try? await Task.sleep(for: .seconds(1))
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(.Acting.actingEnd, action: end)
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("end-acting")
-        }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .background(Color.brandSurface)
-        .task {
-            while !Task.isCancelled {
-                now = .now
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
     }
 
     private var countdown: String {
         let left = max(0, now.duration(to: session.until).components.seconds)
         return String(format: "%02lld:%02lld", left / 60, left % 60)
+    }
+}
+
+struct ActingStrip: View {
+    let name: String
+    let countdown: String
+    let end: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                shield
+                VStack(alignment: .leading) {
+                    identity
+                    remaining
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                finish
+            }
+            // Give the name its own row before a long translation of End squeezes it out.
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    shield
+                    identity
+                }
+                HStack(spacing: 4) {
+                    remaining
+                    Spacer(minLength: 0)
+                    finish
+                }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .background(Color.brandSurface)
+    }
+
+    private var shield: some View {
+        Image(systemName: "shield.fill").accessibilityHidden(true)
+    }
+
+    private var identity: some View {
+        Text(.Acting.actingAs(name))
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(3)
+            .truncationMode(.middle)
+            .accessibilityIdentifier("acting-as")
+    }
+
+    private var remaining: some View {
+        Text(.Acting.actingLeft(countdown))
+            .font(.footnote.monospacedDigit())
+            .minimumScaleFactor(0.85)
+            .accessibilityIdentifier("acting-left")
+    }
+
+    private var finish: some View {
+        Button(.Acting.actingEnd, action: end)
+            .buttonStyle(.borderedProminent)
+            .fixedSize()
+            .accessibilityIdentifier("end-acting")
     }
 }
