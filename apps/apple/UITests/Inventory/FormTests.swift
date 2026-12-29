@@ -21,8 +21,7 @@ final class FormTests: AppTestCase {
 
         // The same request goes out again after a restart.
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeNotice("Saving was interrupted")
         press(button("main-action"))
         wait("The page of the item does not open") {
@@ -59,8 +58,7 @@ final class FormTests: AppTestCase {
         wait("The form stays") { !self.field("form-name").exists }
 
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeInventory()
         XCTAssertFalse(field("form-name").exists)
         XCTAssertFalse(server.targets.contains { $0.hasPrefix("POST /api/v1/g/home/drafts") })
