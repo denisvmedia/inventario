@@ -6,6 +6,7 @@ struct PlaceContent: View {
     @Environment(\.close) private var close
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isFieldFocused: Bool
+    @State private var searchKey: KeyboardAction?
     @State private var isFiltering = false
     @State private var pending: PendingAction?
     @State private var edited: PlaceEdit?
@@ -29,9 +30,6 @@ struct PlaceContent: View {
             .modifier(PlaceEditLayer(edited: $edited, workspace: workspace) { close() })
             .attaches(page.attaching, to: workspace.target(page.id, page.kind.uploads), in: workspace)
             .environment(\.newItemArea, page.list.query.area)
-            .focusedSceneValue(
-                \.searchList, page.part == .items && !page.list.selection.isActive ? KeyboardAction(perform: find) : nil
-            )
     }
 
     // MARK: - The parts
@@ -90,6 +88,11 @@ struct PlaceContent: View {
                 if page.part == .items, page.list.isFiltered { FilterRow(list: page.list, workspace: workspace) }
             }
         }
+        // Keep the command with the bar that owns the search field. Publishing a new
+        // closure around the whole list on every layout can keep focus updates running.
+        .onAppear { searchKey = KeyboardAction(perform: find) }
+        .onDisappear { searchKey = nil }
+        .focusedSceneValue(\.searchList, page.part == .items && !page.list.selection.isActive ? searchKey : nil)
     }
 
     private var parts: some View {
@@ -102,8 +105,10 @@ struct PlaceContent: View {
         .frame(minHeight: BarSize.button)
     }
 
-    private func find() {
-        if page.isSearching { isFieldFocused = true } else { page.isSearching = true }
+    private var find: () -> Void {
+        { [page, focus = $isFieldFocused] in
+            if page.isSearching { focus.wrappedValue = true } else { page.isSearching = true }
+        }
     }
 
     private var search: some View {

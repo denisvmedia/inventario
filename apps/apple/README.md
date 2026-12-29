@@ -632,8 +632,11 @@ On an iPad, the menu bar lists the shortcuts for the open inventory.
 
 - **File** opens a new item with Command-N if you can add one. Arrow keys move the focus
   between rows and tiles. Return opens the focused row.
-- **Edit** gives the list's search field the focus with Command-F. Delete asks before
-  moving selected items to Trash. In a text field, Delete edits the text.
+- **Edit** gives the list's search field the focus with Command-F. To check which list
+  receives the search, open an area in Places and press Command-F on its Items tab.
+  Type a few letters, close the search and switch to the inventory's Items tab.
+  Command-F should now search the whole inventory. Delete asks before moving selected
+  items to Trash. In a text field, Delete edits the text.
 - **View** reloads the inventory with Command-R. Command-comma opens Settings from the app menu.
 - **Go** opens Items, Places, Activity, Files or Inbox with Command-1 through Command-5.
 - Escape closes a sheet or ends a selection. The form still asks before discarding edits.
