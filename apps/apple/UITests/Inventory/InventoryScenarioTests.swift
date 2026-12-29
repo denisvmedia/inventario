@@ -44,8 +44,7 @@ final class InventoryScenarioTests: ScenarioTestCase {
         // XCTest sees the app in the background before the app knows it and saves where the person is.
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
 
         wait("The tiles are gone") { self.item("Bicycle").exists && self.isTile(self.item("Bicycle")) }
         XCTAssertEqual(search.value as? String, "Bicycle")

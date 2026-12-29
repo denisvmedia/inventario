@@ -42,7 +42,11 @@ final class BulkTests: AppTestCase {
     func testOnlyTheLentItemStaysBehind() throws {
         try chooseTwo(severalInventories: true)
         press(button("bulk-more"))
-        press(app.buttons["Move to another inventory"].firstMatch)
+        let entry = button("bulk-inventory")
+        see(entry)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard covers the selection menu")
+        XCTAssertEqual(entry.label, "Move to another inventory")
+        press(entry)
         press(button("destination-Office"))
         see(button("bulk-area-none"))
         let move = button("confirm-move")
@@ -66,8 +70,7 @@ final class BulkTests: AppTestCase {
         wait("The app stays on the screen") { self.app.state != .runningForeground }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeCount("2 selected")
         reach(item("Armchair"))
         press(item("Armchair"))

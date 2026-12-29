@@ -54,8 +54,7 @@ final class UploadTests: AppTestCase {
         wait("The line does not lead to the card") { self.button("discard-uploads").isHittable }
         app.terminate()
         server = try finish { try await StubInventario.start(in: world, port: port) }
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         wait("The photo is lost") { files.names(of: "2").filter { $0 == self.photo }.count == 2 }
     }
 
@@ -81,6 +80,39 @@ final class UploadTests: AppTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Invoice of the shop.pdf'")).firstMatch
         for _ in 0..<6 where !row.exists { page.swipeUp() }
         see(row)
+    }
+
+    /// Losing the process while offline must not lose a photo or upload the same one twice.
+    func testFiveCameraPhotosSurviveAnOfflineRelaunch() throws {
+        let world = StubInventario.World()
+        let files = world.files
+        let first = try finish { try await StubInventario.start(in: world) }
+        let port = first.port
+        launch(on: first.address, ["-inventario-sample-camera", "on"])
+        openItem("Bicycle")
+        let original = files.names(of: "2")
+        press(button("add-photo"))
+        press(app.buttons["Take a photo"].firstMatch)
+        for _ in 1...5 { press(button("shutter")) }
+        wait("The camera did not keep all five shots") { self.app.images.matching(identifier: "shot").count == 5 }
+        XCTAssertEqual(button("use-photos").label, "Use 5 photos")
+
+        try finish { await first.stop() }
+        press(button("use-photos"))
+        wait("The queue did not keep five files") { self.uploads.exists && self.uploads.label.contains("5 files") }
+        XCTAssertEqual(files.names(of: "2"), original)
+        app.terminate()
+
+        let server = try finish { try await StubInventario.start(in: world, port: port) }
+        app.launchArguments = []
+        app.launch()
+        wait("Bicycle did not get five photos") { files.names(of: "2").count >= original.count + 5 }
+        let photos = files.attached(to: "2").filter { $0.name == "Photo.jpg" }
+        XCTAssertEqual(photos.count, 5)
+        XCTAssertTrue(photos.allSatisfy { $0.type == "image/jpeg" && !$0.sum.isEmpty })
+        // The fixture hashes the file bytes alone, without the changing multipart boundaries.
+        XCTAssertEqual(Set(photos.map(\.sum)).count, 5)
+        XCTAssertEqual(server.targets.filter { $0.hasPrefix("POST ") && $0.contains("/uploads/") }.count, 5)
     }
 
     private func addPhoto() {

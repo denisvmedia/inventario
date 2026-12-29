@@ -15,8 +15,7 @@ final class FormScenarioTests: ScenarioTestCase {
 
         // Nothing tells the app that it is about to end.
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         wait("The name is gone") { self.field("form-name").value as? String == name }
         press(button("main-action"))
 
