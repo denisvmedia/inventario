@@ -25,13 +25,16 @@ final class GalleryTests: GalleryCase {
     private func openGallerySettings() {
         let account = button("account")
         press(account)
-        // A freshly launched phone can lose the tap even after the list settles. Retry only
-        // on the seeded Items page, never over the inventory chooser or in navigation tests.
+        // On a fresh phone the Items header can ignore even a second tap. If we're still
+        // on Items, use the same account button in the system toolbar on Places. Only the
+        // gallery takes this route. The navigation tests still exercise the Items header.
         if !button("settings").exists, !button("open-account").waitForExistence(timeout: 5),
            search.exists, button("scan").exists, account.exists, account.isHittable,
            !button("settings").exists, !button("open-account").exists {
-            print("Still on Items. Tapping the account button once more for the gallery.")
-            account.tap()
+            let places = tab("Places")
+            press(places)
+            wait("The gallery could not switch to Places") { places.isSelected }
+            press(account)
         }
         finishOpeningSettings()
     }
