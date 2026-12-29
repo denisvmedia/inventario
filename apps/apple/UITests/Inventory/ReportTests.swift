@@ -7,20 +7,25 @@ final class ReportTests: AppTestCase {
 
     func testWarrantyFiguresBecomeRowsAtTheLargestTextSize() throws {
         try openExpiringWarranties(largeText: true)
-        #if targetEnvironment(simulator)
-        // The Items root is still in the stack. Its search field must not take the shortcut.
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            reach(search)
-            app.typeKey("f", modifierFlags: .command)
-            seeFocus(search)
-        }
-        #endif
     }
 
     private func openExpiringWarranties(largeText: Bool) throws {
         let server = try startServer()
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        #if targetEnvironment(simulator)
+        let checkShortcut = largeText && UIDevice.current.userInterfaceIdiom == .pad
+        let replacingWindow = checkShortcut && app.state != .notRunning
+        #endif
         launch(on: server.address, largeText ? size : [])
+        #if targetEnvironment(simulator)
+        // As in KeyboardTests, iPadOS 26 can lose the first key when replacing a window.
+        // Send Escape on the root list before navigating. Never retry Command-F.
+        if #unavailable(iOS 27), replacingWindow {
+            reach(button("account"))
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            reach(button("account"))
+        }
+        #endif
         openSettings()
         scroll(to: button("reports"))
         press(button("reports"))
@@ -36,6 +41,14 @@ final class ReportTests: AppTestCase {
         wait("The warranty filter did not reach the list") {
             server.targets.contains { $0.contains("/commodities?") && $0.contains("warranty_status=expiring") }
         }
+        #if targetEnvironment(simulator)
+        // The Items root is still in the stack. Its search field must not take the shortcut.
+        if checkShortcut {
+            reach(search)
+            app.typeKey("f", modifierFlags: .command)
+            seeFocus(search)
+        }
+        #endif
     }
 
     func testALabelIsRebuiltWhenTheSheetChanges() throws {
