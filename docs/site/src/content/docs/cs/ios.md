@@ -1,7 +1,7 @@
 ---
 title: Aplikace pro iPhone a iPad
 description: Připojte se k serveru Inventario, přidávejte položky fotoaparátem a pracujte se soubory na iPhonu a iPadu.
-sourceHash: "a15373f31e89fbc185ff2434da3533196c4e1e3b"
+sourceHash: "3eeb95621fc13857fd063e95097b3848ab7295b2"
 ---
 
 **Inventario** vyžaduje iOS nebo iPadOS 26 či novější a server Inventario
@@ -59,6 +59,11 @@ otevřete také účtenku nebo návod. Co můžete měnit, závisí na
    opravu zvolte **Servis**, pro pravidelnou péči **Naplánovat údržbu**.
    Na kartě **Aktivita** najdete blížící se termíny. Na kartě **Místa**
    otevřete umístění a oblast a podívejte se, co tam máte.
+
+Pokud některou fotku nechcete přidat, před uložením klepněte na × na její
+miniatuře. Ve fotoaparátu VoiceOver u tlačítka pro odebrání přečte číslo
+fotky. Ve formuláři položky přečte pořadí a název souboru, takže rozlišíte
+i dva soubory se stejným názvem.
 
 Na kartě **Soubory** najdete fotky i dokumenty. Dlouhé názvy souborů se
 na dlaždicích zalomí na více řádků při každé velikosti písma. Ve verzi
