@@ -52,14 +52,7 @@ extension AppTestCase {
         try run(.dynamicType)
 
         func run(_ checks: XCUIAccessibilityAuditType) throws {
-            do {
-                try app.performAccessibilityAudit(for: checks, reportIssue)
-            } catch let error as NSError
-                where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
-                // On iPadOS 26 XCTest can time out before it finishes inspecting the
-                // screen. Repeat just that unfinished pass once. Reported issues remain
-                // failures, and a second timeout or any other error fails the test.
-                print("\(scene) audit \(checks.rawValue) timed out. Repeating the unfinished pass once.")
+            try retryAuditTimeout(in: scene, checks: checks) {
                 try app.performAccessibilityAudit(for: checks, reportIssue)
             }
         }
@@ -70,6 +63,20 @@ extension AppTestCase {
                 return true
             }
             return self.recordIssue(issue, in: scene, bounds: bounds)
+        }
+    }
+
+    // On iPadOS 26 XCTest can time out before it finishes inspecting the screen.
+    // Retry only that pass. Earlier findings, a second timeout and all other errors still fail.
+    private func retryAuditTimeout(
+        in scene: String, checks: XCUIAccessibilityAuditType, _ audit: () throws -> Void
+    ) throws {
+        do {
+            try audit()
+        } catch let error as NSError
+            where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+            print("\(scene) audit \(checks.rawValue) timed out. Repeating the unfinished pass once.")
+            try audit()
         }
     }
 
@@ -115,11 +122,13 @@ extension AppTestCase {
             XCTAssertGreaterThan(node.frame.minY, 0)
             XCTAssertLessThan(node.frame.maxY, bar.minY - 44, text.label)
         }
-        try app.performAccessibilityAudit(for: .contrast) { issue in
-            // This additional pass checks just the text we moved. The original
-            // viewport still gets the full audit, including any unidentified issue.
-            guard let node = try? issue.element?.snapshot() else { return false }
-            return !labels.contains { $0.label == node.label }
+        try retryAuditTimeout(in: scene, checks: .contrast) {
+            try app.performAccessibilityAudit(for: .contrast) { issue in
+                // This additional pass checks just the text we moved. The original
+                // viewport still gets the full audit, including any unidentified issue.
+                guard let node = try? issue.element?.snapshot() else { return false }
+                return !labels.contains { $0.label == node.label }
+            }
         }
     }
 
