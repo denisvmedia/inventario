@@ -279,8 +279,6 @@ final class AccessibilityTests: AppTestCase {
 }
 
 private extension AccessibilityTests {
-    // iOS 26 exposes the incoming tab before it finishes fading in.
-    // Wait for the text to stop changing before sampling its contrast.
     func launchForm(sidebar: Bool) {
         launch(on: server.address)
         if sidebar {
@@ -299,6 +297,8 @@ private extension AccessibilityTests {
         }
     }
 
+    // iOS 26 exposes the incoming tab before it finishes fading in.
+    // Wait for the text to stop changing before sampling its contrast.
     func waitForTab(_ element: XCUIElement) {
         reach(element)
         if #unavailable(iOS 27) {
@@ -321,20 +321,6 @@ private extension AccessibilityTests {
         reach(item("Camera"))
         checkControl("clear-search")
         openItem("Camera")
-    }
-
-    func checkAccountRow(_ id: String) {
-        let row = button(id)
-        scroll(to: row)
-        reach(row)
-        let height = row.frame.height
-        print("G18 \(id) at \(auditSize ?? ""): \(height) pt")
-        if auditSize == "large" {
-            XCTAssertGreaterThanOrEqual(height, 44, id)
-            XCTAssertLessThan(height, 100, id)
-        } else {
-            XCTAssertGreaterThan(height, 100, id)
-        }
     }
 
     func startAudit(items ids: [Int] = [1, 2, 3, 7]) throws {
@@ -378,23 +364,5 @@ private extension AccessibilityTests {
     func turnToLandscape() {
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The device did not turn") { self.app.frame.width > self.app.frame.height }
-    }
-
-    func checkControl(_ id: String) {
-        let control = button(id)
-        // SwiftUI can still be moving the camera controls between the top and the side after rotation.
-        var previous = CGRect.null
-        wait("\(id) never reaches a 44-point target") {
-            guard control.exists else { return false }
-            let frame = control.frame
-            defer { previous = frame }
-            return frame == previous && frame.width >= 44 && frame.height >= 44
-                && self.app.frame.insetBy(dx: -1, dy: -1).contains(frame) && control.isHittable
-        }
-        checkFrame(control)
-        XCTAssertFalse(control.label.isEmpty, id)
-        XCTAssertTrue(control.isHittable, id)
-        XCTAssertGreaterThanOrEqual(control.frame.width, 44, id)
-        XCTAssertGreaterThanOrEqual(control.frame.height, 44, id)
     }
 }

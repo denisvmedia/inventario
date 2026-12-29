@@ -153,30 +153,6 @@ extension AppTestCase {
         return frame
     }
 
-    // Independently verify the change in height between real launches on iOS 26.
-    // The thresholds lie between the measured default and maximum heights.
-    func checkGrowth(_ element: XCUIElement, at threshold: CGFloat) {
-        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
-        see(element)
-        let height = element.frame.height
-        print("\(element.identifier) at \(auditSize ?? ""): \(height) pt")
-        XCTAssertGreaterThan(height, 0)
-        if auditSize == "large" {
-            XCTAssertLessThan(height, threshold)
-        } else {
-            XCTAssertGreaterThan(height, threshold)
-        }
-    }
-
-    func checkPasswordButton() {
-        let reveal = button("show-password")
-        if !reveal.exists || !reveal.isHittable { scroll(to: reveal) }
-        checkFrame(reveal)
-        XCTAssertGreaterThanOrEqual(reveal.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(reveal.frame.height, 44)
-        XCTAssertEqual(password.label, "Password")
-    }
-
     func checkFrame(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         see(element, file: file, line: line)
         let bounds = element.frame
