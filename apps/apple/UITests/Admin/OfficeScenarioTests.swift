@@ -3,13 +3,20 @@ import XCTest
 /// The back office and the inventory the operator opens for support.
 final class OfficeScenarioTests: ScenarioTestCase {
     private func visitTeammate() {
-        press(button("act-as"))
+        let start = button("act-as")
+        reach(start)
+        XCTAssertEqual(start.label, "Sign in as the user")
+        start.tap()
         press(app.alerts.buttons["Sign in as the user"])
         see(item("Bicycle"))
         let banner = app.staticTexts["acting-as"].firstMatch
         see(banner)
-        XCTAssertTrue(banner.label.contains("Test Teammate"))
-        see(app.staticTexts["acting-left"].firstMatch)
+        XCTAssertEqual(banner.label, "You are signed in as Test Teammate")
+        let remaining = app.staticTexts["acting-left"].firstMatch
+        see(remaining)
+        let initial = remaining.label
+        XCTAssertNotNil(initial.range(of: #"^Time left: [0-9]+:[0-5][0-9]$"#, options: .regularExpression), initial)
+        XCTAssertEqual(button("end-acting").label, "End")
         keepPicture("A01-acting")
         let account = button("account")
         see(account)
@@ -26,6 +33,9 @@ final class OfficeScenarioTests: ScenarioTestCase {
         see(button("sign-in-history"))
         XCTAssertFalse(button("access-tokens").exists)
         XCTAssertFalse(button("personal-export").exists)
+        // The banner should stay accessible and keep counting down while navigating.
+        see(remaining)
+        XCTAssertNotEqual(remaining.label, initial)
         keepPicture("A01-account")
         // The operator's own navigation stack remains mounted behind this inventory.
         let accountBar = app.navigationBars["Account"]
@@ -38,6 +48,7 @@ final class OfficeScenarioTests: ScenarioTestCase {
         XCTAssertFalse(button("delete-account").exists)
         keepPicture("A01-settings")
         press(button("end-acting"))
+        wait("The borrowed session banner stays after End") { !banner.exists && !remaining.exists }
     }
 
     private func openTenant(as email: String) {
