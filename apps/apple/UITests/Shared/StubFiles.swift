@@ -50,10 +50,12 @@ final class StubFiles: Sendable {
 
     // MARK: - What a test wants to know
 
-    /// The names of the files that were attached to an item or an area, in this order.
-    func names(of item: String) -> [String] {
-        state.withLock { $0.files.filter { $0.items.contains(item) }.map(\.name) }
+    /// A snapshot of the attachments. Camera photos can have identical names.
+    func attached(to item: String) -> [File] {
+        state.withLock { $0.files.filter { $0.items.contains(item) } }
     }
+
+    func names(of item: String) -> [String] { attached(to: item).map(\.name) }
 
     /// A size limit the operator can lift while a photo waits for another try.
     func limitUploads(_ limited: Bool) { state.withLock { $0.hasUploadLimit = limited } }

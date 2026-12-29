@@ -372,3 +372,14 @@ extension XCUIElement {
         buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
     }
 }
+
+extension AppTestCase {
+    /// SwiftUI can expose the whole row as a switch. On a narrow phone, 95% of its
+    /// width can land on the outside edge of the track. Aim inside the trailing control.
+    func tapSwitch(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        reach(element, file: file, line: line)
+        let inset = min(40, element.frame.width / 2)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -inset, dy: 0)).tap()
+    }
+}
