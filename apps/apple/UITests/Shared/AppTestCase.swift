@@ -21,8 +21,7 @@ class AppTestCase: XCTestCase {
     func launch(_ arguments: String...) { launch(arguments) }
 
     private func launch(_ arguments: [String]) {
-        app.launchArguments = ["-inventario-reset"] + arguments
-        app.launch()
+        app.launchForTest(["-inventario-reset"] + arguments)
     }
 
     /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
@@ -343,6 +342,16 @@ class AppTestCase: XCTestCase {
     }
 }
 
+extension XCUIApplication {
+    /// Tests use English labels unless a scenario asks for another language. A launch on a
+    /// physical device can otherwise use the system language even with an English test plan.
+    func launchForTest(_ arguments: [String] = []) {
+        let language = arguments.contains("-AppleLanguages") ? [] : ["-AppleLanguages", "(en)"]
+        launchArguments = language + arguments
+        launch()
+    }
+}
+
 extension XCUIElement {
     func scrollPage(towardTop: Bool) {
         guard frame.width > frame.height else {
@@ -361,5 +370,16 @@ extension XCUIElement {
     /// English and in the language of the iPad that the tests run on. One with an identifier needs only that.
     func systemButton(_ names: String...) -> XCUIElement {
         buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
+    }
+}
+
+extension AppTestCase {
+    /// SwiftUI can expose the whole row as a switch. On a narrow phone, 95% of its
+    /// width can land on the outside edge of the track. Aim inside the trailing control.
+    func tapSwitch(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        reach(element, file: file, line: line)
+        let inset = min(40, element.frame.width / 2)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -inset, dy: 0)).tap()
     }
 }

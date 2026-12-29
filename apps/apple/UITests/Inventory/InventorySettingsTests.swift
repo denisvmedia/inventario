@@ -42,13 +42,17 @@ final class InventorySettingsTests: AppTestCase {
         launch(on: server.address, with: StubInventario.passwordWithTwoInventories)
         wait("Nothing opens") { self.button("inventory-Home").exists || self.button("account").exists }
         if button("inventory-Home").exists { press(button("inventory-Home")) }
+        // The Items header can lose the tap as the inventory chooser disappears.
+        // Use the system toolbar on Places. FrameTests covers the Items button directly.
+        let places = tab("Places")
+        press(places)
+        wait("Places did not open") { places.isSelected }
         openSettings()
         press(button("inventory-settings"))
         let maintenance = app.switches["section-maintenance"].firstMatch
         scroll(to: maintenance)
         for (value, hidden) in [("0", 1), ("1", 0)] {
-            // The element of the row is wider than the switch at its end.
-            maintenance.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            tapSwitch(maintenance)
             wait("The switch is not saved") {
                 maintenance.value as? String == value
                     && self.server.requests.filter { $0.method == "PUT" }.last.map {
@@ -67,8 +71,17 @@ final class InventorySettingsTests: AppTestCase {
         replaceText(of: field("confirm-name"), with: "Home")
         press(button("main-action"))
 
-        // The only one that is left opens.
-        wait("The inventory is still there") { !self.button("main-action").exists && self.button("account").exists }
+        // A button from the old navigation bar can remain in the accessibility tree
+        // while the only remaining inventory opens. Check the switch on the server
+        // and use a fresh toolbar before verifying the account.
+        wait("Office did not open after deleting Home") {
+            self.server.targets.contains("DELETE /api/v1/groups/Home")
+                && self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") }
+                && !self.button("main-action").exists
+        }
+        let activity = tab("Activity")
+        press(activity)
+        wait("Activity did not open") { activity.isSelected }
         press(button("account"))
         see(button("open-account"))
         XCTAssertTrue(button("open-inventories").label.contains("Office"))

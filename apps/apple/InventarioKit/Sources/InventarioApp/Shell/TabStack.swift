@@ -51,7 +51,13 @@ struct TabStack<Root: View>: View {
         }
         .actions(of: .root(tab), in: navigator)
         .environment(\.topRow, topRow)
-        .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+        // A keyboard in a sheet can temporarily shrink the tab below the split threshold during
+        // rotation. Measure behind the keyboard so the sheet keeps its presenting navigation stack.
+        .background {
+            Color.clear
+                .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+                .ignoresSafeArea(.keyboard)
+        }
         .onGeometryChange(for: EdgeInsets.self, of: \.safeAreaInsets) { insets = $0 }
         .onChange(of: bannerRoom, initial: true) { tellBanners() }
         .onChange(of: navigator.tab) { tellBanners() }

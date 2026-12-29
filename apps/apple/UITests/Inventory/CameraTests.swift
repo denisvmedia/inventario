@@ -56,8 +56,7 @@ final class CameraTests: AppTestCase {
         wait("There are not two photos") { self.shots.count == 2 }
 
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
 
         let products = app.buttons.matching(identifier: "product")
         wait("The products are not there") { products.count == 2 }
