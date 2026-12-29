@@ -3,8 +3,11 @@ import SwiftUI
 extension View {
     /// A filter bar directly below the system's large title. On iOS 26 a second
     /// scroll edge above the filters blurs the title and subtitle at rest.
-    @ViewBuilder func filtersBelowTitle<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 27, *) {
+    /// On iOS 27, a tall bar can collapse a place's large subtitle even at the top of the list.
+    @ViewBuilder func filtersBelowTitle<Bar: View>(
+        asInset: Bool = false, @ViewBuilder _ bar: () -> Bar
+    ) -> some View {
+        if #available(iOS 27, *), !asInset {
             safeAreaBar(edge: .top, spacing: 0) { bar() }
         } else {
             safeAreaInset(edge: .top, spacing: 0) {

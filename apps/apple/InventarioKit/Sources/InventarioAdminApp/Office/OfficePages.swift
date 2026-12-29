@@ -90,8 +90,12 @@ struct TenantPage: View {
             if office.full {
                 Section {
                     Button { action = .edit } label: {
-                        Text(.Office.edit).foregroundStyle(.primary)
+                        Text(.Office.edit)
+                            .foregroundStyle(Color.primary)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("edit-tenant")
                     if tenant.active {
                         Button(role: .destructive) { action = .suspend } label: {

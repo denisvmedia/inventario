@@ -39,6 +39,7 @@ public struct SignInScreen<Remedy: View>: View {
     @Environment(\.isCovered) private var isCovered
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     /// The admin app has none.
     @Environment(Uploads.self) private var uploads: Uploads?
@@ -188,6 +189,12 @@ public struct SignInScreen<Remedy: View>: View {
                     }
                 }
             }
+            // On a small iPad the last account link can end behind the fixed Sign in button.
+            // Leave enough scroll content to bring the whole row above the fade.
+            .contentMargins(
+                .bottom, offersAccounts && width == .regular && typeSize.isAccessibilitySize ? BarSize.button : nil,
+                for: .scrollContent
+            )
         }
         // It would be empty, and the keyboard leaves little room.
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -247,17 +254,23 @@ public struct SignInScreen<Remedy: View>: View {
     }
 
     private var forgotPassword: some View {
-        Button(.Start.forgotPassword) { request = .newPassword }
-            .accessibilityIdentifier("forgot-password")
+        Button { request = .newPassword } label: {
+            Text(.Start.forgotPassword).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("forgot-password")
     }
 
     private var createAccount: some View {
-        Button(.Start.createAccount) { request = .newAccount }
-            .accessibilityIdentifier("create-account")
+        Button { request = .newAccount } label: {
+            Text(.Start.createAccount).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("create-account")
     }
 
     /// Whether the links fit below the main button, with the keyboard on the screen. Otherwise they are in the form.
-    private var hasRoom: Bool { height == .regular && !typeSize.isAccessibilitySize }
+    /// On wide screens keep the links with the fields at all sizes. Moving them between the
+    /// form and the footer while text grows replaces the buttons under VoiceOver.
+    private var hasRoom: Bool { width == .compact && height == .regular && !typeSize.isAccessibilitySize }
 
     // MARK: State
 

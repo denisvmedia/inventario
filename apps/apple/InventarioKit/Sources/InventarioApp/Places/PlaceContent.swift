@@ -18,9 +18,9 @@ struct PlaceContent: View {
         part
             .modifier(BelowBar())
             .contentMargins(.top, 0, for: .scrollContent)
-            .filtersBelowTitle { bar }
+            .filtersBelowTitle(asInset: showsAboutInBar) { bar }
             .navigationTitle(Text(verbatim: [look.icon, look.name].filter { !$0.isBlank }.joined(separator: " ")))
-            .navigationSubtitle(Text(verbatim: look.about ?? ""))
+            .navigationSubtitle(Text(verbatim: showsAboutInBar ? "" : look.about ?? ""))
             .toolbar { tools }
             .modifier(ItemActionLayer(pending: $pending, workspace: workspace))
             .sheet(isPresented: $isFiltering) {
@@ -54,8 +54,31 @@ struct PlaceContent: View {
 
     // MARK: - Around them
 
+    // On iOS 27 the system can collapse the large subtitle even before the first scroll.
+    // Keep the count and address at the requested size above the picker in that case.
+    private var showsAboutInBar: Bool {
+        if #available(iOS 27, *) { return typeSize.isAccessibilitySize }
+        return false
+    }
+
+    private func subtitle(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(.brandMuted)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .dynamicTypeSize(typeSize)
+            .accessibilityIdentifier("place-about")
+            .accessibilityShowsLargeContentViewer { Text(verbatim: text) }
+    }
+
     private var bar: some View {
         VStack(spacing: 0) {
+            if showsAboutInBar, let about = look.about {
+                subtitle(about)
+                    .padding(.horizontal, BarSize.margin)
+                    .padding(.bottom, 8)
+            }
             if page.part == .items, page.list.selection.isActive {
                 SelectionHead(selection: page.list.selection)
             } else {
@@ -125,17 +148,7 @@ struct PlaceContent: View {
         }
         // The system writes the line below a large title in a very small size.
         ToolbarItem(placement: .largeSubtitle) {
-            if let about = look.about {
-                Text(verbatim: about)
-                    .font(.subheadline)
-                    .foregroundStyle(.brandMuted)
-                    .lineLimit(1)
-                    // An iPad would put it into the middle.
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .dynamicTypeSize(typeSize)
-                    .accessibilityIdentifier("place-about")
-                    .accessibilityShowsLargeContentViewer { Text(verbatim: about) }
-            }
+            if !showsAboutInBar, let about = look.about { subtitle(about) }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             switch page.part {

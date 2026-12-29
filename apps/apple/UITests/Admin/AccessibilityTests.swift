@@ -26,6 +26,12 @@ final class AccessibilityTests: ScenarioTestCase {
         press(tenant)
         reach(button("tenant-users"))
         try audit("G28-tenant")
+        let edit = button("edit-tenant")
+        if !edit.exists || !edit.isHittable { scroll(to: edit) }
+        reach(edit)
+        XCTAssertEqual(edit.label, "Edit")
+        XCTAssertGreaterThanOrEqual(edit.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(edit.frame.height, 44)
         // The last two actions move below the first screen as the tenant metadata grows.
         // Measure the actual buttons after scrolling the list, without activating either one.
         let delete = button("Delete tenant")

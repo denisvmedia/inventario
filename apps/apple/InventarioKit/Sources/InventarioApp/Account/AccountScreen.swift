@@ -17,6 +17,7 @@ struct AccountScreen: View {
     }
 
     @Environment(\.open) private var open
+    @Environment(\.horizontalSizeClass) private var width
     @Environment(Home.self) private var home
     @Environment(Person.self) private var person
     @Environment(Banners.self) private var banners: Banners?
@@ -58,6 +59,8 @@ struct AccountScreen: View {
             .listRowBackground(Color.brandSurface)
         }
         .pageList(.Account.account)
+        // Let the last hint scroll clear of the fade above the bottom tabs.
+        .contentMargins(.bottom, width == .compact ? BarSize.button : nil, for: .scrollContent)
         .refreshable { await load() }
         // Also when the person comes back, because the page of the second step can have changed it.
         .task(id: workspace.version) { await load() }
