@@ -630,6 +630,7 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900
+          INVENTARIO_RETRY_MISSING_DESTINATION: '1'
         run: |
           # When macOS mounts the runtime again, the simulator that runs on it shuts down, so the tests start again. They
           # also do after a simulator that hangs.
@@ -667,7 +668,8 @@ jobs:
             if ((status == 0)); then exit 0; fi
             after="$(losses)"
             # A lost runtime makes tests fail, too. One that fails for another reason does so in the next try as well.
-            if ((status != 124)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
+            # Status 75 means Xcode could no longer find the booted device before the first test.
+            if ((status != 124 && status != 75)) && [[ "${after:-0}" -le "${before:-0}" ]]; then exit 1; fi
             if ((try == 3)); then exit 1; fi
             echo "::warning::The simulator hangs or has lost its runtime. The tests start again."
             echo "repeated=true" >> "$GITHUB_OUTPUT"
