@@ -63,7 +63,10 @@ struct CameraBench {
 
     /// Labels begin with "item" or "area".
     func open(_ purpose: CameraModel.Purpose = .newItem, limit: Int = 5) -> CameraModel {
-        CameraModel(purpose, limit: limit, device: device, folder: folder) { text in
+        // Keep notices visible even when the simulator suspends the test longer than their lifetime.
+        // whatIsShownGoesAwayAfterItsTime exercises expiration separately with a running clock.
+        let clock = NappingClock(wakesAfter: .zero) { _ in }
+        return CameraModel(purpose, limit: limit, device: device, folder: folder, clock: clock) { text in
             text.hasPrefix("item") ? .item(text) : text.hasPrefix("area") ? .area(text) : nil
         }
     }

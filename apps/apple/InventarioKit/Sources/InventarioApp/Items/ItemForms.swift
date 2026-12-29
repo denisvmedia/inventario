@@ -45,6 +45,7 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
     @Environment(\.scrollOffset) private var header
     @State private var made = Once<ListSight>()
     @State private var scroll = RowScroll()
+    @State private var marked: Set<String> = []
     let list: Model
     let form: ListForm
     /// The selected items, for a list with a selection.
@@ -61,7 +62,7 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
     var body: some View {
         let sight = made.value { ListSight(form) }
         ScrollViewReader { reader in
-            List(selection: selection) {
+            List(selection: selection == nil ? nil : $marked) {
                 Section {
                     // One row that is always there, so that there is something to scroll to.
                     VStack(spacing: 0) { top }
@@ -76,6 +77,13 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
                     VStack(spacing: 0) { bottom }.frame(maxWidth: .infinity, minHeight: 1)
                 }
                 .modifier(PlainSection())
+            }
+            // The first update in edit mode can still carry the previous, empty
+            // selection. Let List finish that update before reflecting a menu choice.
+            .onChange(of: selection?.wrappedValue, initial: true) { marked = selection?.wrappedValue ?? [] }
+            .onChange(of: marked) { old, new in
+                guard let selection, selection.wrappedValue == old else { return }
+                selection.wrappedValue = new
             }
             .environment(\.defaultMinListRowHeight, 1)
             .modifier(RowScrollPlace(scroll: scroll))

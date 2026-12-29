@@ -117,8 +117,11 @@ final class OrganizeTests: AppTestCase {
         type("Warranty code", into: field("entry-name"))
         let electronics = app.switches["template-electronics"].firstMatch
         scroll(to: electronics)
+        reach(electronics)
         electronics.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        see(field("default-electronics"))
+        let value = field("default-electronics")
+        scroll(to: value)
+        reach(value)
         keepPicture("O06-field-template")
     }
 

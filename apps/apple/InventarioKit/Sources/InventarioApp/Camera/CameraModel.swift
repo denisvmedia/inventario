@@ -70,10 +70,11 @@ final class CameraModel {
     @ObservationIgnored private var work: [Task<Void, Never>] = []
 
     /// Photos that are in `folder` already are those of a camera that was open when the app ended.
-    init(
+    init<C: Clock>(
         _ purpose: Purpose, limit: Int, device: any CameraDevice, folder: CaptureFolder,
-        label: @escaping (String) -> ItemLabel.Target? = { _ in nil }, hasPhotos: @escaping (Bool) -> Void = { _ in }
-    ) {
+        clock: C = ContinuousClock(), label: @escaping (String) -> ItemLabel.Target? = { _ in nil },
+        hasPhotos: @escaping (Bool) -> Void = { _ in }
+    ) where C.Instant == ContinuousClock.Instant {
         self.purpose = purpose
         self.limit = limit
         self.device = device
@@ -83,8 +84,8 @@ final class CameraModel {
         readsLabels = purpose == .label
         shots = folder.shots()
         lastNumber = 0
-        found = Fading(.seconds(6))
-        problem = Fading(.seconds(3.5))
+        found = Fading(.seconds(6), clock: clock)
+        problem = Fading(.seconds(3.5), clock: clock)
         lastNumber = shots.last?.number ?? 0
     }
 

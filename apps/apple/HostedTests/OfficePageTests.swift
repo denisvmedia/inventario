@@ -38,9 +38,9 @@ struct OfficePageTests {
     }
 
     /// A busy runner needs long for the first file.
-    private func wait(_ failure: Comment, until isMet: () -> Bool) async throws {
+    private func wait(_ failure: Comment, until isMet: () async throws -> Bool) async throws {
         let end = ContinuousClock.now + .seconds(90)
-        while !isMet() {
+        while try await !isMet() {
             try #require(ContinuousClock.now < end, failure)
             try await Task.sleep(for: .milliseconds(100))
         }
@@ -50,11 +50,16 @@ struct OfficePageTests {
     private static func contrast(of picture: UIImage) throws -> Int {
         let image = try #require(picture.cgImage)
         var pixels = [UInt8](repeating: 0, count: image.width * image.height)
-        let context = try #require(CGContext(
-            data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
-            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-        ))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        // Keep the bitmap storage borrowed through the draw, not just context creation.
+        try pixels.withUnsafeMutableBytes { bytes in
+            let bitmap = CGContext(
+                data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue
+            )
+            let context = try #require(bitmap)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
         return Int(pixels.max() ?? 0) - Int(pixels.min() ?? 0)
     }
 
@@ -66,9 +71,12 @@ struct OfficePageTests {
     @Test
     func aLetterIsDrawn() async throws {
         let told = try await show(OfficeSample.letter("Insurance"), as: "Pojištění kola, страховка.docx") { web in
-            // The look of the system previews works for another process, too.
-            let picture = try await web.takeSnapshot(configuration: nil)
-            #expect(try Self.contrast(of: picture) > 100)
+            // Navigation can finish before the first nonblank frame from the preview process.
+            // Keep the same contrast threshold. Propagate snapshot and bitmap errors immediately.
+            try await wait("The letter never became visible") {
+                let picture = try await web.takeSnapshot(configuration: nil)
+                return try Self.contrast(of: picture) > 100
+            }
             // The tabs of a table need it.
             #expect(web.configuration.defaultWebpagePreferences.allowsContentJavaScript)
         }

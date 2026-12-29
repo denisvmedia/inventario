@@ -28,13 +28,17 @@ private final class SlowServer: SignInService {
     /// How many requests for the providers have begun, and how many are under way.
     private(set) var questions = (begun: 0, underWay: 0)
     let providers = Later<[SignInProvider]>()
+    var onAnswer: (() throws -> Void)?
     let login = Later<Result<SignInResult, Failure>>()
     private(set) var visit = Visit.none
 
     func offer() async throws -> [SignInProvider] {
         questions = (questions.begun + 1, questions.underWay + 1)
         defer { questions.underWay -= 1 }
-        return try await providers.value()
+        let answer = try await providers.value()
+        defer { onAnswer = nil }
+        try onAnswer?()
+        return answer
     }
 
     func login(email: String, password: Secret) async throws -> SignInResult { try await login.value().get() }
@@ -150,8 +154,8 @@ extension FocusWishTests {
             #expect(offer.providers == nil)
         }
 
-        /// If nothing is `typed`, the tap comes right after the answer, before the screen has heard of either. A field
-        /// does not take the keyboard while a slow simulator still opens the window.
+        /// If nothing is `typed`, the tap and answer arrive in the same main actor turn, before SwiftUI sees either.
+        /// Yielding to the server and racing the screen to the keyboard can miss that moment on a busy simulator.
         @Test(arguments: [(SignInField.email, ""), (.email, "person"), (.password, "")], [false, true])
         func aLateAnswerLeavesTheKeyboardWhereItIs(
             tapped: (field: SignInField, typed: String), hasProvider: Bool
@@ -162,9 +166,13 @@ extension FocusWishTests {
             try await wait { window.fields.count == 2 && server.questions.underWay == 1 }
             let field = try #require(tapped.field == .email ? window.fields.first : window.fields.last)
             if tapped.typed.isEmpty {
+                try await wait { window.window.isKeyWindow && field.window === window.window }
+                server.onAnswer = {
+                    try #require(field.becomeFirstResponder())
+                    #expect(window.focused === field)
+                }
                 server.providers.come(providers)
-                while !Task.isCancelled, offer.providers == nil { await Task.yield() }
-                try await wait { field.becomeFirstResponder() }
+                try await wait { offer.providers != nil }
             } else {
                 try await wait { field.becomeFirstResponder() }
                 field.insertText(tapped.typed)
@@ -172,10 +180,11 @@ extension FocusWishTests {
                 server.providers.come(providers)
                 try await wait { offer.providers != nil }
             }
+            #expect(offer.providers == providers)
             try await pause()
 
-            #expect(window.focused === field)
-            window.focused?.insertText("@example.org")
+            try #require(window.focused === field)
+            field.insertText("@example.org")
             try await wait { text(in: tapped.field) == tapped.typed + "@example.org" }
         }
 
