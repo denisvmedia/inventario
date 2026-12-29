@@ -640,6 +640,11 @@ On an iPad, the menu bar lists the shortcuts for the open inventory.
   A secondary click opens the same menu as a long press. For a check with Full Keyboard
   Access, move through the buttons in the bar, the rows and their menus with the keyboard.
 
+At the largest text size on iPad, open **Settings → Reports** and tap **Warranty expiring**.
+The filtered list should load and Command-F should focus its search field. Each visible
+list keeps its search command until it disappears. Replacing the command on each layout
+pass could keep iPadOS 27.2 updating focus while the list opened.
+
 Each app has one window. To check a resize, open an item, start a new one and type a
 name. Turn the iPad, then narrow the window in Split View. Check that the name stays
 and that closing the form takes you back to the same item. `KeyboardTests` checks
@@ -648,11 +653,6 @@ outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dis
 Delete and Escape through the responder chain in a window. Verify both keys with a
 physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
-
-At the largest text size on iPad, open **Settings → Reports** and tap **Warranty expiring**.
-The filtered list should load and Command-F should focus its search field. Each visible
-list keeps its search command until it disappears. Replacing the command on each layout
-pass could keep iPadOS 27.2 updating focus while the list opened.
 
 ## Navigation
 
