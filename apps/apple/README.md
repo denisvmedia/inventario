@@ -626,6 +626,12 @@ The log says "App animations complete notification not received", and the test g
 `AppTestCase.tab` finds a tab by its title, because SwiftUI sets the identifier of a tab
 only after the first change of the bar.
 
+Use `app.launchForTest()` to reopen the app without resetting its data. It sets English
+for the app unless the test passes its own `-AppleLanguages` argument. System sheets and
+the keyboard still use the device settings. On a Russian iPad, XCTest could type the
+digits of the sample password into a secure field but dropped the Latin letters.
+Check the keyboard layout if the password length check fails.
+
 ## Accessibility and keyboard
 
 On an iPad, the menu bar lists the shortcuts for the open inventory.
@@ -648,6 +654,12 @@ outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dis
 Delete and Escape through the responder chain in a window. Verify both keys with a
 physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
+
+With the onscreen keyboard, open an item next to its list, choose **Change status**,
+select **Sold** and enter a price. Turn the iPad to landscape with the price field
+focused. The form should keep the price and save it to the same item. The tab measures
+its columns behind the keyboard so the sheet keeps the page that presented it.
+`FrameTests.testThePageAndTheSheetStayWhenTheDeviceTurns` checks this path.
 
 ## Navigation
 

@@ -54,8 +54,7 @@ final class UploadTests: AppTestCase {
         wait("The line does not lead to the card") { self.button("discard-uploads").isHittable }
         app.terminate()
         server = try finish { try await StubInventario.start(in: world, port: port) }
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         wait("The photo is lost") { files.names(of: "2").filter { $0 == self.photo }.count == 2 }
     }
 

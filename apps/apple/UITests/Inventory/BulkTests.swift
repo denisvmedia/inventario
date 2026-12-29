@@ -66,8 +66,7 @@ final class BulkTests: AppTestCase {
         wait("The app stays on the screen") { self.app.state != .runningForeground }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeCount("2 selected")
         reach(item("Armchair"))
         press(item("Armchair"))
