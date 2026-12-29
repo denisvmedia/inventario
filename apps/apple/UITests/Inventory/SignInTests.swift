@@ -18,8 +18,7 @@ final class SignInTests: AppTestCase {
         seeInventory()
         wait("The keyboard stays") { !self.app.keyboards.firstMatch.exists }
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeInventory()
     }
 
