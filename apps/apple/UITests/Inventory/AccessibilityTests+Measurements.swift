@@ -4,7 +4,7 @@ extension AccessibilityTests {
     // Independently verify the change in height between real launches on iOS 26.
     // The thresholds lie between the measured default and maximum heights.
     func checkGrowth(_ element: XCUIElement, at threshold: CGFloat) {
-        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        guard #unavailable(iOS 27) else { return }
         see(element)
         let height = element.frame.height
         print("\(element.identifier) at \(auditSize ?? ""): \(height) pt")

@@ -70,9 +70,9 @@ final class AccessibilityTests: AppTestCase {
             press(photo)
         }
         reach(button("share-file"))
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            checkGrowth(app.descendants(matching: .any)["viewer-title"].firstMatch, at: 75)
-        }
+        checkGrowth(app.descendants(matching: .any)["viewer-title"].firstMatch, at: 75)
+        // Do not turn a live, full-screen viewer back to portrait during the next launch.
+        defer { if needsSidebar { app.terminate() } }
         try audit("G08-photo")
     }
 
@@ -126,6 +126,16 @@ final class AccessibilityTests: AppTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Kitchen'")).firstMatch
         waitForTab(kitchen)
         try auditPage("G13-places")
+        if needsSidebar {
+            // The window returns to portrait before the area buttons get valid hit points.
+            // Wait for the visible row to settle before scroll(to:) asks about the next row.
+            var previous = CGRect.null
+            wait("The Places rows did not settle after rotation") {
+                let frame = (try? kitchen.snapshot())?.frame ?? .null
+                defer { previous = frame }
+                return !frame.isEmpty && frame == previous && self.app.frame.intersects(frame)
+            }
+        }
         let attic = app.buttons.matching(identifier: "area")
             .matching(NSPredicate(format: "label BEGINSWITH 'Attic'")).firstMatch
         scroll(to: attic)
@@ -274,6 +284,8 @@ final class AccessibilityTests: AppTestCase {
             press(button("shutter"))
             for key in ["remove-file", "use-photos", "shutter"] { checkControl(key) }
             keepPicture("G10-camera-landscape-\(language)")
+            // On iOS 26 rotating the previous camera session can leave the next launch black.
+            app.terminate()
         }
     }
 }
@@ -293,6 +305,8 @@ private extension AccessibilityTests {
                 reach(item("Armchair"))
             }
             press(button("ToggleSideBar"))
+            // The sidebar takes focus as it opens. Wait until it can be closed before typing.
+            reach(app.systemButton("ToggleSidebar", "Hide Sidebar", "Hide sidebar"))
             app.typeKey("n", modifierFlags: .command)
         } else {
             openForm()
