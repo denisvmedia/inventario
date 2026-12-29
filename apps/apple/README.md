@@ -1184,11 +1184,14 @@ consecutive resizes sometimes lose the entire group of labels. Keep both
 audit types and measure the viewer title, area subtitle and filter buttons
 on separate launches at default and maximum size.
 
-On iPadOS 26, open the form with Command-N from the sidebar. This keeps the
-floating tabs out of the picture behind the sheet. On iPadOS 27, check
+On iPadOS 26, launch in landscape and open the form with Command-N from the
+sidebar to keep the floating tabs out of the picture behind the sheet.
+When replacing a running app, send Escape on the root list before opening
+the sidebar, as in the keyboard test below. On iPadOS 27, check
 contrast and clipping in the portrait form. At default size, open a fresh
 landscape form with Command-N for the Dynamic Type pass. Rotating the open
-form can replace its lower labels just before XCTest measures them. The lock test checks that the PIN screen appears on return, then
+form can replace its lower labels just before XCTest measures them.
+The lock test checks that the PIN screen appears on return, then
 relaunches without resetting the app to audit the PIN screen on its own.
 
 On iPadOS 26 a row keeps the focus of its own button. A second focus target
@@ -1207,11 +1210,14 @@ the inset at accessibility sizes. It puts the count and address above the
 picker because the navigation bar can collapse to a small title even at rest.
 Check G14, G17 and G13-area at rest as well as after scrolling.
 
-On iPhone the tab bar can fade rows in item details, Places, Activity and Settings on
-both iOS 26 and 27. On iOS 26 the bar and the fixed Sign in button can also fade
-the last visible caption. If XCTest reports low contrast in that strip on
-a known label, the test scrolls it clear of the bar and repeats the contrast
-check. The same check applies to Notes and Model at the bottom of the New item
+On iPhone the tab bar can fade rows in item details, Places, Activity and
+Settings on both iOS 26 and 27. The fixed Sign in button can also fade the
+last visible caption on iOS 26, including Create account at maximum size
+on iPad mini. If XCTest reports low contrast on a known label in that strip,
+the test scrolls it clear of the bar and repeats the contrast
+check. On iPad at accessibility sizes the form has 44 extra points to let
+the last link scroll clear. The test swipes up from Forgot password to
+avoid dragging inside the password field. The same check applies to Notes and Model at the bottom of the New item
 sheet on iPad. In a narrow window the account list has room to scroll
 the last hint clear of the fade above the tabs. A missing label, a changed label or a label that is still covered
 fails the test. The additional capture ends in `-contrast`.

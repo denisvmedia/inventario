@@ -189,6 +189,12 @@ public struct SignInScreen<Remedy: View>: View {
                     }
                 }
             }
+            // On a small iPad the last account link can end behind the fixed Sign in button.
+            // Leave enough scroll content to bring the whole row above the fade.
+            .contentMargins(
+                .bottom, offersAccounts && width == .regular && typeSize.isAccessibilitySize ? BarSize.button : nil,
+                for: .scrollContent
+            )
         }
         // It would be empty, and the keyboard leaves little room.
         .toolbarVisibility(.hidden, for: .navigationBar)

@@ -280,10 +280,18 @@ final class AccessibilityTests: AppTestCase {
 
 private extension AccessibilityTests {
     func launchForm(sidebar: Bool) {
+        let replacingWindow = app.state != .notRunning
+        if sidebar { XCUIDevice.shared.orientation = .landscapeLeft }
         launch(on: server.address)
         if sidebar {
+            wait("The form needs the wide window") { self.app.frame.width > self.app.frame.height }
             reach(item("Armchair"))
-            turnToLandscape()
+            // As in KeyboardTests, iPadOS 26 can lose the first key after replacing a window.
+            // Send Escape while nothing is open, then issue Command-N only once.
+            if #unavailable(iOS 27), replacingWindow {
+                app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+                reach(item("Armchair"))
+            }
             press(button("ToggleSideBar"))
             app.typeKey("n", modifierFlags: .command)
         } else {

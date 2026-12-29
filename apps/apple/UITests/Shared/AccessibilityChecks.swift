@@ -112,10 +112,15 @@ extension AppTestCase {
     // A material tab bar fades a strip above its frame. Move those exact labels into
     // the clear and repeat the contrast check. A missing or still covered label fails.
     private func checkContrast(_ labels: [FadedText], scene: String, bar: CGRect) throws {
-        let tall = labels.contains { $0.element.frame.height > app.frame.height / 3 }
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.8 : 0.68))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.2 : 0.38))
-        start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        if scene == "G02-sign-in", labels.contains(where: { $0.element.identifier == "create-account" }) {
+            // Start away from the password field, which can take the drag as text input.
+            button("forgot-password").swipeUp()
+        } else {
+            let tall = labels.contains { $0.element.frame.height > app.frame.height / 3 }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.8 : 0.68))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.2 : 0.38))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         defer { app.swipeDown() }
         keepPicture(scene + "-contrast")
         for text in labels {
@@ -186,8 +191,13 @@ private struct FadedText {
         } else if node.elementType == .staticText && node.identifier.isEmpty {
             guard Self.captions(in: scene).contains(node.label) else { return nil }
         } else {
-            guard scene == "G14-activity", node.elementType == .button,
-                  node.identifier == "finish-loans" else { return nil }
+            guard node.elementType == .button else { return nil }
+            switch (scene, node.identifier) {
+            case ("G14-activity", "finish-loans"), ("G02-sign-in", "create-account"):
+                break
+            default:
+                return nil
+            }
         }
         element = target
         label = node.label
