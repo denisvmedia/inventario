@@ -22,8 +22,22 @@ final class GalleryTests: GalleryCase {
         seeInventory()
     }
 
+    private func openGallerySettings() {
+        let account = button("account")
+        press(account)
+        // A freshly launched phone can lose the tap even after the list settles. Retry only
+        // on the seeded Items page, never over the inventory chooser or in navigation tests.
+        if !button("settings").exists, !button("open-account").waitForExistence(timeout: 5),
+           search.exists, button("scan").exists, account.exists, account.isHittable,
+           !button("settings").exists, !button("open-account").exists {
+            print("Still on Items. Tapping the account button once more for the gallery.")
+            account.tap()
+        }
+        finishOpeningSettings()
+    }
+
     private func settingsPage(_ name: String) {
-        openSettings()
+        openGallerySettings()
         // The inventory section fits on the first screen in all three gallery sizes.
         // While Settings settles, a swipe can send those rows past the top of the list.
         if name != "members", name != "notifications" {
@@ -120,7 +134,7 @@ final class GalleryTests: GalleryCase {
 
     func testSettingsAndLock() {
         owner()
-        openSettings()
+        openGallerySettings()
         scene("18-settings", showing: button("open-account"))
         scroll(to: button("app-lock"))
         press(button("app-lock"))

@@ -262,6 +262,10 @@ class AppTestCase: XCTestCase {
     /// Opens the settings from the root of a tab, for a person with several inventories through their list.
     func openSettings() {
         press(button("account"))
+        finishOpeningSettings()
+    }
+
+    func finishOpeningSettings() {
         wait("Nothing opens") { self.button("settings").exists || self.button("open-account").exists }
         if button("settings").exists { press(button("settings")) }
         see(button("open-account"))
