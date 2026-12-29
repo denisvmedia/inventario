@@ -13,6 +13,8 @@ struct FocusWishTests {
     @Observable
     final class Page {
         var wish: Int? = 1
+        /// SwiftUI can learn about a new first responder a frame after UIKit.
+        @ObservationIgnored var reported: Int?
         /// The fields that are on the screen. Each one has its number as its text.
         var fields = [1, 2]
         /// How many times the focus goes away again, as it does while a page comes in.
@@ -52,6 +54,7 @@ struct FocusWishTests {
                 if let wish = page.wish { focus = wish }
             }
             .onChange(of: focus) {
+                page.reported = focus
                 if focus != nil, page.losses > 0 { (focus, page.losses) = (nil, page.losses - 1) }
             }
         }
@@ -102,7 +105,16 @@ struct FocusWishTests {
         page.fields = Array(1...8)
         let focused = try await show { window in
             for field in 2...8 {
-                try await wait { window.focused?.text == "\(field - 1)" }
+                // A synthetic Return as soon as UIKit moves the keyboard can update the same
+                // SwiftUI frame twice. Require both views of the current field before advancing.
+                let current = field - 1
+                let deadline = ContinuousClock.now + .seconds(15)
+                try await wait {
+                    ContinuousClock.now >= deadline ||
+                        (page.reported == current && window.focused?.text == "\(current)")
+                }
+                try #require(page.reported == current)
+                try #require(window.focused?.text == "\(current)")
                 page.wish = field
                 window.focused?.resignFirstResponder()
             }

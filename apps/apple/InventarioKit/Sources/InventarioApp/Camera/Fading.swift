@@ -9,21 +9,30 @@ final class Fading<Value: Equatable> {
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let time: Duration
 
-    init(_ time: Duration) { self.time = time }
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private let sleep: (ContinuousClock.Instant) async throws -> Void
+
+    init<C: Clock>(_ time: Duration, clock: C = ContinuousClock()) where C.Instant == ContinuousClock.Instant {
+        self.time = time
+        now = { clock.now }
+        sleep = { try await clock.sleep(until: $0, tolerance: nil) }
+    }
+
+    deinit { timer?.cancel() }
 
     /// Shows a value for the whole time, also when it is there already. Returns whether it is a new one.
     @discardableResult
     func show(_ new: Value) -> Bool {
-        end = .now + time
+        end = now() + time
         guard new != value else { return false }
         value = new
         timer?.cancel()
         // The time can become longer until then, many times in a second.
-        timer = Task {
-            while end > .now {
-                guard (try? await Task.sleep(until: end)) != nil else { return }
+        timer = Task { [weak self, now, sleep] in
+            while let end = self?.end, end > now() {
+                guard (try? await sleep(end)) != nil else { return }
             }
-            value = nil
+            if !Task.isCancelled { self?.value = nil }
         }
         return true
     }

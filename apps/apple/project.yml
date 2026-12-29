@@ -159,6 +159,7 @@ targets:
       - InventarioKit/Tests/InventarioCoreTests/Support/Watched.swift
       - InventarioKit/Tests/InventarioAppTests/Form/FormSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Camera/CameraSamples.swift
+      - InventarioKit/Tests/InventarioAppTests/Start/TestClocks.swift
       - InventarioKit/Tests/InventarioAppTests/Files/FileListSamples.swift
       - InventarioKit/Tests/InventarioAppTests/Lock/LockSamples.swift
     settings:
