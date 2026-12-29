@@ -1212,7 +1212,8 @@ both iOS 26 and 27. On iOS 26 the bar and the fixed Sign in button can also fade
 the last visible caption. If XCTest reports low contrast in that strip on
 a known label, the test scrolls it clear of the bar and repeats the contrast
 check. The same check applies to Notes and Model at the bottom of the New item
-sheet on iPad. A missing label, a changed label or a label that is still covered
+sheet on iPad. In a narrow window the account list has room to scroll
+the last hint clear of the fade above the tabs. A missing label, a changed label or a label that is still covered
 fails the test. The additional capture ends in `-contrast`.
 
 In a wide window, keep the two account links in the sign-in form at every
@@ -1251,7 +1252,10 @@ checks still apply to the buttons and to the labels at the largest size.
 The toolbar avatar has a spoken button name and a large content viewer. XCTest sometimes treats
 the initials as running text on the toolbar. Their actual contrast against the badge is 7.17:1
 in light mode and 7.69:1 in dark mode. The audit handler disregards contrast and Dynamic Type
-warnings only at the exact bounds of that named button.
+warnings only at the bounds of that named button. After scrolling, measure
+the button again before the combined iOS 26 text pass. Compare all four
+edges to within a millionth of a point because XCTest can report a
+44-point height as 44.00000000000001.
 
 After switching to tiles on iPhone, XCTest can report a second “Items” label over
 the first two thumbnails. The captured area contains only the pictures. The contrast

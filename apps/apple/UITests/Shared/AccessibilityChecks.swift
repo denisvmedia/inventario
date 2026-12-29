@@ -9,18 +9,19 @@ extension AppTestCase {
         try XCTSkipIf(auditSize == nil, "Run the accessibility lane to test both sizes in both appearances.")
     }
 
+    private func avatarBounds() -> CGRect {
+        // A navigation transition can remove the account button between two separate queries.
+        let account = app.buttons["account"].firstMatch
+        let avatar = account.exists ? try? account.snapshot() : nil
+        return avatar.flatMap { $0.label.isEmpty ? nil : $0.frame } ?? .null
+    }
+
     func audit(_ scene: String, beforeResizing: () -> Void = {}) throws {
         keepPicture(scene)
         // A failure in the first scene must not hide problems in the rest of the flow.
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        // A navigation transition can remove the account button between two separate queries.
-        let account = app.buttons["account"].firstMatch
-        func avatarBounds() -> CGRect {
-            let avatar = account.exists ? try? account.snapshot() : nil
-            return avatar.flatMap { $0.label.isEmpty ? nil : $0.frame } ?? .null
-        }
         let overlay = bottomBar(in: scene)
         let bottom = app.frame.maxY
         let title = scene == "G04-tiles" ? try? app.staticTexts["Items"].firstMatch.snapshot() : nil
@@ -39,6 +40,8 @@ extension AppTestCase {
         // Leave the issue handler and the independent default and maximum launches in place.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone,
            ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox"].contains(scene) {
+            // The contrast check may have scrolled the toolbar before this combined pass.
+            if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
             return try run(textChecks)
         }
         // On 26 resizing the floating tab bar can hang the app. On 27 keep the
@@ -247,7 +250,7 @@ private struct AuditBounds {
         // The two actual color pairs have 7.17:1 and 7.69:1 contrast. The avatar is fixed size,
         // with a named button and a large content viewer. Match only that button's exact bounds,
         // since UIKit sometimes returns its unnamed inner node instead of the identified button.
-        if !badge.isEmpty, element?.frame == badge,
+        if let frame = element?.frame, matchesBadge(frame),
            issue.auditType == .contrast || issue.auditType == .dynamicType {
             return true
         }
@@ -294,6 +297,15 @@ private struct AuditBounds {
             return shared.contains(element.label) || element.label == "Change password"
         }
         return isSidebarIssue(issue, element: element) || isReflowIssue(issue, element: element)
+    }
+
+    // On iOS 26 XCTest reports the same 44-point initials as 44.00000000000001
+    // high at y = 61.99999999999999. Allow only floating-point roundoff, not a pixel.
+    private func matchesBadge(_ frame: CGRect) -> Bool {
+        guard !badge.isEmpty, !frame.isEmpty else { return false }
+        let tolerance: CGFloat = 0.000001
+        return abs(frame.minX - badge.minX) < tolerance && abs(frame.minY - badge.minY) < tolerance &&
+            abs(frame.maxX - badge.maxX) < tolerance && abs(frame.maxY - badge.maxY) < tolerance
     }
 
     @MainActor
