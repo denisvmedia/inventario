@@ -196,6 +196,10 @@ offers a strong one. The first boot that writes those preferences, the shutdown 
 them and the boot for the tests each have a time limit. If a detached runtime leaves the
 simulator stuck, `tools/simulator-start.sh` exits with status 124 even when the simulator
 still prints progress. The iOS 26 workflow restarts the simulator service and retries.
+Xcode can also lose the booted simulator before the first inventory unit test starts.
+If its destination error names that simulator, the iOS 26 job saves the attempt and
+uses the same recovery loop, with at most three attempts in total. A failed assertion
+or an app crash does not qualify as a missing destination.
 Local runs of `tools/test.sh` leave the password settings alone.
 
 CI has simulators only. Test on a device what a simulator does not have: the question

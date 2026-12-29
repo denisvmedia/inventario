@@ -45,6 +45,8 @@ nothing are ended, and then this script ends, too, with the status 124, or with 
 failed before. Without it there is no limit on test silence. On CI, INVENTARIO_SIMULATOR_TIMEOUT
 limits each boot to 900 seconds by default, including a boot that still prints progress.
 CI allows 180 seconds for shutdown after a successful run and 60 after a failure or timeout.
+The iOS 26 job sets INVENTARIO_RETRY_MISSING_DESTINATION=1 to request status 75 if Xcode
+loses the selected simulator before the first unit test starts.
 EOF
 }
 
@@ -231,6 +233,14 @@ run_tests() {
       fi
       exit 124
     fi
+    # A runtime can disappear between bootstatus and the first test. Don't spend the rest
+    # of the job on UI tests and scenario checks against a simulator that never ran the app.
+    if [[ "${INVENTARIO_RETRY_MISSING_DESTINATION:-}" == 1 && "$kind" == unit &&
+          "$scheme" == Inventario && "$device" == "${devices[0]}" && -z "$failed" ]] &&
+      tools/ios26-destination.sh "$udid" "$log"; then
+      echo "Xcode lost the $device destination before testing began." >&2
+      exit 75
+    fi
     print_unstable "$bundle" >&2
     xcrun xcresulttool get test-results summary --path "$bundle" --compact |
       jq -r '.testFailures[]? | "\(.targetName) \(.testName): \(.failureText)"' >&2
@@ -398,6 +408,8 @@ run_audits() (
 )
 
 if [[ -n "$lint" ]]; then
+  echo "== Simulator destination checks"
+  tools/ios26-destination-test.sh
   echo "== SwiftLint"
   require_pinned swiftlint
   swiftlint lint --strict --quiet
