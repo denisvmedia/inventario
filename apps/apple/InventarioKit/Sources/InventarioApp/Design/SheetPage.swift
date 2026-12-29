@@ -46,6 +46,7 @@ struct OncePage<Fields: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: LocalizedStringResource
     let button: LocalizedStringResource
+    var onClose: (() -> Void)?
     @ViewBuilder let fields: Fields
 
     var body: some View {
@@ -53,7 +54,9 @@ struct OncePage<Fields: View>: View {
             ActionForm(error: nil, focus: Int?.none) {
                 fields
             } action: {
-                MainButton(button, isBusy: false) { dismiss() }
+                MainButton(button, isBusy: false) {
+                    if let onClose { onClose() } else { dismiss() }
+                }
             }
             .frame(maxHeight: .infinity, alignment: .top)
             .pageBackground()

@@ -6,6 +6,7 @@ struct SecretRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let name: LocalizedStringResource
     let secret: String
+    var onCopy: (() -> Void)?
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -22,7 +23,7 @@ struct SecretRow: View {
                     .accessibilityIdentifier("secret")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            CopyButton(secret: secret).buttonStyle(.borderless)
+            CopyButton(secret: secret, onCopy: onCopy).buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
         .hiddenInAppSwitcher()

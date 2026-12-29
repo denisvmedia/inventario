@@ -46,7 +46,7 @@ final class AccountTests: AppTestCase {
         scroll(to: field("code"))
         type("111111", into: field("code"))
         press(button("main-action"))
-        seeError("code")
+        seeError("The code is wrong or was already used.")
         replaceText(of: field("code"), with: StubInventario.code)
         press(button("main-action"))
         wait("The codes are missing") { self.element("backup-codes").label.contains(StubAccount.backupCodes[5]) }
@@ -60,6 +60,9 @@ final class AccountTests: AppTestCase {
 
         // The sign-in with this password leads to the second step.
         press(button("change-password"))
+        let notice = element("notice")
+        see(notice)
+        XCTAssertTrue(notice.label.contains("This device signs in again and asks for a code."))
         type("wrong", into: app.secureTextFields["current-password"])
         type(StubInventario.passwordWithSecondStep, into: app.secureTextFields["new-password"])
         press(button("main-action"))
@@ -98,6 +101,11 @@ final class AccountTests: AppTestCase {
         type(StubInventario.password, into: password)
         press(button("main-action"))
         wait("The secret is missing") { self.element("secret").label.hasPrefix("inv_") }
+        press(button("main-action"))
+        see("Leave without copying the token?")
+        press(app.alerts.buttons["Cancel"])
+        see(element("secret"))
+        press(button("copy"))
         press(button("main-action"))
         see(element("token"))
         XCTAssertFalse(element("secret").exists)
@@ -140,6 +148,7 @@ final class AccountTests: AppTestCase {
         press(button("delete-account"))
         wait("The account needs no password") { self.button("main-action").isEnabled }
         XCTAssertFalse(password.exists)
+        see("Your account has no password, so none is needed.")
 
         press(button("main-action"))
         seeFocus(password)

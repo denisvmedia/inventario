@@ -85,7 +85,7 @@ struct ReminderRows: View {
         }
         Section {
             if let due = fields.due {
-                CareDayRow(name: .Item.statusDate, day: Binding { due } set: { fields.due = $0 })
+                CareDayRow(name: .Care.reminderDate, day: Binding { due } set: { fields.due = $0 })
             }
             if typeSize.isAccessibilitySize {
                 // The menu has one line for the choice, which is too short for a large word.

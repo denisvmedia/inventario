@@ -185,6 +185,29 @@
         }
       }
     },
+    "change_password_code_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí a vyžádá si kód."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every device is signed out and access tokens stop working. This device signs in again and asks for a code."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова и попросит код."
+          }
+        }
+      }
+    },
     "change_password_either_hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -204,6 +227,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само. При двухэтапном входе оно попросит код."
+          }
+        }
+      }
+    },
+    "change_password_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Všechna zařízení budou odhlášena a přístupové tokeny přestanou platit. Toto zařízení se znovu přihlásí samo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every device is signed out and access tokens stop working. This device signs in again by itself."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На всех устройствах будет выполнен выход, токены доступа перестанут работать. Это устройство войдёт снова само."
           }
         }
       }
@@ -250,6 +296,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выбрать фото"
+          }
+        }
+      }
+    },
+    "code_or_backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z ověřovací aplikace, nebo záložní kód"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the authenticator app, or a backup code"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Из приложения для кодов или резервный код"
           }
         }
       }
@@ -553,6 +622,29 @@
         }
       }
     },
+    "error_code_refused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kód je chybný nebo už byl použit. Zadejte aktuální kód."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is wrong or was already used. Enter the current one."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код неверный или уже был использован. Введите текущий код."
+          }
+        }
+      }
+    },
     "export_wait" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -793,6 +885,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открытый последним"
+          }
+        }
+      }
+    },
+    "leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odejít"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уйти"
+          }
+        }
+      }
+    },
+    "leave_token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odejít bez zkopírování tokenu?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave without copying the token?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уйти, не скопировав токен?"
+          }
+        }
+      }
+    },
+    "leave_token_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znovu se nezobrazí. Bez kopie budete potřebovat nový token."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is not shown again. Without a copy you need a new token."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше он не будет показан. Без копии понадобится новый токен."
           }
         }
       }

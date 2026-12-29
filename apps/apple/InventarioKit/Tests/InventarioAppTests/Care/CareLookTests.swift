@@ -63,6 +63,8 @@ struct CareLookTests {
         #expect(loan.spoken == "Drill, \(loan.what), \(late)")
         #expect(try upcoming("maintenance").spoken == "Drill, Title, \(late)")
         #expect(try upcoming("maintenance", "2026-12-27").detail?.text == shown("2026-12-27"))
+        let reminder = String(localized: .Care.reminder)
+        #expect(try upcoming("reminder").spoken == "Drill, \(reminder), Title, \(late)")
         let warranty = String(localized: .Care.warranty)
         #expect(try upcoming("warranty").spoken == "Drill, \(warranty), \(shown("2026-12-25"))")
         #expect(try upcoming("birthday").spoken == "Drill, Title, \(shown("2026-12-25"))")

@@ -74,7 +74,7 @@ private struct TokenFormPage: View {
         SheetPage(
             title: delivery == nil ? .Account.createToken : .Delivery.deliveryToken,
                 isBusy: submission.isBusy, isEdited: form.isEdited,
-            error: submission.failure?.text, focus: focus
+            error: submission.failure?.accountText, focus: focus
         ) {
             Section {
                 FieldRow(.Account.tokenName, text: $form.name, focus: $focus, .name)
@@ -115,7 +115,7 @@ private struct TokenFormPage: View {
             .listRowBackground(Color.brandSurface)
             Section {
                 proof
-                if let failure = submission.failure, refused == nil { ErrorRow(failure.text) }
+                if let failure = submission.failure, refused == nil { ErrorRow(failure.accountText) }
             }
         } action: {
             MainButton(.Shell.create, isBusy: submission.isBusy, action: create)
@@ -144,11 +144,11 @@ private struct TokenFormPage: View {
                 next: form.needs.code ? .code : nil
             )
             .textContentType(.password)
-            if refused == .password, let failure = submission.failure { ErrorRow(failure.text) }
+            if refused == .password, let failure = submission.failure { ErrorRow(failure.accountText) }
         }
         if form.needs.code {
-            CodeRow(name: .Account.verificationCode, code: $form.code, focus: $focus, id: .code)
-            if refused == .code, let failure = submission.failure { ErrorRow(failure.text) }
+            CodeRow(name: .Account.verificationCode, code: $form.code, focus: $focus, id: .code, acceptsBackup: true)
+            if refused == .code, let failure = submission.failure { ErrorRow(failure.accountText) }
         }
     }
 
@@ -171,16 +171,31 @@ private struct TokenFormPage: View {
 }
 
 private struct TokenSecretPage: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+    @State private var confirming = false
     let secret: TokenSecret
     let delivery: Bool
 
     var body: some View {
-        OncePage(title: .Account.apiToken, button: .Common.close) {
+        OncePage(title: .Account.apiToken, button: .Common.close, onClose: close) {
             Section { NoticeRow(.Account.tokenOnce) }
             Section {
-                SecretRow(name: .Account.apiToken,
-                          secret: delivery ? "Authorization: Bearer " + secret.text : secret.text)
+                SecretRow(
+                    name: .Account.apiToken, secret: delivery ? "Authorization: Bearer " + secret.text : secret.text,
+                    onCopy: { copied = true }
+                )
             }
         }
+        .alert(Text(.Account.leaveToken), isPresented: $confirming) {
+            Button(.Account.leave, role: .destructive) { dismiss() }
+            Button(.Common.cancel, role: .cancel) {}
+        } message: {
+            Text(.Account.leaveTokenHint)
+        }
+    }
+
+    private func close() {
+        if copied { dismiss() } else { confirming = true }
     }
 }

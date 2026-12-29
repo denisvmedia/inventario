@@ -177,6 +177,7 @@ struct PlaceContent: View {
         } label: {
             Label(.Places.moreActions, systemImage: "ellipsis")
         }
+        .accessibilityLabel(Text(.Places.actionsFor(look.name)))
         .accessibilityIdentifier("place-actions")
     }
 }

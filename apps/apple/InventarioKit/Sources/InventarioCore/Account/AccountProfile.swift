@@ -92,7 +92,7 @@ extension Connection {
     public func turnOffTwoStep(password: Secret, code: Secret) async throws {
         try await signInAgain(
             with: password, after: SecondStep.turnOff,
-            body: ["password": .text(password.value), "totp_code": .text(code.value)], unfit: .invalidFields
+            body: ["password": .text(password.value), code.verificationField: .text(code.value)], unfit: .invalidFields
         )
     }
 }

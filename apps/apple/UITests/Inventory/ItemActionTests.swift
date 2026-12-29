@@ -22,7 +22,7 @@ final class ItemActionTests: AppTestCase {
         choose("Move to Trash", ofItem: "Coffee table")
         press(button("confirm-trash"))
         wait("The item does not go to Trash") { server.targets.contains("DELETE /api/v1/g/home/commodities/4") }
-        see(app.staticTexts["Moved to Trash"].firstMatch)
+        see(app.staticTexts["Item moved to Trash"].firstMatch)
     }
 
     private func status(_ name: String) -> XCUIElement { app.descendants(matching: .any)["status-\(name)"].firstMatch }

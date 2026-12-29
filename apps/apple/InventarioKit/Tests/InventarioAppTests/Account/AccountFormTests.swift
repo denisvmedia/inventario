@@ -47,6 +47,18 @@ struct AccountFormTests {
     }
 
     @Test
+    func aTokenAcceptsAWholeBackupCode() {
+        var form = form(needsPassword: false, needsCode: true)
+        form.code = "12345"
+        #expect(form.token == nil)
+        form.code = "abcd-1234"
+        #expect(form.token == NewAccessToken(
+            name: "Scanner", scope: .readOnly, inventory: nil, lastDay: form.lastDay,
+            password: nil, code: Secret("abcd-1234")
+        ))
+    }
+
+    @Test
     func aTokenForTheInboxNeedsAnInventory() {
         var form = form(needsPassword: false)
         form.scope = .intake

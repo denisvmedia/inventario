@@ -4,6 +4,7 @@ import SwiftUI
 /// Every entry has a name, followed by its own controls. The server sees only a validated form.
 struct EntryForm<Fields: View>: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(Banners.self) private var banners: Banners?
     @State private var submission = Submission()
     @State private var removal: Deletion?
     @State private var isConfirming = false
@@ -18,13 +19,15 @@ struct EntryForm<Fields: View>: View {
     private let deletion: Deletion?
     private let problem: LocalizedStringResource?
     private let warning: LocalizedStringResource?
+    private let saved: LocalizedStringResource?
     private let change: (String) -> OrganizationChange
     private let fields: (FocusState<String?>.Binding) -> Fields
 
     init(
         _ workspace: Workspace, title: LocalizedStringResource, label: LocalizedStringResource,
         name: String?, limit: Int, deletion: Deletion?, problem: LocalizedStringResource? = nil,
-        warning: LocalizedStringResource? = nil, change: @escaping (String) -> OrganizationChange,
+        warning: LocalizedStringResource? = nil, saved: LocalizedStringResource? = nil,
+        change: @escaping (String) -> OrganizationChange,
         @ViewBuilder fields: @escaping (FocusState<String?>.Binding) -> Fields
     ) {
         self.workspace = workspace
@@ -36,6 +39,7 @@ struct EntryForm<Fields: View>: View {
         self.deletion = deletion
         self.problem = problem
         self.warning = warning
+        self.saved = saved
         self.change = change
         self.fields = fields
     }
@@ -77,6 +81,7 @@ struct EntryForm<Fields: View>: View {
         } onSuccess: {
             workspace.reload()
             dismiss()
+            if let saved { banners?.show(saved) }
         }
     }
 }

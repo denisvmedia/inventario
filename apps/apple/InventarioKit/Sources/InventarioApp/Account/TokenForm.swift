@@ -50,9 +50,7 @@ struct TokenForm: Equatable, Confidential {
     var hasEnd = true
     var lastDay: Date
     var password = ""
-    var code = "" {
-        didSet { code = SignInModel.digits(of: code) }
-    }
+    var code = ""
     var needs: TokenNeeds
 
     init(_ needs: TokenNeeds, today: Date = .now, calendar: Calendar = .current) {
@@ -64,12 +62,13 @@ struct TokenForm: Equatable, Confidential {
 
     /// Nil while the form cannot be sent.
     var token: NewAccessToken? {
+        let proof = needs.code ? Secret(verificationCode: code) : nil
         guard !name.isBlank, scope != .intake || inventory != nil, !needs.password || !password.isEmpty,
-            !needs.code || code.count == SignInModel.codeLength
+            !needs.code || proof != nil
         else { return nil }
         return NewAccessToken(
             name: name, scope: scope, inventory: inventory, lastDay: hasEnd ? lastDay : nil,
-            password: needs.password ? Secret(password) : nil, code: needs.code ? Secret(code) : nil
+            password: needs.password ? Secret(password) : nil, code: proof
         )
     }
 

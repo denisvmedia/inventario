@@ -246,7 +246,7 @@ struct SearchField: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, -12)
-                .accessibilityLabel(Text(.Shell.clear))
+                .accessibilityLabel(Text(.Shell.clearSearch))
                 .accessibilityIdentifier("clear-search")
             } else if let scanLabel = search.scanLabel {
                 Button(action: scanLabel) {

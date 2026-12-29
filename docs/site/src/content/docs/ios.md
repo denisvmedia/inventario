@@ -57,15 +57,37 @@ Tap a receipt or manual to open it. What you can change depends on
    for upcoming dates. In **Places**, open a location and an area to see
    what you keep there.
 
-**Files** brings photos and documents together. On v0.10.0 you can search by
-file title. From v0.11.0 you can also search by the name of the item or place
-and change a file's kind. In **Inbox**, review items created from scans.
+**Files** brings photos and documents together. Long file names wrap on
+tiles at every text size. On v0.10.0 you can search by file title. From
+v0.11.0 you can also search by the name of the item or place and change a
+file's kind. In **Inbox**, review items created from scans.
 
-![Photos and documents in Files on iPhone, with a link to the bicycle below its photo](../../assets/screenshots/ios-files.png)
+![The Files grid on iPhone shows the full name of a bicycle service manual across four lines](../../assets/screenshots/ios-files.png)
+
+To edit a list of choices, open **Settings → Custom fields** and select
+the field. Rename a choice in its own row. In the menu next to it, choose
+**Move up** or **Move down**. Items keep their selections when you rename
+or move a choice. Enter new choices under **Add choices**, one per line.
+If you delete a choice and type its name again, it counts as a new choice.
+The app asks for confirmation before clearing values on items.
 
 In **Settings**, choose **Theme** for light, dark or the device appearance.
 **Language** opens the device settings for this app. The app supports English,
 Czech and Russian.
+
+## Print labels and reports
+
+Open an item, tap **…** and choose **Print label**. Swipe across the paper
+options to choose one label per page, A4 (21 labels) or Letter (30 labels).
+For a partly used sheet, tap **Skip labels** once for each used position.
+Check the QR code in the preview, then tap **Print** or **Share**.
+
+![An A4 label sheet with one QR code in the iPhone preview](../../assets/screenshots/ios-labels.png)
+
+For one item, choose **Printable report** in the same menu. For the inventory,
+open **Settings → Reports → Printable insurance report**. Turn on **Large
+photos** for bigger pictures in the PDF. You can rotate the device without
+losing the options you chose.
 
 ## App lock
 

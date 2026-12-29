@@ -1490,6 +1490,29 @@
         }
       }
     },
+    "view_saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pohled uložen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View saved"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вид сохранён"
+          }
+        }
+      }
+    },
     "view_share" : {
       "extractionState" : "manual",
       "localizations" : {

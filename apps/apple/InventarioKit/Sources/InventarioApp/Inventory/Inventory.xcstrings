@@ -47,6 +47,29 @@
         }
       }
     },
+    "collection_kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto už něco používá, a proto zůstanou: %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something uses these by now, so they stay: %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эти уже чем-то используются и поэтому останутся: %@."
+          }
+        }
+      }
+    },
     "collection_present" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -135,6 +158,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готовые типы предметов со своими полями. Добавление набора не меняет ваши предметы."
+          }
+        }
+      }
+    },
+    "collection_taken_field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepřidáno: tento název má jiné pole sady"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not added: another field of the set has this name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не добавлено: это название у другого поля набора"
+          }
+        }
+      }
+    },
+    "collection_taken_type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepřidáno: tento název má jiný typ sady"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not added: another type of the set has this name"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не добавлено: это название у другого типа набора"
           }
         }
       }

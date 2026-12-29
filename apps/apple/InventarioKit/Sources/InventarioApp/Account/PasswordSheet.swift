@@ -51,9 +51,18 @@ struct PasswordSheet: View {
     @State private var submission = Submission()
     private let service: any PersonService
     private let onChanged: () -> Void
+    private let hint: LocalizedStringResource
 
-    init(_ service: any PersonService, profile: AccountProfile, onChanged: @escaping () -> Void) {
+    init(
+        _ service: any PersonService, profile: AccountProfile, twoStep: TwoStepStatus? = nil,
+        onChanged: @escaping () -> Void
+    ) {
         self.service = service
+        switch twoStep {
+        case .off: hint = .Account.changePasswordHint
+        case .active: hint = .Account.changePasswordCodeHint
+        case nil: hint = .Account.changePasswordEitherHint
+        }
         self.onChanged = onChanged
         _form = State(initialValue: PasswordForm(hasOld: profile.hasPassword))
     }
@@ -63,7 +72,7 @@ struct PasswordSheet: View {
             title: .Account.changePassword, isBusy: submission.isBusy, isEdited: form.isEdited, error: error,
             focus: focus
         ) {
-            Section { NoticeRow(.Account.changePasswordEitherHint) }
+            Section { NoticeRow(hint) }
             Section {
                 if form.hasOld { old }
                 new
