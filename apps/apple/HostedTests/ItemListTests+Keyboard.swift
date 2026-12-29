@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 import UIKit
 
@@ -55,8 +56,11 @@ extension ItemListTests {
         let window = try #require(around.window)
         func responder() -> SelectionResponder? { window.firstResponder as? SelectionResponder }
         try await wait("the selection window did not become key") { window.isKeyWindow }
-        list.selection.begin(with: items[0].id)
+        // Use the narrow List and the same animation as Select several. Entering edit
+        // mode must not replace the first selected item with the old empty set.
+        withAnimation { list.selection.begin(with: items[0].id) }
         try await wait("missing selection keys") { responder()?.keys?.trash != nil }
+        try #require(list.selection.ids == [items[0].id])
         let escape = try #require(responder()?.keyCommands?.first { $0.input == UIKeyCommand.inputEscape })
         let cancel = try #require(escape.action)
         try #require(UIApplication.shared.sendAction(cancel, to: nil, from: escape, for: nil))
