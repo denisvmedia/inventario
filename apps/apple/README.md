@@ -1200,12 +1200,16 @@ and Russian camera controls in landscape.
 
 On iPadOS 26, launch in landscape and open the form with Command-N from the
 sidebar to keep the floating tabs out of the picture behind the sheet.
-When replacing a running app, send Escape on the root list before opening
-the sidebar, as in the keyboard test below. Wait for the sidebar close
-button to settle before sending Command-N. On iPadOS 27, check
-contrast and clipping in the portrait form. At default size, open a fresh
-landscape form with Command-N for the Dynamic Type pass. Rotating the open
-form can replace its lower labels just before XCTest measures them.
+At maximum text size the first key can be lost even on a fresh launch.
+Send Escape on the root list before opening the sidebar for the audit.
+The separate keyboard test keeps the first shortcut on a cold launch.
+Wait for the sidebar close button to settle before sending Command-N
+once. Check clipping and Dynamic Type in one pass so a second resize
+cannot replace the lower captions between checks.
+On iPadOS 27, check contrast and clipping in the portrait form. At default
+size, open a fresh landscape form with Command-N for the Dynamic Type
+pass. Rotating the open form can replace its lower labels just before
+XCTest measures them.
 The lock test checks that the PIN screen appears on return, then
 relaunches without resetting the app to audit the PIN screen on its own.
 

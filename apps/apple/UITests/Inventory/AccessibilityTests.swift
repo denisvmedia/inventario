@@ -292,21 +292,21 @@ final class AccessibilityTests: AppTestCase {
 
 private extension AccessibilityTests {
     func launchForm(sidebar: Bool) {
-        let replacingWindow = app.state != .notRunning
         if sidebar { XCUIDevice.shared.orientation = .landscapeLeft }
         launch(on: server.address)
         if sidebar {
             wait("The form needs the wide window") { self.app.frame.width > self.app.frame.height }
             reach(item("Armchair"))
-            // As in KeyboardTests, iPadOS 26 can lose the first key after replacing a window.
-            // Send Escape while nothing is open, then issue Command-N only once.
-            if #unavailable(iOS 27), replacingWindow {
+            // On iPadOS 26 the first key can be lost even on a fresh launch at maximum
+            // text size. Send Escape on the root list before opening the sidebar. A touch
+            // on the scan menu would collapse the sidebar and expose the tabs behind the sheet.
+            if #unavailable(iOS 27) {
                 app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
                 reach(item("Armchair"))
             }
             press(button("ToggleSideBar"))
             // The sidebar takes focus as it opens. Wait until it can be closed before typing.
-            reach(app.systemButton("ToggleSidebar", "Hide Sidebar", "Hide sidebar"))
+            reach(sidebarCloseButton)
             app.typeKey("n", modifierFlags: .command)
         } else {
             openForm()
@@ -359,19 +359,23 @@ private extension AccessibilityTests {
         }
     }
 
+    var sidebarCloseButton: XCUIElement {
+        // iPadOS 26 exposes ToggleSideBar when collapsed and ToggleSidebar when expanded.
+        app.systemButton("ToggleSidebar", "Hide Sidebar", "Hide sidebar")
+    }
+
     // When the text size changes, iPadOS replaces the five labels of the floating
     // tab bar. Audit them in place first, then resize with the full sidebar visible.
     func auditPage(_ name: String) throws {
         let toggle = button("ToggleSideBar")
         guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
-        let close = app.systemButton("ToggleSideBar", "Hide Sidebar", "Hide sidebar")
         try audit(name) {
             XCUIDevice.shared.orientation = .landscapeLeft
             self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
             self.press(toggle)
             self.keepPicture(name + "-sidebar")
         }
-        press(close)
+        press(sidebarCloseButton)
         reach(toggle)
         XCUIDevice.shared.orientation = .portrait
         wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
