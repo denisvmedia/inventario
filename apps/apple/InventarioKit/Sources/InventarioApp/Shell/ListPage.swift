@@ -25,6 +25,7 @@ struct ListPage<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.depth) private var depth
     @FocusState private var isSearching: Bool
+    @State private var find: KeyboardAction?
     private let title: Text
     private let search: ListSearch
     private let filter: ListFilter?
@@ -56,7 +57,11 @@ struct ListPage<Content: View>: View {
         page
             .navigationTitle(title)
             .onChange(of: active == nil) { if active != nil { isSearching = false } }
-            .focusedSceneValue(\.searchList, active == nil ? KeyboardAction { isSearching = true } : nil)
+            // Publish one command for the visible list. Replacing the closure during layout
+            // can keep the scene updating focus as a filtered list opens above another list.
+            .onAppear { find = KeyboardAction { [focus = $isSearching] in focus.wrappedValue = true } }
+            .onDisappear { find = nil }
+            .focusedSceneValue(\.searchList, active == nil ? find : nil)
     }
 
     private var field: SearchField { SearchField(search: search, focus: $isSearching) }

@@ -649,6 +649,11 @@ Delete and Escape through the responder chain in a window. Verify both keys with
 physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
 
+At the largest text size on iPad, open **Settings → Reports** and tap **Warranty expiring**.
+The filtered list should load and Command-F should focus its search field. Each visible
+list keeps its search command until it disappears. Replacing the command on each layout
+pass could keep iPadOS 27.2 updating focus while the list opened.
+
 ## Navigation
 
 `HomeView` is the root view of a signed-in person. `Home` decides which inventory is
