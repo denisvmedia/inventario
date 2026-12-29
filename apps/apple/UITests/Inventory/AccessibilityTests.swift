@@ -239,8 +239,7 @@ final class AccessibilityTests: AppTestCase {
         // Confirm the lock on return, then audit it before the inventory loads.
         if needsSidebar {
             app.terminate()
-            app.launchArguments = []
-            app.launch()
+            app.launchForTest()
             see(lockScreen)
         }
         checkFrame(app.staticTexts["pin-title"].firstMatch)

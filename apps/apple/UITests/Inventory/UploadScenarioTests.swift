@@ -39,8 +39,7 @@ final class UploadScenarioTests: ScenarioTestCase {
         keepPicture("S13-second-server")
 
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         // The page of the item opens again on an iPhone, and the list with it on an iPad.
         wait("No inventory opens") { self.app.staticTexts["item-name"].firstMatch.exists || self.search.exists }
         XCTAssertFalse(field("email").exists)

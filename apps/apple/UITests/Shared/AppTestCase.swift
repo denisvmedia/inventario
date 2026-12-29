@@ -21,8 +21,7 @@ class AppTestCase: XCTestCase {
     func launch(_ arguments: String...) { launch(arguments) }
 
     private func launch(_ arguments: [String]) {
-        app.launchArguments = ["-inventario-reset"] + arguments
-        app.launch()
+        app.launchForTest(["-inventario-reset"] + arguments)
     }
 
     /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
@@ -340,6 +339,16 @@ class AppTestCase: XCTestCase {
         // The field shows a dot for each character.
         wait("The password is not complete") { (self.password.value as? String)?.count == secret.count }
         password.typeText("\n")
+    }
+}
+
+extension XCUIApplication {
+    /// Tests use English labels unless a scenario asks for another language. A launch on a
+    /// physical device can otherwise use the system language even with an English test plan.
+    func launchForTest(_ arguments: [String] = []) {
+        let language = arguments.contains("-AppleLanguages") ? [] : ["-AppleLanguages", "(en)"]
+        launchArguments = language + arguments
+        launch()
     }
 }
 

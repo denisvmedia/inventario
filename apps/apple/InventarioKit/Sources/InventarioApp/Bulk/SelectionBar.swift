@@ -22,6 +22,7 @@ extension View {
 
 private struct SelectionBar: ViewModifier {
     @Environment(\.frameLayout) private var layout
+    @State private var showsMore = false
     let selection: Selection
     let isBusy: Bool
     let selectAll: () -> Void
@@ -40,16 +41,16 @@ private struct SelectionBar: ViewModifier {
                     ToolbarItemGroup(placement: .bottomBar) {
                         ForEach(actions.suffix(1), content: button)
                         if !more.isEmpty {
-                            Menu {
-                                ForEach(more) { action in
-                                    Button(action.title, systemImage: action.symbol, action: action.run)
-                                        .accessibilityIdentifier(action.id)
+                            Button(.Places.moreActions, systemImage: "ellipsis") { showsMore = true }
+                                .disabled(selection.ids.isEmpty || isBusy)
+                                .accessibilityIdentifier("bulk-more")
+                                // A bottom-bar menu can open behind the software keyboard on iOS 27.
+                                .confirmationDialog(Text(.Places.moreActions), isPresented: $showsMore) {
+                                    ForEach(more) { action in
+                                        Button(action.title, systemImage: action.symbol, action: action.run)
+                                            .accessibilityIdentifier(action.id)
+                                    }
                                 }
-                            } label: {
-                                Label(.Places.moreActions, systemImage: "ellipsis")
-                            }
-                            .disabled(selection.ids.isEmpty || isBusy)
-                            .accessibilityIdentifier("bulk-more")
                         }
                     }
                 }
