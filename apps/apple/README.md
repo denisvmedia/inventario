@@ -478,6 +478,8 @@ item, for more files of something that is there, or for labels only.
   are under way, for the limit and for the button that uses them.
 - **Labels.** `Workspace.target(ofLabel:)` says what a code points to. Everything but a label
   of the open inventory on this server is refused, and no address is ever opened.
+  For a picture from the library, if Vision fails to run, Core Image reads QR codes from
+  the same resized picture on the device. Both readers use the same inventory check.
 - **Documents.** The scanner of iOS photographs them. Where it is missing, and where the
   access is off, the camera of the app does it.
 
