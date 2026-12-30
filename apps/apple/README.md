@@ -1209,7 +1209,7 @@ wraps the final letter of Places to a new line at maximum size. The entire
 label is visible, but XCTest reports it as clipped at both starting sizes.
 Keep the sidebar capture and its Dynamic Type check.
 The tile check starts from a new launch after the list audit on iPad.
-On iPadOS 27, reopen Activity, Files and Inbox in landscape before the
+On iPadOS 26 and 27, reopen Activity, Files and Inbox in landscape before the
 sidebar pass and verify that the same row is reachable. Return to portrait
 with a fresh launch. Rotating a live tab during these audits can leave
 XCTest waiting a minute for each subsequent action.
@@ -1371,6 +1371,8 @@ request landscape. Replacing the app during either rotation can crash
 SpringBoard and leave later tests in portrait. After rotation, wait for
 the sidebar button and the Inbox tab coming out of the overflow menu to
 settle inside the window before checking whether they can be tapped.
+The frame can stop moving while the control still fades in. Wait for
+matching images before tapping it and before auditing the account page.
 
 On iPhone with iOS 26, check clipping and Dynamic Type together in
 Settings. After two resizes XCTest can lose the element it reports.
@@ -1378,7 +1380,7 @@ Measure the account row on separate launches at default and maximum
 text sizes to check that it grows when the picture moves above the text.
 On iOS and iPadOS 26, relaunch with the same test data before opening
 Inbox so the Activity and Files resizes do not affect its measurements.
-On iPad, use a single text pass for Inbox after opening the sidebar.
+On iPad, use a single text pass for Places and Inbox after opening the sidebar.
 A second resize can lose the entire group of sidebar and filter labels.
 The Inbox audit also checks the filter height on separate launches.
 

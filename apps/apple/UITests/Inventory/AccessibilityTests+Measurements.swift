@@ -5,6 +5,10 @@ extension AccessibilityTests {
     // Wait for the text to stop changing before sampling its contrast.
     func waitForTab(_ element: XCUIElement) {
         reach(element)
+        waitForAppearance(element)
+    }
+
+    private func waitForAppearance(_ element: XCUIElement) {
         if #unavailable(iOS 27) {
             var previous = element.screenshot().pngRepresentation
             wait("The content did not finish appearing") {
@@ -104,6 +108,8 @@ extension AccessibilityTests {
                 defer { previous = frame }
                 return !frame.isEmpty && frame == previous && self.app.frame.contains(frame)
             }
+            // Account can still be animating with the final frame already in place.
+            waitForAppearance(control)
         }
         press(control)
     }

@@ -187,8 +187,9 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
         try auditPage("G16-files", reopen: ("Files", invoice))
         // After resizing Activity and Files on iOS 26, XCTest can lose every
-        // Inbox filter in the next Dynamic Type measurement on either device.
-        if #unavailable(iOS 27) {
+        // Inbox filter in the next Dynamic Type measurement. The iPad already
+        // relaunched in portrait after checking the Files sidebar.
+        if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone {
             launch(on: server.address)
             reach(item("Armchair"))
         }
@@ -221,6 +222,8 @@ final class AccessibilityTests: AppTestCase {
         see(email)
         XCTAssertEqual(email.label, "Email")
         XCTAssertEqual(email.value as? String, StubInventario.email)
+        // The account transition can still be running when the email first appears.
+        if needsSidebar { waitForTab(button("edit-profile")) }
         try auditPage("G18-account")
         // The labels below the profile can leave the viewport as the rows stack.
         // Measure the buttons themselves after scrolling to them at each size.
@@ -363,16 +366,15 @@ private extension AccessibilityTests {
     func auditPage(_ name: String, reopen: (title: String, row: XCUIElement)? = nil) throws {
         let toggle = button("ToggleSideBar")
         guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
-        // A live rotation during the iPadOS 27 tab audits can leave XCTest waiting
-        // a minute for every action. Reopen the same tab and row at the final size.
-        let tabToOpen = needsSidebar ? nil : reopen
+        // A live rotation during the iPadOS 26 and 27 tab audits can leave XCTest
+        // waiting a minute per action. Reopen the same tab and row at the final size.
         try audit(name) {
-            if tabToOpen != nil { self.app.terminate() }
+            if reopen != nil { self.app.terminate() }
             XCUIDevice.shared.orientation = .landscapeLeft
-            if let tabToOpen {
+            if let reopen {
                 self.launch(on: self.server.address)
-                self.press(self.tab(tabToOpen.title))
-                self.reach(tabToOpen.row)
+                self.press(self.tab(reopen.title))
+                self.reach(reopen.row)
             }
             self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
             self.pressAfterRotation(toggle)
@@ -380,9 +382,9 @@ private extension AccessibilityTests {
         }
         press(sidebarCloseButton)
         reach(toggle)
-        if tabToOpen != nil { app.terminate() }
+        if reopen != nil { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
-        if tabToOpen != nil {
+        if reopen != nil {
             launch(on: server.address)
             reach(item("Armchair"))
         }

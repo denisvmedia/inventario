@@ -49,9 +49,9 @@ extension AppTestCase {
         // after the e and reports the visible final letter as clipped.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .pad {
             beforeResizing()
-            // A second resize can lose every Inbox filter and sidebar label at once.
+            // A second resize can lose all the sidebar labels in Places or Inbox at once.
             // Measure the toolbar in its new column before running both checks.
-            if scene == "G17-inbox" {
+            if scene == "G17-inbox" || scene == "G13-places" {
                 if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
                 return try run(textChecks)
             }
