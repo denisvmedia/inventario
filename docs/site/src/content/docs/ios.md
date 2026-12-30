@@ -22,6 +22,9 @@ installed on a phone or tablet. If you run the server, there is also a separate
    With one inventory this opens **Settings** directly. With several, choose
    **Settings** from the list.
 
+When you set up two-step sign-in, VoiceOver identifies the authenticator
+QR code by name. Its description does not include the setup link or key.
+
 ## Sign in with a provider
 
 If your server offers it, tap **Continue with** followed by the provider's
@@ -94,6 +97,9 @@ For one item, choose **Printable report** in the same menu. For the inventory,
 open **Settings → Reports → Printable insurance report**. Turn on **Large
 photos** for bigger pictures in the PDF. You can rotate the device without
 losing the options you chose.
+
+VoiceOver identifies the PDF preview by name. Use **Share** to open the
+document in a PDF reader to explore its contents.
 
 ## App lock
 

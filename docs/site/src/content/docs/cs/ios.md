@@ -1,7 +1,7 @@
 ---
 title: Aplikace pro iPhone a iPad
 description: Připojte se k serveru Inventario, přidávejte položky fotoaparátem a pracujte se soubory na iPhonu a iPadu.
-sourceHash: "ea2a48b3bd0e69655d4a127a3c1a695303beb0ca"
+sourceHash: "5bd2a96d63c0058c0e4622aa9fede3d66c42431e"
 ---
 
 **Inventario** vyžaduje iOS nebo iPadOS 26 či novější a server Inventario
@@ -23,6 +23,9 @@ serveru je tu také samostatná [aplikace Inventario Admin](../ios-admin/).
 3. Pokud se zobrazí výběr inventáře, vyberte si jeden. Později mezi inventáři
    přepnete klepnutím na svou fotku nebo iniciály. S jedním inventářem se
    rovnou otevře **Nastavení**. Máte-li jich víc, zvolte **Nastavení** v seznamu.
+
+Při nastavování dvoufázového přihlášení VoiceOver oznámí název QR kódu
+pro ověřovací aplikaci. Popis kódu neobsahuje odkaz ani klíč k nastavení.
 
 ## Přihlášení přes poskytovatele {#sign-in-with-a-provider}
 
@@ -100,6 +103,9 @@ Pro jednu položku zvolte ve stejné nabídce **Přehled k tisku**. Pro celý
 inventář otevřete **Nastavení → Přehledy → Přehled pro pojištění k tisku**.
 Chcete-li v PDF větší snímky, zapněte **Velké fotky**. Při otočení zařízení
 zůstanou zvolené možnosti zachované.
+
+VoiceOver oznámí název náhledu PDF. Pokud chcete procházet obsah dokumentu,
+otevřete ho pomocí tlačítka **Sdílet** ve čtečce PDF.
 
 ## Zámek aplikace {#app-lock}
 
