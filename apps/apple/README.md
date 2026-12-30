@@ -638,6 +638,12 @@ Check the keyboard layout if the password length check fails.
 
 ## Accessibility and keyboard
 
+In the camera, take two photos and use the VoiceOver rotor to list buttons.
+Check for “Remove photo 1” and “Remove photo 2” with hints off. After removing the
+first, the remaining button should say “Remove photo 1”. In the item form, each
+remove button names the file by position and, once copied, by file name. Two
+photos called Photo.jpg still have different buttons.
+
 On an iPad, the menu bar lists the shortcuts for the open inventory.
 
 - **File** opens a new item with Command-N if you can add one. Arrow keys move the focus
