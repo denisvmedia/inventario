@@ -54,6 +54,15 @@ internal class AccountPagesTest : PagesTest() {
         }
     }
 
+    @Test fun theAuthenticatorPictureIsNamedWithoutItsSetupLink() {
+        show { TwoStepScreen(api, EMAIL, SnackbarHostState(), {}) {} }
+        click("Set up")
+        val label = text(R.string.authenticator_qr)
+        waitFor(label)
+        ui.onNode(hasContentDescription(label)).assertExists()
+        ui.onAllNodes(hasContentDescription("otpauth://", substring = true), useUnmergedTree = true).assertCountEquals(0)
+    }
+
     private fun turnOn() {
         click("Set up")
         fill("Verification code", "123456")
