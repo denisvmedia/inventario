@@ -13,12 +13,24 @@ final class ReportTests: AppTestCase {
         let server = try startServer()
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         launch(on: server.address, largeText ? size : [])
+        #if targetEnvironment(simulator)
+        let checkShortcut = largeText && UIDevice.current.userInterfaceIdiom == .pad
+        // XCTest can drop the first key even when it reports that the old app has stopped.
+        // Send Escape on the root list before navigating. Never retry Command-F.
+        if checkShortcut {
+            reach(button("account"))
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            reach(button("account"))
+        }
+        #endif
         openSettings()
         scroll(to: button("reports"))
         press(button("reports"))
         let figure = button("report-expiring")
         scroll(to: figure)
         reach(figure)
+        XCTAssertTrue(figure.label.contains("Warranty expiring"), figure.label)
+        XCTAssertTrue(figure.label.contains(where: { $0.isNumber }), figure.label)
         if largeText { XCTAssertGreaterThan(figure.frame.width, app.frame.width / 2) }
         keepPicture(largeText ? "R02-reports-large-text" : "R01-reports")
         press(figure)
@@ -26,6 +38,14 @@ final class ReportTests: AppTestCase {
         wait("The warranty filter did not reach the list") {
             server.targets.contains { $0.contains("/commodities?") && $0.contains("warranty_status=expiring") }
         }
+        #if targetEnvironment(simulator)
+        // The Items root is still in the stack. Its search field must not take the shortcut.
+        if checkShortcut {
+            reach(search)
+            app.typeKey("f", modifierFlags: .command)
+            seeFocus(search)
+        }
+        #endif
     }
 
     func testALabelIsRebuiltWhenTheSheetChanges() throws {
@@ -34,6 +54,9 @@ final class ReportTests: AppTestCase {
         openItem("Bicycle")
         choose("Print label")
         preview("single-0")
+        XCTAssertEqual(button("sheet-single").label, "One per page")
+        XCTAssertEqual(button("sheet-a4").label, "A4, 21 labels")
+        XCTAssertEqual(button("sheet-letter").label, "Letter, 30 labels")
         press(button("sheet-a4"))
         checkA4Preview()
         keepPicture("R03-labels")
@@ -53,6 +76,7 @@ final class ReportTests: AppTestCase {
 
     private func checkA4Preview() {
         preview("a4-0")
+        XCTAssertEqual(button("sheet-skip").label, "Skip labels: 0")
         let sheet = button("sheet-a4")
         let strip = app.scrollViews["label-sheets"].firstMatch
         see(strip)
@@ -71,7 +95,9 @@ final class ReportTests: AppTestCase {
         choose("Printable report")
         preview("report")
         keepPicture("R04-insurance")
-        press(app.descendants(matching: .any)["report-large-photos"].firstMatch)
+        let photos = app.descendants(matching: .any)["report-large-photos"].firstMatch
+        XCTAssertEqual(photos.label, "Large photos")
+        press(photos)
         preview("large")
         rotatePreview { self.preview("large") }
         keepPicture("R06-insurance-after-rotation")
@@ -81,5 +107,7 @@ final class ReportTests: AppTestCase {
         see(app.descendants(matching: .any)["preview-\(edition)"].firstMatch, file: file, line: line)
         reach(button("paper-print"), file: file, line: line)
         reach(button("paper-share"), file: file, line: line)
+        XCTAssertEqual(button("paper-print").label, "Print", file: file, line: line)
+        XCTAssertEqual(button("paper-share").label, "Share", file: file, line: line)
     }
 }
