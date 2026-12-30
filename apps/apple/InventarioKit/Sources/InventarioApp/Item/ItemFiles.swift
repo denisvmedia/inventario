@@ -172,6 +172,7 @@ private struct FileButton<Label: View>: View {
 
 /// The documents in other systems that the item points to.
 struct LinkedDocumentsSection: View {
+    @Environment(ItemSheets.self) private var sheets
     @Environment(\.openWeb) private var openWeb
     /// Nil on a server that knows no such links.
     let documents: [LinkedDocument]?
@@ -188,7 +189,7 @@ struct LinkedDocumentsSection: View {
                     FailureRow(failure, retry: retry)
                 } else if let acts {
                     Button {
-                        acts.form = .link
+                        sheets.form = .link(acts)
                     } label: {
                         Label(.Item.linkDocument, systemImage: "plus").foregroundStyle(.tint).pageRow()
                     }

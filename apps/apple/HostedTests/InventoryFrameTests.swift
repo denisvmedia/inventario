@@ -32,6 +32,7 @@ struct InventoryFrameTests {
         var workspace: Workspace
         var navigator: Navigator
         let sidebar = SidebarKeeper.Choice()
+        let sheets = ItemSheets()
 
         init(_ workspace: Workspace) {
             self.workspace = workspace
@@ -44,7 +45,8 @@ struct InventoryFrameTests {
 
         var body: some View {
             InventoryFrame(
-                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar
+                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar,
+                sheets: desk.sheets
             )
             .id(desk.workspace.inventory.id)
         }
@@ -126,6 +128,37 @@ struct InventoryFrameTests {
             // Another sheet with the same form would lack what the person has typed.
             #expect(presented === sheet)
         }
+    }
+
+    /// The status editor used to be attached to the item page. Moving that page into the other
+    /// navigation stack dismissed the sheet, including the sale price that had not been saved.
+    @Test(arguments: [true, false])
+    func statusSheetStaysWithTheItemWhenTheWindowResizes(startWide: Bool) async throws {
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: startWide ? 768 : 375, height: 900)
+        let item = try Item.sample()
+        let route = Route.item(id: item.id)
+        open(route)
+        let initialCount = startWide ? 2 : 1
+        try await wait { controllers(UINavigationController.self).count == initialCount }
+        try #require(controllers(UINavigationController.self).count == initialCount)
+
+        let acts = ItemActs(item.id, in: desk.workspace, banners: nil)
+        desk.sheets.form = .status(item, acts)
+        try await wait { presented != nil }
+        let sheet = try #require(presented)
+        for wide in [!startWide, startWide] {
+            window.frame.size.width = wide ? 768 : 375
+            let count = wide ? 2 : 1
+            try await wait { controllers(UINavigationController.self).count == count }
+            #expect(controllers(UINavigationController.self).count == count)
+            #expect(navigator.path(of: .items) == [route])
+            #expect(presented === sheet)
+            #expect(!sheet.isBeingDismissed)
+        }
+        desk.sheets.form = nil
+        try await wait { presented == nil }
+        #expect(presented == nil)
     }
 
     @Test

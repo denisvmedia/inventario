@@ -4,24 +4,7 @@ import SwiftUI
 /// What a person can do to an item from its page.
 @Observable
 final class ItemActs {
-    /// A form over the page.
-    enum Form: Identifiable {
-        /// The item as the person has seen it. Somebody else's change in the meantime refuses the new status.
-        case status(Item)
-        case move(Item)
-        case link
-
-        var id: String {
-            switch self {
-            case .status: "status"
-            case .move: "move"
-            case .link: "link"
-            }
-        }
-    }
-
     var canMove: Bool { workspace.canWrite && workspace.canMoveItems }
-    var form: Form?
     var asksForTrash = false
     /// The link that goes away when the person agrees.
     var unwanted: LinkedDocument?
@@ -116,9 +99,34 @@ protocol ItemWriting: Sendable {
 
 extension Connection: ItemWriting {}
 
+/// An item changes navigation stacks when the window crosses the two-column threshold.
+/// Its forms belong to the inventory window so replacing the page leaves their drafts intact.
+@Observable
+final class ItemSheets {
+    /// A form over the page.
+    enum Form: Identifiable {
+        /// The item as the person has seen it. Somebody else's change in the meantime refuses the new status.
+        case status(Item, ItemActs)
+        case move(Item, CloseAction)
+        case link(ItemActs)
+
+        var id: String {
+            switch self {
+            case .status: "status"
+            case .move: "move"
+            case .link: "link"
+            }
+        }
+    }
+
+    var form: Form?
+}
+
 /// The menu in the bar of the page. A person who may only look finds nothing in it that changes something. A test finds
 /// an entry by its title, because the system drops the identifier of an entry in a section.
 struct ItemPageMenu: View {
+    @Environment(ItemSheets.self) private var sheets
+    @Environment(\.close) private var close
     @Environment(\.open) private var open
     let acts: ItemActs
     let item: Item?
@@ -129,7 +137,7 @@ struct ItemPageMenu: View {
         Menu {
             if canWrite, let item {
                 Button(.Items.changeStatus, systemImage: "checkmark.circle.badge.questionmark") {
-                    acts.form = .status(item)
+                    sheets.form = .status(item, acts)
                 }
             }
             if let address {
@@ -142,7 +150,9 @@ struct ItemPageMenu: View {
             if canWrite {
                 Section {
                     if acts.canMove, let item {
-                        Button(.Bulk.moveToInventory, systemImage: "shippingbox") { acts.form = .move(item) }
+                        Button(.Bulk.moveToInventory, systemImage: "shippingbox") {
+                            sheets.form = .move(item, close)
+                        }
                     }
                     Button(.Items.moveToTrash, systemImage: "trash", role: .destructive) { acts.asksForTrash = true }
                 }
@@ -160,25 +170,14 @@ struct ItemPageMenu: View {
     }
 }
 
-/// Shows the forms and the questions of the page.
+/// Questions that belong to the page.
 struct ItemActsLayer: ViewModifier {
     @Environment(\.close) private var close
     @Bindable var acts: ItemActs
     let name: String
-    let workspace: Workspace
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $acts.form) { form in
-                switch form {
-                case .status(let item):
-                    StatusSheet(item, currency: workspace.inventory.currency) { try await acts.change($0, of: item) }
-                case .move(let item):
-                    BulkSheet(task: .inventory, items: [item.summary], workspace: workspace)
-                case .link:
-                    LinkSheet { try await acts.link($0, title: $1) }
-                }
-            }
             .alert(Text(.Items.moveToTrash), isPresented: $acts.asksForTrash) {
                 Button(.Items.moveToTrash, role: .destructive) { acts.moveToTrash { close() } }
                     .accessibilityIdentifier("confirm-trash")

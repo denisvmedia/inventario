@@ -9,7 +9,7 @@ struct ItemScreen: View {
     @State private var model = Once<ItemModel>()
     @State private var acts = Once<ItemActs>()
     @State private var attaching = Attaching()
-    @State private var care = Once<CareActs>()
+    @Environment(CareActs.self) private var care
     /// Whether the name has moved up behind the navigation bar, which shows it then.
     @State private var isNameHidden = false
     private let workspace: Workspace
@@ -28,7 +28,6 @@ struct ItemScreen: View {
             )
         }
         let acts = acts.value { ItemActs(id, in: workspace, banners: banners) }
-        let care = care.value { CareActs(in: workspace, banners: banners) }
         content(model, acts, care)
             .navigationTitle(Text(verbatim: model.summary?.name ?? ""))
             .navigationBarTitleDisplayMode(.inline)
@@ -68,9 +67,8 @@ struct ItemScreen: View {
                     }
                 }
             }
-            .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? "", workspace: workspace))
+            .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? ""))
             .attaches(attaching, to: workspace.target(id), in: workspace)
-            .modifier(CareLayer(acts: care, workspace: workspace))
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
