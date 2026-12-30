@@ -12,6 +12,7 @@ struct FormFilesSection: View {
 
     var body: some View {
         let files = model.form?.files ?? []
+        let first = model.draftFiles.count + 1
         Section {
             if files.isEmpty, model.copying.isEmpty, model.draftFiles.isEmpty {
                 AttachMenu(attaching: attaching) {
@@ -41,11 +42,15 @@ struct FormFilesSection: View {
                                 .accessibilityLabel(Text(verbatim: file.title))
                                 .accessibilityIdentifier("draft-file")
                         }
-                        ForEach(files) { FormFileTile(file: $0, side: side, model: model) }
-                        ForEach(model.copying, id: \.self) { id in
+                        ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                            FormFileTile(file: file, position: first + index, side: side, model: model)
+                        }
+                        ForEach(Array(model.copying.enumerated()), id: \.element) { index, id in
                             tile { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
                                 .overlay(alignment: .topTrailing) {
-                                    RemoveButton { model.stopCopying(id) }
+                                    RemoveButton(position: first + files.count + index) {
+                                        model.stopCopying(id)
+                                    }
                                 }
                         }
                     }
@@ -85,6 +90,7 @@ private struct FormFileTile: View {
     @Environment(\.displayScale) private var scale
     @State private var picture: CGImage?
     let file: FormFile
+    let position: Int
     let side: CGFloat
     let model: FormModel
 
@@ -118,7 +124,10 @@ private struct FormFileTile: View {
         .accessibilityLabel(Text(verbatim: file.title))
         .accessibilityIdentifier("form-file")
         .overlay(alignment: .topTrailing) {
-            RemoveButton { withAnimation { model.remove(file) } }.disabled(model.isBusy)
+            RemoveButton(position: position, fileName: file.title) {
+                withAnimation { model.remove(file) }
+            }
+            .disabled(model.isBusy)
         }
         .task(id: file.id) {
             guard file.attachment == nil else { return }
@@ -129,7 +138,17 @@ private struct FormFileTile: View {
 
 /// The cross in the corner of a picture.
 struct RemoveButton: View {
+    var name: LocalizedStringResource = .Form.removeFile
+    let position: Int
+    var fileName: String?
     let action: () -> Void
+
+    // VoiceOver can list just the buttons. Even two photos called Photo.jpg must be distinguishable.
+    private var label: String {
+        let numbered = "\(String(localized: name)) \(position)"
+        guard let fileName, !fileName.isEmpty else { return numbered }
+        return "\(numbered), \(fileName)"
+    }
 
     var body: some View {
         Button(action: action) {
@@ -141,7 +160,7 @@ struct RemoveButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(.Form.removeFile))
+        .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier("remove-file")
     }
 }

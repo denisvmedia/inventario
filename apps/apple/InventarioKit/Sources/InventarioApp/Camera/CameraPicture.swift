@@ -223,7 +223,8 @@ private struct ShotTile: View {
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("shot")
         .overlay(alignment: .topTrailing) {
-            RemoveButton { model.remove(shot) }.disabled(model.isOver)
+            RemoveButton(name: .Account.removePhoto, position: place) { model.remove(shot) }
+                .disabled(model.isOver)
         }
         .task(id: shot) { picture = await model.folder.picture(of: shot, longerSide: Int(Self.side * scale * 1.4)) }
     }
