@@ -17,8 +17,8 @@ struct FadedText {
               let node = try? target.snapshot(), node.frame.maxY >= bar.minY - 44 else { return nil }
         if scene == "G12-edit" {
             guard Self.isFormCaption(node, bottom: bar.minY) else { return nil }
-        } else if node.elementType == .staticText && node.identifier.isEmpty {
-            guard Self.captions(in: scene).contains(node.label) else { return nil }
+        } else if node.elementType == .staticText {
+            guard Self.isCaption(node, in: scene, bar: bar) else { return nil }
         } else {
             guard node.elementType == .button else { return nil }
             switch (scene, node.identifier) {
@@ -42,6 +42,21 @@ struct FadedText {
         return ["form-notes", "form-model"].contains(node.identifier)
     }
 
+    private static func isCaption(_ node: any XCUIElementSnapshot, in scene: String, bar: CGRect) -> Bool {
+        if scene == "G01-connect" {
+            return node.identifier == "address" && node.label == "Server address" && node.frame.intersects(bar)
+        }
+        if scene == "G16-files" {
+            return node.identifier == "file-name" && node.label == "Bicycle in the garden" && node.frame.intersects(bar)
+        }
+        guard node.identifier.isEmpty else { return false }
+        if scene == "G14-activity" {
+            // The date follows the test server's clock. Recheck the entire original label after scrolling.
+            return node.label.hasPrefix("Overdue · ") && node.frame.intersects(bar)
+        }
+        return captions(in: scene).contains(node.label)
+    }
+
     private static func captions(in scene: String) -> [String] {
         switch scene {
         case "G06-item":
@@ -50,11 +65,14 @@ struct FadedText {
                 "Tags", "Work, Travel", "Add", "A-0003"
             ]
         case "G02-sign-in": ["Password"]
-        case "G03-items": ["In service", "Camera with a wide lens and a bag for both of them"]
+        case "G03-items":
+            ["Bicycle", "Flat / Cellar · A-0002", "In service", "Camera with a wide lens and a bag for both of them"]
+        case "G04-tiles": ["Flat / Living room", "Flat / Cellar", "In service"]
         case "G13-places": ["Office", "Cellar", "Kitchen", "1 item · 16\u{a0}400\u{a0}€", "1 item · €16,400"]
-        case "G18-settings": ["Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]
+        case "G18-settings": ["Inventory", "Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]
         case "G18-account":
-            ["Name and the inventory to open first", "Access tokens", "Everything the server keeps about your account"]
+            ["Edit profile", "Name and the inventory to open first", "Access tokens",
+             "Everything the server keeps about your account"]
         default: []
         }
     }

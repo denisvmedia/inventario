@@ -40,7 +40,6 @@ final class AccessibilityTests: AppTestCase {
         wait("Filters stay open") { !self.button("apply").exists }
         let armchair = item("Armchair")
         wait("Tiles have not finished opening") { armchair.exists && armchair.frame.height > armchair.frame.width }
-        checkFrame(armchair)
         let title = app.staticTexts["Items"].firstMatch
         if UIDevice.current.userInterfaceIdiom == .phone {
             // The outgoing sheet also has an Items title. Wait for the list header to settle at the top.
@@ -50,6 +49,7 @@ final class AccessibilityTests: AppTestCase {
                 return frame.minY < self.app.frame.height / 4 && frame.maxY <= self.search.frame.minY
             }
         }
+        checkFirstTile(armchair)
         try auditPage("G04-tiles")
     }
 

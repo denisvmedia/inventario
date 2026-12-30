@@ -1,6 +1,22 @@
 import XCTest
 
 extension AccessibilityTests {
+    func checkFirstTile(_ tile: XCUIElement) {
+        // On a short phone the first tile can extend below the window at maximum size.
+        // Check the whole tile after a short drag, then audit the original viewport.
+        if UIDevice.current.userInterfaceIdiom == .phone, auditSize == "accessibility-extra-extra-extra-large",
+           tile.frame.maxY > app.frame.maxY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
+            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            keepPicture("G04-first-tile")
+            checkFrame(tile)
+            app.swipeDown()
+        } else {
+            checkFrame(tile)
+        }
+    }
+
     // iOS 26 exposes the incoming tab before it finishes fading in.
     // Wait for the text to stop changing before sampling its contrast.
     func waitForTab(_ element: XCUIElement) {

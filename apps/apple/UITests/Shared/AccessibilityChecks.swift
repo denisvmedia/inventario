@@ -132,10 +132,10 @@ extension AppTestCase {
             let tall = labels.contains { $0.element.frame.height > app.frame.height / 3 }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.8 : 0.68))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.2 : 0.38))
-            // The first drag can collapse the tabs without scrolling the Activity list.
+            // The first drag can collapse the tabs or leave part of a tall account row under them.
             for _ in 0..<2 {
                 start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
-                guard scene == "G14-activity" else { break }
+                guard scene == "G14-activity" || scene == "G18-account" else { break }
                 if try labels.allSatisfy({ try $0.element.snapshot().frame.maxY < bar.minY - 44 }) { break }
             }
         }
@@ -159,8 +159,8 @@ extension AppTestCase {
     }
 
     private func bottomBar(in scene: String) -> CGRect {
-        // The password row scrolls behind the fixed Sign in button at maximum size.
-        if scene == "G02-sign-in", let action = try? button("main-action").snapshot() {
+        // The server address and password rows scroll behind the fixed action at maximum size.
+        if ["G01-connect", "G02-sign-in"].contains(scene), let action = try? button("main-action").snapshot() {
             return action.frame
         }
         // On a short phone the sheet fades the Item type caption at the screen edge.

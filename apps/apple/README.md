@@ -1300,14 +1300,17 @@ sit above the picker at accessibility sizes. The navigation bar can
 collapse to a small title even at rest.
 Check G14, G17 and G13-area at rest as well as after scrolling.
 
-On iPhone the tab bar can fade rows in item details, Places, Activity and
-Settings on both iOS 26 and 27. The fixed Sign in button can also fade the
-last visible caption on iOS 26, including Create account at maximum size
-on iPad mini. If XCTest reports low contrast on a known label in that strip,
+On iPhone the tab bar can fade rows in Items, item details, Places, Activity,
+Settings and Account. On iOS 26 the fixed Connect and Sign in buttons can
+also fade the last visible caption, including Server address on iPhone SE
+and Create account on iPad mini at maximum size.
+If XCTest reports low contrast on a known label in that strip,
 the test scrolls it clear of the bar and repeats the contrast
 check. In Activity the first drag can shrink the tab bar without moving
-the row. Drag once more only if the action is still under the fade, then
-check its original label, position and contrast.
+the row. In Account the Edit profile hint can span several lines.
+Drag once more only if the text is still under the fade, then
+check its original label, position and contrast. The overdue date must
+match the one shown before scrolling.
 On iPad at accessibility sizes the form has 44 extra points to let
 the last link scroll clear. The test swipes up from Forgot password to
 avoid dragging inside the password field. The same check applies to Notes and Model at the bottom of the New item
@@ -1319,6 +1322,13 @@ In a wide window, keep the two account links in the sign-in form at every
 text size. Moving them into the footer as the text shrinks replaces both
 buttons during the audit. In a narrow window the links fit below Sign in
 at regular sizes in portrait. The form gives their labels room to wrap.
+
+On iPhone SE at maximum size, the first tile can extend below the window.
+Check the title and search field at the top, scroll the whole tile into the
+window and capture `G04-first-tile`. Return to the top for the tile audit.
+Recheck the location and service labels that reach the fade. In Files,
+the same check applies to Bicycle in the garden under the upload button
+when its last line reaches the tab bar.
 
 The item list uses four items, including the long camera name and both service
 and warranty marks. The Kitchen list has exactly the one item counted in its
