@@ -31,6 +31,7 @@ struct ConnectedAccountsScreen: View {
                         Button(.Connected.disconnect, role: .destructive) {
                             question = disconnect(identity.provider)
                         }
+                        .accessibilityLabel(actionLabel(.Connected.disconnect, identity.provider))
                         .accessibilityIdentifier("disconnect-\(identity.id)")
                     }
                 }
@@ -38,6 +39,7 @@ struct ConnectedAccountsScreen: View {
                     row(provider, detail: Text(.Connected.connectedNot)) {
                         if list.canLink {
                             Button(.Connected.connectProvider) { connect(provider) }
+                                .accessibilityLabel(actionLabel(.Connected.connectProvider, provider))
                                 .accessibilityIdentifier("connect-\(provider.id)")
                         }
                     }
@@ -72,9 +74,14 @@ struct ConnectedAccountsScreen: View {
             Text(verbatim: provider.label).font(.headline)
             detail.foregroundStyle(.brandMuted)
             if !workspace.active.isBorrowed {
-                action().buttonStyle(.borderless).accessibilityHint(Text(verbatim: provider.label))
+                action().buttonStyle(.borderless)
             }
         }
+    }
+
+    // VoiceOver can list buttons without their rows, and people can turn off hints.
+    private func actionLabel(_ action: LocalizedStringResource, _ provider: SignInProvider) -> Text {
+        Text(verbatim: "\(String(localized: action)), \(provider.label)")
     }
 
     private func connect(_ provider: SignInProvider) {
