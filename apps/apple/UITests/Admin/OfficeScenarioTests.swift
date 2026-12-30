@@ -75,6 +75,9 @@ final class OfficeScenarioTests: ScenarioTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", Seed.teammate)).firstMatch
         press(teammate)
         see(app.descendants(matching: .any)["user-details"].firstMatch)
+        let email = app.staticTexts["Email"].firstMatch
+        see(email)
+        XCTAssertEqual(email.value as? String, Seed.teammate)
         scroll(to: button("block-user"))
         see(button("block-user"))
         keepPicture("admin-user")

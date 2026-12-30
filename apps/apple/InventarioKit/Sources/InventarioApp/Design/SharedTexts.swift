@@ -5,6 +5,7 @@ extension LocalizedStringResource {
     public enum Shared {
         public static var aboutAndLicenses: LocalizedStringResource { .About.aboutAndLicenses }
         public static var cancel: LocalizedStringResource { .Common.cancel }
+        public static var email: LocalizedStringResource { .Common.email }
         public static var role: LocalizedStringResource { .Common.role }
         public static var signOut: LocalizedStringResource { .Common.signOut }
         public static var twoStep: LocalizedStringResource { .Common.twoStep }

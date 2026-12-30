@@ -1102,7 +1102,8 @@ sign-on. Go through each of these:
    the check. A borrowed account should offer neither action.
 7. With VoiceOver hints turned off, use the Buttons rotor to find Connect and
    Disconnect. Each button should name its provider even when you skip the rest
-   of the row.
+   of the row. Move to the connected address. VoiceOver should read the localized
+   email label followed by the full address.
 
 For a simulator, a server and a provider on the same Mac are enough. The provider for
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
@@ -1138,8 +1139,9 @@ results and any skipped steps in the release pull request.
   device that already trusts the issuing authority.
 - **VoiceOver.** Connect, sign in, find an item, view a photo, add an item
   with a photo, lend it and sign out. In Admin, sign in, open a tenant and
-  a user, then sign out. Check names, focus order and announcements on both
-  paths, including errors.
+  a user, then sign out. Check that the Users list reads the address with
+  the name and that the user page reads it separately with the email label.
+  Check names, focus order and announcements on both paths, including errors.
 - **iPad.** Use a keyboard to search, switch tabs and open a new item. Type a
   name and resize the window in Split View. The draft must keep the name.
   Rotate with an item open and check that it stays open. Repeat the main
