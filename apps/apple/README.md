@@ -1208,6 +1208,13 @@ second timeout. Inspect the named scenes in `build/results/screenshots/` and the
 diagnostics in the result bundles. The scheduled build checks both apps and the iOS 26 lane runs
 the same audits.
 
+At the largest text size on iPhone, the audit also checks Czech and Russian
+text in Places, Files and an empty Inbox. To reproduce the narrowest layout,
+run it on an iPhone SE (3rd generation). The location total should wrap
+below the icon. Scroll the filter row sideways to see the full Tags and All
+files labels. The Inbox heading should wrap without an ellipsis, and the
+space above it should have no VoiceOver stop.
+
 On iPad the system replaces the five floating tab labels during a text size
 change. The tests audit the tab bar in portrait, then open the sidebar in
 landscape for Dynamic Type. On iPadOS 26, also check clipping in the
@@ -1277,8 +1284,9 @@ portrait for the screenshot and the first checks.
 On iOS 26 and iPadOS 26, Activity, Inbox and the place page put the filters
 in a separate inset below the large title. This keeps the top edge of the
 list from blurring the title or subtitle. On iOS 27 the place page also uses
-the inset at accessibility sizes. It puts the count and address above the
-picker because the navigation bar can collapse to a small title even at rest.
+the inset at accessibility sizes. On both versions the count and address
+sit above the picker at accessibility sizes. The navigation bar can
+collapse to a small title even at rest.
 Check G14, G17 and G13-area at rest as well as after scrolling.
 
 On iPhone the tab bar can fade rows in item details, Places, Activity and

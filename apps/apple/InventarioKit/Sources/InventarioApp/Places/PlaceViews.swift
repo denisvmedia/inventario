@@ -34,23 +34,22 @@ struct LocationHeader: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(alignment: .top, spacing: 12) {
-                PlaceIcon(look.icon, size: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(verbatim: look.name)
-                            .font(.title2.bold())
-                            .multilineTextAlignment(.leading)
-                            .accessibilityAddTraits(.isHeader)
-                        PlaceChevron()
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .top, spacing: 12) {
+                    PlaceIcon(look.icon, size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(verbatim: look.name)
+                                .font(.title2.bold())
+                                .multilineTextAlignment(.leading)
+                                .accessibilityAddTraits(.isHeader)
+                            PlaceChevron()
+                        }
+                        if !typeSize.isAccessibilitySize { details }
                     }
-                    Group {
-                        ForEach(lines, id: \.self) { Text(verbatim: $0) }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.brandMuted)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 }
+                // Give counts and amounts the full row below the icon at large sizes.
+                if typeSize.isAccessibilitySize { details }
             }
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -60,6 +59,16 @@ struct LocationHeader: View {
         .accessibilityElement(children: .combine)
         .keyboardRow(open: open)
         .accessibilityIdentifier("location")
+    }
+
+    private var details: some View {
+        ForEach(lines, id: \.self) { line in
+            Text(verbatim: line)
+                .font(.subheadline)
+                .foregroundStyle(.brandMuted)
+                .multilineTextAlignment(.leading)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        }
     }
 
     private var lines: [String] {
@@ -84,12 +93,22 @@ struct PlaceRows: View {
 
     var body: some View {
         let columns = Self.columns(layout)
-        LazyVGrid(columns: GridSize.columns(columns), spacing: columns == 1 ? 0 : GridSize.gap) {
-            ForEach(areas) { area in
-                let edge = columns == 1 ? RowEdge(isFirst: area == areas.first, isLast: area == areas.last) : .card
-                AreaRow(look: PlaceLook(area, in: workspace), edge: edge) { open(.place(.area, id: area.id)) }
-                    .placeMenu(.area, area.id, edit: edit)
+        // When totals arrive, iOS 26 can keep measuring the nested grid indefinitely.
+        // Lay out short lists directly. Keep large collections and wide grids lazy.
+        if #unavailable(iOS 27), columns == 1, areas.count <= 10 {
+            VStack(spacing: 0) { rows(columns: 1) }
+        } else {
+            LazyVGrid(columns: GridSize.columns(columns), spacing: columns == 1 ? 0 : GridSize.gap) {
+                rows(columns: columns)
             }
+        }
+    }
+
+    private func rows(columns: Int) -> some View {
+        ForEach(areas) { area in
+            let edge = columns == 1 ? RowEdge(isFirst: area == areas.first, isLast: area == areas.last) : .card
+            AreaRow(look: PlaceLook(area, in: workspace), edge: edge) { open(.place(.area, id: area.id)) }
+                .placeMenu(.area, area.id, edit: edit)
         }
     }
 
@@ -136,18 +155,19 @@ struct AreaRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 14) {
-                PlaceIcon(look.icon, size: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
-                    if let total = look.total {
-                        Text(verbatim: total).font(.subheadline).foregroundStyle(.brandMuted)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 14) {
+                    PlaceIcon(look.icon, size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: look.name).lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                        if !typeSize.isAccessibilitySize { total }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    PlaceChevron()
                 }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                PlaceChevron()
+                if typeSize.isAccessibilitySize { total }
             }
+            .multilineTextAlignment(.leading)
             .padding(.horizontal, PageCard.margin)
             .padding(.vertical, 10)
             // The rows next to each other are as high as the highest one.
@@ -162,6 +182,12 @@ struct AreaRow: View {
         .contentShape(.contextMenuPreview, edge.shape)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("area")
+    }
+
+    @ViewBuilder private var total: some View {
+        if let total = look.total {
+            Text(verbatim: total).font(.subheadline).foregroundStyle(.brandMuted)
+        }
     }
 }
 
