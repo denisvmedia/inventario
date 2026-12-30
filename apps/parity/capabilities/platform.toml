@@ -26,7 +26,7 @@ android.status = "done"
 android.evidence = ["Chrome.kt#lowCards", "LockScreen.kt#LockScreen"]
 apple.status = "done"
 apple.evidence = ["ListPlace.swift#ListForm", "CameraControls.swift#CameraControls", "PinPad.swift#PinPad"]
-apple.tests = ["ListPlaceTests.swift#aShortPhoneFitsTwoCardsOnlyWhenThereIsRoom", "AccessibilityTests.swift#testLandscapeCamera", "AccessibilityTests.swift#testLock"]
+apple.tests = ["ListPlaceTests.swift#aShortPhoneFitsTwoCardsOnlyWhenThereIsRoom", "AccessibilityTests+Camera.swift#testLandscapeCamera", "AccessibilityTests.swift#testLock"]
 
 [[capability]]
 id = "apple.platform.keyboard"

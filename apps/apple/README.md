@@ -1248,6 +1248,20 @@ consecutive resizes sometimes lose the entire group of labels. Keep both
 audit types and measure the viewer title, area subtitle and filter buttons
 on separate launches at default and maximum size on both device types.
 
+Even a single resize can lose individual labels on iOS 26 phones. For
+Dynamic Type only, match the measured heights of the four Activity buttons
+and Next 30 days at default size. At maximum size, match Upcoming and
+Next 30 days, both lines of the Wide photo title, the Kitchen subtitle
+and Fridge. The tests measure the viewer header, subtitle, item row,
+four buttons and filter across separate launches. Clipping and contrast
+checks still apply.
+
+On iOS 26 phones, the same resize can lose both lines of the photo title
+at the default size. At maximum size it can also lose the Flat, Living room
+and Kitchen labels and totals, or the All and Drafts filters and the Fridge
+review entry in Inbox. The exceptions match the measured elements only.
+The tests compare each row and filter at both sizes on separate launches.
+
 On iPhone 17 with iOS 26, use dark mode and the largest text size. Open
 Camera from the sample inventory, scroll to Photos and documents, and
 open the second photo. The viewer must open and dismiss back to the same

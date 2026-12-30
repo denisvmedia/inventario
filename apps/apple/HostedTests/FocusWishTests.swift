@@ -92,7 +92,9 @@ struct FocusWishTests {
     @Test
     func theFieldThatThePersonChoosesKeepsTheKeyboard() async throws {
         let focused = try await show { window in
-            try await wait { window.focused?.text == "1" }
+            // UIKit can move first. Let SwiftUI finish applying the original focus
+            // before simulating a tap on a different field.
+            try await wait { page.reported == 1 && window.focused?.text == "1" }
             // A tap does the same.
             #expect(window.fields.first { $0.text == "2" }?.becomeFirstResponder() == true)
         }

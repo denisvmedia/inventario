@@ -34,6 +34,31 @@ extension AccessibilityTests {
         }
     }
 
+    func checkActivityGrowth() {
+        checkGrowth(button("part-upcoming"), at: 52)
+        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        checkGrowth(button("activity-filter"), at: 50)
+        for part in ["loans", "services", "maintenance"] {
+            checkGrowth(button("part-\(part)"), at: 52)
+        }
+    }
+
+    func checkPlaceGrowth(_ kitchen: XCUIElement) {
+        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let livingRoom = app.buttons.matching(identifier: "area")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Living room'")).firstMatch
+        checkGrowth(button("location"), at: 100)
+        checkGrowth(livingRoom, at: 100)
+        checkGrowth(kitchen, at: 100)
+    }
+
+    func checkInboxGrowth() {
+        checkGrowth(button("reason-"), at: 52)
+        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        checkGrowth(button("reason-draft"), at: 52)
+        checkGrowth(button("inbox-entry"), at: 105)
+    }
+
     func checkPasswordButton() {
         let reveal = button("show-password")
         if !reveal.exists || !reveal.isHittable { scroll(to: reveal) }

@@ -135,6 +135,7 @@ final class AccessibilityTests: AppTestCase {
         let kitchen = app.buttons.matching(identifier: "area")
             .matching(NSPredicate(format: "label BEGINSWITH 'Kitchen'")).firstMatch
         waitForTab(kitchen)
+        checkPlaceGrowth(kitchen)
         try auditPage("G13-places")
         if needsSidebar {
             // The window returns to portrait before the area buttons get valid hit points.
@@ -162,6 +163,7 @@ final class AccessibilityTests: AppTestCase {
         let about = app.staticTexts["place-about"].firstMatch
         waitForTab(about)
         checkGrowth(about, at: 40)
+        if UIDevice.current.userInterfaceIdiom == .phone { checkGrowth(item("Fridge"), at: 105) }
         try auditPage("G13-area")
     }
 
@@ -177,7 +179,7 @@ final class AccessibilityTests: AppTestCase {
         // The tab buttons appear while the rows still contain redacted placeholders.
         reach(button("activity-entry"))
         waitForTab(button("activity-filter"))
-        checkGrowth(button("part-upcoming"), at: 52)
+        checkActivityGrowth()
         try auditPage("G14-activity", reopen: ("Activity", button("activity-entry")))
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
@@ -196,7 +198,7 @@ final class AccessibilityTests: AppTestCase {
         selectInbox()
         waitForTab(button("inbox-entry"))
         checkAccountButton()
-        checkGrowth(button("reason-"), at: 52)
+        checkInboxGrowth()
         try auditPage("G17-inbox", reopen: ("Inbox", button("inbox-entry")))
     }
 
@@ -275,29 +277,6 @@ final class AccessibilityTests: AppTestCase {
             for key in ["digit-1", "digit-3", "digit-0", "erase"] { checkControl(key) }
             XCTAssertEqual(dots.label, "2 digits entered")
             keepPicture("G20-locked-landscape")
-        }
-    }
-
-    func testLandscapeCamera() throws {
-        try requireAudit()
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Checks a short phone window.")
-        let server = try startServer()
-        for language in ["cs", "ru"] {
-            XCUIDevice.shared.orientation = .portrait
-            launch(on: server.address, ["-inventario-sample-camera", "on", "-AppleLanguages", "(\(language))"])
-            wait("The camera needs a portrait launch") { self.app.frame.width < self.app.frame.height }
-            waitForTab(button("scan"))
-            press(button("scan"))
-            see(button("shutter"))
-            turnToLandscape()
-            for key in ["close", "light", "shutter", "pick-photo", "pick-document"] { checkControl(key) }
-            checkFrame(app.descendants(matching: .any)["camera-mode"].firstMatch)
-            press(button("shutter"))
-            for key in ["remove-file", "use-photos", "shutter"] { checkControl(key) }
-            XCTAssertEqual(button("remove-file").label, language == "cs" ? "Odebrat fotku 1" : "Убрать фото 1")
-            keepPicture("G10-camera-landscape-\(language)")
-            // On iOS 26 rotating the previous camera session can leave the next launch black.
-            app.terminate()
         }
     }
 }
