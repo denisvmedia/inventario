@@ -207,6 +207,9 @@ The app shows the backup codes of two-step sign-in once, so it asks whether you
 saved them before you leave the page. A new access token is shown once too, and
 the app asks before you leave without copying it.
 
+When you set up two-step sign-in, TalkBack identifies the authenticator
+QR code by name. Its description does not include the setup link or key.
+
 ### Theme and language
 
 **Settings → Theme** makes the app light, dark, or the same as the device. On

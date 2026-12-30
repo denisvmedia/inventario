@@ -75,10 +75,23 @@ struct OfficeUsers: View {
 
 struct PersonDetails: View {
     let user: OfficeRow
+    // A user link combines the row into one label, including the address. On the
+    // detail page VoiceOver can reach the address separately, even without a name.
+    var standalone = false
+
+    private var address: some View {
+        Text(verbatim: user.email)
+            .accessibilityLabel(Text(.Shared.email), isEnabled: standalone)
+            .accessibilityValue(Text(verbatim: user.email), isEnabled: standalone)
+    }
 
     var body: some View {
-        Text(verbatim: user.person).font(.headline)
-        if user.person != user.email { Text(verbatim: user.email) }
+        if user.person == user.email {
+            address.font(.headline)
+        } else {
+            Text(verbatim: user.person).font(.headline)
+            address
+        }
         if user.waiting { Text(.Office.userUnconfirmed).foregroundStyle(.brandDanger) }
         if user.blocked { Text(.Office.userBlocked).foregroundStyle(.brandDanger) }
         if user.systemAdmin { Text(.Office.systemAdministrator) }

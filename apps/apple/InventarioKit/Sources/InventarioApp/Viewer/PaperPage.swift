@@ -7,9 +7,25 @@ struct PaperPage: View {
     let document: PDFDocument
     let title: String
     let covered: EdgeInsets
+    var previewID: String?
+
+    // Name the generated preview as one image. Leave PDFKit's reading order
+    // intact for attached files and keep the page counter separate in both.
+    @ViewBuilder private var pages: some View {
+        let paper = Paper(document: document, covered: covered) { number = $0 }
+        if let previewID {
+            paper
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: title))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier(previewID)
+        } else {
+            paper
+        }
+    }
 
     var body: some View {
-        Paper(document: document, title: title, covered: covered) { number = $0 }
+        pages
             .overlay(alignment: .bottomTrailing) {
                 if document.pageCount > 1 {
                     Text(verbatim: "\(number) / \(document.pageCount)")
@@ -32,7 +48,6 @@ struct PaperPage: View {
 
 private struct Paper: UIViewRepresentable {
     let document: PDFDocument
-    let title: String
     let covered: EdgeInsets
     let onPage: (Int) -> Void
 
@@ -102,6 +117,9 @@ final class PaperView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, laidOut.map({ $0 != (bounds.size, covered) }) ?? true else { return }
+        // The title can finish measuring after the first page appears. Keep its
+        // top edge below the bar, but preserve the reading position farther down.
+        let atTop = scroll.map { $0.contentOffset.y <= -$0.adjustedContentInset.top + 1 } ?? false
         let place = laidOut == nil ? nil : placeInSight
         let zoom = laidOut == nil ? 1 : pdf.scaleFactor / pdf.minScaleFactor
         pdf.frame = bounds
@@ -116,7 +134,8 @@ final class PaperView: UIView {
         scroll?.contentInset = covered
         scroll?.verticalScrollIndicatorInsets = covered
         pdf.layoutIfNeeded()
-        if let place { show(place) } else { scroll?.contentOffset.y = -covered.top }
+        if let place { show(place) }
+        if place == nil || atTop { scroll?.contentOffset.y = -covered.top }
     }
 
     private struct Place {

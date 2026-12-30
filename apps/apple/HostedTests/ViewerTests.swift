@@ -224,6 +224,33 @@ struct ViewerTests {
     }
 
     @Test
+    func aPDFAtTheTopFollowsTheMeasuredBar() throws {
+        defer { window.isHidden = true }
+        let paper = try paper()
+        let page = try #require(paper.pdf.document?.page(at: 0))
+        for height: CGFloat in [146, 100] {
+            paper.covered.top = height
+            paper.layoutIfNeeded()
+            let frame = paper.pdf.convert(paper.pdf.convert(page.bounds(for: .cropBox), from: page), to: window)
+            #expect(abs(frame.minY - height) < 12)
+        }
+    }
+
+    @Test
+    func aNewBarHeightDoesNotMoveAReaderBackToTheFirstPage() throws {
+        defer { window.isHidden = true }
+        let paper = try paper()
+        paper.scroll?.contentOffset.y = 1500
+        let middle = CGPoint(x: 200, y: 400)
+        let before = try part(of: paper, at: middle)
+        paper.covered.top += 46
+        paper.layoutIfNeeded()
+        let after = try part(of: paper, at: middle)
+        #expect(after.page == before.page && before.page > 1)
+        #expect(isNear(after.place, before.place, by: 0.02))
+    }
+
+    @Test
     func thePointOfAPDFUnderTheFingerStaysInPlace() throws {
         let paper = try paper()
         let place = CGPoint(x: 300, y: 500)

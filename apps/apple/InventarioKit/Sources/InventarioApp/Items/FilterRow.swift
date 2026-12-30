@@ -244,6 +244,9 @@ struct FilterRow: View {
 
 /// The look of a chip in the row below the search field.
 struct ChipLabel<Leading: View, Trailing: View>: View {
+    // The row scrolls horizontally. Scale the cap on long user names with
+    // the label so even the built-in filters still fit at large text sizes.
+    @ScaledMetric(relativeTo: .subheadline) private var maximumWidth: CGFloat = 260
     let text: String
     let isOn: Bool
     @ViewBuilder let trailing: Trailing
@@ -267,7 +270,7 @@ struct ChipLabel<Leading: View, Trailing: View>: View {
         }
         .foregroundStyle(isOn ? .brandOnAccent : .primary)
         .padding(.horizontal, 13)
-        .frame(maxWidth: 260)
+        .frame(maxWidth: maximumWidth)
         .fixedSize()
         .padding(.vertical, 4)
         .frame(minHeight: 34)

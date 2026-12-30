@@ -27,7 +27,7 @@ public struct EmptyState: View {
     public var body: some View {
         ContentUnavailableView {
             Label {
-                title
+                title.lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: symbol).foregroundStyle(.tint)
             }

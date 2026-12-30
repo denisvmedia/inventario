@@ -478,6 +478,8 @@ item, for more files of something that is there, or for labels only.
   are under way, for the limit and for the button that uses them.
 - **Labels.** `Workspace.target(ofLabel:)` says what a code points to. Everything but a label
   of the open inventory on this server is refused, and no address is ever opened.
+  For a picture from the library, if Vision fails to run, Core Image reads QR codes from
+  the same resized picture on the device. Both readers use the same inventory check.
 - **Documents.** The scanner of iOS photographs them. Where it is missing, and where the
   access is off, the camera of the app does it.
 
@@ -509,6 +511,13 @@ WebKit has the same converter for office files as Quick Look. It keeps them away
 network, and a web page with the name of a table runs no scripts.
 `QLPreviewController` is not used: it tells neither that a preview is there nor that it has
 failed, and it takes every swipe.
+
+The viewer measures the full title row, including the file position. With the largest
+text size, open a PDF after a photo and check that the first line starts below the
+controls. Change the text size with the PDF at the top, then again with a later page
+in view. The first page should follow the bar, and a later page should keep its place.
+With Increase Contrast or Reduce Transparency on, the black background should extend
+to the bottom of the title row.
 
 Two rules keep the viewer quick:
 
@@ -1102,7 +1111,8 @@ sign-on. Go through each of these:
    the check. A borrowed account should offer neither action.
 7. With VoiceOver hints turned off, use the Buttons rotor to find Connect and
    Disconnect. Each button should name its provider even when you skip the rest
-   of the row.
+   of the row. Move to the connected address. VoiceOver should read the localized
+   email label followed by the full address.
 
 For a simulator, a server and a provider on the same Mac are enough. The provider for
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
@@ -1138,8 +1148,9 @@ results and any skipped steps in the release pull request.
   device that already trusts the issuing authority.
 - **VoiceOver.** Connect, sign in, find an item, view a photo, add an item
   with a photo, lend it and sign out. In Admin, sign in, open a tenant and
-  a user, then sign out. Check names, focus order and announcements on both
-  paths, including errors.
+  a user, then sign out. Check that the Users list reads the address with
+  the name and that the user page reads it separately with the email label.
+  Check names, focus order and announcements on both paths, including errors.
 - **iPad.** Use a keyboard to search, switch tabs and open a new item. Type a
   name and resize the window in Split View. The draft must keep the name.
   Rotate with an item open and check that it stays open. Repeat the main
@@ -1205,6 +1216,13 @@ the unfinished check once. Any reported issues still fail the test, as does a
 second timeout. Inspect the named scenes in `build/results/screenshots/` and the audit
 diagnostics in the result bundles. The scheduled build checks both apps and the iOS 26 lane runs
 the same audits.
+
+At the largest text size on iPhone, the audit also checks Czech and Russian
+text in Places, Files and an empty Inbox. To reproduce the narrowest layout,
+run it on an iPhone SE (3rd generation). The location total should wrap
+below the icon. Scroll the filter row sideways to see the full Tags and All
+files labels. The Inbox heading should wrap without an ellipsis, and the
+space above it should have no VoiceOver stop.
 
 On iPad the system replaces the five floating tab labels during a text size
 change. The tests audit the tab bar in portrait, then open the sidebar in
@@ -1289,8 +1307,9 @@ portrait for the screenshot and the first checks.
 On iOS 26 and iPadOS 26, Activity, Inbox and the place page put the filters
 in a separate inset below the large title. This keeps the top edge of the
 list from blurring the title or subtitle. On iOS 27 the place page also uses
-the inset at accessibility sizes. It puts the count and address above the
-picker because the navigation bar can collapse to a small title even at rest.
+the inset at accessibility sizes. On both versions the count and address
+sit above the picker at accessibility sizes. The navigation bar can
+collapse to a small title even at rest.
 Check G14, G17 and G13-area at rest as well as after scrolling.
 
 On iPhone the tab bar can fade rows in item details, Places, Activity and

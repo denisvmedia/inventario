@@ -104,7 +104,11 @@ final class ReportTests: AppTestCase {
     }
 
     private func preview(_ edition: String, file: StaticString = #filePath, line: UInt = #line) {
-        see(app.descendants(matching: .any)["preview-\(edition)"].firstMatch, file: file, line: line)
+        let page = app.descendants(matching: .any)["preview-\(edition)"].firstMatch
+        see(page, file: file, line: line)
+        let name = edition == "report" || edition == "large" ? "Insurance report" : "Labels"
+        XCTAssertEqual(page.label, name, file: file, line: line)
+        XCTAssertTrue((page.value as? String ?? "").isEmpty, file: file, line: line)
         reach(button("paper-print"), file: file, line: line)
         reach(button("paper-share"), file: file, line: line)
         XCTAssertEqual(button("paper-print").label, "Print", file: file, line: line)

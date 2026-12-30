@@ -35,6 +35,8 @@ final class ViewerModel {
     private(set) var controls = ViewerControls()
     /// What the system covers of the window.
     var safeArea = EdgeInsets()
+    /// A large title and page count can grow beyond the minimum row height.
+    var barHeight = ViewerBars.minimumHeight
     /// Whether a finger takes the photo away at the moment.
     private(set) var isDragged = false
     private(set) var handOff: HandOff?
@@ -81,7 +83,7 @@ final class ViewerModel {
     /// What the system and the bars cover of the window.
     var covered: EdgeInsets {
         var covered = safeArea
-        covered.top += ViewerBars.height
+        covered.top += barHeight
         if hasStrip { covered.bottom += ViewerStrip.height }
         return covered
     }

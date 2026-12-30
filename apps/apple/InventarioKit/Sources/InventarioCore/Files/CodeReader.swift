@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import Vision
 
@@ -13,6 +14,19 @@ public enum CodeReader {
         guard let picture = PictureFile.decode(file, longerSide: longerSide) else { return [] }
         var request = DetectBarcodesRequest()
         request.symbologies = [.qr]
-        return try await request.perform(on: picture).compactMap(\.payloadString)
+        do {
+            return try await request.perform(on: picture).compactMap(\.payloadString)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // Vision can fail to create its barcode detector, including on the iOS simulator.
+            // Reuse the same bounded picture. A successful Vision scan with no codes is final.
+            try Task.checkCancellation()
+            guard let detector = CIDetector(
+                ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+            ) else { throw Failure.scanFailed }
+            return detector.features(in: CIImage(cgImage: picture))
+                .compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+        }
     }
 }

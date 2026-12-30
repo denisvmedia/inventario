@@ -52,12 +52,9 @@ struct PlaceContent: View {
 
     // MARK: - Around them
 
-    // On iOS 27 the system can collapse the large subtitle even before the first scroll.
-    // Keep the count and address at the requested size above the picker in that case.
-    private var showsAboutInBar: Bool {
-        if #available(iOS 27, *) { return typeSize.isAccessibilitySize }
-        return false
-    }
+    // A compact window can collapse the large subtitle even before the first
+    // scroll. Keep the count and address at the requested size above the picker.
+    private var showsAboutInBar: Bool { typeSize.isAccessibilitySize }
 
     private func subtitle(_ text: String) -> some View {
         Text(verbatim: text)

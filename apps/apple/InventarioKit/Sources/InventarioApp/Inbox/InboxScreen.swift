@@ -133,7 +133,8 @@ private struct InboxEntries: View {
             Section {
                 // One row that is always there, so that there is something to scroll to.
                 VStack(spacing: 0) { top(entries, columns: 1) }
-                    .frame(maxWidth: .infinity, minHeight: 1)
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity)
                     // An empty scroll anchor must never become an unnamed row for VoiceOver.
                     .accessibilityHidden(list.failure == nil && hasContent)
                     .id(Self.start)
@@ -163,7 +164,9 @@ private struct InboxEntries: View {
     private func grid(_ entries: [InboxEntry]?, _ columns: Int, _ symbols: [String: String]) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                VStack(spacing: 0) { top(entries, columns: columns) }.id(Self.start)
+                VStack(spacing: 0) { top(entries, columns: columns) }
+                    .padding(.top, 8)
+                    .id(Self.start)
                 LazyVGrid(columns: GridSize.columns(columns), spacing: GridSize.gap) {
                     ForEach(entries ?? []) { entry in
                         row(entry, symbols)
@@ -218,7 +221,6 @@ private struct InboxEntries: View {
     // MARK: - Around the entries
 
     @ViewBuilder private func top(_ entries: [InboxEntry]?, columns: Int) -> some View {
-        Color.clear.frame(height: 8).accessibilityHidden(true)
         if let failure = list.failure {
             FailureRow(failure) { workspace.reload() }
         } else if entries == nil {

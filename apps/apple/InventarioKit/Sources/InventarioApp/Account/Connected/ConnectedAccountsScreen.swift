@@ -27,7 +27,11 @@ struct ConnectedAccountsScreen: View {
             }
             Section {
                 ForEach(list.linked) { identity in
-                    row(identity.provider, detail: Text(verbatim: identity.email)) {
+                    let email = Text(verbatim: identity.email)
+                        .accessibilityLabel(Text(.Common.email))
+                        .accessibilityValue(Text(verbatim: identity.email))
+                        .accessibilityIdentifier("linked-email-\(identity.id)")
+                    row(identity.provider, detail: email) {
                         Button(.Connected.disconnect, role: .destructive) {
                             question = disconnect(identity.provider)
                         }
@@ -67,8 +71,8 @@ struct ConnectedAccountsScreen: View {
         }
     }
 
-    private func row<Action: View>(
-        _ provider: SignInProvider, detail: Text, @ViewBuilder action: () -> Action
+    private func row<Detail: View, Action: View>(
+        _ provider: SignInProvider, detail: Detail, @ViewBuilder action: () -> Action
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: provider.label).font(.headline)
