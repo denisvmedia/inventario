@@ -186,11 +186,9 @@ final class AccessibilityTests: AppTestCase {
         reach(invoice)
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
         try auditPage("G16-files", reopen: ("Files", invoice))
-        // At the largest text size the floating bar on a mini can put
-        // Inbox in its overflow menu. Use the wider bar, then audit in portrait.
-        // After the Activity and Files resizes, iPadOS 26 can lose the entire
-        // sidebar and every filter in the next Dynamic Type measurement.
-        if needsSidebar {
+        // After resizing Activity and Files on iOS 26, XCTest can lose every
+        // Inbox filter in the next Dynamic Type measurement on either device.
+        if #unavailable(iOS 27) {
             launch(on: server.address)
             reach(item("Armchair"))
         }

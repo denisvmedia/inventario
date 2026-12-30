@@ -1278,7 +1278,10 @@ Settings on both iOS 26 and 27. The fixed Sign in button can also fade the
 last visible caption on iOS 26, including Create account at maximum size
 on iPad mini. If XCTest reports low contrast on a known label in that strip,
 the test scrolls it clear of the bar and repeats the contrast
-check. On iPad at accessibility sizes the form has 44 extra points to let
+check. In Activity the first drag can shrink the tab bar without moving
+the row. Drag once more only if the action is still under the fade, then
+check its original label, position and contrast.
+On iPad at accessibility sizes the form has 44 extra points to let
 the last link scroll clear. The test swipes up from Forgot password to
 avoid dragging inside the password field. The same check applies to Notes and Model at the bottom of the New item
 sheet on iPad. In a narrow window the account list has room to scroll
@@ -1346,6 +1349,10 @@ row of repeated PDFs sits behind the upload button and the tab bar fade.
 The search test includes all 44 extra PDFs for pagination and checks the full
 spoken names of the four long files.
 
+On iPhone with iOS 26 at maximum size, keep the new item form in portrait
+and request clipping and Dynamic Type together. A second resize can lose
+the photo button, Item type and Other together.
+
 At the default size, the new item form runs the Dynamic Type audit
 in landscape. In portrait, SwiftUI can recycle the lower rows as the captions
 grow, before XCTest can inspect them. All other checks run in portrait.
@@ -1369,9 +1376,9 @@ On iPhone with iOS 26, check clipping and Dynamic Type together in
 Settings. After two resizes XCTest can lose the element it reports.
 Measure the account row on separate launches at default and maximum
 text sizes to check that it grows when the picture moves above the text.
-On iPadOS 26, relaunch with the same test data before opening Inbox so
-the Activity and Files resizes do not affect its text measurements.
-Use a single text pass for Inbox after opening the sidebar.
+On iOS and iPadOS 26, relaunch with the same test data before opening
+Inbox so the Activity and Files resizes do not affect its measurements.
+On iPad, use a single text pass for Inbox after opening the sidebar.
 A second resize can lose the entire group of sidebar and filter labels.
 The Inbox audit also checks the filter height on separate launches.
 
