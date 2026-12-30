@@ -411,7 +411,10 @@ internal fun qrBitmap(text: String, margin: Int = 1): Bitmap {
 internal fun QrPicture(text: String, modifier: Modifier = Modifier) {
     val picture = remember(text) { qrBitmap(text).asImageBitmap() }
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = Color.White) {
-        Image(picture, null, Modifier.fillMaxSize().padding(8.dp), filterQuality = FilterQuality.None)
+        Image(
+            picture, stringResource(R.string.authenticator_qr), Modifier.fillMaxSize().padding(8.dp),
+            filterQuality = FilterQuality.None,
+        )
     }
 }
 

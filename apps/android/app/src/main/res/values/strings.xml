@@ -675,6 +675,7 @@
     <string name="category_not_saved">The other changes are saved. To change the category, the server needs a version newer than 0.10.0.</string>
     <string name="empty_archive">The archive is empty</string>
     <string name="no_items_here">No items here yet</string>
+    <string name="authenticator_qr">Authenticator QR code</string>
     <string name="open_authenticator">Open authenticator app</string>
     <string name="organize">Organize</string>
     <string name="other_conditions">Other conditions: %1$d</string>

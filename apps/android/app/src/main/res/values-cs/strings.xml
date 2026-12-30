@@ -690,6 +690,7 @@
     <string name="category_not_saved">Ostatní změny jsou uložené. Kategorii umí změnit server novější než 0.10.0.</string>
     <string name="empty_archive">Archiv je prázdný</string>
     <string name="no_items_here">Zatím tu nejsou žádné položky</string>
+    <string name="authenticator_qr">QR kód pro ověřovací aplikaci</string>
     <string name="open_authenticator">Otevřít ověřovací aplikaci</string>
     <string name="organize">Uspořádání</string>
     <string name="other_conditions">Další podmínky: %1$d</string>
