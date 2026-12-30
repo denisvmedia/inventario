@@ -134,7 +134,7 @@ struct OfficeUserPage: View {
     var body: some View {
         OfficePage(operation: OfficeCalls.user, id: id) { user in
             Section {
-                VStack(alignment: .leading, spacing: 4) { PersonDetails(user: user) }
+                VStack(alignment: .leading, spacing: 4) { PersonDetails(user: user, standalone: true) }
                     .accessibilityIdentifier("user-details")
                 LabeledContent(.Office.lastSignIn) {
                     if let seen = user.lastLogin { Text(seen.formatted()) } else { Text(.Office.never) }
