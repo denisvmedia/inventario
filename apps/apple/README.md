@@ -512,8 +512,10 @@ network, and a web page with the name of a table runs no scripts.
 `QLPreviewController` is not used: it tells neither that a preview is there nor that it has
 failed, and it takes every swipe.
 
-The viewer measures the full title row, including the file position. With the largest
-text size, open a PDF after a photo and check that the first line starts below the
+The viewer measures the full height of its controls, including the file position.
+At accessibility text sizes in a narrow portrait window, the file name and position
+sit below the buttons. They share the row with the buttons in landscape.
+With the largest text size, open a PDF after a photo and check that the first line starts below the
 controls. Change the text size with the PDF at the top, then again with a later page
 in view. The first page should follow the bar, and a later page should keep its place.
 With Increase Contrast or Reduce Transparency on, the black background should extend
@@ -1376,7 +1378,13 @@ spoken names of the four long files.
 
 On iPhone with iOS 26 at maximum size, keep the new item form in portrait
 and request clipping and Dynamic Type together. A second resize can lose
-the photo button, Item type and Other together.
+the photo button, Item type and Other together. On iPhone SE the bottom edge
+of the screen cuts through the Item type caption. If the fade fails contrast,
+scroll that caption into view, check its position and audit its contrast again.
+The lock test scrolls up from Change PIN to the delay picker. The Touch ID
+explanation between them can fill a screen on its own. On return, wait
+for the middle key to finish appearing. The app switcher cover can still
+overlap that key when XCTest first finds the title on iOS 26.
 
 At the default size, the new item form runs the Dynamic Type audit
 in landscape. In portrait, SwiftUI can recycle the lower rows as the captions

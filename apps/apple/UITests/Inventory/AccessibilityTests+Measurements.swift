@@ -8,7 +8,7 @@ extension AccessibilityTests {
         waitForAppearance(element)
     }
 
-    private func waitForAppearance(_ element: XCUIElement) {
+    func waitForAppearance(_ element: XCUIElement) {
         if #unavailable(iOS 27) {
             var previous = element.screenshot().pngRepresentation
             wait("The content did not finish appearing") {

@@ -250,21 +250,21 @@ final class AccessibilityTests: AppTestCase {
         // The explanation can fill the initial screen at the largest text size.
         scroll(to: button("main-action"))
         setPin()
-        // The delay picker precedes the change button in the list.
-        let delay = button("lock-after")
-        if !delay.exists || !delay.isHittable { app.swipeDown() }
-        scroll(to: delay)
+        // setPin stops at Change PIN. At maximum size the Touch ID explanation
+        // between that button and the delay picker can fill more than a screen.
+        scroll(to: button("lock-after"), towardTop: true)
         lockRightAway()
         leaveAndComeBack()
         see(lockScreen)
-        // The size checks also resize the floating tabs behind the lock on iPadOS 26.
-        // Confirm the lock on return, then audit it before the inventory loads.
+        // Audit the lock before loading the floating tabs on iPadOS 26.
         if needsSidebar {
             app.terminate()
             app.launchForTest()
             see(lockScreen)
         }
         checkFrame(app.staticTexts["pin-title"].firstMatch)
+        // The switcher cover can still be fading over the middle key on iOS 26.
+        waitForAppearance(button("digit-5"))
         try audit("G20-locked")
         enter("86")
         let dots = app.descendants(matching: .any)["pin-dots"].firstMatch
