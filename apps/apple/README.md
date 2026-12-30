@@ -1081,6 +1081,9 @@ sign-on. Go through each of these:
 6. Open Connected accounts again. Tap Disconnect, cancel, then repeat and confirm.
    Check that the provider is available again. Keep another sign-in method throughout
    the check. A borrowed account should offer neither action.
+7. With VoiceOver hints turned off, use the Buttons rotor to find Connect and
+   Disconnect. Each button should name its provider even when you skip the rest
+   of the row.
 
 For a simulator, a server and a provider on the same Mac are enough. The provider for
 the web tests, `npm run oauth-stub` in `e2e/`, works, but it has no page of its own:
