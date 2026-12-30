@@ -295,6 +295,7 @@ final class AccessibilityTests: AppTestCase {
             checkFrame(app.descendants(matching: .any)["camera-mode"].firstMatch)
             press(button("shutter"))
             for key in ["remove-file", "use-photos", "shutter"] { checkControl(key) }
+            XCTAssertEqual(button("remove-file").label, language == "cs" ? "Odebrat fotku 1" : "Убрать фото 1")
             keepPicture("G10-camera-landscape-\(language)")
             // On iOS 26 rotating the previous camera session can leave the next launch black.
             app.terminate()
