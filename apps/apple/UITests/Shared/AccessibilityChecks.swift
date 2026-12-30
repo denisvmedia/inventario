@@ -39,7 +39,7 @@ extension AppTestCase {
         // including both viewer captions. Inspect both text properties in one resize.
         // Leave the issue handler and the independent default and maximum launches in place.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone,
-           ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox"].contains(scene) {
+           ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox", "G18-settings"].contains(scene) {
             // The contrast check may have scrolled the toolbar before this combined pass.
             if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
             return try run(textChecks)
@@ -49,6 +49,12 @@ extension AppTestCase {
         // after the e and reports the visible final letter as clipped.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .pad {
             beforeResizing()
+            // A second resize can lose every Inbox filter and sidebar label at once.
+            // Measure the toolbar in its new column before running both checks.
+            if scene == "G17-inbox" {
+                if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
+                return try run(textChecks)
+            }
             // The viewer covers a floating tab bar that iPadOS 26 can hang on
             // when resizing twice. Ask UIKit for both text checks in one pass.
             // The form also recycles captions between consecutive resizes on iPadOS 26.

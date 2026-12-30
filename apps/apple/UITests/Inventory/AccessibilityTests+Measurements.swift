@@ -70,4 +70,48 @@ extension AccessibilityTests {
         XCTAssertGreaterThanOrEqual(control.frame.width, 44, id)
         XCTAssertGreaterThanOrEqual(control.frame.height, 44, id)
     }
+
+    func turnToLandscape() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        wait("The device did not turn") { self.app.frame.width > self.app.frame.height }
+    }
+
+    func selectInbox() {
+        let widen = UIDevice.current.userInterfaceIdiom == .pad && !tab("Inbox").exists
+        if widen {
+            turnToLandscape()
+            pressAfterRotation(tab("Inbox"))
+        } else {
+            press(tab("Inbox"))
+        }
+        if widen {
+            reach(button("inbox-entry"))
+            XCUIDevice.shared.orientation = .portrait
+            wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
+        }
+    }
+
+    func pressAfterRotation(_ control: XCUIElement) {
+        // On iPadOS 26 the sidebar button and overflow tabs can appear before
+        // they have a valid hit point. Even asking for isHittable can fail XCTest.
+        if #unavailable(iOS 27) {
+            var previous = CGRect.null
+            wait("\(control) did not settle after rotation") {
+                guard control.exists, let frame = try? control.snapshot().frame else {
+                    previous = .null
+                    return false
+                }
+                defer { previous = frame }
+                return !frame.isEmpty && frame == previous && self.app.frame.contains(frame)
+            }
+        }
+        press(control)
+    }
+
+    func checkAccountButton() {
+        // The badge and its action are one control, including when there is no profile picture.
+        let account = button("account")
+        XCTAssertEqual(account.label, "Settings")
+        XCTAssertEqual(account.value as? String, "MP")
+    }
 }

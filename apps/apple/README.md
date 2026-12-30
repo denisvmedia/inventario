@@ -1318,7 +1318,10 @@ the last two. On iOS 26 it also matches the Access tokens title.
 The test scrolls to each button and measures its height at both sizes. All
 checks still apply to the buttons and to the labels at the largest size.
 
-The toolbar avatar has a spoken button name and a large content viewer. XCTest sometimes treats
+The toolbar button keeps its action as its accessibility label and has a
+large content viewer. When the button shows initials, it exposes them as
+its value. The Inbox audit checks both the label and the initials on the
+same button. XCTest sometimes treats
 the initials as running text on the toolbar. Their actual contrast against the badge is 7.17:1
 in light mode and 7.69:1 in dark mode. The audit handler disregards contrast and Dynamic Type
 warnings only at the bounds of that named button. After scrolling, measure
@@ -1354,6 +1357,23 @@ and Notes labels. Hosted tests measure the growth of
 the type picker and the Quantity, Brand, Model and Notes captions.
 The UI test moves focus through Quantity, Brand, Model, Serial number and Notes
 and checks each frame.
+
+On iOS and iPadOS 26, end the previous inventory app session before each
+audit test restores portrait. On iPad the form and viewer can immediately
+request landscape. Replacing the app during either rotation can crash
+SpringBoard and leave later tests in portrait. After rotation, wait for
+the sidebar button and the Inbox tab coming out of the overflow menu to
+settle inside the window before checking whether they can be tapped.
+
+On iPhone with iOS 26, check clipping and Dynamic Type together in
+Settings. After two resizes XCTest can lose the element it reports.
+Measure the account row on separate launches at default and maximum
+text sizes to check that it grows when the picture moves above the text.
+On iPadOS 26, relaunch with the same test data before opening Inbox so
+the Activity and Files resizes do not affect its text measurements.
+Use a single text pass for Inbox after opening the sidebar.
+A second resize can lose the entire group of sidebar and filter labels.
+The Inbox audit also checks the filter height on separate launches.
 
 On iPad the admin sidebar uses the selected tab as its title so that the
 account and sidebar buttons leave enough space for the text. At maximum

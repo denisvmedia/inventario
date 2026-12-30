@@ -4,6 +4,16 @@ final class AccessibilityTests: AppTestCase {
     private var world = StubInventario.World()
     private var server: StubServer!
 
+    override func setUpWithError() throws {
+        // The base setup restores portrait. The form and viewer can then request
+        // landscape before launching. Replacing a running app during either
+        // rotation can crash SpringBoard and leave later audits in portrait.
+        if #unavailable(iOS 27), auditSize != nil, app.state != .notRunning {
+            app.terminate()
+        }
+        try super.setUpWithError()
+    }
+
     func testConnectAndSignIn() throws {
         try startAudit()
         launch()
@@ -178,15 +188,15 @@ final class AccessibilityTests: AppTestCase {
         try auditPage("G16-files", reopen: ("Files", invoice))
         // At the largest text size the floating bar on a mini can put
         // Inbox in its overflow menu. Use the wider bar, then audit in portrait.
-        let widen = UIDevice.current.userInterfaceIdiom == .pad && !tab("Inbox").exists
-        if widen { turnToLandscape() }
-        press(tab("Inbox"))
-        if widen {
-            reach(button("inbox-entry"))
-            XCUIDevice.shared.orientation = .portrait
-            wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
+        // After the Activity and Files resizes, iPadOS 26 can lose the entire
+        // sidebar and every filter in the next Dynamic Type measurement.
+        if needsSidebar {
+            launch(on: server.address)
+            reach(item("Armchair"))
         }
+        selectInbox()
         waitForTab(button("inbox-entry"))
+        checkAccountButton()
         checkGrowth(button("reason-"), at: 52)
         try auditPage("G17-inbox", reopen: ("Inbox", button("inbox-entry")))
     }
@@ -197,6 +207,7 @@ final class AccessibilityTests: AppTestCase {
         openSettings()
         checkFrame(app.navigationBars["Settings"].staticTexts["Settings"].firstMatch)
         checkFrame(button("open-account"))
+        if UIDevice.current.userInterfaceIdiom == .phone { checkGrowth(button("open-account"), at: 100) }
         try auditPage("G18-settings")
     }
 
@@ -366,7 +377,7 @@ private extension AccessibilityTests {
                 self.reach(tabToOpen.row)
             }
             self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
-            self.press(toggle)
+            self.pressAfterRotation(toggle)
             self.keepPicture(name + "-sidebar")
         }
         press(sidebarCloseButton)
@@ -384,10 +395,5 @@ private extension AccessibilityTests {
     var needsSidebar: Bool {
         if #available(iOS 27, *) { return false }
         return UIDevice.current.userInterfaceIdiom == .pad
-    }
-
-    func turnToLandscape() {
-        XCUIDevice.shared.orientation = .landscapeLeft
-        wait("The device did not turn") { self.app.frame.width > self.app.frame.height }
     }
 }
