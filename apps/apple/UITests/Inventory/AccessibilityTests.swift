@@ -162,6 +162,7 @@ final class AccessibilityTests: AppTestCase {
         let about = app.staticTexts["place-about"].firstMatch
         waitForTab(about)
         checkGrowth(about, at: 40)
+        if UIDevice.current.userInterfaceIdiom == .phone { checkGrowth(item("Fridge"), at: 105) }
         try auditPage("G13-area")
     }
 
@@ -177,7 +178,7 @@ final class AccessibilityTests: AppTestCase {
         // The tab buttons appear while the rows still contain redacted placeholders.
         reach(button("activity-entry"))
         waitForTab(button("activity-filter"))
-        checkGrowth(button("part-upcoming"), at: 52)
+        checkActivityGrowth()
         try auditPage("G14-activity", reopen: ("Activity", button("activity-entry")))
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")

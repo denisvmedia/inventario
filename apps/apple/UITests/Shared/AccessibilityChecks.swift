@@ -242,14 +242,13 @@ private struct FadedText {
 }
 
 /// Match the original frame before a text size change moves the controls.
-private struct AuditBounds {
+struct AuditBounds {
     let scene: String
     let auditSize: String?
     var badge: CGRect
     let overlay: CGRect
     let bottom: CGFloat
     let title: CGRect?
-
     @MainActor
     func isKnownIssue(_ issue: XCUIAccessibilityAuditIssue, element: (any XCUIElementSnapshot)?) -> Bool {
         // XCTest reports the decorative initials against the toolbar behind the opaque badge.
@@ -303,6 +302,7 @@ private struct AuditBounds {
             return shared.contains(element.label) || element.label == "Change password"
         }
         return isSidebarIssue(issue, element: element) || isReflowIssue(issue, element: element)
+            || isMeasuredPhoneText(issue, element: element)
     }
 
     // On iOS 26 XCTest reports the same 44-point initials as 44.00000000000001

@@ -49,6 +49,17 @@ struct LockWindowTests {
         return try #require(find())
     }
 
+    private func presentSheet(in app: HostedWindow) async throws {
+        let root = try #require(app.window.rootViewController)
+        record.isSheetOpen = true
+        // The text field exists before UIKit finishes transferring keyboard focus.
+        // Wait for the sheet to finish opening before sending the app to the background.
+        try await wait {
+            guard let sheet = root.presentedViewController else { return false }
+            return !sheet.isBeingPresented && !app.fields.isEmpty
+        }
+    }
+
     private func send(_ names: Notification.Name..., to app: HostedWindow) {
         for name in names { NotificationCenter.default.post(name: name, object: app.window.windowScene) }
     }
@@ -86,9 +97,8 @@ struct LockWindowTests {
         defer { app.close() }
         let curtain = try await curtain(of: keeper, over: app)
         #expect(keeper.open(with: LockBench.pin))
-        try await wait { record.starts == 1 }
-        record.isSheetOpen = true
-        try await wait { !app.fields.isEmpty }
+        try await wait { curtain.isHidden && record.starts == 1 }
+        try await presentSheet(in: app)
         let field = try #require(app.fields.first)
         try await wait { field.becomeFirstResponder() && field.isFirstResponder }
         field.insertText(" more")
@@ -106,7 +116,9 @@ struct LockWindowTests {
 
         #expect(keeper.open(with: LockBench.pin))
         try await wait { curtain.isHidden }
-        #expect(app.window.isKeyWindow && field.isFirstResponder && field.window != nil)
+        #expect(app.window.isKeyWindow)
+        #expect(field.isFirstResponder)
+        #expect(field.window === app.window)
         #expect(record.text == "typed more" && record.starts == 1 && record.isSheetOpen)
         #expect(!app.window.accessibilityElementsHidden && app.window.isUserInteractionEnabled)
     }
@@ -188,10 +200,14 @@ struct LockWindowTests {
         let keeper = bench.start()
         let app = try show(keeper)
         defer { app.close() }
+        // The curtain installs the scene observers. The first unlock can otherwise
+        // run before the window is attached and miss both background notifications.
+        let curtain = try await curtain(of: keeper, over: app)
         #expect(keeper.open(with: LockBench.pin))
-        try await wait { record.starts == 1 }
-        record.isSheetOpen = true
+        try await wait { curtain.isHidden && record.starts == 1 }
+        try await presentSheet(in: app)
         leaveAndComeBack(app)
+        try #require(keeper.lock.isLocked && !curtain.isHidden)
 
         try keeper.remove()
         #expect(keeper.lock.isLocked)

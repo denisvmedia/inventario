@@ -34,6 +34,15 @@ extension AccessibilityTests {
         }
     }
 
+    func checkActivityGrowth() {
+        checkGrowth(button("part-upcoming"), at: 52)
+        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        checkGrowth(button("activity-filter"), at: 50)
+        for part in ["loans", "services", "maintenance"] {
+            checkGrowth(button("part-\(part)"), at: 52)
+        }
+    }
+
     func checkPasswordButton() {
         let reveal = button("show-password")
         if !reveal.exists || !reveal.isHittable { scroll(to: reveal) }
