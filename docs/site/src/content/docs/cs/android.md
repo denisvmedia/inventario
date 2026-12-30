@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: c0f4d4332469743a8973c4dfd792b866d84ea926
+sourceHash: "119096edda44906587f934eb5c61aa0b0d001c94"
 ---
 
 Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějším.
@@ -213,6 +213,9 @@ nejprve nastavit volbou **Změnit heslo**. Záložní kódy dvoufázového přih
 ukáže aplikace jen jednou, proto se před odchodem ze stránky zeptá, zda je máte
 uložené. I nový přístupový token se ukáže jen jednou a aplikace se zeptá, než
 odejdete bez jeho zkopírování.
+
+Při nastavování dvoufázového přihlášení TalkBack oznámí název QR kódu
+pro ověřovací aplikaci. Popis kódu neobsahuje odkaz ani klíč k nastavení.
 
 ### Motiv a jazyk {#theme-and-language}
 

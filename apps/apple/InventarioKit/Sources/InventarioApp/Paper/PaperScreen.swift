@@ -32,9 +32,11 @@ struct PaperScreen<Edition: Equatable, Options: View>: View {
                 FailureRow(failure) { retry += 1 }.padding()
             }
             if let preview, preview.edition == edition {
-                PaperPage(document: preview.document, title: String(localized: name), covered: EdgeInsets())
-                    .id(preview.file)
-                    .accessibilityIdentifier(previewID)
+                PaperPage(
+                    document: preview.document, title: String(localized: name),
+                    covered: EdgeInsets(), previewID: previewID
+                )
+                .id(preview.file)
             } else if failure == nil {
                 ProgressView().frame(maxHeight: .infinity)
             }

@@ -7,9 +7,25 @@ struct PaperPage: View {
     let document: PDFDocument
     let title: String
     let covered: EdgeInsets
+    var previewID: String?
+
+    // Name the generated preview as one image. Leave PDFKit's reading order
+    // intact for attached files and keep the page counter separate in both.
+    @ViewBuilder private var pages: some View {
+        let paper = Paper(document: document, covered: covered) { number = $0 }
+        if let previewID {
+            paper
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: title))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier(previewID)
+        } else {
+            paper
+        }
+    }
 
     var body: some View {
-        Paper(document: document, title: title, covered: covered) { number = $0 }
+        pages
             .overlay(alignment: .bottomTrailing) {
                 if document.pageCount > 1 {
                     Text(verbatim: "\(number) / \(document.pageCount)")
@@ -32,7 +48,6 @@ struct PaperPage: View {
 
 private struct Paper: UIViewRepresentable {
     let document: PDFDocument
-    let title: String
     let covered: EdgeInsets
     let onPage: (Int) -> Void
 

@@ -5,6 +5,7 @@ import SwiftUI
 /// inventory gets the settings at once.
 struct AccountButton: View {
     @Environment(Home.self) private var home
+    @Environment(Person.self) private var person: Person?
 
     var body: some View {
         Button {
@@ -17,6 +18,7 @@ struct AccountButton: View {
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
         .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: home.account.initials), isEnabled: person?.photo == nil)
         .accessibilityShowsLargeContentViewer { Label(label, systemImage: "person.crop.circle") }
         .accessibilityIdentifier("account")
     }

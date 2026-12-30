@@ -17,7 +17,10 @@ struct QRCode: View {
         .aspectRatio(1, contentMode: .fit)
         .padding(12)
         .background(.white, in: .rect(cornerRadius: 12))
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(.Account.authenticatorQr))
+        .accessibilityAddTraits(.isImage)
+        .accessibilityIdentifier("authenticator-qr")
         .onChange(of: text, initial: true) { picture = Self.draw(text) }
     }
 

@@ -1096,6 +1096,29 @@
         }
       }
     },
+    "authenticator_qr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR kód pro ověřovací aplikaci"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authenticator QR code"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-код для приложения-аутентификатора"
+          }
+        }
+      }
+    },
     "open_authenticator" : {
       "extractionState" : "manual",
       "localizations" : {
