@@ -668,9 +668,13 @@ Each app has one window. To check a resize, open an item, start a new one and ty
 name. Turn the iPad, then narrow the window in Split View. Check that the name stays
 and that closing the form takes you back to the same item. `KeyboardTests` checks
 rotation, selection and shortcuts. XCTest cannot reliably send bare Delete to a view
-outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dispatches
-Delete and Escape through the responder chain in a window. Verify both keys with a
-physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
+outside a text field. The hosted tests `deleteOnlyAsksForTheVisibleSelection` and
+`escapeClearsTheSelectionWithoutAnAction` dispatch commands through the responder
+chain in a window. If iPadOS clears focus just after a selection starts, the list
+can recover the keyboard once while the window has no other responder. To check
+this with a physical keyboard before a release, cancel the Delete confirmation,
+select an item in a narrow list and press Escape. The selection should end.
+In a search field, Delete should still edit the text. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
 
 With the onscreen keyboard, open an item next to its list, choose **Change status**,
