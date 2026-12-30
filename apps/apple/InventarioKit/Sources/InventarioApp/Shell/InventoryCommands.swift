@@ -84,11 +84,23 @@ extension View {
         // the List when rotation switches to cards. UIKit then asks the removed
         // row for its frame while detaching the refresh control.
         let row = hoverEffect(.highlight)
-        let action = KeyboardAction(perform: open)
         if #available(iOS 27, *) {
-            row.focusable().focusedValue(\.openRow, action)
+            row.focusable().modifier(RowCommand(open: open))
         } else {
-            row.focusedValue(\.openRow, action)
+            row.focusedValue(\.openRow, KeyboardAction(perform: open))
         }
+    }
+}
+
+/// Publishing a new Return action for every card while a grid opens can keep iOS 27
+/// updating focus during layout. Only the focused button needs to supply an action.
+private struct RowCommand: ViewModifier {
+    @FocusState private var isFocused: Bool
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .focused($isFocused)
+            .focusedValue(\.openRow, isFocused ? KeyboardAction(perform: open) : nil)
     }
 }
