@@ -38,6 +38,8 @@ struct NewInventoryTests {
         let home = try await device.home(service)
         await home.load()
         home.open(house)
+        var presentations: [Bool] = []
+        home.showInventories = { presentations.append($0) }
         home.isChoosing = true
         service.change { $0.inventories = .success([house, office, .sample("new")]) }
 
@@ -45,6 +47,7 @@ struct NewInventoryTests {
         let workspace = try #require(home.workspace)
         #expect(workspace.inventory.id == "new")
         #expect(!home.isChoosing)
+        #expect(presentations == [true, false])
 
         await home.load()
         #expect(home.workspace === workspace)

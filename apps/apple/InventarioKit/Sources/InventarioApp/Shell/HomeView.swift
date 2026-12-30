@@ -9,6 +9,7 @@ public struct HomeView: View {
     @Environment(Banners.self) private var banners: Banners?
     @State private var first = Once<Home>()
     @State private var firstPerson = Once<Person>()
+    @State private var showsInventories = false
     @State private var exit: Exit
     @State private var sidebar = SidebarKeeper.Choice()
     private let account: Account
@@ -38,10 +39,19 @@ public struct HomeView: View {
     }
 
     public var body: some View {
-        @Bindable var home = first.value(makeHome)
+        // On a cold start the first tap can set Home.isChoosing without presenting a sheet on iOS 27.
+        // Drive the sheet from view state and let Home close it when the inventory changes.
+        let home = first.value {
+            let home = makeHome()
+            home.showInventories = { [sheet = $showsInventories] in sheet.wrappedValue = $0 }
+            return home
+        }
         let person = firstPerson.value(makePerson)
         content(of: home)
-            .sheet(isPresented: $home.isChoosing) { InventoriesSheet(home: home) }
+            .sheet(isPresented: $showsInventories) { InventoriesSheet(home: home) }
+            .onChange(of: showsInventories) {
+                if !showsInventories, home.isChoosing { home.isChoosing = false }
+            }
             .modifier(ExitQuestion(exit: exit, unsent: uploads.unsent))
             .environment(home)
             .environment(person)
