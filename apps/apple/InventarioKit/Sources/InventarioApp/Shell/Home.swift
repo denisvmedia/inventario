@@ -25,7 +25,10 @@ final class Home {
     /// Whether the person has asked for something that needs a new list.
     private(set) var isWaiting = false
     /// Whether the sheet with the inventories is open.
-    var isChoosing = false
+    var isChoosing = false {
+        didSet { showInventories(isChoosing) }
+    }
+    @ObservationIgnored var showInventories: (Bool) -> Void = { _ in }
 
     let active: Connections.Active
     private(set) var account: Account

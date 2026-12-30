@@ -2,6 +2,19 @@ import XCTest
 
 /// Exercise the routes as the owner of the seeded inventory without changing the shared server.
 final class InventoryToolsTests: ScenarioTestCase {
+    func testOwnerCanOpenTheInventoryListAndReopenItAfterClosing() {
+        launch(on: server, as: Seed.owner, with: Seed.password)
+        seeInventory()
+        press(button("account"))
+        see(button("settings"))
+        press(button("close-inventories"))
+        wait("The inventory list stayed open") { !self.button("close-inventories").exists }
+
+        press(button("account"))
+        press(button("settings"))
+        see(button("open-account"))
+    }
+
     private func openPage(_ page: String) {
         launch(on: server, as: Seed.owner, with: Seed.password)
         seeInventory()
