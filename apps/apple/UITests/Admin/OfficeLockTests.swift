@@ -20,8 +20,7 @@ final class OfficeLockTests: AppTestCase {
         see(button("change-pin"))
 
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         see(lockScreen)
         typeKeys(Self.pin)
         wait("The PIN did not restore the operator session") {

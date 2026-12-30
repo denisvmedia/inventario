@@ -49,8 +49,7 @@ final class FrameTests: AppTestCase {
         // XCTest sees the app in the background before the app knows it and saves where the person is.
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
         seeInventory()
         wait("Another tab is open") { self.tab("Files").isSelected }
     }
@@ -104,12 +103,16 @@ final class FrameTests: AppTestCase {
         }
         choose("Change status")
         press(app.descendants(matching: .any)["status-sold"].firstMatch)
-        type("12", into: field("sale-price"))
+        let price = field("sale-price")
+        type("12", into: price)
+        // The software keyboard can shrink the landscape tab enough to remove the item and its sheet.
+        seeFocus(price)
+        XCTAssertEqual(price.value as? String, "12")
 
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
 
-        wait("The form has lost the price") { self.field("sale-price").value as? String == "12" }
+        wait("The form has lost the price") { price.exists && price.value as? String == "12" }
         press(button("main-action"))
         wait("The form stays") { !self.field("sale-price").exists }
         XCTAssertTrue(server.targets.contains { $0.hasPrefix("PUT /api/v1/g/home/commodities/") })

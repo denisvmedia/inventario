@@ -13,8 +13,7 @@ final class LockTests: AppTestCase {
 
     private func restart(_ arguments: String...) {
         app.terminate()
-        app.launchArguments = arguments
-        app.launch()
+        app.launchForTest(arguments)
     }
 
     /// What a person can read on the whole screen, also outside of the app.
