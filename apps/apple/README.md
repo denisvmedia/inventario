@@ -510,6 +510,13 @@ network, and a web page with the name of a table runs no scripts.
 `QLPreviewController` is not used: it tells neither that a preview is there nor that it has
 failed, and it takes every swipe.
 
+The viewer measures the full title row, including the file position. With the largest
+text size, open a PDF after a photo and check that the first line starts below the
+controls. Change the text size with the PDF at the top, then again with a later page
+in view. The first page should follow the bar, and a later page should keep its place.
+With Increase Contrast or Reduce Transparency on, the black background should extend
+to the bottom of the title row.
+
 Two rules keep the viewer quick:
 
 - What changes in every frame of a gesture stays in UIKit: the zoom and the drag of

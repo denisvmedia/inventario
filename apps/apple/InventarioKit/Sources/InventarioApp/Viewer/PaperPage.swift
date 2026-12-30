@@ -102,6 +102,9 @@ final class PaperView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, laidOut.map({ $0 != (bounds.size, covered) }) ?? true else { return }
+        // The title can finish measuring after the first page appears. Keep its
+        // top edge below the bar, but preserve the reading position farther down.
+        let atTop = scroll.map { $0.contentOffset.y <= -$0.adjustedContentInset.top + 1 } ?? false
         let place = laidOut == nil ? nil : placeInSight
         let zoom = laidOut == nil ? 1 : pdf.scaleFactor / pdf.minScaleFactor
         pdf.frame = bounds
@@ -116,7 +119,8 @@ final class PaperView: UIView {
         scroll?.contentInset = covered
         scroll?.verticalScrollIndicatorInsets = covered
         pdf.layoutIfNeeded()
-        if let place { show(place) } else { scroll?.contentOffset.y = -covered.top }
+        if let place { show(place) }
+        if place == nil || atTop { scroll?.contentOffset.y = -covered.top }
     }
 
     private struct Place {

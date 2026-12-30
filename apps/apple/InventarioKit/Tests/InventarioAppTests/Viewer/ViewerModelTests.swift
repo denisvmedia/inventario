@@ -32,6 +32,19 @@ struct ViewerModelTests {
 
     func told(_ text: LocalizedStringResource) -> Bool { banners.current?.text.key == text.key }
 
+    @Test
+    func theDocumentStartsBelowTheSystemAndTheMeasuredTitle() async throws {
+        let (model, _) = try await viewer([document("a"), document("b")])
+        model.safeArea.top = 62
+        #expect(model.covered.top == 62 + ViewerBars.minimumHeight)
+        model.barHeight = 106
+        #expect(model.covered.top == 168)
+        model.turn(to: 1)
+        #expect(model.covered.top == 168)
+        model.barHeight = ViewerBars.minimumHeight
+        #expect(model.covered.top == 62 + ViewerBars.minimumHeight)
+    }
+
     // MARK: - The menu
 
     @Test

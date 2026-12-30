@@ -9,7 +9,7 @@ struct ViewerBars: View {
     private var solid: Bool { reduceTransparency || contrast == .increased }
 
     /// The row at the top.
-    static let height: CGFloat = BarSize.row + 6
+    static let minimumHeight: CGFloat = BarSize.row + 6
 
     let model: ViewerModel
     let close: () -> Void
@@ -17,25 +17,29 @@ struct ViewerBars: View {
     var body: some View {
         VStack(spacing: 0) {
             top
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.barHeight = $0 }
+                .background {
+                    if solid { Color.black.ignoresSafeArea(edges: .top) }
+                }
             Spacer(minLength: 0)
             if model.hasStrip { ViewerStrip(model: model) }
         }
-        .background(alignment: .top) { shade }
+        .background(alignment: .top) { if !solid { shade } }
         .tint(.white)
     }
 
     /// The color behind the file, so that the row and the status bar can be read over a white page.
     private var shade: some View {
-        let color = solid || model.file?.isPhoto != false ? Color.black : Color(ViewerColor.paper)
+        let color = model.file?.isPhoto != false ? Color.black : Color(ViewerColor.paper)
         return LinearGradient(
             stops: [
-                .init(color: color.opacity(solid ? 1 : 0.8), location: 0),
-                .init(color: color.opacity(solid ? 1 : 0.6), location: 0.7),
+                .init(color: color.opacity(0.8), location: 0),
+                .init(color: color.opacity(0.6), location: 0.7),
                 .init(color: color.opacity(0), location: 1)
             ],
             startPoint: .top, endPoint: .bottom
         )
-        .frame(height: Self.height + 28)
+        .frame(height: model.barHeight + 28)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
     }
@@ -64,7 +68,7 @@ struct ViewerBars: View {
         }
         .padding(.horizontal, BarSize.margin)
         .padding(.vertical, 5)
-        .frame(minHeight: Self.height)
+        .frame(minHeight: Self.minimumHeight)
     }
 
     private var title: some View {
