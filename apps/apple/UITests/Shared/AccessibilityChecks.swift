@@ -51,7 +51,8 @@ extension AppTestCase {
             beforeResizing()
             // The viewer covers a floating tab bar that iPadOS 26 can hang on
             // when resizing twice. Ask UIKit for both text checks in one pass.
-            if scene == "G08-photo" { return try run(textChecks) }
+            // The form also recycles captions between consecutive resizes on iPadOS 26.
+            if scene == "G08-photo" || scene == "G12-edit" { return try run(textChecks) }
             try run(.textClipped)
         } else {
             try run(.textClipped)

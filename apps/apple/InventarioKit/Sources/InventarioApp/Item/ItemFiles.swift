@@ -46,23 +46,34 @@ struct ItemFilesSection: View {
 
     var documents: [Attachment] { (files ?? []).filter { !$0.isPicture } }
 
-    private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(side, 132)), spacing: 8)], spacing: 8) {
-            ForEach(photos) { photo in
-                FileButton(open: open.map { open in { open(photo.id) } }) {
-                    CoverImage(photo.cover, size: .tile, symbol: "photo")
-                        .aspectRatio(1, contentMode: .fit)
-                        .clipShape(.rect(cornerRadius: 14))
-                        .viewerSource(.list(photo.id), corner: 14)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityHint(open == nil ? Text(verbatim: "") : Text(.Item.openPhoto))
-                .accessibilityIdentifier("photo-tile")
-            }
+    @ViewBuilder private var tiles: some View {
+        let minimum = min(side, 132)
+        // On iOS 26 scrolling the first row into view can leave a lazy grid measuring
+        // its rows indefinitely. Lay out up to one camera batch directly. Keep larger
+        // collections lazy so opening an item does not fetch every thumbnail at once.
+        if #unavailable(iOS 27), photos.count <= 10 {
+            PhotoTileLayout(minimum: minimum) { buttons }
+                .padding(12)
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 8)], spacing: 8) { buttons }
+                .padding(12)
         }
-        .padding(12)
+    }
+
+    private var buttons: some View {
+        ForEach(photos) { photo in
+            FileButton(open: open.map { open in { open(photo.id) } }) {
+                CoverImage(photo.cover, size: .tile, symbol: "photo")
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 14))
+                    .viewerSource(.list(photo.id), corner: 14)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: photo.file?.title ?? String(localized: .Item.photoFileName)))
+            .accessibilityAddTraits(.isImage)
+            .accessibilityHint(open == nil ? Text(verbatim: "") : Text(.Item.openPhoto))
+            .accessibilityIdentifier("photo-tile")
+        }
     }
 
     private func document(_ file: Attachment) -> some View {
@@ -79,6 +90,36 @@ struct ItemFilesSection: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("document")
+    }
+}
+
+/// The same square cells and gaps as the adaptive photo grid, including a partial last row.
+struct PhotoTileLayout: Layout {
+    let minimum: CGFloat
+    private let gap: CGFloat = 8
+
+    private func grid(width: CGFloat) -> (columns: Int, side: CGFloat) {
+        let capacity = ((width + gap) / (minimum + gap)).rounded(.down)
+        let columns = max(1, Int(exactly: capacity) ?? 1)
+        return (columns, (width + gap) / CGFloat(columns) - gap)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? minimum
+        let (columns, side) = grid(width: width)
+        let rows = (subviews.count - 1) / columns + 1
+        return CGSize(width: width, height: CGFloat(rows) * (side + gap) - gap)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (columns, side) = grid(width: bounds.width)
+        let offer = ProposedViewSize(width: side, height: side)
+        for (index, view) in subviews.enumerated() {
+            let left = bounds.minX + CGFloat(index % columns) * (side + gap)
+            let top = bounds.minY + CGFloat(index / columns) * (side + gap)
+            view.place(at: CGPoint(x: left, y: top), proposal: offer)
+        }
     }
 }
 

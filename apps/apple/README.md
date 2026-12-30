@@ -1205,6 +1205,10 @@ wraps the final letter of Places to a new line at maximum size. The entire
 label is visible, but XCTest reports it as clipped at both starting sizes.
 Keep the sidebar capture and its Dynamic Type check.
 The tile check starts from a new launch after the list audit on iPad.
+On iPadOS 27, reopen Activity, Files and Inbox in landscape before the
+sidebar pass and verify that the same row is reachable. Return to portrait
+with a fresh launch. Rotating a live tab during these audits can leave
+XCTest waiting a minute for each subsequent action.
 Each page keeps a picture before resizing and a separate one with the sidebar
 open. The item and photo checks start from separate launches so that the
 viewer opens at the chosen size. On iPadOS 26, open the item photo from
@@ -1214,15 +1218,31 @@ Dynamic Type together on this screen. On iPhone with iOS 26, use the same
 single resize for the viewer, Places, the area, Activity and Inbox. Two
 consecutive resizes sometimes lose the entire group of labels. Keep both
 audit types and measure the viewer title, area subtitle and filter buttons
-on separate launches at default and maximum size.
+on separate launches at default and maximum size on both device types.
+
+On iPhone 17 with iOS 26, use dark mode and the largest text size. Open
+Camera from the sample inventory, scroll to Photos and documents, and
+open the second photo. The viewer must open and dismiss back to the same
+tile. A lazy grid could keep measuring the first row as it entered the
+screen. The item page now lays out up to ten photos directly on iOS 26.
+Larger sets still load thumbnails as their rows approach the screen.
+
+End the landscape viewer on iPadOS 26 and each sample camera session on
+iPhone before rotating to portrait for the next launch. Check the Czech
+and Russian camera controls in landscape.
 
 On iPadOS 26, launch in landscape and open the form with Command-N from the
 sidebar to keep the floating tabs out of the picture behind the sheet.
-When replacing a running app, send Escape on the root list before opening
-the sidebar, as in the keyboard test below. On iPadOS 27, check
-contrast and clipping in the portrait form. At default size, open a fresh
-landscape form with Command-N for the Dynamic Type pass. Rotating the open
-form can replace its lower labels just before XCTest measures them.
+At maximum text size the first key can be lost even on a fresh launch.
+Send Escape on the root list before opening the sidebar for the audit.
+The separate keyboard test keeps the first shortcut on a cold launch.
+Wait for the sidebar close button to settle before sending Command-N
+once. Check clipping and Dynamic Type in one pass so a second resize
+cannot replace the lower captions between checks.
+On iPadOS 27, check contrast and clipping in the portrait form. At default
+size, open a fresh landscape form with Command-N for the Dynamic Type
+pass. Rotating the open form can replace its lower labels just before
+XCTest measures them.
 The lock test checks that the PIN screen appears on return, then
 relaunches without resetting the app to audit the PIN screen on its own.
 
