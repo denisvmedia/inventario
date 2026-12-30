@@ -8,6 +8,23 @@ import UIKit
 @MainActor
 struct ErrorRowTests {
     @Test
+    func theFadeAboveTheButtonAlsoCoversAnError() {
+        let place = ErrorPlace()
+        place.text = "Invalid address"
+        // A 59-point row in landscape can overlap the button by 13 points
+        // while the text itself still ends a few points above the button.
+        place.buttonTop = 172
+        place.frames["Invalid address"] = CGRect(x: 78, y: 126, width: 718, height: 43)
+        #expect(place.isCovered)
+        place.buttonTop = 185
+        #expect(!place.isCovered)
+        place.buttonTop = 184
+        #expect(place.isCovered)
+        place.text = nil
+        #expect(!place.isCovered)
+    }
+
+    @Test
     func theFormFollowsTheErrorTogetherWithItsRemedy() async throws {
         let place = ErrorPlace()
         place.text = "Something is wrong"

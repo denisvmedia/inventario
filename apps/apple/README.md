@@ -1238,6 +1238,12 @@ and Fridge. The tests measure the viewer header, subtitle, item row,
 four buttons and filter across separate launches. Clipping and contrast
 checks still apply.
 
+On iOS 26 phones, the same resize can lose both lines of the photo title
+at the default size. At maximum size it can also lose the Flat, Living room
+and Kitchen labels and totals, or the All and Drafts filters and the Fridge
+review entry in Inbox. The exceptions match the measured elements only.
+The tests compare each row and filter at both sizes on separate launches.
+
 On iPhone 17 with iOS 26, use dark mode and the largest text size. Open
 Camera from the sample inventory, scroll to Photos and documents, and
 open the second photo. The viewer must open and dismiss back to the same

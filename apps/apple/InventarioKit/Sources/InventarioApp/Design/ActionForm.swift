@@ -96,22 +96,19 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             action
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }, action: {
+                    place.buttonTop = $0
+                })
                 .padding(.horizontal, margin ?? 0)
                 .scenePadding(margin == nil ? .horizontal : [])
-                .padding(.top, Self.space)
+                .padding(.top, ErrorPlace.fadeHeight)
                 .padding(.bottom, 8)
                 .frame(maxWidth: .infinity)
                 .background { fadeOut }
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { actionHeight = $0 }
-                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY + Self.space }, action: {
-                    place.limit = $0
-                })
         }
         .frame(maxHeight: fieldsHeight + actionHeight)
     }
-
-    /// The space above the button.
-    private static var space: CGFloat { 16 }
 
     /// The space on both sides of the fields and the button. Nil stands for the one of the system. That one differs
     /// between the sides when the form takes only a part of an iPad.
@@ -121,7 +118,7 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     private var fadeOut: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.brandBackground.opacity(0), .brandBackground], startPoint: .top, endPoint: .bottom)
-                .frame(height: Self.space)
+                .frame(height: ErrorPlace.fadeHeight)
             Color.brandBackground
         }
         .ignoresSafeArea()
@@ -167,24 +164,27 @@ public struct ActionForm<ID: Hashable, Fields: View, Action: View>: View {
     }
 }
 
-/// Where the error of a form and the top of its button are in the window. They move in each frame of an animation, and
-/// the form has to change only when the button covers the error, or no longer does.
+/// Where the error and button are in the window. The form only needs to
+/// update as the error enters or leaves the fade above the button.
 @Observable
 final class ErrorPlace {
+    static let fadeHeight: CGFloat = 16
     private(set) var isCovered = false
     var height: CGFloat { frame?.height ?? 0 }
     /// The error to look at, and the places of all errors by their texts.
     @ObservationIgnored var text: String? { didSet { compare() } }
     @ObservationIgnored var frames: [String: CGRect] = [:] { didSet { compare() } }
     @ObservationIgnored fileprivate weak var finder: UIView?
-    @ObservationIgnored var limit = CGFloat.infinity { didSet { compare() } }
+    @ObservationIgnored var buttonTop = CGFloat.infinity { didSet { compare() } }
 
     var window: UIWindow? { finder?.window }
 
     private var frame: CGRect? { text.flatMap { frames[$0] } }
 
     private func compare() {
-        let isCovered = frame.map { $0.maxY > limit } ?? false
+        // The measured frame excludes the list row's bottom inset. Keeping the
+        // text clear of the fade also leaves room for the rest of the row.
+        let isCovered = frame.map { $0.maxY > buttonTop - Self.fadeHeight } ?? false
         if isCovered != self.isCovered { self.isCovered = isCovered }
     }
 }
