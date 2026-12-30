@@ -222,7 +222,7 @@ private struct FadedText {
             ]
         case "G02-sign-in": ["Password"]
         case "G03-items": ["In service", "Camera with a wide lens and a bag for both of them"]
-        case "G13-places": ["Office", "Cellar"]
+        case "G13-places": ["Office", "Cellar", "Kitchen", "1 item · 16\u{a0}400\u{a0}€", "1 item · €16,400"]
         case "G18-settings": ["Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]
         case "G18-account":
             ["Name and the inventory to open first", "Access tokens", "Everything the server keeps about your account"]
