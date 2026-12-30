@@ -176,8 +176,7 @@ final class OperatorTests: AppTestCase {
         signIn(.platformAdmin)
         see(button("account"))
         app.terminate()
-        app.launchArguments = []
-        app.launch()
+        app.launchForTest()
 
         see(field("email"))
         see(server.address.replacing("http://", with: ""), in: "server")
