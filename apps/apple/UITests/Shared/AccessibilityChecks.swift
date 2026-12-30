@@ -35,11 +35,11 @@ extension AppTestCase {
         var faded = [FadedText]()
         try run(.all.subtracting(textChecks))
         if !faded.isEmpty { try checkContrast(faded, scene: scene, bar: overlay) }
-        // On a busy iOS 26 phone the second resize can miss a whole group of labels,
-        // including both viewer captions. Inspect both text properties in one resize.
-        // Leave the issue handler and the independent default and maximum launches in place.
+        // A second resize can lose whole groups of labels on iOS 26. Check both
+        // text properties together unless the form needs to turn between passes.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone,
-           ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox"].contains(scene) {
+           ["G08-photo", "G13-places", "G13-area", "G14-activity", "G17-inbox", "G18-settings"].contains(scene)
+            || (scene == "G12-edit" && auditSize == "accessibility-extra-extra-extra-large") {
             // The contrast check may have scrolled the toolbar before this combined pass.
             if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
             return try run(textChecks)
@@ -49,6 +49,12 @@ extension AppTestCase {
         // after the e and reports the visible final letter as clipped.
         if #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .pad {
             beforeResizing()
+            // A second resize can lose all the sidebar labels in Places or Inbox at once.
+            // Measure the toolbar in its new column before running both checks.
+            if scene == "G17-inbox" || scene == "G13-places" {
+                if !bounds.badge.isEmpty { bounds.badge = avatarBounds() }
+                return try run(textChecks)
+            }
             // The viewer covers a floating tab bar that iPadOS 26 can hang on
             // when resizing twice. Ask UIKit for both text checks in one pass.
             // The form also recycles captions between consecutive resizes on iPadOS 26.
@@ -117,8 +123,7 @@ extension AppTestCase {
         return false
     }
 
-    // A material tab bar fades a strip above its frame. Move those exact labels into
-    // the clear and repeat the contrast check. A missing or still covered label fails.
+    // Recheck the same labels outside the tab bar fade. Missing or covered labels still fail.
     private func checkContrast(_ labels: [FadedText], scene: String, bar: CGRect) throws {
         if scene == "G02-sign-in", labels.contains(where: { $0.element.identifier == "create-account" }) {
             // Start away from the password field, which can take the drag as text input.
@@ -127,7 +132,12 @@ extension AppTestCase {
             let tall = labels.contains { $0.element.frame.height > app.frame.height / 3 }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.8 : 0.68))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: tall ? 0.2 : 0.38))
-            start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            // The first drag can collapse the tabs without scrolling the Activity list.
+            for _ in 0..<2 {
+                start.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+                guard scene == "G14-activity" else { break }
+                if try labels.allSatisfy({ try $0.element.snapshot().frame.maxY < bar.minY - 44 }) { break }
+            }
         }
         defer { app.swipeDown() }
         keepPicture(scene + "-contrast")
