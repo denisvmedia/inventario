@@ -512,8 +512,10 @@ network, and a web page with the name of a table runs no scripts.
 `QLPreviewController` is not used: it tells neither that a preview is there nor that it has
 failed, and it takes every swipe.
 
-The viewer measures the full title row, including the file position. With the largest
-text size, open a PDF after a photo and check that the first line starts below the
+The viewer measures the full height of its controls, including the file position.
+At accessibility text sizes in a narrow portrait window, the file name and position
+sit below the buttons. They share the row with the buttons in landscape.
+With the largest text size, open a PDF after a photo and check that the first line starts below the
 controls. Change the text size with the PDF at the top, then again with a later page
 in view. The first page should follow the bar, and a later page should keep its place.
 With Increase Contrast or Reduce Transparency on, the black background should extend
@@ -1312,14 +1314,17 @@ sit above the picker at accessibility sizes. The navigation bar can
 collapse to a small title even at rest.
 Check G14, G17 and G13-area at rest as well as after scrolling.
 
-On iPhone the tab bar can fade rows in item details, Places, Activity and
-Settings on both iOS 26 and 27. The fixed Sign in button can also fade the
-last visible caption on iOS 26, including Create account at maximum size
-on iPad mini. If XCTest reports low contrast on a known label in that strip,
+On iPhone the tab bar can fade rows in Items, item details, Places, Activity,
+Settings and Account. On iOS 26 the fixed Connect and Sign in buttons can
+also fade the last visible caption, including Server address on iPhone SE
+and Create account on iPad mini at maximum size.
+If XCTest reports low contrast on a known label in that strip,
 the test scrolls it clear of the bar and repeats the contrast
 check. In Activity the first drag can shrink the tab bar without moving
-the row. Drag once more only if the action is still under the fade, then
-check its original label, position and contrast.
+the row. In Account the Edit profile hint can span several lines.
+Drag once more only if the text is still under the fade, then
+check its original label, position and contrast. The overdue date must
+match the one shown before scrolling.
 On iPad at accessibility sizes the form has 44 extra points to let
 the last link scroll clear. The test swipes up from Forgot password to
 avoid dragging inside the password field. The same check applies to Notes and Model at the bottom of the New item
@@ -1331,6 +1336,13 @@ In a wide window, keep the two account links in the sign-in form at every
 text size. Moving them into the footer as the text shrinks replaces both
 buttons during the audit. In a narrow window the links fit below Sign in
 at regular sizes in portrait. The form gives their labels room to wrap.
+
+On iPhone SE at maximum size, the first tile can extend below the window.
+Check the title and search field at the top, scroll the whole tile into the
+window and capture `G04-first-tile`. Return to the top for the tile audit.
+Recheck the location and service labels that reach the fade. In Files,
+the same check applies to Bicycle in the garden under the upload button
+when its last line reaches the tab bar.
 
 The item list uses four items, including the long camera name and both service
 and warranty marks. The Kitchen list has exactly the one item counted in its
@@ -1390,7 +1402,13 @@ spoken names of the four long files.
 
 On iPhone with iOS 26 at maximum size, keep the new item form in portrait
 and request clipping and Dynamic Type together. A second resize can lose
-the photo button, Item type and Other together.
+the photo button, Item type and Other together. On iPhone SE the bottom edge
+of the screen cuts through the Item type caption. If the fade fails contrast,
+scroll that caption into view, check its position and audit its contrast again.
+The lock test scrolls up from Change PIN to the delay picker. The Touch ID
+explanation between them can fill a screen on its own. On return, wait
+for the middle key to finish appearing. The app switcher cover can still
+overlap that key when XCTest first finds the title on iOS 26.
 
 At the default size, the new item form runs the Dynamic Type audit
 in landscape. In portrait, SwiftUI can recycle the lower rows as the captions

@@ -3,6 +3,9 @@ import SwiftUI
 
 /// The title, the buttons and the small pictures around a file.
 struct ViewerBars: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -44,27 +47,36 @@ struct ViewerBars: View {
         .allowsHitTesting(false)
     }
 
+    // Three buttons can leave only an ellipsis for the file name on a narrow phone.
+    // Keep the single row in landscape so the controls leave room for the file.
+    private var stacked: Bool {
+        width == .compact && height != .compact && typeSize.isAccessibilitySize
+    }
+
     private var top: some View {
         GlassEffectContainer(spacing: BarSize.spacing) {
-            HStack(spacing: BarSize.spacing) {
-                Button(action: close) {
-                    Label(.Common.back, systemImage: "chevron.backward").labelStyle(.iconOnly).barSymbol()
+            VStack(spacing: BarSize.spacing) {
+                HStack(spacing: BarSize.spacing) {
+                    Button(action: close) {
+                        Label(.Common.back, systemImage: "chevron.backward").labelStyle(.iconOnly).barSymbol()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("close-viewer")
+                    if stacked { Spacer(minLength: 0) } else { title.frame(maxWidth: .infinity) }
+                    Button(action: model.share) {
+                        Label(.Viewer.share, systemImage: "square.and.arrow.up").labelStyle(.iconOnly).barSymbol()
+                            .opacity(model.isPreparing ? 0 : 1)
+                            .overlay { if model.isPreparing { ProgressView() } }
+                    }
+                    .background { ShareSheet(model: model) }
+                    .disabled(model.isPreparing)
+                    .accessibilityIdentifier("share-file")
+                    ViewerMenu(model: model)
                 }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("close-viewer")
-                title.frame(maxWidth: .infinity)
-                Button(action: model.share) {
-                    Label(.Viewer.share, systemImage: "square.and.arrow.up").labelStyle(.iconOnly).barSymbol()
-                        .opacity(model.isPreparing ? 0 : 1)
-                        .overlay { if model.isPreparing { ProgressView() } }
-                }
-                .background { ShareSheet(model: model) }
-                .disabled(model.isPreparing)
-                .accessibilityIdentifier("share-file")
-                ViewerMenu(model: model)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                if stacked { title }
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
         }
         .padding(.horizontal, BarSize.margin)
         .padding(.vertical, 5)
