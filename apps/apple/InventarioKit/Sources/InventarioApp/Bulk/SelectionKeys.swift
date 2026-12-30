@@ -33,9 +33,26 @@ final class SelectionResponder: UIView {
         return !(window.firstResponder is any UITextInput)
     }
 
+    private var canRestore = false
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if canBecomeFirstResponder { becomeFirstResponder() }
+        canRestore = canBecomeFirstResponder
+        if canRestore { becomeFirstResponder() }
+    }
+
+    override func resignFirstResponder() -> Bool {
+        // On iPad a focus update after layout can remove the new list's responder without
+        // replacing it. Allow one recovery per attachment, after the handoff has finished.
+        guard canRestore, active != nil, let window else { return super.resignFirstResponder() }
+        guard super.resignFirstResponder() else { return false }
+        canRestore = false
+        Task { @MainActor [weak self, weak window] in
+            guard let self, let window, self.window === window, !self.canRestore, self.keys != nil,
+                  window.firstResponder == nil, self.canBecomeFirstResponder else { return }
+            self.becomeFirstResponder()
+        }
+        return true
     }
 
     private var active: SelectionKeys? {

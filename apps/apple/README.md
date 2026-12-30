@@ -649,13 +649,22 @@ On an iPad, the menu bar lists the shortcuts for the open inventory.
   A secondary click opens the same menu as a long press. For a check with Full Keyboard
   Access, move through the buttons in the bar, the rows and their menus with the keyboard.
 
+At the largest text size on iPad, open **Settings → Reports** and tap **Warranty expiring**.
+The filtered list should load and Command-F should focus its search field. Each visible
+list keeps its search command until it disappears. Replacing the command on each layout
+pass could keep iPadOS 27.2 updating focus while the list opened.
+
 Each app has one window. To check a resize, open an item, start a new one and type a
 name. Turn the iPad, then narrow the window in Split View. Check that the name stays
 and that closing the form takes you back to the same item. `KeyboardTests` checks
 rotation, selection and shortcuts. XCTest cannot reliably send bare Delete to a view
-outside a text field. The hosted test `deleteOnlyAsksForTheVisibleSelection` dispatches
-Delete and Escape through the responder chain in a window. Verify both keys with a
-physical keyboard before a release. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
+outside a text field. The hosted tests `deleteOnlyAsksForTheVisibleSelection` and
+`escapeClearsTheSelectionWithoutAnAction` dispatch commands through the responder
+chain in a window. If iPadOS clears focus just after a selection starts, the list
+can recover the keyboard once while the window has no other responder. To check
+this with a physical keyboard before a release, cancel the Delete confirmation,
+select an item in a narrow list and press Escape. The selection should end.
+In a search field, Delete should still edit the text. `InventoryFrameTests.anotherWidthKeepsThePathAndTheSheet` also
 changes the width while the form is open.
 
 With the onscreen keyboard, open an item next to its list, choose **Change status**,
@@ -1222,7 +1231,14 @@ could outlive the row when rotation changed a list to a grid. The keyboard
 tests rotate with both an open form and a selection. On iPadOS 26, when
 XCTest replaces a running app it can lose the first synthesized key.
 Start that case with Escape at the root of the list, where no sheet is open.
-A cold launch receives Command-2 immediately. Send each shortcut once. At maximum size on iPad mini the floating tabs can scroll.
+A cold launch in the tab test receives Command-2 immediately.
+
+In the large text warranty test on iPadOS 27.2, the first synthesized key
+could also get lost when XCTest reported that the app had stopped. Send
+Escape on the root list before opening Reports in that test. Send each
+shortcut once.
+
+At maximum size on iPad mini the floating tabs can scroll.
 When Inbox is offscreen, the audit selects it in landscape and returns to
 portrait for the screenshot and the first checks.
 
