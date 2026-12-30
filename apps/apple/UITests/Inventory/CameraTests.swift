@@ -17,12 +17,15 @@ final class CameraTests: AppTestCase {
         press(button("shutter"))
         wait("There are not two photos") { self.shots.count == 2 }
         XCTAssertEqual(button("use-photos").label, "Use 2 photos")
+        XCTAssertEqual(removals.element(boundBy: 0).label, "Remove photo 1")
+        XCTAssertEqual(removals.element(boundBy: 1).label, "Remove photo 2")
         keepPicture("C01-photos")
         press(button("close"))
         see("Leave the camera and delete 2 photos?")
         press(app.buttons["Cancel"].firstMatch)
         press(button("remove-file"))
-        wait("The photo stays") { self.shots.count == 1 }
+        wait("The photo stays") { self.shots.count == 1 && self.removals.count == 1 }
+        XCTAssertEqual(removals.firstMatch.label, "Remove photo 1")
         press(button("use-photos"))
 
         seeRecognition("Photo recognition is not set up on this server")
@@ -61,6 +64,9 @@ final class CameraTests: AppTestCase {
         press(products.element(boundBy: 1))
         wait("The form has another product") { self.field("form-name").value as? String == "Light bulb" }
         XCTAssertEqual(formFiles.count, 2)
+        // The photos have the same file name. Each remove action must identify its position.
+        XCTAssertEqual(removals.element(boundBy: 0).label, "Remove selected file 1, Photo.jpg")
+        XCTAssertEqual(removals.element(boundBy: 1).label, "Remove selected file 2, Photo.jpg")
         XCTAssertEqual(field("form-name").label, "Item name, Suggested from the photo")
         XCTAssertEqual(field("form-brand").label, "Brand")
         keepPicture("C04-suggestions")
@@ -96,6 +102,7 @@ final class CameraTests: AppTestCase {
         }
     }
 
+    private var removals: XCUIElementQuery { app.buttons.matching(identifier: "remove-file") }
     private var shots: XCUIElementQuery { app.images.matching(identifier: "shot") }
     private var formFiles: XCUIElementQuery { app.descendants(matching: .any).matching(identifier: "form-file") }
 
