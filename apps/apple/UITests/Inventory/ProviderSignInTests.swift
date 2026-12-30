@@ -33,7 +33,10 @@ final class ProviderSignInTests: AppTestCase {
         press(button("connect-oidc"))
         press(springboard.systemButton("Continue", "Продолжить"))
         press(app.webViews.links["Open Inventario"].firstMatch)
-        see("linked@example.org")
+        let email = app.staticTexts["linked-email-oidc"].firstMatch
+        see(email)
+        XCTAssertEqual(email.label, "Email")
+        XCTAssertEqual(email.value as? String, "linked@example.org")
         showAction("disconnect-oidc", in: "P21-connected-accounts")
         XCTAssertEqual(button("disconnect-oidc").label, "Disconnect, Sample ID")
         press(button("disconnect-oidc"))
@@ -88,6 +91,10 @@ final class ProviderSignInTests: AppTestCase {
     }
 
     private func showAction(_ identifier: String, in picture: String) {
+        // At the largest text size the success banner can cover Disconnect
+        // while XCTest already considers the button hittable.
+        let banner = app.staticTexts["banner"].firstMatch
+        wait("The connection banner stayed over the provider row") { !banner.exists }
         let action = button(identifier)
         scroll(to: action)
         reach(action)
