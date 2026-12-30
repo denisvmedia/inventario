@@ -15,17 +15,22 @@ final class KeyboardTests: AppTestCase {
         app.typeKey(key, modifierFlags: .command)
     }
 
-    func testTabsSearchReloadAndSettings() throws {
+    private func startForShortcut() throws {
         let replacingWindow = app.state != .notRunning
         try startOnPad()
-        // When XCTest replaces an already running app on iPadOS 26, the
-        // first synthesized key can be lost before reaching the app. Send
-        // Escape on the root list, where there is nothing to dismiss. Keep
-        // the first shortcut on a cold launch and never retry a shortcut.
-        if #unavailable(iOS 27), replacingWindow {
-            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
-            reach(item("Armchair"))
-        }
+        // XCTest can lose the first synthesized key when replacing a running app.
+        // Keep the first shortcut on a cold launch and never retry a shortcut.
+        if replacingWindow { prepareKeyboard() }
+    }
+
+    private func prepareKeyboard() {
+        // Nothing can be dismissed on the root list.
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        reach(item("Armchair"))
+    }
+
+    func testTabsSearchReloadAndSettings() throws {
+        try startForShortcut()
         for (key, title) in [("2", "Places"), ("3", "Activity"), ("4", "Files"), ("5", "Inbox"), ("1", "Items")] {
             command(key)
             wait("\(title) is not selected") { self.tab(title).isSelected }
@@ -50,8 +55,42 @@ final class KeyboardTests: AppTestCase {
         server.targets.filter { $0.hasPrefix("GET /api/v1/g/home/locations") }.count
     }
 
-    func testNewItemKeepsTheEditsAndTheOpenItemWhenTheWindowTurns() throws {
+    func testFindSearchesTheOpenAreaAndThenTheInventory() throws {
         try startOnPad()
+        // Set up keyboard input before leaving the root list.
+        prepareKeyboard()
+        press(tab("Places"))
+        press(area("Kitchen"))
+        // The toolbar can appear before the area finishes loading.
+        reach(item("Fridge"))
+        command("f")
+        seeFocus(search)
+        search.typeText("lamp")
+        wait("The query did not reach the area") {
+            self.server.targets.contains {
+                $0.hasPrefix("GET /api/v1/g/home/commodities?")
+                    && $0.contains("q=lamp") && $0.contains("area_id=kitchen")
+            }
+        }
+        press(button("end-search"))
+        reach(item("Fridge"))
+
+        press(tab("Items"))
+        reach(item("Armchair"))
+        reach(search)
+        command("f")
+        seeFocus(search)
+        search.typeText("bike")
+        wait("The query did not reach the inventory") {
+            self.server.targets.contains {
+                $0.hasPrefix("GET /api/v1/g/home/commodities?")
+                    && $0.contains("q=bike") && !$0.contains("area_id=")
+            }
+        }
+    }
+
+    func testNewItemKeepsTheEditsAndTheOpenItemWhenTheWindowTurns() throws {
+        try startForShortcut()
         openItem("Bicycle")
         command("n")
         let name = field("form-name")
