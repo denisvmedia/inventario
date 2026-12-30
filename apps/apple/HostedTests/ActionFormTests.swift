@@ -147,7 +147,7 @@ struct ActionFormTests {
     func theNextFieldIsInSightAlsoWhenAnErrorIsLeft() async throws {
         defer { window.isHidden = true }
         page.error = "Something is wrong with the first field"
-        try await rest()
+        try #require(try await staysInSight("error"))
 
         page.focus = 3
         #expect(try await staysInSight("3"))

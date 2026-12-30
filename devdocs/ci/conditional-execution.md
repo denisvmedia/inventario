@@ -194,8 +194,10 @@ under `dorny/paths-filter`'s default semantics.
   built server run accessibility audits on both apps. The iOS 26 jobs also run
   these audits whenever they run. Each audit covers light and dark mode at the
   default and largest text sizes. The full test step gets 235 minutes per app
-  on iOS 27 and 260 minutes for both apps on iOS 26. The sign-in smoke jobs
-  keep their separate 20-minute limit.
+  on iOS 27. Each iOS 26 job shares 320 minutes between runtime installation
+  and tests of both apps. Installation has a 60-minute limit. Its duration
+  rounds up to whole minutes, leaving at least 260 minutes for tests and
+  simulator recovery. The sign-in smoke jobs keep their separate 20-minute limit.
 - At 05:15 UTC and on manual dispatch, `apple-gallery.yml` captures the gallery
   on a portrait iPhone and on a portrait and landscape iPad. It checks all 29
   scenes in both appearances against the Android list before uploading the 174

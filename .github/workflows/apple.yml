@@ -585,8 +585,8 @@ jobs:
     # No image has iOS 26 next to Xcode 27: xcode-27 has only simulators of iOS 27, and macos-26 has only Xcode 26,
     # which cannot build the apps.
     runs-on: xcode-27
-    # Both apps share this simulator. Reserve 75 minutes for disk setup and runtime
-    # installation, 260 for the full suites and audits, and 15 for results.
+    # Both apps share this simulator. Reserve 15 minutes each for disk setup and
+    # results. Installation and tests share the other 320 minutes.
     timeout-minutes: 350
     strategy:
       fail-fast: false
@@ -623,13 +623,18 @@ jobs:
           xcrun simctl runtime list
           df -h /
       - name: Install iOS 26 and create the simulator
+        id: runtime
         timeout-minutes: 60
         env:
           DEVICE: ${{ matrix.device }}
-        run: apps/apple/tools/ios26-simulators.sh "$DEVICE"
+        run: |
+          apps/apple/tools/ios26-simulators.sh "$DEVICE"
+          # A recovered boot can cost half an hour. Use the time left by a quick
+          # installation, rounding up to keep the uploads within the job limit.
+          echo "test_minutes=$((320 - (SECONDS + 59) / 60))" >> "$GITHUB_OUTPUT"
       - name: Test both apps
         id: tests
-        timeout-minutes: 260
+        timeout-minutes: ${{ fromJSON(steps.runtime.outputs.test_minutes) }}
         env:
           DEVICE: ${{ matrix.device }}
           INVENTARIO_TEST_SILENCE: 900

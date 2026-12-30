@@ -42,7 +42,11 @@ final class UploadTests: AppTestCase {
 
         // The app ends while the next one waits.
         try finish { [server] in await server.stop() }
-        press(button("add-files"))
+        // iOS 26 can expose offscreen photo tiles while the header is still in view.
+        // Scroll the item column to the file menu before opening it.
+        let menu = button("add-files")
+        for _ in 0..<6 where !menu.exists || !menu.isHittable { page.swipeUp() }
+        press(menu)
         press(app.buttons["Choose a photo"].firstMatch)
         // The upload line precedes the tiles. The new card can push it outside the visible part of the page.
         let line = button("uploads-line")

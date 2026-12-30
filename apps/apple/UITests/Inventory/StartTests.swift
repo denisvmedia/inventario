@@ -36,10 +36,21 @@ final class StartTests: AppTestCase {
     /// Large text in landscape leaves the least room above the button.
     func testAnErrorIsAboveTheButtonInLandscape() {
         launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL", "-AppleLanguages", "(cs)")
+        // On iOS 26 the next launch can stay in landscape behind the keyboard
+        // if setup turns this window and immediately replaces the app.
+        defer { if #unavailable(iOS 27) { app.terminate() } }
+        let address = field("address")
+        wait("The initial form did not open in portrait") { self.app.frame.width < self.app.frame.height }
+        reach(address)
         XCUIDevice.shared.orientation = .landscapeLeft
         wait("The app does not turn") { self.app.frame.width > self.app.frame.height }
 
-        type("127.0.0.1:1/?x\n", into: field("address"))
+        // The large heading can put the address below the fold on a short phone.
+        scroll(to: address)
+        type("127.0.0.1:1/?x", into: address)
+        seeFocus(address)
+        reach(button("main-action"))
+        app.typeText("\n")
 
         see(error)
         seeErrorAboveTheButton()
@@ -61,10 +72,14 @@ final class StartTests: AppTestCase {
 
     /// Compares the frames, because `isHittable` ends the test when it meets a row that moves.
     private func seeErrorAboveTheButton(file: StaticString = #filePath, line: UInt = #line) {
-        wait("The error is not between the bar and the button", file: file, line: line) {
-            guard self.error.exists, !self.error.frame.isEmpty else { return false }
-            return self.error.frame.minY >= self.app.navigationBars.firstMatch.frame.maxY
-                && self.error.frame.maxY <= self.button("main-action").frame.minY
+        var bounds = "The error is missing"
+        wait("The error is not between the bar and the button. \(bounds)", file: file, line: line) {
+            guard self.error.exists else { return false }
+            let message = self.error.frame
+            let bar = self.app.navigationBars.firstMatch.frame
+            let action = self.button("main-action").frame
+            bounds = "Error \(message), bar \(bar), button \(action)"
+            return !message.isEmpty && message.minY >= bar.maxY && message.maxY <= action.minY
         }
     }
 
