@@ -1,10 +1,24 @@
 import XCTest
 
 extension AccessibilityTests {
+    // iOS 26 exposes the incoming tab before it finishes fading in.
+    // Wait for the text to stop changing before sampling its contrast.
+    func waitForTab(_ element: XCUIElement) {
+        reach(element)
+        if #unavailable(iOS 27) {
+            var previous = element.screenshot().pngRepresentation
+            wait("The content did not finish appearing") {
+                let current = element.screenshot().pngRepresentation
+                defer { previous = current }
+                return current == previous
+            }
+        }
+    }
+
     // Independently verify the change in height between real launches on iOS 26.
     // The thresholds lie between the measured default and maximum heights.
     func checkGrowth(_ element: XCUIElement, at threshold: CGFloat) {
-        guard #unavailable(iOS 27), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        guard #unavailable(iOS 27) else { return }
         see(element)
         let height = element.frame.height
         print("\(element.identifier) at \(auditSize ?? ""): \(height) pt")

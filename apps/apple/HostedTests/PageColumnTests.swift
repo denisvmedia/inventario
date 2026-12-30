@@ -8,6 +8,22 @@ import Testing
 @MainActor
 struct PageColumnTests {
     @Test
+    func photoRowsStaySquareAtTheAdaptiveColumnBoundary() {
+        func size(_ count: Int, width: CGFloat, minimum: CGFloat = 132) -> CGSize {
+            let grid = PhotoTileLayout(minimum: minimum) {
+                ForEach(0..<count, id: \.self) { _ in Color.clear }
+            }
+            return UIHostingController(rootView: grid).sizeThatFits(in: CGSize(width: width, height: 3000))
+        }
+        #expect(size(0, width: 272).height == 0)
+        #expect(size(1, width: 100).height == 100)
+        #expect(size(2, width: 271).height == 550)
+        #expect(size(2, width: 272).height == 132)
+        #expect(size(5, width: 320).height == 484)
+        #expect(size(5, width: 268, minimum: 84).height == 176)
+    }
+
+    @Test
     func aPairStacksBeforeItsLabelsWouldOverlap() {
         func size(_ kind: ItemPair.Kind, width: CGFloat) -> CGSize {
             let pair = ItemPair(kind: kind) {

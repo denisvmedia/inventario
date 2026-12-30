@@ -70,9 +70,9 @@ final class AccessibilityTests: AppTestCase {
             press(photo)
         }
         reach(button("share-file"))
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            checkGrowth(app.descendants(matching: .any)["viewer-title"].firstMatch, at: 75)
-        }
+        checkGrowth(app.descendants(matching: .any)["viewer-title"].firstMatch, at: 75)
+        // Do not turn a live, full-screen viewer back to portrait during the next launch.
+        defer { if needsSidebar { app.terminate() } }
         try audit("G08-photo")
     }
 
@@ -126,6 +126,16 @@ final class AccessibilityTests: AppTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Kitchen'")).firstMatch
         waitForTab(kitchen)
         try auditPage("G13-places")
+        if needsSidebar {
+            // The window returns to portrait before the area buttons get valid hit points.
+            // Wait for the visible row to settle before scroll(to:) asks about the next row.
+            var previous = CGRect.null
+            wait("The Places rows did not settle after rotation") {
+                let frame = (try? kitchen.snapshot())?.frame ?? .null
+                defer { previous = frame }
+                return !frame.isEmpty && frame == previous && self.app.frame.intersects(frame)
+            }
+        }
         let attic = app.buttons.matching(identifier: "area")
             .matching(NSPredicate(format: "label BEGINSWITH 'Attic'")).firstMatch
         scroll(to: attic)
@@ -158,14 +168,14 @@ final class AccessibilityTests: AppTestCase {
         reach(button("activity-entry"))
         waitForTab(button("activity-filter"))
         checkGrowth(button("part-upcoming"), at: 52)
-        try auditPage("G14-activity")
+        try auditPage("G14-activity", reopen: ("Activity", button("activity-entry")))
         press(tab("Files"))
         let invoice = app.buttons.matching(identifier: "file")
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Invoice of the shop.pdf"))
             .firstMatch
         reach(invoice)
         XCTAssertTrue(invoice.label.contains("PDF"), invoice.label)
-        try auditPage("G16-files")
+        try auditPage("G16-files", reopen: ("Files", invoice))
         // At the largest text size the floating bar on a mini can put
         // Inbox in its overflow menu. Use the wider bar, then audit in portrait.
         let widen = UIDevice.current.userInterfaceIdiom == .pad && !tab("Inbox").exists
@@ -178,7 +188,7 @@ final class AccessibilityTests: AppTestCase {
         }
         waitForTab(button("inbox-entry"))
         checkGrowth(button("reason-"), at: 52)
-        try auditPage("G17-inbox")
+        try auditPage("G17-inbox", reopen: ("Inbox", button("inbox-entry")))
     }
 
     func testSettings() throws {
@@ -273,25 +283,29 @@ final class AccessibilityTests: AppTestCase {
             press(button("shutter"))
             for key in ["remove-file", "use-photos", "shutter"] { checkControl(key) }
             keepPicture("G10-camera-landscape-\(language)")
+            // On iOS 26 rotating the previous camera session can leave the next launch black.
+            app.terminate()
         }
     }
 }
 
 private extension AccessibilityTests {
     func launchForm(sidebar: Bool) {
-        let replacingWindow = app.state != .notRunning
         if sidebar { XCUIDevice.shared.orientation = .landscapeLeft }
         launch(on: server.address)
         if sidebar {
             wait("The form needs the wide window") { self.app.frame.width > self.app.frame.height }
             reach(item("Armchair"))
-            // As in KeyboardTests, iPadOS 26 can lose the first key after replacing a window.
-            // Send Escape while nothing is open, then issue Command-N only once.
-            if #unavailable(iOS 27), replacingWindow {
+            // On iPadOS 26 the first key can be lost even on a fresh launch at maximum
+            // text size. Send Escape on the root list before opening the sidebar. A touch
+            // on the scan menu would collapse the sidebar and expose the tabs behind the sheet.
+            if #unavailable(iOS 27) {
                 app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
                 reach(item("Armchair"))
             }
             press(button("ToggleSideBar"))
+            // The sidebar takes focus as it opens. Wait until it can be closed before typing.
+            reach(sidebarCloseButton)
             app.typeKey("n", modifierFlags: .command)
         } else {
             openForm()
@@ -301,20 +315,6 @@ private extension AccessibilityTests {
         if button("hide-keyboard").exists {
             press(button("hide-keyboard"))
             wait("The keyboard still covers the form") { !self.app.keyboards.firstMatch.exists }
-        }
-    }
-
-    // iOS 26 exposes the incoming tab before it finishes fading in.
-    // Wait for the text to stop changing before sampling its contrast.
-    func waitForTab(_ element: XCUIElement) {
-        reach(element)
-        if #unavailable(iOS 27) {
-            var previous = element.screenshot().pngRepresentation
-            wait("The content did not finish appearing") {
-                let current = element.screenshot().pngRepresentation
-                defer { previous = current }
-                return current == previous
-            }
         }
     }
 
@@ -344,21 +344,39 @@ private extension AccessibilityTests {
         }
     }
 
+    var sidebarCloseButton: XCUIElement {
+        // iPadOS 26 exposes ToggleSideBar when collapsed and ToggleSidebar when expanded.
+        app.systemButton("ToggleSidebar", "Hide Sidebar", "Hide sidebar")
+    }
+
     // When the text size changes, iPadOS replaces the five labels of the floating
     // tab bar. Audit them in place first, then resize with the full sidebar visible.
-    func auditPage(_ name: String) throws {
+    func auditPage(_ name: String, reopen: (title: String, row: XCUIElement)? = nil) throws {
         let toggle = button("ToggleSideBar")
         guard UIDevice.current.userInterfaceIdiom == .pad, toggle.exists else { return try audit(name) }
-        let close = app.systemButton("ToggleSideBar", "Hide Sidebar", "Hide sidebar")
+        // A live rotation during the iPadOS 27 tab audits can leave XCTest waiting
+        // a minute for every action. Reopen the same tab and row at the final size.
+        let tabToOpen = needsSidebar ? nil : reopen
         try audit(name) {
+            if tabToOpen != nil { self.app.terminate() }
             XCUIDevice.shared.orientation = .landscapeLeft
+            if let tabToOpen {
+                self.launch(on: self.server.address)
+                self.press(self.tab(tabToOpen.title))
+                self.reach(tabToOpen.row)
+            }
             self.wait("The iPad did not turn") { self.app.frame.width > self.app.frame.height }
             self.press(toggle)
             self.keepPicture(name + "-sidebar")
         }
-        press(close)
+        press(sidebarCloseButton)
         reach(toggle)
+        if tabToOpen != nil { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
+        if tabToOpen != nil {
+            launch(on: server.address)
+            reach(item("Armchair"))
+        }
         wait("The iPad did not return to portrait") { self.app.frame.width < self.app.frame.height }
     }
 
