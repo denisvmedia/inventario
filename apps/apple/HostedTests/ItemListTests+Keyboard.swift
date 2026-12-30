@@ -47,6 +47,46 @@ extension ItemListTests {
         #expect(list.selection.ids == [items[0].id])
     }
 
+    /// On iPad a focus update can remove the responder just after the list enters edit mode.
+    @Test
+    func selectionKeysRecoverAnEmptyWindowOnce() async throws {
+        defer { close() }
+        let host = try HostedWindow(Color.clear)
+        defer { host.close() }
+        let window = host.window
+        try await wait("the window did not become key") { window.isKeyWindow }
+        let view = SelectionResponder()
+        view.keys = SelectionKeys(trash: nil, end: {})
+        window.addSubview(view)
+        try #require(view.isFirstResponder)
+        try #require(view.resignFirstResponder())
+        try await wait("the window lost Escape") { view.isFirstResponder }
+        #expect(view.keyCommands?.first?.input == UIKeyCommand.inputEscape)
+
+        try #require(view.resignFirstResponder())
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!view.isFirstResponder)
+    }
+
+    @Test
+    func selectionKeysLeaveFocusWithTheField() async throws {
+        defer { close() }
+        let host = try HostedWindow(Color.clear)
+        defer { host.close() }
+        let window = host.window
+        try await wait("the window did not become key") { window.isKeyWindow }
+        let field = UITextField(frame: CGRect(x: 0, y: 0, width: 200, height: 44))
+        window.addSubview(field)
+        let view = SelectionResponder()
+        view.keys = SelectionKeys(trash: nil, end: {})
+        window.addSubview(view)
+        try #require(view.isFirstResponder)
+        try #require(field.becomeFirstResponder())
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(field.isFirstResponder)
+        #expect(view.keyCommands == nil)
+    }
+
     @Test
     func escapeClearsTheSelectionWithoutAnAction() async throws {
         defer { close() }
