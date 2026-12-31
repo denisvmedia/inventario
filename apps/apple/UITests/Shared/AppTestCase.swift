@@ -14,6 +14,9 @@ class AppTestCase: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        // The test before can end in landscape. When its app is still turning as the next one starts, the window of the
+        // new app can stay black on iOS 26.
+        if XCUIDevice.shared.orientation != .portrait { app.terminate() }
         XCUIDevice.shared.orientation = .portrait
     }
 
