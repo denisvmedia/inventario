@@ -37,7 +37,7 @@ struct LabelReadTests {
             )
             model.read { photo }
             try await wait { !model.isEnding }
-            #expect(model.end?.label == target)
+            #expect(model.end?.label == target, "The camera says: \(String(describing: model.problem.value))")
             #expect(!FileManager.default.fileExists(atPath: photo.path))
         }
     }

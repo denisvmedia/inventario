@@ -108,5 +108,14 @@ struct CaptureTests {
         #expect(try await CodeReader.texts(in: folder.file("label")) == [link])
         #expect(try await CodeReader.texts(in: folder.file("other")).isEmpty)
         #expect(try await CodeReader.texts(in: folder.file("text")).isEmpty)
+
+        // The second reader has its turn when the first one finds nothing and when it fails, and only then.
+        #expect(try await CodeReader.texts(in: folder.file("label")) { _ in [] } == [link])
+        #expect(try await CodeReader.texts(in: folder.file("label")) { _ in throw Failure.storage } == [link])
+        #expect(try await CodeReader.texts(in: folder.file("label")) { _ in ["first"] } == ["first"])
+        #expect(try await CodeReader.texts(in: folder.file("other")) { _ in [] }.isEmpty)
+        await #expect(throws: CancellationError.self) {
+            try await CodeReader.texts(in: folder.file("label")) { _ in throw CancellationError() }
+        }
     }
 }
