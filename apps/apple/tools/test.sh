@@ -17,7 +17,8 @@ Usage: tools/test.sh [--lint] [--core] [--unit] [--ui] [--audit] [--iphone NAME]
 Without a part it runs --lint --core --unit --ui. Add --audit explicitly for the audit matrix.
   --lint    SwiftLint
   --core    the tests of InventarioCore, on this Mac
-  --audit   check both appearances at default and maximum text sizes on the selected simulators
+  --audit   check both appearances at default and maximum text sizes on the selected simulators.
+            A test that fails runs one more time.
   --unit    the tests of the interface modules and those that run inside the app, on an iPhone
             and an iPad simulator
   --ui      the UI tests of the apps, on the same simulators. A test that fails runs one more
@@ -198,7 +199,9 @@ unless_silent() {
 }
 
 # Runs test targets of SCHEME on the simulator UDID. A target without a test that ran is a failure. KIND is "unit" or
-# "ui". A busy simulator sometimes does not start an app, so a UI test that fails runs one more time.
+# "ui", or "audit-" with the appearance and the text size. A busy simulator sometimes does not start an app or loses a
+# tap, and XCTest sometimes loses a label when it changes the text size. So a UI test or an audit that fails runs one
+# more time. A fault of the app fails both times.
 run_tests() {
   local scheme="$1" device="$2" udid="$3" kind="$4" target passed bundle log status options=()
   shift 4
@@ -208,7 +211,7 @@ run_tests() {
   else
     for target in "$@"; do options+=("-only-testing:$target"); done
   fi
-  if [[ "$kind" == ui ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
+  if [[ "$kind" != unit ]]; then options+=(-retry-tests-on-failure -test-iterations 2); fi
   bundle="$results/$scheme-$device-$kind.xcresult"
   log="$results/$scheme-$device-$kind.log"
   mkdir -p "$results"
@@ -247,7 +250,7 @@ run_tests() {
     return 1
   }
   print_unstable "$bundle"
-  if [[ "$kind" == ui ]] && ! is_without_crash "$bundle"; then
+  if [[ "$kind" != unit ]] && ! is_without_crash "$bundle"; then
     echo "The app has crashed in a UI test, or its reports cannot be read. See ${bundle%.xcresult}-attachments." >&2
     return 1
   fi

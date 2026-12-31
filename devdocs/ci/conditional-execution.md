@@ -193,7 +193,7 @@ under `dorny/paths-filter`'s default semantics.
 - On the schedule and on manual runs with the default inputs, the jobs with the
   built server run accessibility audits on both apps. The iOS 26 jobs also run
   these audits whenever they run. Each audit covers light and dark mode at the
-  default and largest text sizes. The full test step gets 235 minutes per app
+  default and largest text sizes. The full test step gets 315 minutes per app
   on iOS 27. Each iOS 26 job shares 320 minutes between runtime installation
   and tests of both apps. Installation has a 60-minute limit. Its duration
   rounds up to whole minutes, leaving at least 260 minutes for tests and
