@@ -161,6 +161,38 @@ struct InventoryFrameTests {
         #expect(presented == nil)
     }
 
+    /// Moving the item to another stack used to dismiss the camera and send its shots before confirmation.
+    @Test
+    func theItemCameraStaysOpenAcrossAColumnChange() async throws {
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: 768, height: 900)
+        let route = Route.item(id: "1")
+        open(route)
+        try await wait { controllers(UINavigationController.self).count == 2 }
+        try #require(controllers(UINavigationController.self).count == 2)
+        let step = try #require(navigator.steps(of: .items).last)
+        let page = Navigator.Page.step(.items, step)
+        let attaching = navigator.state(of: page, initial: Attaching()).value
+        attaching.cover = .photos
+        try await wait { presented != nil }
+        let camera = try #require(presented)
+
+        window.frame.size.width = 375
+        try await wait { window.frame.width == 375 }
+        #expect(navigator.path(of: .items) == [route])
+        #expect(presented === camera)
+        #expect(!camera.isBeingDismissed)
+        #expect(attaching.cover == .photos)
+
+        attaching.cover = nil
+        try await wait { presented == nil && controllers(UINavigationController.self).count == 1 }
+        #expect(presented == nil)
+        #expect(controllers(UINavigationController.self).count == 1)
+        open(.item(id: "2"))
+        let next = try #require(navigator.steps(of: .items).last)
+        #expect(navigator.state(of: .step(.items, next), initial: Attaching()).value !== attaching)
+    }
+
     @Test
     func theFormOpensWhenTheCameraIsGone() async throws {
         defer { window.isHidden = true }

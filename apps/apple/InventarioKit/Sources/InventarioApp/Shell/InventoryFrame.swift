@@ -16,6 +16,7 @@ struct InventoryFrame: View {
     @State var sheets = ItemSheets()
 
     var body: some View {
+        let attachment = itemAttachment
         let care = care.value { CareActs(in: workspace, banners: banners) }
         TabView(selection: Binding { navigator.tab } set: { navigator.choose($0) }) {
             ForEach(AppTab.allCases) { tab in
@@ -39,8 +40,15 @@ struct InventoryFrame: View {
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
         .focusedSceneValue(
             \.inventoryHome, isCovered || home?.isChoosing == true || navigator.modal != nil ||
-                sheets.form != nil || care.form != nil ? nil : home
+                sheets.form != nil || care.form != nil || attachment?.attaching.isActive == true ? nil : home
         )
+        .background {
+            if let attachment {
+                Color.clear
+                    .attaches(attachment.attaching, to: attachment.target, in: workspace)
+                    .id(attachment.target)
+            }
+        }
         .environment(sheets)
         .environment(care)
         .sheet(item: $sheets.form, content: itemForm)
@@ -49,6 +57,14 @@ struct InventoryFrame: View {
         .task(id: workspace.version) { await workspace.loadLists() }
         .modifier(UploadNews(uploads: uploads, workspace: workspace))
         .environment(\.returns, navigator.returns)
+    }
+
+    /// The item changes stacks when the window narrows. Keep its camera and pickers here so
+    /// the new stack cannot take pending shots for photos left from an earlier launch.
+    private var itemAttachment: (attaching: Attaching, target: UploadTarget)? {
+        guard let step = navigator.steps(of: navigator.tab).last, case .item(let id) = step.route else { return nil }
+        let page = Navigator.Page.step(navigator.tab, step)
+        return (navigator.state(of: page, initial: Attaching()).value, workspace.target(id))
     }
 
     @ViewBuilder private func itemForm(_ form: ItemSheets.Form) -> some View {

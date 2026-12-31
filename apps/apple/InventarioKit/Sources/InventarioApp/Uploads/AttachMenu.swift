@@ -111,9 +111,10 @@ private struct AttachLayer: ViewModifier {
                 ExistingFilePicker(target: target, workspace: workspace)
             }
             .onAppear {
-                // The app has ended while the camera was open here. Its photos are for this item or place.
                 guard !hasLookedForPhotos, uploads != nil else { return }
                 hasLookedForPhotos = true
+                // Recover shots from an interrupted launch only. A live camera still owns its photos.
+                guard !attaching.isActive else { return }
                 uploads?.take(captures.shots().map(PickedFile.shot), to: target, onFailure: tell)
             }
     }

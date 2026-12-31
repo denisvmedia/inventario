@@ -8,7 +8,6 @@ struct ItemScreen: View {
     @Environment(Banners.self) private var banners: Banners?
     @State private var model = Once<ItemModel>()
     @State private var acts = Once<ItemActs>()
-    @State private var attaching = Attaching()
     @Environment(CareActs.self) private var care
     /// Whether the name has moved up behind the navigation bar, which shows it then.
     @State private var isNameHidden = false
@@ -19,6 +18,8 @@ struct ItemScreen: View {
         self.workspace = workspace
         self.id = id
     }
+
+    private var attaching: Attaching { open.state(initial: Attaching()).value }
 
     var body: some View {
         let model = model.value {
@@ -68,7 +69,6 @@ struct ItemScreen: View {
                 }
             }
             .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? ""))
-            .attaches(attaching, to: workspace.target(id), in: workspace)
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
