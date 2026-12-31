@@ -11,22 +11,40 @@ public enum CodeReader {
     /// The texts of all codes on a picture.
     @concurrent
     public static func texts(in file: URL) async throws -> [String] {
+        try await texts(in: file, first: vision)
+    }
+
+    /// Core Image reads the same bounded picture when `first` fails or finds nothing. On a simulator Vision fails to
+    /// create its barcode detector. Where it cannot load the model of the detector, it finds nothing and reports no
+    /// error.
+    @concurrent
+    static func texts(
+        in file: URL, first: @Sendable (CGImage) async throws -> [String]
+    ) async throws -> [String] {
         guard let picture = PictureFile.decode(file, longerSide: longerSide) else { return [] }
-        var request = DetectBarcodesRequest()
-        request.symbologies = [.qr]
+        var hasLooked = false
         do {
-            return try await request.perform(on: picture).compactMap(\.payloadString)
+            let texts = try await first(picture)
+            guard texts.isEmpty else { return texts }
+            hasLooked = true
         } catch is CancellationError {
             throw CancellationError()
-        } catch {
-            // Vision can fail to create its barcode detector, including on the iOS simulator.
-            // Reuse the same bounded picture. A successful Vision scan with no codes is final.
-            try Task.checkCancellation()
-            guard let detector = CIDetector(
-                ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
-            ) else { throw Failure.scanFailed }
-            return detector.features(in: CIImage(cgImage: picture))
-                .compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+        } catch {}
+        try Task.checkCancellation()
+        guard let detector = CIDetector(
+            ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh]
+        ) else {
+            if hasLooked { return [] }
+            throw Failure.scanFailed
         }
+        return detector.features(in: CIImage(cgImage: picture))
+            .compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+    }
+
+    @Sendable
+    private static func vision(_ picture: CGImage) async throws -> [String] {
+        var request = DetectBarcodesRequest()
+        request.symbologies = [.qr]
+        return try await request.perform(on: picture).compactMap(\.payloadString)
     }
 }
