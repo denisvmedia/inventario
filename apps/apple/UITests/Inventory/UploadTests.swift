@@ -100,6 +100,7 @@ final class UploadTests: AppTestCase {
         for _ in 1...5 { press(button("shutter")) }
         wait("The camera did not keep all five shots") { self.app.images.matching(identifier: "shot").count == 5 }
         XCTAssertEqual(button("use-photos").label, "Use 5 photos")
+        XCTAssertFalse(first.targets.contains { $0.hasPrefix("POST ") && $0.contains("/uploads/") })
 
         try finish { await first.stop() }
         press(button("use-photos"))

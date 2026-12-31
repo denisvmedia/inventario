@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import UIKit
 
 @testable import InventarioApp
 @testable import InventarioCore
@@ -59,6 +60,32 @@ struct CameraScreenTests {
 
         try await wait { !bench.device.isRunning }
         #expect(ends == 1)
+    }
+
+    /// A page appearing under a live camera must leave its shots there until the person chooses what to do.
+    @Test
+    func thePageLeavesUnconfirmedPhotosInTheCamera() async throws {
+        let sample = try await SampleUploads(.network)
+        let captures = bench.captures.folder(for: sample.target)
+        let size = CGSize(width: 64, height: 64)
+        let photo = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        let shot = try await captures.keep(photo, number: 1, isDocument: false)
+        defer { captures.remove(shot) }
+        let attaching = Attaching()
+        attaching.cover = .photos
+        let page = Text(verbatim: "Page")
+            .attaches(attaching, to: sample.target, in: sample.workspace, captures: bench.captures)
+            .task { await sample.uploads.run() }
+        let window = try HostedWindow(page.environment(sample.uploads))
+        defer { window.close() }
+
+        try await wait { window.window.rootViewController?.presentedViewController?.viewIfLoaded?.window != nil }
+        await sample.queue.settled()
+        #expect(sample.uploads.unsent == 0)
+        #expect(captures.shots() == [shot])
     }
 
     /// The app has ended while the camera was open for an item. Its page is open again.

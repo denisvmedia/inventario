@@ -6,13 +6,18 @@ import SwiftUI
 struct InventoryFrame: View {
     @Environment(Home.self) private var home: Home?
     @Environment(\.isCovered) private var isCovered
+    @Environment(Banners.self) private var banners: Banners?
+    @State private var care = Once<CareActs>()
     @State private var windowTop: CGFloat = 0
     let workspace: Workspace
     let navigator: Navigator
     let uploads: Uploads
     let sidebar: SidebarKeeper.Choice
+    @State var sheets = ItemSheets()
 
     var body: some View {
+        let attachment = itemAttachment
+        let care = care.value { CareActs(in: workspace, banners: banners) }
         TabView(selection: Binding { navigator.tab } set: { navigator.choose($0) }) {
             ForEach(AppTab.allCases) { tab in
                 let count = badge(of: tab)
@@ -34,12 +39,44 @@ struct InventoryFrame: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
         .focusedSceneValue(
-            \.inventoryHome, isCovered || home?.isChoosing == true || navigator.modal != nil ? nil : home
+            \.inventoryHome, isCovered || home?.isChoosing == true || navigator.modal != nil ||
+                sheets.form != nil || care.form != nil || attachment?.attaching.isActive == true ? nil : home
         )
+        .background {
+            if let attachment {
+                Color.clear
+                    .attaches(attachment.attaching, to: attachment.target, in: workspace)
+                    .id(attachment.target)
+            }
+        }
+        .environment(sheets)
+        .environment(care)
+        .sheet(item: $sheets.form, content: itemForm)
+        .modifier(CareLayer(acts: care, workspace: workspace))
         .modifier(ModalLayer(workspace: workspace, navigator: navigator))
         .task(id: workspace.version) { await workspace.loadLists() }
         .modifier(UploadNews(uploads: uploads, workspace: workspace))
         .environment(\.returns, navigator.returns)
+    }
+
+    /// The item changes stacks when the window narrows. Keep its camera and pickers here so
+    /// the new stack cannot take pending shots for photos left from an earlier launch.
+    private var itemAttachment: (attaching: Attaching, target: UploadTarget)? {
+        guard let step = navigator.steps(of: navigator.tab).last, case .item(let id) = step.route else { return nil }
+        let page = Navigator.Page.step(navigator.tab, step)
+        return (navigator.state(of: page, initial: Attaching()).value, workspace.target(id))
+    }
+
+    @ViewBuilder private func itemForm(_ form: ItemSheets.Form) -> some View {
+        switch form {
+        case .status(let item, let acts):
+            StatusSheet(item, currency: workspace.inventory.currency) { try await acts.change($0, of: item) }
+        case .move(let item, let close):
+            BulkSheet(task: .inventory, items: [item.summary], workspace: workspace)
+                .environment(\.close, close)
+        case .link(let acts):
+            LinkSheet { try await acts.link($0, title: $1) }
+        }
     }
 
     @ViewBuilder private func root(of tab: AppTab) -> some View {

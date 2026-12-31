@@ -32,6 +32,7 @@ struct InventoryFrameTests {
         var workspace: Workspace
         var navigator: Navigator
         let sidebar = SidebarKeeper.Choice()
+        let sheets = ItemSheets()
 
         init(_ workspace: Workspace) {
             self.workspace = workspace
@@ -44,7 +45,8 @@ struct InventoryFrameTests {
 
         var body: some View {
             InventoryFrame(
-                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar
+                workspace: desk.workspace, navigator: desk.navigator, uploads: Uploads(), sidebar: desk.sidebar,
+                sheets: desk.sheets
             )
             .id(desk.workspace.inventory.id)
         }
@@ -126,6 +128,69 @@ struct InventoryFrameTests {
             // Another sheet with the same form would lack what the person has typed.
             #expect(presented === sheet)
         }
+    }
+
+    /// The status editor used to be attached to the item page. Moving that page into the other
+    /// navigation stack dismissed the sheet, including the sale price that had not been saved.
+    @Test(arguments: [true, false])
+    func statusSheetStaysWithTheItemWhenTheWindowResizes(startWide: Bool) async throws {
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: startWide ? 768 : 375, height: 900)
+        let item = try Item.sample()
+        let route = Route.item(id: item.id)
+        open(route)
+        let initialCount = startWide ? 2 : 1
+        try await wait { controllers(UINavigationController.self).count == initialCount }
+        try #require(controllers(UINavigationController.self).count == initialCount)
+
+        let acts = ItemActs(item.id, in: desk.workspace, banners: nil)
+        desk.sheets.form = .status(item, acts)
+        try await wait { presented != nil }
+        let sheet = try #require(presented)
+        for wide in [!startWide, startWide] {
+            window.frame.size.width = wide ? 768 : 375
+            let count = wide ? 2 : 1
+            try await wait { controllers(UINavigationController.self).count == count }
+            #expect(controllers(UINavigationController.self).count == count)
+            #expect(navigator.path(of: .items) == [route])
+            #expect(presented === sheet)
+            #expect(!sheet.isBeingDismissed)
+        }
+        desk.sheets.form = nil
+        try await wait { presented == nil }
+        #expect(presented == nil)
+    }
+
+    /// Moving the item to another stack used to dismiss the camera and send its shots before confirmation.
+    @Test
+    func theItemCameraStaysOpenAcrossAColumnChange() async throws {
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: 768, height: 900)
+        let route = Route.item(id: "1")
+        open(route)
+        try await wait { controllers(UINavigationController.self).count == 2 }
+        try #require(controllers(UINavigationController.self).count == 2)
+        let step = try #require(navigator.steps(of: .items).last)
+        let page = Navigator.Page.step(.items, step)
+        let attaching = navigator.state(of: page, initial: Attaching()).value
+        attaching.cover = .photos
+        try await wait { presented != nil }
+        let camera = try #require(presented)
+
+        window.frame.size.width = 375
+        try await wait { window.frame.width == 375 }
+        #expect(navigator.path(of: .items) == [route])
+        #expect(presented === camera)
+        #expect(!camera.isBeingDismissed)
+        #expect(attaching.cover == .photos)
+
+        attaching.cover = nil
+        try await wait { presented == nil && controllers(UINavigationController.self).count == 1 }
+        #expect(presented == nil)
+        #expect(controllers(UINavigationController.self).count == 1)
+        open(.item(id: "2"))
+        let next = try #require(navigator.steps(of: .items).last)
+        #expect(navigator.state(of: .step(.items, next), initial: Attaching()).value !== attaching)
     }
 
     @Test
