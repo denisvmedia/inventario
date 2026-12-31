@@ -1216,7 +1216,10 @@ in light and dark appearances, at the default and largest accessibility text siz
 both simulator settings. If XCTest times out while inspecting a screen
 (audit error -56 on iPadOS 26), the test logs the timeout and repeats only
 the unfinished check once. Any reported issues still fail the test, as does a
-second timeout. Inspect the named scenes in `build/results/screenshots/` and the audit
+second timeout. A test that fails runs one more time from a new launch, as the
+other UI tests do, because XCTest can lose a tap or single labels on a slow Mac.
+The script names each test that needed its second try. An issue that shows up
+both times fails the run. Inspect the named scenes in `build/results/screenshots/` and the audit
 diagnostics in the result bundles. The scheduled build checks both apps and the iOS 26 lane runs
 the same audits.
 

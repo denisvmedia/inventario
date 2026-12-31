@@ -139,8 +139,10 @@ struct ActionFormTests {
         try await rest()
 
         page.hasRowAbove = true
-        try await rest()
-        #expect(page.isInSight("1"))
+        // Until the new row is there, the field is still in its old place.
+        for _ in 0..<100 where page.frames["0"] == nil { try await Task.sleep(for: .milliseconds(100)) }
+        try #require(page.frames["0"] != nil)
+        #expect(try await staysInSight("1"))
     }
 
     @Test
