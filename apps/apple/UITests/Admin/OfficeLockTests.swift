@@ -27,8 +27,14 @@ final class OfficeLockTests: AppTestCase {
             self.button("account").exists || self.button("app-lock").exists
         }
         if !button("app-lock").exists { press(button("account")) }
-        scroll(to: button("sign-out"))
-        press(button("sign-out"))
+        // The restored profile adds rows as it loads. XCTest can report Sign out
+        // as hittable while most of it is still below the bottom of the window.
+        see(app.descendants(matching: .any)["last-sign-in"].firstMatch)
+        let signOut = button("sign-out")
+        scroll(to: signOut)
+        if signOut.frame.maxY > app.frame.maxY { app.scrollPage(towardTop: false) }
+        checkFrame(signOut)
+        press(signOut)
         press(app.alerts.buttons["Sign out"])
         see(field("email"))
 

@@ -163,7 +163,11 @@ final class AccessibilityTests: AppTestCase {
         let about = app.staticTexts["place-about"].firstMatch
         waitForTab(about)
         checkGrowth(about, at: 40)
-        if UIDevice.current.userInterfaceIdiom == .phone { checkGrowth(item("Fridge"), at: 105) }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let fridge = item("Fridge")
+            checkGrowth(fridge, at: 105)
+            checkGrowth(fridge.staticTexts["Fridge"].firstMatch, at: 40)
+        }
         try auditPage("G13-area")
     }
 

@@ -33,11 +33,13 @@ extension AuditBounds {
         case "G13-places", "G17-inbox":
             return maximum && matchesExpandedRow(element)
         case "G13-area":
-            // Both the subtitle and the first item move down as the chips grow.
-            // testPlaces measures the subtitle and the Fridge row across launches.
-            guard maximum, element.elementType == .staticText else { return false }
-            return (element.identifier == "place-about" && abs(height - 59) < 1)
-                || (element.identifier.isEmpty && element.label == "Fridge" && abs(height - 63) < 1)
+            // Growing the chips moves the first item down. XCTest can lose its name
+            // in either direction. testPlaces measures the name itself (20 to 63 pt),
+            // its row and the subtitle on separate launches.
+            guard element.elementType == .staticText else { return false }
+            return (maximum && element.identifier == "place-about" && abs(height - 59) < 1)
+                || (element.identifier.isEmpty && element.label == "Fridge"
+                    && abs(height - (maximum ? 63 : 20)) < 1)
         default:
             return false
         }
