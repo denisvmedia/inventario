@@ -100,15 +100,15 @@ extension FileList {
 struct FileFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(VisitSettings.self) private var visit: VisitSettings?
-    @AppStorage(ListShape.keyOfFiles) private var shape = ListShape.tiles
+    @ChosenShape(.files) private var shape
+    @Environment(\.frameLayout) private var layout
     let list: FileList
 
     var body: some View {
         NavigationStack {
             Form {
                 Group {
-                    Section { ShapePicker(shape: visit.map { Bindable($0).files } ?? $shape) }
+                    Section { ShapePicker(shape: $shape) }
                     Section {
                         Picker(
                             .Files.fileCategory,
@@ -151,7 +151,7 @@ struct FileFilterSheet: View {
             }
             .withoutKeyboard()
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize || layout.isWide ? [.large] : [.medium, .large])
     }
 
     private var tags: String {

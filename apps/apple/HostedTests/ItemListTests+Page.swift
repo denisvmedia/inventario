@@ -13,8 +13,6 @@ extension ItemListTests {
     @Observable
     final class Surroundings {
         @ObservationIgnored var window: UIWindow?
-        /// The item next to the list.
-        var item: ListedItem.ID?
         /// How much later than the width the form for it comes.
         @ObservationIgnored var delay: Duration?
         /// What the list lies under.
@@ -48,9 +46,7 @@ extension ItemListTests {
                 ItemListPage(list: list, workspace: workspace)
                     .navigationDestination(isPresented: Binding { around.cover == .page } set: { _ in }) { Color.green }
             }
-            .frame(width: around.item == nil ? nil : 356)
-            .environment(\.frameLayout, FrameLayout(size: size, isNarrowed: around.item != nil))
-            .environment(\.openItem, around.item)
+            .environment(\.frameLayout, FrameLayout(size: size))
         }
     }
 }

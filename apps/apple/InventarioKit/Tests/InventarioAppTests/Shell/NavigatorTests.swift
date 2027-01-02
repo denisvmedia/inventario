@@ -15,15 +15,14 @@ struct NavigatorTests {
     private var modal: Navigator.Page { .modal(navigator.modal?.id ?? UUID()) }
 
     @Test
-    func pageChoicesSurviveAColumnChangeButNotClosingOrRestoringThePage() {
+    func pageChoicesSurviveAReportOfTheStackButNotClosingOrRestoringThePage() {
         let labels = Route.labels(.items(["1"]))
         navigator.open(.item(id: "1"), after: root)
         navigator.open(labels, after: page(1))
         let choices = navigator.state(of: page(2), initial: 0)
         choices.value = 3
 
-        let detail = navigator.steps(of: .items, from: 1)
-        navigator.setSteps(detail, of: .items, from: 1)
+        navigator.setSteps(navigator.steps(of: .items), of: .items)
         #expect(navigator.state(of: page(2), initial: 0).value == 3)
         let restored = Navigator(navigator.place(in: "home"), in: "home")
         #expect(restored.state(of: page(2), initial: 0).value == 0)
@@ -223,39 +222,17 @@ struct NavigatorTests {
         #expect(navigator.path(of: .items) == [.item(id: "1")])
     }
 
-    // MARK: - An item next to its list
-
-    @Test(arguments: [
-        (AppTab.items, [Route.item(id: "1"), .history(item: "1")], 0 as Int?),
-        (.items, [.items(query: "a"), .item(id: "1")], 1),
-        (.places, [.place(.area, id: "a"), .items(query: "a"), .item(id: "1")], 2),
-        // Neither a place nor another tab has an item list next to which the item could stand.
-        (.places, [.place(.area, id: "a"), .item(id: "1")], nil), (.inbox, [.item(id: "1")], nil),
-        (.items, [.items(query: "a")], nil), (.items, [.settings], nil)
-    ])
-    func onlyAnItemFromAnItemListStandsNextToIt(tab: AppTab, path: [Route], position: Int?) {
-        let place = Navigator.Place(inventory: "home", tab: tab, paths: [tab: path])
-
-        #expect(Navigator(place, in: "home").itemBesideList(of: tab) == position)
-    }
-
-    /// The list and the card each have a navigation stack, and both show one path.
+    /// The navigation stack reports its path also when nothing has changed.
     @Test
-    func twoStacksShareOnePath() {
+    func aSwipeBackShortensThePath() {
         let path: [Route] = [.items(query: "a"), .item(id: "1"), .history(item: "1")]
         let navigator = Navigator(Navigator.Place(inventory: "home", tab: .items, paths: [.items: path]), in: "home")
-        #expect(navigator.steps(of: .items, to: 1).map(\.route) == [path[0]])
-        #expect(navigator.steps(of: .items, from: 2).map(\.depth) == [3])
+        #expect(navigator.steps(of: .items).map(\.depth) == [1, 2, 3])
 
-        // A stack reports its own part also when nothing has changed.
-        navigator.setSteps(navigator.steps(of: .items, to: 1), of: .items, to: 1)
+        navigator.setSteps(navigator.steps(of: .items), of: .items)
         #expect(navigator.path(of: .items) == path)
-        // A swipe back in the card.
-        navigator.setSteps([], of: .items, from: 2)
+        navigator.setSteps(navigator.steps(of: .items).dropLast(), of: .items)
         #expect(navigator.path(of: .items) == Array(path.prefix(2)))
-        // A swipe back in the list takes the item away, too.
-        navigator.setSteps([], of: .items, to: 1)
-        #expect(navigator.path(of: .items).isEmpty)
     }
 
     // MARK: - The place that comes back

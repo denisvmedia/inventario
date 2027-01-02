@@ -72,8 +72,7 @@ private struct SelectionBar: ViewModifier {
 
     /// The room between the buttons with a symbol. When a text needs more, the system moves it and Trash into a menu.
     private var textWidth: CGFloat {
-        let width = layout.isNarrowed ? layout.listWidth : layout.size.width
-        return max(width - 120 - 48 * CGFloat(actions.count + (more.isEmpty ? 0 : 1)), 60)
+        max(layout.size.width - 120 - 48 * CGFloat(actions.count + (more.isEmpty ? 0 : 1)), 60)
     }
 
     private func button(_ action: SelectionAction) -> some View {

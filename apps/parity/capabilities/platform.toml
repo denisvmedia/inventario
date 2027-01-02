@@ -15,8 +15,8 @@ apps = ["inventory", "admin"]
 android.status = "done"
 android.evidence = ["Chrome.kt#largeText", "Chrome.kt#cardHeight"]
 apple.status = "done"
-apple.evidence = ["ItemViews.swift#CardSize", "ItemViews.swift#ItemTile", "FormRows.swift#SideBySide", "Fields.swift#NamedRow", "FileViews.swift#NamedFilePicture"]
-apple.tests = ["FilesPageTests.swift#fileNamesWrapAtEveryTextSize", "FieldRowTests.swift#formCaptionsFollowTheTextSize", "FieldRowTests.swift#theOrganizeHeadingFollowsTheTextSize", "PageColumnTests.swift#aPairStacksBeforeItsLabelsWouldOverlap", "PageColumnTests.swift#aLongFactCanTakeSeveralLines", "ItemRowTests.swift#aTileGrowsWithTheWholeName", "ItemRowTests.swift#aCardAndTheNarrowedRowGrowWithTheWholeName", "ListPlaceTests.swift#largerTextGrowsCardsAndKeepsAtLeastTwoTiles", "AccessibilityTests.swift#testForm", "AccessibilityTests.swift#testFormFocus", "AccessibilityTests.swift#testItem", "AccessibilityTests.swift#testPhoto", "AccessibilityTests.swift#testPlaces", "AccessibilityTests.swift#testLists", "AccessibilityTests.swift#testAdminHomeAndTenant"]
+apple.evidence = ["ItemViews.swift#CardSize", "ItemViews.swift#ItemTile", "SquareTile.swift#SquareTile", "FormRows.swift#SideBySide", "Fields.swift#NamedRow", "FileViews.swift#NamedFilePicture"]
+apple.tests = ["FilesPageTests.swift#fileNamesWrapAtEveryTextSize", "FieldRowTests.swift#formCaptionsFollowTheTextSize", "FieldRowTests.swift#theOrganizeHeadingFollowsTheTextSize", "PageColumnTests.swift#aPairStacksBeforeItsLabelsWouldOverlap", "PageColumnTests.swift#aLongFactCanTakeSeveralLines", "ItemRowTests.swift#aTileGrowsWithTheWholeName", "ItemRowTests.swift#aCardAndARowGrowWithTheWholeName", "ItemRowTests.swift#aLargeTileIsASquareUntilItsTextNeedsMore", "ListPlaceTests.swift#aPhoneKeepsAtLeastTwoTilesInLargeText", "AccessibilityTests.swift#testForm", "AccessibilityTests.swift#testFormFocus", "AccessibilityTests.swift#testItem", "AccessibilityTests.swift#testPhoto", "AccessibilityTests.swift#testPlaces", "AccessibilityTests.swift#testLists", "AccessibilityTests.swift#testAdminHomeAndTenant"]
 
 [[capability]]
 id = "platform.landscape"
@@ -52,4 +52,4 @@ android.issue = 3451
 android.expires = 2027-12-01
 apple.status = "done"
 apple.evidence = ["TabStack.swift#TabStack", "InventoryFrame.swift#ModalLayer", "Layout.swift#FrameLayout"]
-apple.tests = ["NavigatorTests.swift#twoStacksShareOnePath", "KeyboardTests.swift#testNewItemKeepsTheEditsAndTheOpenItemWhenTheWindowTurns"]
+apple.tests = ["InventoryFrameTests.swift#anotherWidthKeepsThePathAndTheSheet", "ItemListTests+Keyboard.swift#deleteOnlyAsksForTheVisibleSelection", "KeyboardTests.swift#testNewItemKeepsTheEditsAndTheOpenItemWhenTheWindowTurns"]

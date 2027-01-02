@@ -31,15 +31,14 @@ final class AccessibilityTests: AppTestCase {
         checkFrame(item("Armchair"))
         // After the camera rotates back the hierarchy can already be present behind a blank window.
         reach(button("filters"))
+        // An iPad starts with tiles.
+        if UIDevice.current.userInterfaceIdiom == .pad { choose(shape: "List") }
         try auditPage("G03-items")
         // Start the tile check without an earlier resize of the floating tab bar.
         if UIDevice.current.userInterfaceIdiom == .pad { launch(on: server.address) }
-        press(button("filters"))
-        press(app.buttons["Tiles"].firstMatch)
-        press(button("apply"))
-        wait("Filters stay open") { !self.button("apply").exists }
+        choose(shape: "Tiles")
         let armchair = item("Armchair")
-        wait("Tiles have not finished opening") { armchair.exists && armchair.frame.height > armchair.frame.width }
+        wait("Tiles have not finished opening") { self.isTile(armchair) }
         let title = app.staticTexts["Items"].firstMatch
         if UIDevice.current.userInterfaceIdiom == .phone {
             // The outgoing sheet also has an Items title. Wait for the list header to settle at the top.
@@ -51,6 +50,16 @@ final class AccessibilityTests: AppTestCase {
         }
         checkFirstTile(armchair)
         try auditPage("G04-tiles")
+    }
+
+    /// The list as a new person gets it. The other audits start without groups.
+    func testGroups() throws {
+        startsInGroups = true
+        try startAudit()
+        launch(on: server.address)
+        checkFrame(button("group-area"))
+        reach(button("filters"))
+        try auditPage("G03-groups")
     }
 
     func testItem() throws {
@@ -155,7 +164,10 @@ final class AccessibilityTests: AppTestCase {
         XCTAssertGreaterThanOrEqual(attic.frame.height, auditSize == "large" ? 44 : 80)
         // Kitchen can remain tappable after scrolling to Attic. On iOS 27 the compact
         // navigation bar then carries over and has no separate large subtitle.
-        if UIDevice.current.userInterfaceIdiom == .phone || !kitchen.isHittable { app.swipeDown() }
+        // A tile of an iPad can also be halfway under the row of the tabs, which takes the tap.
+        if UIDevice.current.userInterfaceIdiom == .phone || !kitchen.isHittable || kitchen.frame.minY < 120 {
+            app.swipeDown()
+        }
         press(kitchen)
         // The toolbar exists before the push animation ends and the previous page has left.
         reach(button("place-actions"))

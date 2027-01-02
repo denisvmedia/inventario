@@ -192,19 +192,18 @@ final class Home {
         remember()
     }
 
-    /// Leads from the root of the open tab to the settings. An item goes away for them, also in a wide window, because
-    /// they are no part of it.
-    func openSettings() {
-        if let navigator { navigator.open(.settings, after: .root(navigator.tab)) }
-    }
+    /// Leads to the settings from wherever the person is. The way back leads there.
+    func openSettings() { open(.settings) }
 
-    /// Leads to the copies of the personal data from wherever the person is. The way back leads there, but an item goes
-    /// away as it does for the settings.
-    func openCopies() {
+    /// Leads to the copies of the personal data from wherever the person is. The way back leads there.
+    func openCopies() { open(.personalExport) }
+
+    /// Opens a page after the last one of the open tab, or goes back to it when it is open already.
+    private func open(_ route: Route) {
         guard let navigator else { return }
         let tab = navigator.tab
-        let last = navigator.steps(of: tab, to: navigator.itemBesideList(of: tab)).last
-        navigator.open(.personalExport, after: last.map { .step(tab, $0) } ?? .root(tab))
+        let last = navigator.steps(of: tab).prefix { $0.route != route }.last
+        navigator.open(route, after: last.map { .step(tab, $0) } ?? .root(tab))
     }
 
     private func show(_ inventory: Inventory) {

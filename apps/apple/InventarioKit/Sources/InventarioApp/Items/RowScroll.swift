@@ -32,7 +32,8 @@ final class RowScroll {
             .filter { $0.frame.maxY - top > 0.3 * $0.frame.height }
             .min { $0.frame.minY < $1.frame.minY }
         guard let path = first.flatMap(list.indexPath) else { return nil }
-        return path.section == 0 ? 0 : path.item
+        // Each group of rows is a section.
+        return path.section == 0 ? 0 : (1..<path.section).reduce(path.item) { $0 + list.numberOfItems(inSection: $1) }
     }
 
     /// The view of the `List`. It is the one that is closest to the finder.

@@ -20,7 +20,8 @@ installed on a phone or tablet. If you run the server, there is also a separate
    **Create account** and **Forgot password?** are on the sign-in screen.
 3. Choose an inventory if asked. To switch later, tap your picture or initials.
    With one inventory this opens **Settings** directly. With several, choose
-   **Settings** from the list.
+   **Settings** from the list. On iPad, the name of the open inventory is at the
+   top left, and a tap on it shows the others.
 
 When you set up two-step sign-in, VoiceOver identifies the authenticator
 QR code by name. Its description does not include the setup link or key.
@@ -42,9 +43,12 @@ your only way to sign in.
 
 ## Use your inventory
 
-In **Items**, type part of a name in the search field. Use **Filters** to
-narrow the list or switch between rows, cards and photo tiles. Open an item
-and tap a photo to see it full screen. Swipe between photos and pinch to zoom.
+In **Items**, type part of a name in the search field. The items are in groups
+by location and area. Tap a heading to open the place. Use **Filters** to
+narrow the list, to switch between a list and photo tiles, or to turn off
+**Group by place** and see one list. While the items are in groups, the order
+you choose applies within each area. A list with more than 1,980 items stays
+in one piece. Open an item and tap a photo to see it full screen. Swipe between photos and pinch to zoom.
 Tap a receipt or manual to open it. What you can change depends on
 [your role](../groups-and-sharing/#members-and-roles).
 
@@ -140,9 +144,17 @@ pending files on this device.
 
 ## On iPad
 
-In a wide window, keep the list and the open item side by side. Narrow the
-window in Split View or turn the iPad to change the layout. To move or tag
-several items, hold one, choose **Select several**, then tap the others.
+The name of the open inventory is at the top left on every page, and your
+picture is at the top right. Items, places and files are large tiles: three in
+a row when you hold the iPad upright, and four when you turn it. A narrow
+window in Split View looks like the app on an iPhone.
+
+An open item fills the window. Close it with the cross at the top right, or
+press Escape on a keyboard. The buttons to edit it and to add photos are at
+the top left.
+
+To move or tag several items, hold one, choose **Select several**, then tap
+the others.
 
 ![Two selected items and the toolbar for group actions on iPad](../../assets/screenshots/ios-ipad-items.png)
 

@@ -1,7 +1,7 @@
 ---
 title: Aplikace pro iPhone a iPad
 description: Připojte se k serveru Inventario, přidávejte položky fotoaparátem a pracujte se soubory na iPhonu a iPadu.
-sourceHash: "5bd2a96d63c0058c0e4622aa9fede3d66c42431e"
+sourceHash: "69ec23836f17c46c48d6c4202efc67a2c90f9c29"
 ---
 
 **Inventario** vyžaduje iOS nebo iPadOS 26 či novější a server Inventario
@@ -23,6 +23,8 @@ serveru je tu také samostatná [aplikace Inventario Admin](../ios-admin/).
 3. Pokud se zobrazí výběr inventáře, vyberte si jeden. Později mezi inventáři
    přepnete klepnutím na svou fotku nebo iniciály. S jedním inventářem se
    rovnou otevře **Nastavení**. Máte-li jich víc, zvolte **Nastavení** v seznamu.
+   Na iPadu je název otevřeného inventáře vlevo nahoře a klepnutím na něj
+   zobrazíte ostatní.
 
 Při nastavování dvoufázového přihlášení VoiceOver oznámí název QR kódu
 pro ověřovací aplikaci. Popis kódu neobsahuje odkaz ani klíč k nastavení.
@@ -44,9 +46,12 @@ heslo nebo připojte jiného poskytovatele.
 
 ## Práce s inventářem {#use-your-inventory}
 
-Na kartě **Položky** napište do vyhledávacího pole část názvu. Přes **Filtry**
-můžete zúžit výběr nebo přepnout mezi řádky, kartami a dlaždicemi s fotkami.
-Otevřete položku a klepnutím na fotku ji zobrazte přes celou obrazovku.
+Na kartě **Položky** napište do vyhledávacího pole část názvu. Položky jsou
+seskupené podle umístění a oblastí. Klepnutím na nadpis otevřete dané místo. Přes
+**Filtry** můžete zúžit výběr, přepnout mezi seznamem a dlaždicemi s fotkami
+nebo vypnout **Seskupit podle míst** a zobrazit jeden seznam. Dokud jsou položky
+seskupené, zvolené řazení platí uvnitř každé oblasti. Seznam s více než
+1 980 položkami se neseskupuje. Otevřete položku a klepnutím na fotku ji zobrazte přes celou obrazovku.
 Tažením mezi fotkami přecházejte a dvěma prsty je přibližujte. Klepnutím
 otevřete také účtenku nebo návod. Co můžete měnit, závisí na
 [vaší roli](../groups-and-sharing/#members-and-roles).
@@ -147,10 +152,16 @@ aplikace, neuložené úpravy i soubory čekající na nahrání.
 
 ## Na iPadu {#on-ipad}
 
-V širokém okně vidíte vedle sebe seznam a otevřenou položku. Zúžením okna ve
-Split View nebo otočením iPadu změníte rozložení. Pokud chcete více položek
-přesunout nebo označit štítkem, jednu podržte, zvolte **Vybrat více** a
-klepněte na ostatní.
+Na každé stránce je vlevo nahoře název otevřeného inventáře a vpravo nahoře
+vaše fotka. Položky, místa a soubory se zobrazují jako velké dlaždice: tři
+v řadě, když držíte iPad na výšku, a čtyři, když ho otočíte. V úzkém okně Split
+View vypadá aplikace jako na iPhonu.
+
+Otevřená položka vyplní celé okno. Zavřete ji křížkem vpravo nahoře nebo
+klávesou Escape. Tlačítka pro úpravu a přidání fotek jsou vlevo nahoře.
+
+Pokud chcete více položek přesunout nebo označit štítkem, jednu podržte, zvolte
+**Vybrat více** a klepněte na ostatní.
 
 ![Dvě vybrané položky a panel nástrojů pro hromadné akce na iPadu](../../../assets/screenshots/ios-ipad-items.png)
 

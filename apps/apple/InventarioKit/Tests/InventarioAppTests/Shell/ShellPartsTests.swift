@@ -147,12 +147,24 @@ struct ShellPartsTests {
         }
         #expect(!layout(402).isWide)
         #expect(!layout(874, isLow: true).isWide)
-        #expect(!FrameLayout(size: CGSize(width: 874, height: 402)).hasTwoColumns)
-        #expect(!FrameLayout(size: CGSize(width: 874, height: 479)).hasTwoColumns)
-        #expect(FrameLayout(size: CGSize(width: 874, height: 480)).hasTwoColumns)
-        #expect(layout(834).hasTwoColumns)
-        #expect(!layout(834, isLargeText: true).hasTwoColumns)
-        #expect(layout(1210, isLargeText: true).hasTwoColumns)
+        #expect(layout(834).isWide)
+    }
+
+    /// The window counts, and not the device: an iPad mini, an iPad Air, the largest iPad, half of its screen and a
+    /// screen on a cable.
+    @Test(arguments: [
+        (CGSize(width: 744, height: 1133), 3), (CGSize(width: 1133, height: 744), 4),
+        (CGSize(width: 834, height: 1112), 3), (CGSize(width: 1112, height: 834), 4),
+        (CGSize(width: 1032, height: 1376), 3), (CGSize(width: 1376, height: 1032), 4),
+        (CGSize(width: 720, height: 600), 3), (CGSize(width: 1920, height: 1080), 5)
+    ])
+    func largeTilesAreThreeInAnUprightWindowAndFourInOneOnItsSide(size: CGSize, columns: Int) {
+        #expect(FrameLayout(size: size).tileColumns == columns)
+    }
+
+    @Test
+    func largeTextGetsFewerTiles() {
+        #expect(FrameLayout(size: CGSize(width: 834, height: 1112), isLargeText: true).tileColumns == 2)
     }
 
     /// The titles of the tabs are longer in Russian than in English, and the field must not cover them.

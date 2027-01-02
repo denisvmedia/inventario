@@ -59,8 +59,10 @@ private struct CareFailure: View {
     }
 }
 
-/// One button for each kind of record. They share the width of the page, and move to the side when they need more.
+/// One button for each kind of record. They share the width of the page. When their names need more, they take two
+/// rows, and in large text they move to the side.
 private struct CareButtons: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption) private var height: CGFloat = 60
     @State private var room: CGFloat = 0
     @State private var regular = CGSize.zero
@@ -75,19 +77,24 @@ private struct CareButtons: View {
         // layouts with every action so the height stays the same when two become unavailable.
         let narrow = regular.width > room && compact.width <= room
         let kinds = CareKind.allCases.filter { !isAway || !$0.isAbsence }
-        ScrollView(.horizontal) {
-            row(of: kinds, isNarrow: narrow)
-                .frame(minWidth: room)
-                .padding(.horizontal, BarSize.margin)
-                .opacity(isReady ? 1 : 0)
-                .disabled(!isReady)
-                .accessibilityHidden(!isReady)
-                .animation(.default, value: isReady)
+        Group {
+            if regular.width > room, !narrow, !typeSize.isAccessibilitySize {
+                FilledRows(spacing: 8) { buttons(of: kinds) }
+                    .modifier(Arrival(isReady: isReady))
+            } else {
+                ScrollView(.horizontal) {
+                    row(of: kinds, isNarrow: narrow)
+                        .frame(minWidth: room)
+                        .padding(.horizontal, BarSize.margin)
+                        .modifier(Arrival(isReady: isReady))
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .padding(.horizontal, -BarSize.margin)
+                .frame(height: max(height, narrow ? compact.height : regular.height))
+            }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .padding(.horizontal, -BarSize.margin)
-        .frame(height: max(height, narrow ? compact.height : regular.height))
+        .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { room = $0 }
         .background {
             ZStack {
@@ -103,27 +110,97 @@ private struct CareButtons: View {
 
     /// A narrow one has each word of a name on a line of its own.
     private func row(of kinds: [CareKind], isNarrow: Bool = false) -> some View {
-        HStack(spacing: isNarrow ? 6 : 8) {
-            ForEach(kinds, id: \.self) { kind in
-                Button {
-                    add(kind)
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: kind.symbol).font(.title3).foregroundStyle(.tint).frame(height: height * 0.4)
-                        let name = String(localized: kind.shortLabel)
-                        Text(verbatim: isNarrow ? name.replacing(" ", with: "\n") : name)
-                            .font(.caption.weight(.medium))
-                            .fixedSize()
-                    }
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, isNarrow ? 4 : 6)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, minHeight: height, maxHeight: .infinity)
+        HStack(spacing: isNarrow ? 6 : 8) { buttons(of: kinds, isNarrow: isNarrow) }
+    }
+
+    private func buttons(of kinds: [CareKind], isNarrow: Bool = false) -> some View {
+        ForEach(kinds, id: \.self) { kind in
+            Button {
+                add(kind)
+            } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: kind.symbol).font(.title3).foregroundStyle(.tint).frame(height: height * 0.4)
+                    let name = String(localized: kind.shortLabel)
+                    Text(verbatim: isNarrow ? name.replacing(" ", with: "\n") : name)
+                        .font(.caption.weight(.medium))
+                        .fixedSize()
                 }
-                .buttonStyle(TileStyle())
-                .accessibilityLabel(Text(kind.shortLabel))
-                .accessibilityIdentifier("add-\(kind.rawValue)")
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, isNarrow ? 4 : 6)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: height, maxHeight: .infinity)
             }
+            .buttonStyle(TileStyle())
+            .accessibilityLabel(Text(kind.shortLabel))
+            .accessibilityIdentifier("add-\(kind.rawValue)")
+        }
+    }
+
+    /// The buttons keep their room until it is known which ones make sense.
+    private struct Arrival: ViewModifier {
+        let isReady: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .opacity(isReady ? 1 : 0)
+                .disabled(!isReady)
+                .accessibilityHidden(!isReady)
+                .animation(.default, value: isReady)
+        }
+    }
+}
+
+/// Views in as few rows as they need, and each row as wide as the whole.
+struct FilledRows: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = width(for: proposal, subviews)
+        let rows = rows(of: subviews, in: width)
+        return CGSize(
+            width: width, height: height(of: subviews) * CGFloat(rows.count) + spacing * CGFloat(max(rows.count - 1, 0))
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let height = height(of: subviews)
+        for (number, row) in rows(of: subviews, in: bounds.width).enumerated() {
+            let width = (bounds.width - spacing * CGFloat(row.count - 1)) / CGFloat(row.count)
+            for (column, index) in row.enumerated() {
+                subviews[index].place(
+                    at: CGPoint(
+                        x: bounds.minX + CGFloat(column) * (width + spacing),
+                        y: bounds.minY + CGFloat(number) * (height + spacing)
+                    ), proposal: ProposedViewSize(width: width, height: height)
+                )
+            }
+        }
+    }
+
+    /// SwiftUI also asks for the size in an unknown and in an endless width. Then all views are in one row.
+    private func width(for proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        if let width = proposal.width, width.isFinite { return max(width, 0) }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return CGFloat(subviews.count) * (widest + spacing) - spacing
+    }
+
+    private func height(of subviews: Subviews) -> CGFloat {
+        subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+    }
+
+    /// The rows are about equally long, and the first ones get what is left over.
+    private func rows(of subviews: Subviews, in width: CGFloat) -> [Range<Int>] {
+        guard !subviews.isEmpty else { return [] }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        // The width can be any number, and a very large one does not fit into an integer.
+        let fitting = (width + spacing) / max(widest + spacing, 1)
+        let most = Int(min(max(fitting, 1), CGFloat(subviews.count)))
+        let count = (subviews.count - 1) / most + 1
+        var start = 0
+        return (0..<count).map { row in
+            let size = subviews.count / count + (row < subviews.count % count ? 1 : 0)
+            defer { start += size }
+            return start..<(start + size)
         }
     }
 }

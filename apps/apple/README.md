@@ -625,7 +625,9 @@ A UI test starts a Debug build with the argument `-inventario-reset` to get the 
 as it is after its installation. `UITests/Shared/StubInventario.swift` is a server
 with one made-up account, and the password says which inventories it has. "Home" and
 "Library" have the items of `UITests/Shared/StubItems.swift` and the loans, repairs and
-reminders of `UITests/Shared/StubCare.swift`, which change as on a real server.
+reminders of `UITests/Shared/StubCare.swift`, which change as on a real server. The items start as one
+list in the order of their names, so that a test finds them. A test that needs the groups
+by place sets `startsInGroups` before it launches the app.
 `StubAccount.swift` has the pages of the account, `StubInbox.swift` the Inbox, which has
 only drafts until a test adds something, and `UITests/Admin/StubOffice.swift` is a server
 with a made-up operator. Elements are found by accessibility identifiers, which are the
@@ -711,12 +713,18 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
 - **Tabs.** Items, Places, Activity, Files and Inbox. Each tab has its own path. The
   bar with the tabs is at the bottom of a narrow window. In a wide one the tabs are in
   the top row until the person asks for the sidebar, which then stays in every inventory.
-- **Account button.** Every root has it. With one inventory it opens the settings, with
-  several a list of them. Another inventory opens at the same tab.
+- **Account button.** In a narrow window every root has it. With one inventory it opens the
+  settings, with several a list of them. Another inventory opens at the same tab.
+- **Top row of a wide window.** `TabStack` draws it around its navigation stack, so the name of
+  the inventory and the account button are at the same place on each page of each tab. The name
+  opens the list of the inventories and stays during a selection, and the account button always
+  opens the settings. A root adds its filter button or its plus with `WideRoot`, and `rootBar`
+  uses the same view for a tab without a search. When the tabs are in the sidebar, both are at
+  its top.
 - **Search.** Items and Files have the title with the search field under it. When the
   list scrolls, the title goes away and the field moves up between the edge and the
   buttons, so it is always in sight. On an iPad on its side, the field is in the row of
-  the tabs from the start, and only the title goes away. A list on a later page has the
+  the tabs, and the tab is the title. A list on a later page has the
   bar of the system with the field under it. `ListPage` does all of this. It can also
   hold a row of chips below the field.
 - **VoiceOver.** The items scroll under the field and the buttons. Of two elements at one
@@ -724,11 +732,14 @@ open, `Workspace` is that inventory, and `Navigator` knows where in it the perso
   `BelowBar` ends the list for VoiceOver where the bar begins, so a finger finds the
   field, and the order still starts with it. On iOS 26 the order starts with the items,
   whatever their priority is.
-- **Wide window.** A list fills the window. An item that opens from an item list stands
-  in a card next to it. From a place, Activity, Inbox or Files it is a full page. Only
-  the size of the window counts, at any time: 700 points make it wide. An iPhone on its
-  side stays narrow because it is low. In the accessibility text sizes the card needs a
-  window of 1,000 points.
+- **Wide window.** Only the size of the window counts, at any time: 700 points make it wide.
+  An iPhone on its side stays narrow because it is low. Items, places and files are large
+  square tiles there, `SquareTile`: three in a row in an upright window and four in one on its
+  side. `FrameLayout.tileColumns` has the numbers for small and very large windows and for large
+  text.
+- **Page of an item.** It fills the window from every list. In a wide window its actions are at
+  the leading edge, and the cross that closes it is alone at the trailing one. Escape closes
+  it, too.
 - **Scan button.** The root of Items has it for people who can write. A tap opens the
   camera, a long press a menu with the form as the second choice. When the bar with the
   tabs shrinks, the button moves down into its row. Files has the button to upload at the
@@ -821,7 +832,9 @@ saved view or a report opens as `Route.items(query:)`.
   with the items.
 - **Choosing one item.** `ItemPicker` is a sheet that gives back an item, or nil for "No
   value".
-- **Forms.** Rows are a `List`, cards and tiles a `LazyVGrid`. `ListPlace` keeps the place
+- **Forms.** Rows are a `List`, everything else a `LazyVGrid`. `ChosenShape` keeps the choice
+  between rows and tiles, with one of its own for wide windows, which begin with tiles. An
+  iPhone on its side has cards instead of rows. `ListPlace` keeps the place
   when one takes the turn of the other. In a `List`, only `ScrollViewReader` moves the
   rows, and only `anchor: .top` is exact. `ScrollPosition` does nothing there. The `List`
   of iOS 26 ends the app when the row is not there at that moment, so `RowScroll` looks
@@ -834,6 +847,11 @@ saved view or a report opens as `Route.items(query:)`.
   looks there which cell is the first one below it. A `ScrollPosition` of iOS 26 does
   nothing when it goes to the item that it has already, so the grid needs the anchor of
   `scrollPosition(_:anchor:)` to keep that item at the top.
+- **Groups.** The items are in groups by location and area unless the person turns that off in
+  the filters. The server has no such order, so a list in groups loads all its items at once,
+  and `PlaceOrder` sorts them. A list with more than 1,980 items, and a list of one area, stays
+  in one piece. So does a list before the places are loaded. `PlacedList.groups` has the groups,
+  and `rows` the same items in the order of the screen.
 - **Width.** A window gets a new width, and the list gets the form for it, one after the
   other and in either order. In between, tiles of the wrong size are on the screen. So the
   grid goes back to its item at both, and `ListSight` counts nothing until the item is in
@@ -857,7 +875,8 @@ a `PlacedList` gets `ListRows` and `ListGrid`, which keep the place.
 The tab Files has all files of the inventory. `FileList` is its model, and `FileQuery` in the
 core is what it looks for.
 
-- **Forms.** `FileCell` is a file as a row, a card or a tile. The device keeps the choice
+- **Forms.** `FileCell` is a file as a row, a card or a tile, in the tab and on the page of a
+  place. The device keeps the choice
   apart from the one for items. A cell has several buttons: the file, the line with what
   it belongs to, and the menu.
 - **Menu.** `Attachment.actions(others:canWrite:isInPlace:)` says what the menu has, for the
@@ -894,7 +913,8 @@ visible and that the server can refuse one item while moving another.
 ## Places
 
 The tab Places has two forms, and `PlacesForm` decides which one: with one location its areas
-are tiles, with several each location stands above the rows of its areas.
+are tiles, with several each location stands above the rows of its areas. In a wide window
+areas are large tiles in both.
 
 - **Route.** `Route.place(kind, id:)` opens the page of a location or an area from anywhere.
   `PlacePage` is its model. It keeps the open part and the search through a restart.
@@ -909,8 +929,8 @@ are tiles, with several each location stands above the rows of its areas.
 - **Deletion** always asks the server for `strategy=unlink`, so the items stay without an
   area. `workspace.places.deleted` has the places that this device has deleted. Every item
   list drops a filter for one of them.
-- **Files.** `PlaceFiles` loads the files of a place page by page. `FileTile` shows one with
-  its other owners, and the menu is the one of the tab Files.
+- **Files.** `PlaceFiles` loads the files of a place page by page. They look and work like the
+  ones of the tab Files, and name what else they belong to.
 
 ## Inbox
 
@@ -1243,6 +1263,9 @@ On iPadOS 26 and 27, reopen Activity, Files and Inbox in landscape before the
 sidebar pass and verify that the same row is reachable. Return to portrait
 with a fresh launch. Rotating a live tab during these audits can leave
 XCTest waiting a minute for each subsequent action.
+The system builds the header of the sidebar again for another text size, so XCTest
+reports its two views as lost. The audit leaves out at most these two when they have
+no frame, and `InventoryButtonTests` measures the name of the inventory in every size.
 Each page keeps a picture before resizing and a separate one with the sidebar
 open. The item and photo checks start from separate launches so that the
 viewer opens at the chosen size. On iPadOS 26, open the item photo from
@@ -1458,7 +1481,7 @@ the text grows. The default-size Dynamic Type audit loses track of them. The tes
 both buttons, checks that their frames fit the screen and requires at least 64 points of
 height at the largest size. The largest-size audit still checks both actions.
 
-On iPhone the item list and tiles, area, files and account pages can scroll behind the bottom tab bar.
+On iPhone the item list with and without groups, the tiles, area, files and account pages can scroll behind the bottom tab bar.
 XCTest sometimes samples the bar instead of the row background. The contrast check
 excludes unnamed static text nodes and file captions centered behind the measured
 bar on those screens. It keeps the tab titles, controls and text in the visible part of the list.

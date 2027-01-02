@@ -35,7 +35,7 @@ final class ItemScenarioTests: ScenarioTestCase {
     }
 
     // parity:S12
-    func testS12TheListStaysBesideTheItem() {
+    func testS12TheItemStaysOpenAfterARotation() {
         XCUIDevice.shared.orientation = .landscapeLeft
         open("Bicycle", as: Seed.owner)
         seeTheItem()
@@ -45,6 +45,10 @@ final class ItemScenarioTests: ScenarioTestCase {
         wait("The device does not turn") { self.app.frame.height > self.app.frame.width }
         seeTheItem()
         keepPicture("S12-portrait")
+
+        press(wayBack)
+        reach(item("Bicycle"))
+        XCTAssertEqual(search.value as? String, "Bicycle")
     }
 
     /// The server clears what is missing in the record that the app sends.
@@ -67,14 +71,11 @@ final class ItemScenarioTests: ScenarioTestCase {
         XCTAssertEqual(after["sale_price"], #"["1200.5"]"#)
     }
 
-    /// An iPad has the list and the item next to each other. On an iPhone the item stays on the screen, too.
+    /// The item fills the window, and nothing of the list is next to it.
     private func seeTheItem() {
-        wait("The item is gone") { self.app.staticTexts["item-name"].firstMatch.label == "Bicycle" }
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-        wait("The list is not beside the item") {
-            let row = self.item("Bicycle"), name = self.app.staticTexts["item-name"].firstMatch
-            return row.isHittable && name.isHittable && row.frame.maxX <= name.frame.minX
-        }
+        let name = app.staticTexts["item-name"].firstMatch
+        wait("The item is gone") { name.exists && name.isHittable && name.label == "Bicycle" }
+        XCTAssertFalse(item("Bicycle").exists && item("Bicycle").isHittable)
     }
 
     // MARK: - Steps

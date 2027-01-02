@@ -6,8 +6,10 @@ import SwiftUI
 struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.frameLayout) private var layout
     @Environment(VisitSettings.self) private var visit: VisitSettings?
-    @AppStorage(ListShape.key) private var shape = ListShape.list
+    @ChosenShape(.items) private var shape
+    @AppStorage(ItemList.keyOfGroups) private var isGrouped = true
     let list: ItemList
     let workspace: Workspace
     let openArchive: (CatalogQuery) -> Void
@@ -46,7 +48,8 @@ struct FilterSheet: View {
             }
             .withoutKeyboard()
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // At half the height of an iPad, the sheet would end before the first filter.
+        .presentationDetents(typeSize.isAccessibilitySize || layout.isWide ? [.large] : [.medium, .large])
     }
 
     private var query: CatalogQuery { list.query }
@@ -60,7 +63,11 @@ struct FilterSheet: View {
 
     private var look: some View {
         Section {
-            ShapePicker(shape: visit.map { Bindable($0).items } ?? $shape)
+            ShapePicker(shape: $shape)
+            if list.canGroup {
+                Toggle(.Items.groupByPlace, isOn: visit.map { Bindable($0).isGrouped } ?? $isGrouped)
+                    .accessibilityIdentifier("group-by-place")
+            }
             if workspace.canWrite, !list.selection.isActive {
                 Button(.Items.chooseSeveral, systemImage: "checkmark.circle") {
                     list.selection.begin()
@@ -92,7 +99,8 @@ struct FilterSheet: View {
 
     private var subjects: some View {
         Section {
-            Picker(.Items.sortItems, selection: value(\.sort)) {
+            // An order of the whole list needs the list in one piece.
+            Picker(list.isInGroups ? .Items.sortInGroups : .Items.sortItems, selection: value(\.sort)) {
                 ForEach(ItemOrder.allCases, id: \.self) { Text($0.label).tag($0.rawValue) }
             }
             .accessibilityIdentifier("sort")

@@ -100,3 +100,11 @@ nonisolated final class Gate: Sendable {
     func open() { continuation.finish() }
     func wait() async { await Task { for await _ in stream {} }.value }
 }
+
+extension Catalog {
+    /// The rows and all that the list says about them.
+    func load(_ query: CatalogQuery) async {
+        await loadRows(query)
+        await loadDetails()
+    }
+}

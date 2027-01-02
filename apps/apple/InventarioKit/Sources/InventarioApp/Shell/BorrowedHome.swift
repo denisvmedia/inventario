@@ -4,9 +4,26 @@ import SwiftUI
 /// The operator's choices are local to this visit.
 @Observable
 final class VisitSettings {
-    var items = ListShape.list
-    var files = ListShape.tiles
+    private var items = ListShape.list
+    private var itemsInWideWindow = ListShape.tiles
+    private var files = ListShape.tiles
+    private var filesInWideWindow = ListShape.tiles
+    var isGrouped = true
     var theme = AppTheme.system
+
+    subscript(subject: ChosenShape.Subject, isWide isWide: Bool) -> ListShape {
+        get { self[keyPath: Self.path(subject, isWide)] }
+        set { self[keyPath: Self.path(subject, isWide)] = newValue }
+    }
+
+    private static func path(
+        _ subject: ChosenShape.Subject, _ isWide: Bool
+    ) -> ReferenceWritableKeyPath<VisitSettings, ListShape> {
+        switch subject {
+        case .items: isWide ? \.itemsInWideWindow : \.items
+        case .files: isWide ? \.filesInWideWindow : \.files
+        }
+    }
 }
 
 /// The same inventory screens, with their own queue, notices and preferences.

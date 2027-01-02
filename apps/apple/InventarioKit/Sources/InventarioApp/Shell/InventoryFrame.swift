@@ -5,6 +5,7 @@ import SwiftUI
 /// and in the top row of a wide one, where the person can also show them in a sidebar.
 struct InventoryFrame: View {
     @Environment(Home.self) private var home: Home?
+    @Environment(Person.self) private var person: Person?
     @Environment(\.isCovered) private var isCovered
     @Environment(Banners.self) private var banners: Banners?
     @State private var care = Once<CareActs>()
@@ -36,6 +37,7 @@ struct InventoryFrame: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.tabBar)
+        .tabViewSidebarHeader { sidebarHeader }
         .tabBarMinimizeBehavior(.onScrollDown)
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { windowTop = $0 }
         .focusedSceneValue(
@@ -59,8 +61,20 @@ struct InventoryFrame: View {
         .environment(\.returns, navigator.returns)
     }
 
-    /// The item changes stacks when the window narrows. Keep its camera and pickers here so
-    /// the new stack cannot take pending shots for photos left from an earlier launch.
+    /// When the window turns, the system builds the sidebar again without the objects in the environment of the tabs.
+    /// A view that needs one would end the app then, so this hands them over.
+    @ViewBuilder private var sidebarHeader: some View {
+        if let home {
+            HStack(spacing: 12) {
+                InventoryButton().frame(maxWidth: .infinity, alignment: .leading)
+                AccountButton(isNextToInventory: true)
+            }
+            .environment(home)
+            .environment(person)
+        }
+    }
+
+    /// The camera and the pickers of the open item are around the tabs, so they stay when its page is built again.
     private var itemAttachment: (attaching: Attaching, target: UploadTarget)? {
         guard let step = navigator.steps(of: navigator.tab).last, case .item(let id) = step.route else { return nil }
         let page = Navigator.Page.step(navigator.tab, step)

@@ -622,6 +622,29 @@
         }
       }
     },
+    "open_inventory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventář: %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventory: %1$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инвентарь: %1$@"
+          }
+        }
+      }
+    },
     "places" : {
       "extractionState" : "manual",
       "localizations" : {

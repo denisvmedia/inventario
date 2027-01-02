@@ -1,10 +1,13 @@
 import InventarioCore
 import SwiftUI
 
-/// An item: next to its list on a wide window, and a page of its own everywhere else.
+/// The page of an item. It is the same one from every list. In a wide window its actions are at the leading edge, and
+/// the button that closes it is alone at the trailing one.
 struct ItemScreen: View {
     @Environment(\.open) private var open
+    @Environment(\.close) private var close
     @Environment(\.openURL) private var openURL
+    @Environment(\.frameLayout) private var layout
     @Environment(Banners.self) private var banners: Banners?
     @State private var model = Once<ItemModel>()
     @State private var acts = Once<ItemActs>()
@@ -47,33 +50,46 @@ struct ItemScreen: View {
                     }
                     .animation(.default, value: isNameHidden)
                 }
-                if model.summary != nil, !model.isGone {
-                    // Without a photo there is room for it in the section of the files only.
-                    if workspace.canWrite, !model.photos.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            AttachMenu(attaching: attaching) {
-                                Label(.Uploads.addPhoto, systemImage: "photo.badge.plus")
-                            }
-                            .accessibilityIdentifier("add-photo")
-                        }
-                    }
-                    if workspace.canWrite {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(.Form.edit, systemImage: "pencil") { open(.editItem(id: id)) }
-                                .accessibilityIdentifier("edit-item")
-                        }
-                    }
+                if model.summary != nil, !model.isGone { tools(model, acts) }
+                if layout.isWide {
                     ToolbarItem(placement: .topBarTrailing) {
-                        ItemPageMenu(acts: acts, item: model.item, address: address, canWrite: workspace.canWrite)
+                        Button(.Common.close, systemImage: "xmark") { close() }
+                            .keyboardShortcut(.cancelAction)
+                            .accessibilityIdentifier("close-item")
                     }
                 }
             }
+            .navigationBarBackButtonHidden(layout.isWide)
             .modifier(ItemActsLayer(acts: acts, name: model.summary?.name ?? ""))
             .environment(\.openWeb, OpenWebAction(openURL: openURL, banners: banners))
             .task(id: workspace.version) {
                 guard !acts.isTrashed else { return }
                 await model.load(workspace.version)
             }
+    }
+
+    @ToolbarContentBuilder private func tools(_ model: ItemModel, _ acts: ItemActs) -> some ToolbarContent {
+        let edge: ToolbarItemPlacement = layout.isWide ? .topBarLeading : .topBarTrailing
+        // In a wide window it is the first one, so that it stays in its place.
+        if workspace.canWrite, layout.isWide { editButton(edge) }
+        // Without a photo, a narrow bar leaves it to the section of the files.
+        if workspace.canWrite, layout.isWide || !model.photos.isEmpty {
+            ToolbarItem(placement: edge) {
+                AttachMenu(attaching: attaching) { Label(.Uploads.addPhoto, systemImage: "photo.badge.plus") }
+                    .accessibilityIdentifier("add-photo")
+            }
+        }
+        if workspace.canWrite, !layout.isWide { editButton(edge) }
+        ToolbarItem(placement: edge) {
+            ItemPageMenu(acts: acts, item: model.item, address: address, canWrite: workspace.canWrite)
+        }
+    }
+
+    private func editButton(_ edge: ToolbarItemPlacement) -> some ToolbarContent {
+        ToolbarItem(placement: edge) {
+            Button(.Form.edit, systemImage: "pencil") { open(.editItem(id: id)) }
+                .accessibilityIdentifier("edit-item")
+        }
     }
 
     @ViewBuilder private func content(_ model: ItemModel, _ acts: ItemActs, _ care: CareActs) -> some View {

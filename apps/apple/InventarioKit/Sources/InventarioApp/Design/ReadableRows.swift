@@ -6,8 +6,12 @@ extension View {
     public func readableRows() -> some View { modifier(ReadableRows()) }
 }
 
+/// The width of what a person reads from one end to the other.
+nonisolated enum ReadableWidth {
+    static let widest: CGFloat = 640
+}
+
 private struct ReadableRows: ViewModifier {
-    nonisolated private static let widest: CGFloat = 640
     /// Nil stands for the margins of the system.
     @State private var margins: EdgeInsets?
 
@@ -20,7 +24,7 @@ private struct ReadableRows: ViewModifier {
 
     /// The margins of a list begin at the edge of the window, also where the safe area does not.
     nonisolated private static func margins(in list: GeometryProxy) -> EdgeInsets? {
-        let rest = (list.size.width - widest) / 2
+        let rest = (list.size.width - ReadableWidth.widest) / 2
         guard rest > 20 else { return nil }
         let safe = list.safeAreaInsets
         return EdgeInsets(top: 0, leading: safe.leading + rest, bottom: 0, trailing: safe.trailing + rest)

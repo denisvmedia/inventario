@@ -40,6 +40,13 @@ extension ItemListTests {
         }
         #expect(list.selection.ids == [items[0].id])
         try await wait("the list kept the keyboard behind its sheet") { responder() == nil }
+        // A window that gets another width must not take the sheet and what is in it away.
+        let sheet = try #require(root.presentedViewController)
+        for width in [650, 834] as [CGFloat] {
+            window.frame.size.width = width
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(root.presentedViewController === sheet && !sheet.isBeingDismissed, "\(width) wide")
+        }
         // Do not tear down the key window in the middle of presenting the confirmation.
         // On iPad the next window can lose its responder while the previous sheet is closing.
         root.dismiss(animated: false)

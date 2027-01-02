@@ -100,7 +100,7 @@ struct ListPage<Content: View>: View {
 
     @ViewBuilder private var root: some View {
         if layout.isWide {
-            WideListRoot(
+            WideRoot(
                 title: title, field: field, filter: filter, pinned: pinned, selection: active, content: scrolled
             )
         } else if layout.isLow {

@@ -9,9 +9,17 @@ extension Connections {
         // A test starts the app with this argument to get it as it is after its installation.
         if ProcessInfo.processInfo.arguments.contains("-inventario-reset") {
             forgetInstallation()
-            UserDefaults.standard.removeObject(forKey: ListShape.key)
-            UserDefaults.standard.removeObject(forKey: ListShape.keyOfFiles)
+            for key in [
+                ListShape.key, ListShape.keyInWideWindow, ListShape.keyOfFiles, ListShape.keyOfFilesInWideWindow,
+                ItemList.keyOfGroups
+            ] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
             UserDefaults.standard.removeObject(forKey: AppTheme.key)
+            // Most tests look for an item by its name, and groups by place would put it far below.
+            if ProcessInfo.processInfo.arguments.contains("-inventario-flat-list") {
+                UserDefaults.standard.set(false, forKey: ItemList.keyOfGroups)
+            }
         }
         #endif
         let device: AppClient.Device = UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone

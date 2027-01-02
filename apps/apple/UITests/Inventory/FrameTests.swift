@@ -23,7 +23,7 @@ final class FrameTests: AppTestCase {
 
         press(button("retry"))
         wait("The sheet stays") { !self.button("retry").exists && !self.button("inventory-Home").exists }
-        press(button("account"))
+        openInventories()
         see(button("inventory-Home"))
         XCTAssertTrue(button("inventory-Cabin").isSelected)
     }
@@ -33,13 +33,13 @@ final class FrameTests: AppTestCase {
         press(button("inventory-Home"))
         press(tab("Files"))
 
-        press(button("account"))
+        openInventories()
         press(button("inventory-Office"))
         wait("Another tab is open") { self.tab("Files").isSelected }
         wait("The other inventory does not load") {
             self.server.targets.contains { $0.hasPrefix("GET /api/v1/g/office/locations") }
         }
-        press(button("account"))
+        openInventories()
         press(button("inventory-Home"))
         wait("Another tab is open") { self.tab("Files").isSelected }
 
@@ -89,7 +89,14 @@ final class FrameTests: AppTestCase {
         launch(on: server.address)
         see(item("Bicycle"))
         // On iOS 26 the tree has the list first, whatever its priority is.
-        if #available(iOS 27, *) { checkOrder("'filters'", "'account'", "'search'", "'item'") }
+        if #available(iOS 27, *) {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                // What every page has comes before what belongs to this one.
+                checkOrder("'open-inventory'", "'account'", "'filters'", "'search'", "'item'")
+            } else {
+                checkOrder("'filters'", "'account'", "'search'", "'item'")
+            }
+        }
         openItem("Bicycle")
         // The system ignores a touch while the page still opens, and the counter needs a moment after a swipe.
         var lastSwipe = Date.distantPast
@@ -144,7 +151,7 @@ final class FrameTests: AppTestCase {
         // It also scrolls up and back down to its beginning.
         app.swipeUp()
         app.swipeDown()
-        press(app.navigationBars.buttons.firstMatch)
+        press(wayBack)
         see(item("Armchair"))
     }
 

@@ -15,8 +15,11 @@ final class ItemList {
         var selected: Set<ListedItem.ID>?
     }
 
-    /// A list that was longer than this starts at its top after the app has left the memory.
+    /// A list that was longer than this starts at its top after the app has left the memory. One in groups has all its
+    /// rows anyway.
     static let longest = 7 * Catalog.bundle
+    /// The name of the setting on the device that puts the items into groups by their places.
+    static let keyOfGroups = "items.grouped"
 
     let selection: Selection
     let catalog: Catalog
@@ -25,26 +28,46 @@ final class ItemList {
     private(set) var query: CatalogQuery
     private(set) var beginnings = 0
     private(set) var returns = 0
+    /// Whether the items are in groups by location and area.
+    var isGrouped: Bool { didSet { catalog.isWhole = isGrouped } }
     @ObservationIgnored let place = ListPlace()
+    /// Nil for a list that has no groups.
+    @ObservationIgnored private let places: (() -> PlaceOrder?)?
+    @ObservationIgnored private var made: Made?
+
+    /// The groups, and what they were made of.
+    private struct Made {
+        let found: [ListedItem]
+        let order: PlaceOrder
+        let groups: [ListGroup<ListedItem>]
+    }
+
     @ObservationIgnored private let course: ListCourse<CatalogQuery>
 
     typealias Request = ListCourse<CatalogQuery>.Request
 
-    /// `wanted` is the query that the list was opened with.
+    /// `wanted` is the query that the list was opened with. `places` tells the order of the groups.
     init(
         _ wanted: CatalogQuery = CatalogQuery(), kept: Kept? = nil, in inventory: Inventory, service: any ItemService,
-        clock: any Clock<Duration> = ContinuousClock()
+        places: (() -> PlaceOrder?)? = nil, clock: any Clock<Duration> = ContinuousClock()
     ) {
         // Several conditions at once, as in a saved view, stay filters.
         start = wanted.isSubject ? wanted.subject : CatalogQuery()
         query = (kept.map { CatalogQuery(text: $0.query) } ?? wanted).within(start)
+        // The items of one area are one group.
+        self.places = start.area.isEmpty ? places : nil
+        let wantsGroups = UserDefaults.standard.object(forKey: Self.keyOfGroups) as? Bool ?? true
+        let hasGroups = self.places != nil && wantsGroups
+        isGrouped = hasGroups
         let pages = kept?.pages ?? 1
+        let isLong = pages > Self.longest && !hasGroups
         selection = Selection(inventory.canWrite ? kept?.selected ?? [] : [])
         // Even a long selection must come back with its rows.
-        let reset = pages > Self.longest && !selection.isActive
+        let reset = isLong && !selection.isActive
         catalog = Catalog(inventory, service: service, pages: reset ? 1 : pages)
-        if pages <= Self.longest { place.awaited = kept?.item }
+        if !isLong { place.awaited = kept?.item }
         course = ListCourse(clock: clock)
+        catalog.isWhole = hasGroups
     }
 
     /// Whether the person has chosen something that narrows the list.
@@ -75,12 +98,15 @@ final class ItemList {
     /// Loads the list, unless it is here already: a page that another one has covered comes back as it was.
     func load(_ request: Request) async {
         let isTyped = catalog.asked.map { $0.query.search != request.query.search } ?? false
-        await course.load(request, again: catalog.failure != nil, isTyped: isTyped) { [catalog, selection] query in
-            await catalog.load(query)
+        let again = catalog.failure != nil || catalog.isPartly
+        await course.load(request, again: again, isTyped: isTyped) { [catalog, selection] query in
+            await catalog.loadRows(query)
             if selection.isActive, catalog.query == query, let rows = catalog.rows {
                 selection.keep(only: Set(rows.map(\.id)))
             }
         }
+        // Not a part of the load. Somebody who opens an item before these are here finds the same list on the way back.
+        await catalog.loadDetails()
     }
 
     /// Waits until the rows are those of this version or of a later one, so that the sign of a pull goes away with the
@@ -109,7 +135,25 @@ final class ItemList {
 }
 
 extension ItemList: PlacedList {
-    var rows: [ListedItem]? { catalog.rows }
+    /// Whether the person can choose groups for this list.
+    var canGroup: Bool { places != nil }
+    /// In the order of the screen.
+    var rows: [ListedItem]? { groups.map { $0.flatMap(\.rows) } }
+    /// Whether the list is in groups right now. Without all rows, a group could still grow above the ones in sight, and
+    /// a list that was too long for groups must not change under the person when its last page comes.
+    var isInGroups: Bool { isGrouped && catalog.isComplete && places?() != nil }
+    var rowsInOtherOrder: [ListedItem]? {
+        isInGroups ? catalog.rows : made?.groups.flatMap(\.rows) ?? catalog.rows
+    }
+    /// Nil before the first answer.
+    var groups: [ListGroup<ListedItem>]? {
+        guard let found = catalog.rows else { return nil }
+        guard isInGroups, let order = places?() else { return [ListGroup(place: nil, rows: found)] }
+        if let made, made.order == order, made.found == found { return made.groups }
+        let groups = order.groups(of: found, namesLocations: start.location.isEmpty)
+        made = Made(found: found, order: order, groups: groups)
+        return groups
+    }
     /// Never act on the old rows left in sight until the next answer.
     var selectable: [ListedItem] { answered == query ? rows ?? [] : [] }
     var selected: [ListedItem] { selectable.filter { selection.ids.contains($0.id) } }
@@ -119,7 +163,7 @@ extension ItemList: PlacedList {
 extension ItemList: KeptPage {
     var kept: String? {
         let kept = Kept(
-            query: query.text, pages: catalog.pages(of: query), item: place.first(of: catalog.rows ?? []),
+            query: query.text, pages: catalog.pages(of: query), item: place.first(of: rows ?? []),
             selected: selection.ids
         )
         return (try? JSONEncoder().encode(kept)).flatMap { String(bytes: $0, encoding: .utf8) }

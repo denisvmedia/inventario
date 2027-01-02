@@ -20,7 +20,7 @@ struct ItemsScreen: View {
     private func makeList() -> ItemList {
         let list = ItemList(
             query.isEmpty ? CatalogQuery() : CatalogQuery(text: query), kept: ItemList.kept(open.kept),
-            in: workspace.inventory, service: workspace.connection
+            in: workspace.inventory, service: workspace.connection, places: { [workspace] in workspace.placeOrder }
         )
         open.keep(list)
         return list
@@ -52,6 +52,8 @@ struct ItemListPage: View {
             } header: {
             }
         }
+        // Around the page, because its parts change with the width of the window, and a sheet has to stay open then.
+        .modifier(ItemSelectionLayer(list: list, workspace: workspace))
         .modifier(ItemActionLayer(pending: $pending, workspace: workspace))
         .sheet(isPresented: $isFiltering) {
             FilterSheet(list: list, workspace: workspace) { open(.items(query: $0.text)) }

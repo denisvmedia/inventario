@@ -2,8 +2,8 @@ import SwiftUI
 
 /// How the window lays out the pages of a tab. It follows the size of the window at run time, not the device.
 struct FrameLayout: Equatable {
-    /// From this width on, an item list has room for more than one column, and an item opens next to it. A window that
-    /// is wide but low, such as an iPhone on its side, keeps the form of an iPhone.
+    /// From this width on, the tabs are at the top or in a sidebar, and lists begin as large tiles. A window that is
+    /// wide but low, such as an iPhone on its side, keeps the form of an iPhone.
     static let wide: CGFloat = 700
     /// From this width on, the tabs in the top row leave room for the title and the search field.
     private static let roomy: CGFloat = 1000
@@ -18,17 +18,17 @@ struct FrameLayout: Equatable {
     var tabsWidth: CGFloat = 0
     var isLow = false
     var isLargeText = false
-    /// Whether an item stands next to the list.
-    var isNarrowed = false
     /// Whether the person can add items.
     var hasScanButton = false
 
     var isWide: Bool { size.width >= Self.wide && !isLow }
-    /// Whether an item opens next to its list. In large text two columns leave no room for words.
-    /// During rotation the vertical size class can become regular before the landscape size changes.
-    /// Keep a short window in one stack so a phone never moves its open pages twice in one rotation.
-    var hasTwoColumns: Bool { isWide && size.height >= 480 && (!isLargeText || size.width >= Self.roomy) }
-    var listWidth: CGFloat { size.width >= Self.roomy ? 356 : 308 }
+    /// How many large tiles are next to each other in a wide window: three in an upright one and four in one on its
+    /// side. A small window or large text gets fewer, and a very large window more.
+    var tileColumns: Int {
+        let width = size.width - 2 * BarSize.margin
+        let usual = max(size.width > size.height ? 4 : 3, GridSize.count(in: width, of: 360))
+        return min(usual, GridSize.count(in: width, of: isLargeText ? 300 : 200))
+    }
 
     /// Whether the tabs are in the top row, and not in a sidebar.
     var hasTabsOnTop: Bool { isWide && top > windowTop }
@@ -41,8 +41,15 @@ struct FrameLayout: Equatable {
     var fieldWidth: CGFloat {
         guard hasTabsOnTop else { return Self.usualField }
         let buttons = 2 * (BarSize.button + BarSize.spacing) + BarSize.margin
-        return min((size.width - tabsWidth) / 2 - buttons - 12, Self.usualField)
+        return min(besideTabs - buttons, Self.usualField)
     }
+
+    /// The width of the name of the inventory in the top row, before the tabs.
+    var nameWidth: CGFloat { max(besideTabs - BarSize.margin, 0) }
+
+    /// The room at each side of the tabs. They take no more than three fifths of the window, and scroll when they
+    /// need more.
+    private var besideTabs: CGFloat { (size.width - min(tabsWidth, 0.6 * size.width)) / 2 - 12 }
 
     private static let usualField: CGFloat = 228
 }
@@ -80,13 +87,12 @@ extension View {
     }
 }
 
-/// Takes the filter button of an item list out of the list, which can be too narrow for it. The buttons stay at the
-/// trailing edge of the window.
+/// The top row of a wide window. It belongs to the tab, so the name of the inventory and the account button are at the
+/// same place on each of its pages.
 @Observable
 final class TopRow {
-    /// Whether there is a list with a top row.
-    var isUsed = false
-    var filter: ListFilter?
+    /// Whether somebody selects rows of the root. A button that ends it takes the place of the account button then.
+    var isSelecting = false
 }
 
 extension EnvironmentValues {

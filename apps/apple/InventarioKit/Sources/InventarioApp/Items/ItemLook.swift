@@ -35,17 +35,19 @@ nonisolated struct ItemLook: Hashable {
     let name: String
     /// Nil when the page around the list already says where the items are.
     let place: String?
+    /// The place for VoiceOver, which can come to an item without its heading.
+    var spokenPlace: String?
     let assetID: String
     /// Nil for an item without a value.
     let value: String?
     let marks: [ItemMark]
     let cover: ItemCover?
     let symbol: String
-    var isOpen = false
 
     /// What VoiceOver says.
     var spoken: String {
-        let texts = [name, place, assetID, value].compactMap { $0 } + marks.map { String(localized: $0.text) }
+        let texts = [name, place ?? spokenPlace, assetID, value].compactMap { $0 }
+            + marks.map { String(localized: $0.text) }
         return texts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
@@ -58,11 +60,15 @@ struct ItemLooks {
     let currency: String
     let today: Day
 
-    /// `start` is what the list was opened for. In an area no item names it, and in a location none names that.
-    init(_ workspace: Workspace, start: CatalogQuery = CatalogQuery(), today: Day = .today()) {
+    /// `start` is what the list was opened for. In an area no item names it, and in a location none names that. In
+    /// groups the heading has the place.
+    init(
+        _ workspace: Workspace, start: CatalogQuery = CatalogQuery(), isGrouped: Bool = false, today: Day = .today()
+    ) {
         let isShort = !workspace.hasSeveralLocations || !start.location.isEmpty
         let locations = Dictionary(workspace.locations.map { ($0.id, $0.name) }) { first, _ in first }
         let areas = start.area.isEmpty ? workspace.areas : []
+        isInGroups = isGrouped
         places = Dictionary(
             areas.map { area in
                 let location = isShort ? nil : locations[area.location]
@@ -76,17 +82,20 @@ struct ItemLooks {
     }
 
     private let isPlaceKnown: Bool
+    private let isInGroups: Bool
 
-    func look(of item: ListedItem, _ activity: ItemActivity? = nil, isOpen: Bool = false) -> ItemLook {
-        ItemLook(
-            id: item.id, name: item.name, place: place(of: item), assetID: item.assetID, value: value(of: item),
+    func look(of item: ListedItem, _ activity: ItemActivity? = nil) -> ItemLook {
+        let place = place(of: item)
+        return ItemLook(
+            id: item.id, name: item.name, place: isInGroups ? nil : place, spokenPlace: isInGroups ? place : nil,
+            assetID: item.assetID, value: value(of: item),
             marks: ItemMark.of(item, activity, today: today), cover: item.cover,
-            symbol: symbols[item.type] ?? ItemType.symbol(of: item.type), isOpen: isOpen
+            symbol: symbols[item.type] ?? ItemType.symbol(of: item.type)
         )
     }
 
     private func place(of item: ListedItem) -> String? {
-        if let area = item.area { return places[area] }
+        if let area = item.area { return places[area] ?? (isInGroups ? String(localized: .Items.unknownPlace) : nil) }
         return isPlaceKnown ? nil : String(localized: .Items.unassigned)
     }
 

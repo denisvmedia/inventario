@@ -33,6 +33,7 @@ extension AppTestCase {
         // checks reflow the screen, while the originating elements can still be inspected.
         let textChecks: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
         var faded = [FadedText]()
+        var header = LostHeader()
         try run(.all.subtracting(textChecks))
         if !faded.isEmpty { try checkContrast(faded, scene: scene, bar: overlay) }
         // A second resize can lose whole groups of labels on iOS 26. Check both
@@ -79,8 +80,16 @@ extension AppTestCase {
                 faded.append(text)
                 return true
             }
+            if header.takes(issue, of: sidebarHeader) { return true }
             return self.recordIssue(issue, in: scene, bounds: bounds)
         }
+    }
+
+    /// How many views are in the header of an open sidebar: the name of the inventory and the account button. In the
+    /// top row, without the sidebar, they are higher.
+    private var sidebarHeader: Int {
+        let name = button("open-inventory")
+        return UIDevice.current.userInterfaceIdiom == .pad && name.exists && name.frame.minY > 80 ? 2 : 0
     }
 
     // On iPadOS 26 XCTest can time out before it finishes inspecting the screen.
@@ -112,7 +121,7 @@ extension AppTestCase {
         let report = """
             \(scene) \(issue.auditType.rawValue) \(issue.compactDescription)
             id=\(element?.identifier ?? "unavailable") frame=\(frame)
-            type=\(element?.elementType.rawValue.description ?? "unavailable")
+            type=\(element?.elementType.rawValue.description ?? "unavailable") label=\(element?.label ?? "unavailable")
             \(issue.detailedDescription)
             """
         let detail = XCTAttachment(string: report)
@@ -176,8 +185,8 @@ extension AppTestCase {
                 return CGRect(x: frame.minX, y: frame.maxY, width: frame.width, height: 1)
             }
         }
-        guard ["G03-items", "G04-tiles", "G06-item", "G13-places", "G13-area", "G14-activity", "G16-files",
-               "G18-settings", "G18-account"].contains(scene),
+        guard ["G03-items", "G03-groups", "G04-tiles", "G06-item", "G13-places", "G13-area", "G14-activity",
+               "G16-files", "G18-settings", "G18-account"].contains(scene),
               UIDevice.current.userInterfaceIdiom == .phone else { return .null }
         let bar = app.tabBars.firstMatch
         guard bar.exists, let frame = try? bar.snapshot().frame, frame.minY > app.frame.midY else { return .null }
@@ -192,6 +201,23 @@ extension AppTestCase {
             app.frame.insetBy(dx: -1, dy: -1).contains(bounds),
             "\(element.identifier) extends beyond the window: \(bounds) in \(app.frame)", file: file, line: line
         )
+    }
+}
+
+/// The system builds the header of the sidebar again for another text size, also one with a plain text. XCTest holds
+/// the old views, which have no frame any more, and says that their text does not grow. `InventoryButtonTests` measures
+/// the name instead, and the letters of the account have a fixed size on every page. No more views than the header has
+/// are left out, and only when nobody can say what the audit has found.
+@MainActor
+private struct LostHeader {
+    private var count = 0
+
+    mutating func takes(_ issue: XCUIAccessibilityAuditIssue, of views: Int) -> Bool {
+        guard issue.auditType == .dynamicType, count < views, (try? issue.element?.snapshot()) == nil else {
+            return false
+        }
+        count += 1
+        return true
     }
 }
 
@@ -344,7 +370,7 @@ struct AuditBounds {
         if issue.auditType == .contrast, let element, element.elementType == .staticText,
            element.identifier.isEmpty || (scene == "G16-files" && element.identifier == "file-name"),
            !element.frame.isEmpty,
-           ["G03-items", "G04-tiles", "G13-area", "G16-files", "G18-account"].contains(scene),
+           ["G03-items", "G03-groups", "G04-tiles", "G13-area", "G16-files", "G18-account"].contains(scene),
            overlay.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)),
            !["Items", "Places", "Activity", "Files", "Inbox"].contains(element.label) {
             return true

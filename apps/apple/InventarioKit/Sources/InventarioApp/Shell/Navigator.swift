@@ -130,8 +130,8 @@ final class Navigator {
     // MARK: - Going somewhere
 
     /// Opens a page after `page` and in the place of everything that was after it. So a second tap on a row does not
-    /// open the page twice, and a row of a list replaces the item next to it. A sheet or a cover goes away when a page
-    /// opens from it. Nothing opens from a page that is gone or that has a sheet or a cover over it.
+    /// open the page twice. A sheet or a cover goes away when a page opens from it. Nothing opens from a page that is
+    /// gone or that has a sheet or a cover over it.
     func open(_ route: Route, after page: Page) {
         guard isInSight(page) else { return }
         guard route.presentation == .page else { return present(route) }
@@ -218,31 +218,13 @@ final class Navigator {
 
     func path(of tab: AppTab) -> [Route] { paths[tab] ?? [] }
 
-    /// The position of the item that stands next to its list on a wide window: the first one that was opened from an
-    /// item list. Nil when there is none.
-    func itemBesideList(of tab: AppTab) -> Int? {
-        let path = path(of: tab)
-        return path.indices.first { index in
-            path[index].isItem && (index == 0 ? tab == .items : path[index - 1].isItemList)
-        }
+    /// The pages of a path, as the steps of a navigation stack.
+    func steps(of tab: AppTab) -> [Step] {
+        path(of: tab).enumerated().map { Step(depth: $0 + 1, route: $1) }
     }
 
-    /// The pages of a path from `start` to `end`, as the steps of a navigation stack.
-    func steps(of tab: AppTab, from start: Int = 0, to end: Int? = nil) -> [Step] {
-        let path = path(of: tab)
-        let range = min(start, path.count)..<min(end ?? path.count, path.count)
-        return range.map { Step(depth: $0 + 1, route: path[$0]) }
-    }
-
-    /// Takes over what a navigation stack has done to its part of the path, such as a swipe back. A stack that goes
-    /// back also takes away what was after its part.
-    func setSteps(_ steps: [Step], of tab: AppTab, from start: Int = 0, to end: Int? = nil) {
-        let path = path(of: tab)
-        guard start <= path.count else { return }
-        let part = start..<min(end ?? path.count, path.count)
-        let routes = steps.map(\.route)
-        setPath(path[..<start] + routes + (routes.count >= part.count ? path[part.upperBound...] : []), of: tab)
-    }
+    /// Takes over what the navigation stack has done to the path, such as a swipe back.
+    func setSteps(_ steps: [Step], of tab: AppTab) { setPath(steps.map(\.route), of: tab) }
 }
 
 /// Opens a page, a sheet or a cover from the page that calls it.
@@ -253,7 +235,7 @@ struct OpenAction {
         withAnimation { if let way { way.navigator.open(route, after: way.page) } }
     }
 
-    /// Gets the same model if a window resize moved this page into another navigation stack.
+    /// Gets the same model for as long as the page is in the path.
     func state<Value>(initial: Value) -> PageState<Value> {
         guard let way else { return PageState(initial) }
         return way.navigator.state(of: way.page, initial: initial)
@@ -265,8 +247,7 @@ struct OpenAction {
     func keep(_ keeper: any KeptPage) { way.map { $0.navigator.keep(keeper, of: $0.page) } }
 }
 
-/// Leaves the page, the sheet or the cover that calls it. It also works for an item next to its list, where `dismiss`
-/// does nothing.
+/// Leaves the page, the sheet or the cover that calls it.
 struct CloseAction {
     fileprivate var way: (navigator: Navigator, page: Navigator.Page)?
 
@@ -274,7 +255,7 @@ struct CloseAction {
         withAnimation { if let way { way.navigator.close(way.page) } }
     }
 
-    /// A successful move out of this inventory or to Trash also closes an item next to its list.
+    /// A successful move out of this inventory or to Trash also closes the page of an item in another tab.
     func items(_ ids: Set<String>) {
         guard let navigator = way?.navigator, !ids.isEmpty else { return }
         for (tab, path) in navigator.paths {
@@ -306,8 +287,6 @@ struct CloseAction {
 extension EnvironmentValues {
     @Entry var open = OpenAction()
     @Entry var close = CloseAction()
-    /// The item next to the list, so that the list can mark its row.
-    @Entry var openItem: String?
 }
 
 extension View {

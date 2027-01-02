@@ -24,3 +24,12 @@ extension Font {
     /// A hint or an error next to what it is about.
     public static var note: Font { .subheadline }
 }
+
+/// A switch in the color of the app. The one of the system is green, whatever the accent color is.
+public struct BrandSwitch: ToggleStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).tint(.accentColor)
+    }
+}

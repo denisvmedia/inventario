@@ -67,6 +67,9 @@ struct FadedText {
         case "G02-sign-in": ["Password"]
         case "G03-items":
             ["Bicycle", "Flat / Cellar · A-0002", "In service", "Camera with a wide lens and a bag for both of them"]
+        case "G03-groups":
+            ["Bicycle", "A-0002", "In service", "Camera with a wide lens and a bag for both of them", "A-0003",
+             "Warranty expired"]
         case "G04-tiles": ["Flat / Living room", "Flat / Cellar", "In service"]
         case "G13-places": ["Office", "Cellar", "Kitchen", "1 item · 16\u{a0}400\u{a0}€", "1 item · €16,400"]
         case "G18-settings": ["Inventory", "Sellers", "Custom fields", "Saved views", "Home", "Current inventory"]

@@ -22,10 +22,8 @@ struct InboxScreen: View {
                 workspace.reload()
                 await board.list.finish(workspace.version)
             }
-            .modifier(BelowBar())
-            .filtersBelowTitle { ReasonsRow(board: board) }
+            .rootBar(.Shell.inbox, below: AnyView(ReasonsRow(board: board)))
             .pageBackground()
-            .rootBar(.Shell.inbox)
     }
 
     private func makeBoard() -> InboxBoard {

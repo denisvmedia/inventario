@@ -34,24 +34,36 @@ struct ItemRowTests {
     }
 
     @Test(arguments: [DynamicTypeSize.large, .accessibility5])
-    func aCardAndTheNarrowedRowGrowWithTheWholeName(size: DynamicTypeSize) {
-        let layout = FrameLayout(size: CGSize(width: 834, height: 1210), isLargeText: size.isAccessibilitySize)
-        let card = CardSize(layout, scale: size.isAccessibilitySize ? 3 : 1)
+    func aCardAndARowGrowWithTheWholeName(size: DynamicTypeSize) {
+        let card = CardSize(scale: size.isAccessibilitySize ? 3 : 1)
         func heights(_ name: String) -> (card: CGFloat, row: CGFloat) {
             let item = look(marks: [ItemMark(text: WarrantyState.expired.label, isWarning: true)], name: name)
             let wide = ItemCard(look: item, size: card).environment(\.dynamicTypeSize, size)
             let narrow = ItemRow(look: item).environment(\.dynamicTypeSize, size)
-            let wideLimit = CGSize(width: card.width, height: 6000)
-            let narrowLimit = CGSize(width: layout.listWidth, height: 6000)
+            let limit = CGSize(width: card.width, height: 6000)
             return (
-                UIHostingController(rootView: wide).sizeThatFits(in: wideLimit).height,
-                UIHostingController(rootView: narrow).sizeThatFits(in: narrowLimit).height
+                UIHostingController(rootView: wide).sizeThatFits(in: limit).height,
+                UIHostingController(rootView: narrow).sizeThatFits(in: limit).height
             )
         }
         let short = heights("Camera")
         let long = heights(String(repeating: "Camera with a wide lens and bag ", count: 4))
         #expect(long.card > short.card, "Card heights: \(long.card), \(short.card)")
-        #expect(long.row > short.row, "Narrowed row heights: \(long.row), \(short.row)")
+        #expect(long.row > short.row, "Row heights: \(long.row), \(short.row)")
+    }
+
+    /// Most names fit into the square. In large text the tile gets higher, and the picture keeps its share.
+    @Test
+    func aLargeTileIsASquareUntilItsTextNeedsMore() {
+        func height(_ name: String, _ size: DynamicTypeSize = .large) -> CGFloat {
+            let tile = ItemSquare(look: look(marks: [], name: name)).environment(\.dynamicTypeSize, size)
+            return UIHostingController(rootView: tile).sizeThatFits(in: CGSize(width: 260, height: 3000)).height
+        }
+        let long = "Camera with a wide lens and a bag for both of them and two more lenses"
+        #expect(height("Camera") == 260)
+        #expect(height(long) == 260)
+        #expect(height(String(repeating: long, count: 4)) > 260)
+        #expect(height(long, .accessibility5) > 390)
     }
 
     /// A place becomes shorter, but an asset ID says nothing without its end.

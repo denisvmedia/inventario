@@ -38,9 +38,9 @@ final class LockTests: AppTestCase {
         press(button("app-lock"))
         setPin()
         lockRightAway()
-        press(app.navigationBars.buttons.firstMatch)
+        press(wayBack)
         see(button("app-lock"))
-        press(app.navigationBars.buttons.firstMatch)
+        press(wayBack)
         openForm()
         type("Lamp", into: field("form-name"))
 

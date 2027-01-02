@@ -5,10 +5,10 @@ import SwiftUI
 /// the way to the archive. `header` comes first, for a page that has more to show than its items.
 struct ItemListContent<Header: View>: View {
     @Environment(\.frameLayout) private var layout
-    @Environment(\.openItem) private var openItem
     @Environment(\.open) private var open
     @Environment(VisitSettings.self) private var visit: VisitSettings?
-    @AppStorage(ListShape.key) private var shape = ListShape.list
+    @ChosenShape(.items) private var shape
+    @AppStorage(ItemList.keyOfGroups) private var isGrouped = true
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     let list: ItemList
     let workspace: Workspace
@@ -17,7 +17,7 @@ struct ItemListContent<Header: View>: View {
     @ViewBuilder let header: Header
 
     var body: some View {
-        let form = ListForm(visit?.items ?? shape, in: layout, scale: scale)
+        let form = ListForm(shape, in: layout, scale: scale)
         let cell = cell(form)
         Group {
             if form.kind == .rows {
@@ -29,13 +29,18 @@ struct ItemListContent<Header: View>: View {
                     cell($0, $1)
                 } line: {
                     line($0)
+                } head: {
+                    GroupHead(place: $0, count: $1, workspace: workspace).listRowInsets(EdgeInsets())
                 }
                 .environment(\.editMode, canSelect ? list.selection.editMode : nil)
             } else {
-                ListGrid(list: list, form: form, opened: openItem, cell: cell) { top(form) } bottom: { bottom }
+                ListGrid(list: list, form: form, cell: cell) { top(form) } bottom: { bottom } head: {
+                    GroupHead(place: $0, count: $1, workspace: workspace)
+                }
             }
         }
-        .id(form.arrangement)
+        .id(form)
+        .onChange(of: visit?.isGrouped ?? isGrouped, initial: true) { list.isGrouped = $1 && list.canGroup }
         .scrollContentBackground(.hidden)
         .pageBackground()
         .refreshable {
@@ -43,7 +48,6 @@ struct ItemListContent<Header: View>: View {
             await list.finish(workspace.version)
         }
         .focusedSceneValue(\.itemArea, list.query.area.isEmpty ? nil : list.query.area)
-        .modifier(ItemSelectionLayer(list: list, workspace: workspace))
         .modifier(ItemListLoading(list: list, workspace: workspace))
         // The rows in sight can be near the end already, for example after a reload.
         .task(id: list.catalog.isLoading ? 0 : list.catalog.rows?.count ?? 0) { await list.loadMore() }
@@ -54,12 +58,12 @@ struct ItemListContent<Header: View>: View {
     private var canSelect: Bool { workspace.canWrite && list.answered == list.query }
 
     private func cell(_ form: ListForm) -> (ListedItem, ListSight) -> ItemCell {
-        let looks = ItemLooks(workspace, start: list.start)
+        let looks = ItemLooks(workspace, start: list.start, isGrouped: list.isInGroups)
         let activity = list.catalog.activity
-        let card = CardSize(layout, scale: scale)
-        return { [openItem, canWrite = workspace.canWrite] item, sight in
+        let card = CardSize(scale: scale)
+        return { [canWrite = workspace.canWrite] item, sight in
             ItemCell(
-                item: item, look: looks.look(of: item, activity[item.id], isOpen: item.id == openItem),
+                item: item, look: looks.look(of: item, activity[item.id]),
                 kind: form.kind, card: card, canWrite: canWrite, isSelected: list.selection.mark(of: item.id),
                 sight: sight,
                 open: {
@@ -91,9 +95,7 @@ struct ItemListContent<Header: View>: View {
                 }
             }
             .foregroundStyle(Color(.label))
-            .listRowBackground(
-                (cell.isSelected ?? cell.look.isOpen) ? Color.accentColor.opacity(0.15) : Color.brandSurface
-            )
+            .listRowBackground(cell.isSelected == true ? Color.accentColor.opacity(0.15) : Color.brandSurface)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
     }
 
@@ -107,7 +109,7 @@ struct ItemListContent<Header: View>: View {
         if let failure = list.catalog.failure {
             FailureRow(failure) { workspace.reload() }
         } else if list.catalog.rows == nil {
-            Skeleton(form: form, card: CardSize(layout, scale: scale)).padding(.horizontal, BarSize.margin)
+            Skeleton(form: form, card: CardSize(scale: scale)).padding(.horizontal, BarSize.margin)
         } else if list.catalog.rows?.isEmpty == true, !list.catalog.isLoading {
             EmptyState(emptyText, symbol: list.start.isArchive ? "archivebox" : "shippingbox", explanation: emptyHint)
                 .padding(.vertical, 24)
@@ -146,13 +148,19 @@ struct ItemListLoading: ViewModifier {
     func body(content: Content) -> some View {
         let request = ItemList.Request(query: list.query, version: workspace.version)
         content
-            .task(id: request) {
+            .task(id: Work(request: request, isGrouped: list.isGrouped)) {
                 await list.load(request)
                 // Without a network this can be so fast that no view sees the failure change.
                 missed(list.catalog.failure)
             }
             .onChange(of: list.catalog.nextFailure) { missed($1) }
             .onChange(of: workspace.places.deleted, initial: true) { list.leave($1) }
+    }
+
+    /// A list needs all its rows for groups, so turning them on loads it again.
+    private struct Work: Hashable {
+        let request: ItemList.Request
+        let isGrouped: Bool
     }
 
     private func missed(_ failure: Failure?) {
@@ -163,25 +171,22 @@ struct ItemListLoading: ViewModifier {
 @MainActor
 extension ListForm {
     init(_ shape: ListShape, in layout: FrameLayout, scale: CGFloat) {
-        let width = (layout.isNarrowed ? layout.listWidth : layout.size.width) - 2 * BarSize.margin
-        let card = CardSize(layout, scale: scale)
-        let cards = GridSize.count(in: width, of: card.width)
-        isNarrowed = layout.isNarrowed
-        if shape == .tiles {
+        let width = layout.size.width - 2 * BarSize.margin
+        let cards = GridSize.count(in: width, of: CardSize(scale: scale).width)
+        if shape == .tiles, layout.isWide {
+            columns = layout.tileColumns
+            kind = .squares
+        } else if shape == .tiles {
             // Three on an iPhone, and never less than two.
             let least: CGFloat = (width < 600 ? 108 : 156) * (layout.isLargeText ? 1.5 : 1)
             columns = max(2, GridSize.count(in: width, of: least))
             kind = .tiles
-            step = width / CGFloat(columns) + 12 + 36 * scale
-        } else if !layout.isNarrowed, layout.size.width >= FrameLayout.wide || (layout.isLow && cards > 1) {
-            // Two short cards already fit on a 667-point phone, below the split view threshold.
+        } else if layout.isLow, cards > 1 {
             columns = cards
             kind = .cards
-            step = card.height + GridSize.gap
         } else {
             columns = 1
             kind = .rows
-            step = ItemRow.height
         }
     }
 }
@@ -206,9 +211,10 @@ struct ItemCell: View {
             case .rows: ItemRow(look: look)
             case .cards: ItemCard(look: look, size: card)
             case .tiles: ItemTile(look: look)
+            case .squares: ItemSquare(look: look)
             }
         }
-        .buttonStyle(ItemButtonStyle(sight: sight, item: look.id, corner: kind == .rows ? 0 : 16))
+        .buttonStyle(ItemButtonStyle(corner: kind == .rows ? 0 : TileCorner.radius))
         .keyboardRow(open: open)
         // Let List handle taps and two-finger drags on rows in edit mode.
         .allowsHitTesting(kind != .rows || isSelected == nil)
@@ -228,7 +234,7 @@ struct ItemCell: View {
                 if kind != .rows { Button(.Items.moveToTrash) { act(.trash) } }
             }
         }
-        .accessibilityAddTraits((isSelected ?? look.isOpen) ? .isSelected : [])
+        .accessibilityAddTraits(isSelected == true ? .isSelected : [])
         .accessibilityIdentifier("item")
         .background { SightMark(sight: sight, item: look.id, nearEnd: nearEnd) }
         .onDisappear { sight.leave(look.id) }
@@ -300,12 +306,13 @@ private struct Skeleton: View {
     let card: CardSize
 
     var body: some View {
-        LazyVGrid(columns: GridSize.columns(form.columns), spacing: form.kind == .rows ? 0 : GridSize.gap) {
+        LazyVGrid(columns: GridSize.columns(form.columns, gap: form.gap), spacing: form.gap) {
             ForEach(0..<(form.kind == .rows ? 8 : 4 * form.columns), id: \.self) { _ in
                 switch form.kind {
                 case .rows: ItemRow(look: Self.look)
                 case .cards: ItemCard(look: Self.look, size: card)
                 case .tiles: ItemTile(look: Self.look)
+                case .squares: ItemSquare(look: Self.look)
                 }
             }
         }

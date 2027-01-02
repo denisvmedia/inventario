@@ -40,7 +40,8 @@ final class PlacePage {
         let kept = text.flatMap { try? JSONDecoder().decode(Kept.self, from: Data($0.utf8)) }
         list = ItemList(
             CatalogQuery { if kind == .area { $0.area = id } else { $0.location = id } },
-            kept: ItemList.kept(kept?.items), in: workspace.inventory, service: items ?? workspace.connection
+            kept: ItemList.kept(kept?.items), in: workspace.inventory, service: items ?? workspace.connection,
+            places: { workspace.placeOrder }
         )
         files = PlaceFiles(kind, id, in: workspace, service: places)
         if let part = kept?.part, parts.contains(part) { self.part = part }
