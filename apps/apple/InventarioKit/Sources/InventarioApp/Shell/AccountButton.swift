@@ -1,15 +1,17 @@
 import InventarioCore
 import SwiftUI
 
-/// The photo or the initials of the person, on the root of every tab. It opens the inventories. A person with one
-/// inventory gets the settings at once.
+/// The photo or the initials of the person. It opens the settings. In a narrow window, which has no name of the
+/// inventory, a person with several inventories gets the list of them first.
 struct AccountButton: View {
     @Environment(Home.self) private var home
     @Environment(Person.self) private var person: Person?
+    /// Whether the name of the inventory is in sight and leads to the other ones.
+    var isNextToInventory = false
 
     var body: some View {
         Button {
-            if home.hasSeveral { home.isChoosing = true } else { withAnimation { home.openSettings() } }
+            if offersInventories { home.isChoosing = true } else { withAnimation { home.openSettings() } }
         } label: {
             InitialsBadge(account: home.account)
                 .padding(5)
@@ -23,7 +25,53 @@ struct AccountButton: View {
         .accessibilityIdentifier("account")
     }
 
-    private var label: LocalizedStringResource { home.hasSeveral ? .Shell.inventoriesAndSettings : .Shell.settings }
+    private var offersInventories: Bool { home.hasSeveral && !isNextToInventory }
+    private var label: LocalizedStringResource { offersInventories ? .Shell.inventoriesAndSettings : .Shell.settings }
+}
+
+/// The name of the open inventory, at the same place on every page of a wide window. It leads to the other ones.
+struct InventoryButton: View {
+    @Environment(Home.self) private var home
+
+    var body: some View {
+        if let inventory = home.workspace?.inventory {
+            Button { home.isChoosing = true } label: {
+                // Long tabs leave little room, and then the name takes two smaller lines.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        if !inventory.icon.isBlank { Text(verbatim: inventory.icon).accessibilityHidden(true) }
+                        Text(verbatim: inventory.name).lineLimit(1)
+                        chevron
+                    }
+                    .font(.title2.bold())
+                    HStack(spacing: 4) {
+                        Text(verbatim: inventory.name)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .multilineTextAlignment(.leading)
+                        chevron
+                    }
+                    .font(.subheadline.bold())
+                }
+                .foregroundStyle(Color.primary)
+                .frame(minHeight: BarSize.button, maxHeight: BarSize.button)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilityLabel(Text(.Shell.openInventory(inventory.name)))
+            .accessibilityShowsLargeContentViewer { Text(verbatim: inventory.name) }
+            .accessibilityIdentifier("open-inventory")
+        }
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.brandMuted)
+            .accessibilityHidden(true)
+    }
 }
 
 /// The photo of the signed-in person, or their letters in the accent color.

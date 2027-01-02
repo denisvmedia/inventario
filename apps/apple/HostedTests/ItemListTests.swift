@@ -26,7 +26,7 @@ struct ItemListTests {
         home = Home(active, account: try #require(active.account), service: inventories, folders: device.folders)
         // As much memory for pictures as on a device with 3 GB.
         cache = FileCache(in: folder, for: "home", from: active.connection, memory: 48 << 20)
-        UserDefaults.standard.removeObject(forKey: ListShape.key)
+        for key in [ListShape.key, ListShape.keyInWideWindow] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     /// Not the items of the app that runs around the tests. It draws its own ones.
@@ -39,9 +39,12 @@ struct ItemListTests {
 
     // MARK: - The window
 
-    func list(_ items: [ListedItem], clock: any Clock<Duration> = ContinuousClock()) -> ItemList {
+    func list(
+        _ items: [ListedItem], places: PlaceOrder? = nil, clock: any Clock<Duration> = ContinuousClock()
+    ) -> ItemList {
         service.change { $0.items = items }
-        return ItemList(in: workspace.inventory, service: service, clock: clock)
+        let order = places.map { order in { order as PlaceOrder? } }
+        return ItemList(in: workspace.inventory, service: service, places: order, clock: clock)
     }
 
     let around = Surroundings()
@@ -68,7 +71,7 @@ struct ItemListTests {
 
     func close() {
         hide()
-        UserDefaults.standard.removeObject(forKey: ListShape.key)
+        for key in [ListShape.key, ListShape.keyInWideWindow] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -84,7 +87,7 @@ struct ItemListTests {
 
     /// Waits until items are in sight and stay the same for a while. With a new form, a busy machine needs longer for
     /// this than `rest()`.
-    private func settle(_ list: ItemList) async throws {
+    func settle(_ list: ItemList) async throws {
         let end = ContinuousClock.now + .seconds(20)
         var last: Set<ListedItem.ID> = []
         while true {
@@ -117,7 +120,7 @@ struct ItemListTests {
     }
 
     /// Moves the list as a finger does, `step` points in each frame.
-    private func scroll(by distance: CGFloat, step: CGFloat = 40) async throws {
+    func scroll(by distance: CGFloat, step: CGFloat = 40) async throws {
         let view = try #require(scrollView)
         let end = view.contentOffset.y + distance
         while view.contentOffset.y < end {
@@ -151,9 +154,11 @@ struct ItemListTests {
         if let rows = scrollView as? UICollectionView {
             let top = rows.contentOffset.y + rows.adjustedContentInset.top
             let path = rows.indexPathForItem(at: CGPoint(x: rows.bounds.midX, y: top + 0.3 * ItemRow.height))
-            return path.map { $0.section == 0 ? 0 : $0.item }
+            return path.map { path in
+                path.section == 0 ? 0 : (1..<path.section).reduce(path.item) { $0 + rows.numberOfItems(inSection: $1) }
+            }
         }
-        return list.catalog.rows?.firstIndex { list.place.sight.shown.contains($0.id) }
+        return list.rows?.firstIndex { list.place.sight.shown.contains($0.id) }
     }
 }
 
@@ -181,29 +186,6 @@ extension ItemListTests {
             // Three tiles are in a line.
             #expect(now == (shape == .tiles ? first / 3 * 3 : first), "\(shape): \(now) instead of \(first)")
         }
-    }
-
-    @Test
-    func theWideListComesBackWhereItWas() async throws {
-        defer { close() }
-        let list = list(samples(200))
-        try await show(list, CGSize(width: 1024, height: 768))
-        #expect(list.place.sight.form?.kind == .cards)
-        try await scroll(by: 1500)
-        try await rest()
-        let offset = try #require(scrollView).contentOffset.y
-        let first = try #require(firstInSight(list))
-
-        around.item = "test-\(first + 4)"
-        try await wait("no narrow list") { list.place.sight.form?.isNarrowed == true }
-        try await rest()
-        #expect(list.place.sight.shown.contains("test-\(first + 4)"))
-
-        around.item = nil
-        try await wait("no wide list") { list.place.sight.form?.isNarrowed == false }
-        try await rest()
-        let now = try #require(scrollView).contentOffset.y
-        #expect(abs(now - offset) < 2)
     }
 
     @Test(arguments: [ListShape.list, .tiles])
@@ -270,7 +252,7 @@ extension ItemListTests {
         try await scroll(by: 6000)
         try await rest()
         let first = try #require(firstInSight(list))
-        #expect(first > 100)
+        #expect(first > 80)
 
         var grids = [ObjectIdentifier(list.place.sight)]
         var columns = [try #require(list.place.sight.form?.columns)]

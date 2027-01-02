@@ -208,21 +208,26 @@ struct HomeTests {
         #expect(home.navigator?.path(of: .inbox).isEmpty == true)
     }
 
-    /// In a wide window they would open in the card of the item.
+    /// Every page of a wide window has the account button.
     @Test
-    func theSettingsAreNoPartOfAnItem() async throws {
+    func theWayBackFromTheSettingsLeadsToThePageOfThePerson() async throws {
         let home = try await device.home(StubInventories(house, office))
         await home.load()
         home.open(house)
-        home.navigator?.open(.item(id: "1"), after: .root(.items))
+        let navigator = try #require(home.navigator)
+        navigator.open(.item(id: "1"), after: .root(.items))
 
         home.openSettings()
+        #expect(navigator.path(of: .items) == [.item(id: "1"), .settings])
 
-        #expect(home.navigator?.path(of: .items) == [.settings])
+        // From a page of the settings the button leads back to them.
+        navigator.open(.account, after: .step(.items, .init(depth: 2, route: .settings)))
+        home.openSettings()
+        #expect(navigator.path(of: .items) == [.item(id: "1"), .settings])
     }
 
     @Test
-    func theWayBackFromTheCopiesLeadsToTheListOfThePerson() async throws {
+    func theWayBackFromTheCopiesLeadsToThePageOfThePerson() async throws {
         let home = try await device.home(StubInventories(house, office))
         await home.load()
         home.open(house)
@@ -233,13 +238,6 @@ struct HomeTests {
         home.openCopies()
 
         #expect(navigator.path(of: .places) == [.items(query: "area=1"), .personalExport])
-
-        // In a wide window the copies would open in the card of the item.
-        navigator.choose(.items)
-        navigator.open(.item(id: "1"), after: .root(.items))
-        home.openCopies()
-
-        #expect(navigator.path(of: .items) == [.personalExport])
     }
 
     @Test

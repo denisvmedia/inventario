@@ -31,6 +31,7 @@ struct ItemRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.covers) private var covers
+    @Environment(\.frameLayout) private var layout
     let look: ItemLook
 
     var body: some View {
@@ -46,6 +47,10 @@ struct ItemRow: View {
                     marksBeside
                     marksBelow
                 }
+            }
+            // A narrow window has no room for it.
+            if layout.isWide, !typeSize.isAccessibilitySize, let value = look.value {
+                Text(verbatim: value).fontWeight(.semibold).monospacedDigit().fixedSize()
             }
         }
         .padding(.horizontal, 16)
@@ -86,6 +91,9 @@ struct ItemRow: View {
                 }
             }
             ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, expands: true) }
+            if layout.isWide, typeSize.isAccessibilitySize, let value = look.value {
+                Text(verbatim: value).fontWeight(.semibold)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -108,7 +116,7 @@ struct ItemRow: View {
     }
 }
 
-/// An item on a wide window: a large picture next to everything that a row says, and the value.
+/// An item on an iPhone on its side: a picture next to everything that a row says, and the value.
 struct ItemCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.covers) private var covers
@@ -167,19 +175,66 @@ struct ItemCard: View {
     }
 }
 
-/// The size of the cards for a text size and the height of the window.
+/// The size of the cards for a text size.
 nonisolated struct CardSize: Equatable {
-    let isLow: Bool
-    let photo: CGFloat
+    let photo: CGFloat = 116
     let height: CGFloat
     /// The least width of a card.
-    let width: CGFloat
+    let width: CGFloat = 300
 
-    init(_ layout: FrameLayout, scale: CGFloat) {
-        isLow = layout.isLow
-        photo = layout.isLow ? 116 : layout.isLargeText ? 156 : 132
-        height = layout.isLow ? max(22 + 78 * scale, 104) : max(22 + 104 * scale, 132)
-        width = layout.isLow ? 300 : layout.isLargeText ? 440 : 320
+    init(scale: CGFloat) { height = max(22 + 78 * scale, 104) }
+}
+
+/// An item in a wide window.
+struct ItemSquare: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.covers) private var covers
+    let look: ItemLook
+
+    var body: some View {
+        SquareTile {
+            CoverImage(look.cover, size: .detail, symbol: look.symbol)
+                .overlay(alignment: .topLeading) {
+                    if !typeSize.isAccessibilitySize { marks(onCover: true).padding(8) }
+                }
+        } caption: {
+            TileName(name: look.name)
+            if typeSize.isAccessibilitySize {
+                Text(verbatim: detail)
+                value
+                marks(onCover: false)
+            } else {
+                // A long place and a high value do not fit into one line.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: detail).fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+                        value.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: detail)
+                        value
+                    }
+                }
+                .lineLimit(1)
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.brandMuted)
+        .coverSource(of: look.id, in: covers)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: look.spoken))
+    }
+
+    private var detail: String { look.place ?? look.assetID }
+
+    @ViewBuilder private var value: some View {
+        if let value = look.value { Text(verbatim: value).fontWeight(.semibold).foregroundStyle(Color.primary) }
+    }
+
+    private func marks(onCover: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(look.marks.prefix(2), id: \.self) { MarkLabel(mark: $0, isOnCover: onCover, expands: !onCover) }
+        }
     }
 }
 
@@ -221,16 +276,13 @@ struct ItemTile: View {
         }
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(look.isOpen ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: look.spoken))
     }
 }
 
-/// Shows that the finger is on an item, and remembers where the item was.
+/// Shows that the finger is on an item.
 struct ItemButtonStyle: ButtonStyle {
-    let sight: ListSight
-    let item: String
     var corner: CGFloat = 0
 
     func makeBody(configuration: Configuration) -> some View {
@@ -238,12 +290,7 @@ struct ItemButtonStyle: ButtonStyle {
             .contentShape(.rect)
             .overlay {
                 if configuration.isPressed {
-                    GeometryReader { place in
-                        Color.primary.opacity(0.08)
-                            .onAppear { sight.pressed = (item, place.frame(in: .scrollView).minY) }
-                    }
-                    .clipShape(.rect(cornerRadius: corner))
-                    .allowsHitTesting(false)
+                    Color.primary.opacity(0.08).clipShape(.rect(cornerRadius: corner)).allowsHitTesting(false)
                 }
             }
     }

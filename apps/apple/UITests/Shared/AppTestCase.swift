@@ -11,6 +11,9 @@ class AppTestCase: XCTestCase {
     static let patience: TimeInterval = 30
 
     let app = XCUIApplication()
+    /// Whether the items start in groups by place, as for a person who has just installed the app. The other tests get
+    /// one list in the order of the names.
+    var startsInGroups = false
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -24,7 +27,7 @@ class AppTestCase: XCTestCase {
     func launch(_ arguments: String...) { launch(arguments) }
 
     private func launch(_ arguments: [String]) {
-        app.launchForTest(["-inventario-reset"] + arguments)
+        app.launchForTest(["-inventario-reset"] + (startsInGroups ? [] : ["-inventario-flat-list"]) + arguments)
     }
 
     /// Keeps a picture of the app. `tools/test.sh` puts it into a file with this name, so a name is used once.
@@ -258,29 +261,6 @@ class AppTestCase: XCTestCase {
             }
             savePasswordLater()
             app.scrollPage(towardTop: towardTop)
-        }
-    }
-
-    /// Opens the settings from the root of a tab, for a person with several inventories through their list.
-    func openSettings() {
-        press(button("account"))
-        finishOpeningSettings()
-    }
-
-    func finishOpeningSettings() {
-        wait("Nothing opens") { self.button("settings").exists || self.button("open-account").exists }
-        if button("settings").exists { press(button("settings")) }
-        see(button("open-account"))
-    }
-
-    /// Goes to the page before. The tap gets lost when the question about the password comes at the same moment.
-    func goBack() {
-        let title = app.navigationBars.firstMatch.identifier
-        press(app.navigationBars.buttons.firstMatch)
-        wait("The page \(title) stays") {
-            if self.app.navigationBars.firstMatch.identifier != title { return true }
-            if self.savePasswordLater() { self.press(self.app.navigationBars.buttons.firstMatch) }
-            return false
         }
     }
 

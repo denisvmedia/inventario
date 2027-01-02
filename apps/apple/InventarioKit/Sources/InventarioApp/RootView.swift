@@ -33,6 +33,7 @@ public struct RootView: View {
         } root: { active, account in
             HomeView(active, account: account, connections: connections)
         }
+        .toggleStyle(BrandSwitch())
         .environment(banners)
         .environment(uploads)
         .modifier(BannerLayer(banners: banners))

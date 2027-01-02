@@ -1,9 +1,10 @@
 import InventarioCore
 import SwiftUI
 
-/// One tab: its root and the pages that open from it. On a wide window, an item that opens from an item list stands
-/// next to the list, in a card with a path of its own. On a narrow one it is the next page. Both show the same path of
-/// the navigator, so nothing is lost when the window changes its size.
+/// One tab: its root and the pages that open from it.
+///
+/// In a wide window all of them share the row of the tabs. The name of the inventory is at its leading edge, and the
+/// account button at the trailing one. When the tabs are in the sidebar, both are at its top.
 struct TabStack<Root: View>: View {
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -21,38 +22,28 @@ struct TabStack<Root: View>: View {
 
     var body: some View {
         let layout = layout
-        let split = layout.hasTwoColumns ? navigator.itemBesideList(of: tab) : nil
-        HStack(spacing: 0) {
-            NavigationStack(path: path(to: split)) {
-                root
-                    .actions(of: .root(tab), in: navigator)
-                    .navigationDestination(for: Navigator.Step.self, destination: page)
-            }
-            .frame(width: split == nil ? nil : layout.listWidth)
-            .environment(\.covers, layout.hasTwoColumns ? nil : covers)
-            .environment(\.frameLayout, layout.narrowed(split != nil))
-            .environment(\.openItem, split.flatMap(item))
-            if let split, let step = navigator.steps(of: tab, from: split, to: split + 1).first {
-                card(step, split)
-                    .environment(\.frameLayout, layout)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
+        NavigationStack(path: path) {
+            root
+                .actions(of: .root(tab), in: navigator)
+                .navigationDestination(for: Navigator.Step.self, destination: page)
         }
+        .environment(\.covers, covers)
+        .environment(\.frameLayout, layout)
         .pageBackground()
-        .overlay(alignment: .topTrailing) {
-            if layout.isWide, topRow.isUsed {
-                TopButtons(filter: topRow.filter) { EmptyView() }
+        .overlay(alignment: .top) {
+            if layout.hasTabsOnTop {
+                row(layout)
                     .padding(.top, windowTop)
                     .ignoresSafeArea(edges: .top)
-                    // VoiceOver sorts what is in one page by its place. These buttons are in none, and they would come
-                    // after the last row of the list.
+                    // VoiceOver sorts what is in one page by its place. This row is in none, and it would come after
+                    // the last row of the list.
                     .accessibilitySortPriority(1)
             }
         }
         .actions(of: .root(tab), in: navigator)
         .environment(\.topRow, topRow)
-        // A keyboard in a sheet can temporarily shrink the tab below the split threshold during
-        // rotation. Measure behind the keyboard so the sheet keeps its presenting navigation stack.
+        // A keyboard in a sheet can shrink the tab during rotation. Measure behind the keyboard so that the page below
+        // the sheet keeps its form.
         .background {
             Color.clear
                 .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
@@ -70,21 +61,36 @@ struct TabStack<Root: View>: View {
         )
     }
 
-    private func item(at index: Int) -> String? {
-        if case .item(let id) = navigator.path(of: tab)[index] { id } else { nil }
+    private var isAtRoot: Bool { navigator.path(of: tab).isEmpty }
+
+    private var path: Binding<[Navigator.Step]> {
+        Binding { navigator.steps(of: tab) } set: { navigator.setSteps($0, of: tab) }
     }
 
-    private func path(from start: Int = 0, to end: Int?) -> Binding<[Navigator.Step]> {
-        Binding {
-            navigator.steps(of: tab, from: start, to: end)
-        } set: {
-            navigator.setSteps($0, of: tab, from: start, to: end)
+    /// The tabs are in the middle of this row. Each button is in a container of its own, or the number on the badge of
+    /// the tab would become its value. One container for the row would cover the buttons of the page.
+    private func row(_ layout: FrameLayout) -> some View {
+        HStack(spacing: 0) {
+            InventoryButton()
+                .accessibilityElement(children: .contain)
+                .frame(maxWidth: layout.nameWidth, alignment: .leading)
+                .frame(height: BarSize.row, alignment: .top)
+                .padding(.leading, BarSize.margin)
+            Spacer(minLength: 0)
+            // The button that ends a selection takes its place.
+            if !isAtRoot || !topRow.isSelecting {
+                AccountButton(isNextToInventory: true)
+                    .accessibilityElement(children: .contain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .frame(height: BarSize.row, alignment: .top)
+                    .padding(.trailing, BarSize.margin)
+            }
         }
     }
 
     private func page(_ step: Navigator.Step) -> some View {
         RouteView(step.route, in: workspace)
-            .modifier(OpenFromCover(item: layout.hasTwoColumns ? nil : itemFromList(step), covers: covers))
+            .modifier(OpenFromCover(item: itemFromList(step), covers: covers))
             .actions(of: .step(tab, step), in: navigator)
             .environment(\.depth, step.depth)
     }
@@ -93,38 +99,12 @@ struct TabStack<Root: View>: View {
     private func itemFromList(_ step: Navigator.Step) -> String? {
         guard case .item(let id) = step.route else { return nil }
         let before = navigator.path(of: tab).prefix(step.depth - 1).last
-        return before?.isItemList ?? (tab == .items) ? id : nil
-    }
-
-    /// The item next to the list. The row with the tabs and the buttons stays free above it.
-    private func card(_ step: Navigator.Step, _ split: Int) -> some View {
-        NavigationStack(path: path(from: split + 1, to: nil)) {
-            page(step)
-                .id(step)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            withAnimation { navigator.close(.step(tab, step)) }
-                        } label: {
-                            Label { Text(.Common.close) } icon: { Image(systemName: "xmark") }
-                        }
-                        .accessibilityIdentifier("close-item")
-                    }
-                }
-                .navigationDestination(for: Navigator.Step.self, destination: page)
-        }
-        .clipShape(.rect(cornerRadius: 28))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-        .padding(.leading, 4)
-        .padding(.trailing, BarSize.margin)
-        .padding(.bottom, 4)
-        .padding(.top, windowTop + BarSize.row + 6)
-        .ignoresSafeArea(edges: .top)
+        return before?.hasCovers ?? (tab == .items) ? id : nil
     }
 
     /// The height of what a banner must not cover.
     private var bannerRoom: CGFloat {
-        let hasButton = (layout.hasScanButton || tab == .files && workspace.canWrite) && navigator.path(of: tab).isEmpty
+        let hasButton = (layout.hasScanButton || tab == .files && workspace.canWrite) && isAtRoot
         return insets.bottom + (hasButton ? ScanButton.size + 12 : 0)
     }
 
@@ -140,13 +120,5 @@ private struct OpenFromCover: ViewModifier {
 
     func body(content: Content) -> some View {
         if let item { content.navigationTransition(.zoom(sourceID: item, in: covers)) } else { content }
-    }
-}
-
-extension FrameLayout {
-    fileprivate func narrowed(_ isNarrowed: Bool) -> FrameLayout {
-        var layout = self
-        layout.isNarrowed = isNarrowed
-        return layout
     }
 }

@@ -100,9 +100,13 @@ nonisolated extension Route {
         }
     }
 
-    /// Whether the page is an item list, which stays next to an item that opens from it on a wide window.
-    var isItemList: Bool { if case .items = self { true } else { false } }
-    var isItem: Bool { if case .item = self { true } else { false } }
+    /// Whether the page shows items with their covers, and the page of an item opens out of one.
+    var hasCovers: Bool {
+        switch self {
+        case .items, .place: true
+        default: false
+        }
+    }
     /// Whether the page is about files that the server has scanned.
     var isReview: Bool { if case .batch = self { true } else { false } }
 }

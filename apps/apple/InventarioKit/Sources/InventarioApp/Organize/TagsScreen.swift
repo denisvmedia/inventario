@@ -33,6 +33,7 @@ struct TagsScreen: View {
                 Text(.Shell.files).tag(true)
             }
             .pickerStyle(.segmented)
+            .frame(maxWidth: ReadableWidth.widest)
             .padding(.horizontal)
             .accessibilityIdentifier("tag-kind")
         }

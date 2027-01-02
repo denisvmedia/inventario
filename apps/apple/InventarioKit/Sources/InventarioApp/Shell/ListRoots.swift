@@ -173,16 +173,17 @@ private struct CollapsingHeader: View {
     }
 }
 
-/// The root of a tab in a wide window. The buttons are not in here, but in `TabStack`, because an item next to the list
-/// takes their place away.
-struct WideListRoot<Content: View>: View {
+/// The root of a tab in a wide window. The name of the inventory and the account button are not in here, but in
+/// `TabStack` or in the sidebar, because every page has them at the same place.
+struct WideRoot<Content: View>: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.topRow) private var topRow
-    /// Whether rows lie under the row of the tabs.
-    @State private var isScrolled = false
     let title: Text
-    let field: SearchField
+    /// Nil for a root without a search.
+    let field: SearchField?
     let filter: ListFilter?
+    var add: AnyView?
+    /// A row that stays in sight.
     let pinned: AnyView?
     /// The selection that somebody makes right now.
     let selection: Selection?
@@ -195,11 +196,8 @@ struct WideListRoot<Content: View>: View {
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     Group {
-                        if layout.isLargeText && !layout.isNarrowed && selection == nil {
-                            name.frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 8)
-                        }
                         if !layout.hasTabsOnTop { top }
-                        if !isFieldOnTop { below.padding(.bottom, pinned == nil ? 8 : 2) }
+                        if hasHead { head.padding(.bottom, pinned == nil ? 8 : 2) }
                     }
                     .padding(.horizontal, BarSize.margin)
                     pinned
@@ -211,36 +209,33 @@ struct WideListRoot<Content: View>: View {
                     top.padding(.horizontal, BarSize.margin).offset(y: layout.windowTop - layout.top)
                 }
             }
-            .onScrollGeometryChange(for: Bool.self) {
-                $0.contentOffset.y + $0.contentInsets.top > 8
-            } action: { _, new in
-                isScrolled = new
-            }
-            .onAppear { topRow?.isUsed = selection == nil }
-            .onChange(of: selection == nil) { topRow?.isUsed = selection == nil }
-            .onDisappear { topRow?.isUsed = false }
-            .onChange(of: filter?.count, initial: true) { topRow?.filter = filter }
+            .onChange(of: selection == nil, initial: true) { topRow?.isSelecting = selection != nil }
     }
 
-    private var isFieldOnTop: Bool { layout.hasRoomOnTop && !layout.isNarrowed }
+    /// The title is below the tabs when the window is too narrow for the field next to them. In a wider one the tab
+    /// says it, and the room belongs to the content. Without tabs it is in the top row.
+    private var hasHead: Bool { layout.hasTabsOnTop && !layout.hasRoomOnTop || layout.isLargeText && selection == nil }
 
     private var top: some View {
         HStack(spacing: BarSize.spacing) {
-            // Nothing keeps it readable over the pictures, and the tab has the same name.
-            if layout.hasRoomOnTop {
-                if let selection {
-                    SelectionCount(selection: selection)
-                } else if !layout.isLargeText {
-                    name.opacity(isFieldOnTop && isScrolled ? 0 : 1).animation(.default, value: isScrolled)
-                }
-            }
+            if !layout.hasTabsOnTop, !layout.isLargeText { name }
             Spacer()
             if let selection {
+                // The name of the inventory stays at the other edge, because the person is about to change it.
+                if layout.hasRoomOnTop { SelectionCount(selection: selection) }
                 EndSelectionButton(selection: selection)
-            } else if isFieldOnTop {
-                field.floated
-                    .frame(width: layout.fieldWidth)
-                    .padding(.trailing, (filter == nil ? 1 : 2) * (BarSize.button + BarSize.spacing))
+            } else {
+                if layout.hasRoomOnTop, let field { field.floated.frame(width: layout.fieldWidth) }
+                GlassEffectContainer {
+                    HStack(spacing: BarSize.spacing) {
+                        if let filter { FilterButton(filter: filter) }
+                        if let add { add.menuStyle(.button) }
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                }
+                // The account button is in the row with the tabs, too.
+                .padding(.trailing, layout.hasTabsOnTop ? BarSize.button + BarSize.spacing : 0)
             }
         }
         .frame(height: BarSize.button)
@@ -248,14 +243,19 @@ struct WideListRoot<Content: View>: View {
     }
 
     /// It keeps its height while somebody selects rows, so that they do not move away from the finger.
-    private var below: some View {
-        HStack(spacing: 16) {
-            if let selection, !layout.hasRoomOnTop {
-                SelectionCount(selection: selection)
-            } else if !layout.hasRoomOnTop, !layout.isNarrowed, !layout.isLargeText {
+    @ViewBuilder private var head: some View {
+        if layout.isLargeText, selection == nil {
+            VStack(alignment: .leading, spacing: 8) {
                 name
+                if !layout.hasRoomOnTop { field }
             }
-            field.disabled(selection != nil).opacity(selection == nil ? 1 : 0.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 16) {
+                if let selection { SelectionCount(selection: selection) } else { name }
+                field.disabled(selection != nil).opacity(selection == nil ? 1 : 0.5)
+            }
+            .frame(maxWidth: .infinity, minHeight: BarSize.button, alignment: .leading)
         }
     }
 

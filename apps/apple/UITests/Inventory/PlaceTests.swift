@@ -27,7 +27,10 @@ final class PlaceTests: AppTestCase {
         press(button("main-action"))
         let locations = app.descendants(matching: .any).matching(identifier: "location")
         wait("The locations are missing") { locations.count == 2 && !self.field("place-name").exists }
-        XCTAssertGreaterThan(kitchen.frame.width, 300, "The area is no row")
+        // An iPad keeps its tiles.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertGreaterThan(kitchen.frame.width, 300, "The area is no row")
+        }
 
         press(kitchen)
         press(button("place-actions"))
@@ -53,7 +56,7 @@ final class PlaceTests: AppTestCase {
 
         press(button("add-first-files"))
         press(app.buttons["Choose a photo"].firstMatch)
-        let photo = app.buttons.matching(identifier: "file-tile").firstMatch
+        let photo = app.buttons.matching(identifier: "file").firstMatch
         see(photo)
         XCTAssertEqual(files.names(of: "kitchen"), ["Sample photo.jpeg"])
         press(photo)

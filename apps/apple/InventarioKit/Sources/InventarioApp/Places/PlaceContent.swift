@@ -5,6 +5,7 @@ import SwiftUI
 struct PlaceContent: View {
     @Environment(\.close) private var close
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.frameLayout) private var layout
     @FocusState private var isFieldFocused: Bool
     @State private var searchKey: KeyboardAction?
     @State private var isFiltering = false
@@ -23,6 +24,7 @@ struct PlaceContent: View {
             .navigationTitle(Text(verbatim: [look.icon, look.name].filter { !$0.isBlank }.joined(separator: " ")))
             .navigationSubtitle(Text(verbatim: showsAboutInBar ? "" : look.about ?? ""))
             .toolbar { tools }
+            .modifier(ItemSelectionLayer(list: page.list, workspace: workspace))
             .modifier(ItemActionLayer(pending: $pending, workspace: workspace))
             .sheet(isPresented: $isFiltering) {
                 FilterSheet(list: page.list, workspace: workspace) { open(.items(query: $0.text)) }
@@ -99,7 +101,8 @@ struct PlaceContent: View {
             Text(verbatim: look.name)
         }
         .pickerStyle(.segmented)
-        .frame(minHeight: BarSize.button)
+        .frame(maxWidth: layout.isWide ? ReadableWidth.widest : nil, minHeight: BarSize.button)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var find: () -> Void {

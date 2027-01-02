@@ -54,7 +54,7 @@ final class FilesTests: AppTestCase {
         // The line below the name leads to what the file belongs to.
         press(app.buttons["Open “Bicycle”"].firstMatch)
         wait("The item does not open") { self.app.staticTexts["item-name"].firstMatch.label == "Bicycle" }
-        app.navigationBars.buttons.firstMatch.tap()
+        wayBack.tap()
 
         press(tab("Files"))
         wait("The search stays") { self.file("Invoice of the shop").exists }

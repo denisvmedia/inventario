@@ -19,15 +19,12 @@ struct PlacesScreen: View {
             .onChange(of: returns[.places]) { withAnimation { position.scrollTo(edge: .top) } }
             .modifier(PlacesPull(workspace: workspace))
             .task(id: workspace.version) { await workspace.places.loadTotals(workspace) }
-            .rootBar(.Shell.places)
-            .toolbar {
-                if let edit {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        AddPlaceMenu(form: form, edit: edit) { Label(.Uploads.add, systemImage: "plus") }
-                            .accessibilityIdentifier("add-place")
-                    }
-                }
-            }
+            .rootBar(.Shell.places, add: edit.map { edit in
+                AnyView(
+                    AddPlaceMenu(form: form, edit: edit) { BarLabel(.Uploads.add, symbol: "plus") }
+                        .accessibilityIdentifier("add-place")
+                )
+            })
             .modifier(PlaceEditLayer(edited: $edited, workspace: workspace))
     }
 
@@ -109,7 +106,7 @@ private struct PlacesContent: View {
                 if let failure = workspace.placesFailure {
                     FailureRow(failure) { workspace.reload() }
                 } else if form == .unknown {
-                    PlaceRows.skeleton.padding(.top, 8)
+                    PlaceRows.skeleton(layout).padding(.top, 8)
                 }
                 switch form {
                 case .unknown: EmptyView()
@@ -145,6 +142,8 @@ private struct PlacesContent: View {
                         .accessibilityIdentifier("add-first-area")
                 }
             }
+        } else if layout.isWide {
+            AreaSquares(areas: only.areas, workspace: workspace, edit: edit).padding(.top, 12)
         } else {
             LazyVGrid(columns: AreaTile.columns(layout), spacing: GridSize.gap) {
                 ForEach(only.areas) { area in

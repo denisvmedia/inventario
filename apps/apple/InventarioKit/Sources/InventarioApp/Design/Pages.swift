@@ -31,6 +31,9 @@ final class Pages<Row: Identifiable & Equatable & Sendable, Query: Equatable & S
     @ObservationIgnored private(set) var turn = 0
     /// The turn whose next page is on its way.
     @ObservationIgnored private var turnOfMore: Int?
+    /// Whether a load brings all rows at once, for a list that puts them into an order of its own. A list with more
+    /// than `most` pages stays in parts.
+    @ObservationIgnored var isWhole = false
     /// Whether the next page was due and has not come. The rows in sight do not ask for it a second time, so the next
     /// load brings it along.
     @ObservationIgnored private var needsMore = false
@@ -39,6 +42,18 @@ final class Pages<Row: Identifiable & Equatable & Sendable, Query: Equatable & S
 
     /// How many rows before the end the next page is asked for.
     private static var margin: Int { 10 }
+    /// The pages of a whole list, which are 1,980 rows.
+    private static var most: Int { 66 }
+    /// How many requests a whole list has under way.
+    private static var together: Int { 4 }
+
+    /// Whether the last load has brought all rows at once, and not too many for an order of their own. The pages that
+    /// come later do not change it, or the list would turn around under the person.
+    private(set) var isComplete = false
+    /// Whether the last load was one for a whole list.
+    @ObservationIgnored private var hasTriedWhole = false
+    /// Whether the list has to load again to be whole.
+    var isPartly: Bool { isWhole && !isComplete && !hasTriedWhole }
 
     /// `count` is how much of the list was there before the app has left the memory. A long list that loads again asks
     /// for `bundle` of its pages at once.
@@ -58,8 +73,8 @@ final class Pages<Row: Identifiable & Equatable & Sendable, Query: Equatable & S
     /// Loads a query from its start, and the same query as far as it was. The rows stay until the new ones are there.
     /// Returns whether they are.
     func load(_ next: Query) async -> Bool {
-        let wanted = pages(of: next)
-        asked = (next, wanted)
+        let wanted = isWhole ? max(pages(of: next), Self.most) : pages(of: next)
+        asked = (next, pages(of: next))
         turn += 1
         let own = turn
         isLoading = true
@@ -76,20 +91,42 @@ final class Pages<Row: Identifiable & Equatable & Sendable, Query: Equatable & S
         do {
             var fresh: [Row] = []
             var number = 0
-            var page: Page<Row>
+            var page = Page<Row>(entries: [], hasMore: true)
             repeat {
-                number += 1
-                page = try await source(next, number, size * PageSize.scrolled)
+                // The first answer says how many rows there are. After it, several pages can come at the same time.
+                let last = min(wanted, ((page.total ?? 1) - 1) / PageSize.scrolled + 1)
+                let missing = ((number + 1)...(number + Self.together)).filter { ($0 - 1) * size < last }
+                let part = try await pages(isWhole && number > 0 ? missing : [], orAtLeast: number + 1, of: next, size)
                 guard own == turn, !Task.isCancelled else { return false }
-                fresh += page.entries
+                fresh += part.flatMap(\.entries)
+                number += part.count
+                page = part.last ?? page
             } while page.hasMore && number * size < wanted
             count = number * size
             query = next
+            hasTriedWhole = isWhole
+            // A list that the person has scrolled past the limit loads again to its end, and stays in one piece.
+            isComplete = !page.hasMore && fresh.count <= Self.most * PageSize.scrolled
             show(fresh, page)
             return true
         } catch {
             if own == turn { failure = error as? Failure }
             return false
+        }
+    }
+
+    /// Some pages at the same time, in their order. Without numbers it is the page `first` alone.
+    private func pages(
+        _ numbers: [Int], orAtLeast first: Int, of query: Query, _ size: Int
+    ) async throws -> [Page<Row>] {
+        guard numbers.count > 1 else { return [try await source(query, first, size * PageSize.scrolled)] }
+        return try await withThrowingTaskGroup(of: (Int, Page<Row>).self) { [source] group in
+            for number in numbers {
+                group.addTask { (number, try await source(query, number, size * PageSize.scrolled)) }
+            }
+            var found: [Int: Page<Row>] = [:]
+            for try await (number, page) in group { found[number] = page }
+            return numbers.compactMap { found[$0] }
         }
     }
 

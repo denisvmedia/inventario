@@ -530,6 +530,29 @@
         }
       }
     },
+    "group_by_place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seskupit podle míst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group by place"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Группировать по местам"
+          }
+        }
+      }
+    },
     "in_service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1179,6 +1202,29 @@
         }
       }
     },
+    "sort_in_groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Řadit v rámci míst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort within places"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сортировать внутри мест"
+          }
+        }
+      }
+    },
     "sort_items" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1658,6 +1704,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без зоны"
+          }
+        }
+      }
+    },
+    "unknown_place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neznámé místo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown place"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестное место"
           }
         }
       }

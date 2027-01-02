@@ -7,8 +7,7 @@ struct FileListContent: View {
     @Environment(\.frameLayout) private var layout
     @Environment(\.open) private var open
     @Environment(Uploads.self) private var uploads: Uploads?
-    @Environment(VisitSettings.self) private var visit: VisitSettings?
-    @AppStorage(ListShape.keyOfFiles) private var shape = ListShape.tiles
+    @ChosenShape(.files) private var shape
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     let list: FileList
     let acts: FileActs
@@ -16,7 +15,7 @@ struct FileListContent: View {
     let chooseTags: () -> Void
 
     var body: some View {
-        let form = ListForm(visit?.files ?? shape, in: layout, scale: scale)
+        let form = ListForm(shape, in: layout, scale: scale)
         let cell = cell(form)
         Group {
             if form.kind == .rows {
@@ -26,27 +25,17 @@ struct FileListContent: View {
                     bottom
                 } cell: {
                     cell($0, $1)
-                } line: { cell in
-                    cell
-                        .equatable()
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if workspace.canWrite {
-                                Button(.Items.moveToTrash, systemImage: "trash") { cell.act(.trash) }.tint(.brandDanger)
-                            }
-                        }
-                        // The system would write in white on a selected row of an iPad.
-                        .foregroundStyle(Color(.label))
-                        .listRowBackground(
-                            cell.isSelected == true ? Color.accentColor.opacity(0.15) : Color.brandSurface
-                        )
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
+                } line: {
+                    line($0)
+                } head: { _, _ in
+                    EmptyView()
                 }
                 .environment(\.editMode, list.selection.editMode)
             } else {
-                ListGrid(list: list, form: form, opened: nil, cell: cell) { top(form) } bottom: { bottom }
+                ListGrid(list: list, form: form, cell: cell) { top(form) } bottom: { bottom }
             }
         }
-        .id(form.arrangement)
+        .id(form)
         .scrollContentBackground(.hidden)
         .pageBackground()
         .refreshable {
@@ -63,11 +52,11 @@ struct FileListContent: View {
     // MARK: - A file
 
     private func cell(_ form: ListForm) -> (Attachment, ListSight) -> FileCell {
-        let card = CardSize(layout, scale: scale)
+        let card = CardSize(scale: scale)
         let (selection, busy) = (list.selection, acts.busy)
         return { [canWrite = workspace.canWrite] file, sight in
             FileCell(
-                file: file, kind: form.kind, card: card,
+                file: file, owners: file.owners, kind: form.kind, card: card,
                 groups: file.actions(others: file.owners, canWrite: canWrite), isBusy: busy.contains(file.id),
                 isSelected: selection.mark(of: file.id), sight: sight,
                 open: { if selection.isActive { selection.toggle(file.id) } else { show(file) } },
@@ -75,6 +64,20 @@ struct FileListContent: View {
                 nearEnd: { if list.pages.tail.contains(file.id) { Task { await list.loadMore() } } }
             )
         }
+    }
+
+    private func line(_ cell: FileCell) -> some View {
+        cell
+            .equatable()
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if workspace.canWrite {
+                    Button(.Items.moveToTrash, systemImage: "trash") { cell.act(.trash) }.tint(.brandDanger)
+                }
+            }
+            // The system would write in white on a selected row of an iPad.
+            .foregroundStyle(Color(.label))
+            .listRowBackground(cell.isSelected == true ? Color.accentColor.opacity(0.15) : Color.brandSurface)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 86 }
     }
 
     private func act(_ action: FileAction, _ file: Attachment) {
@@ -107,7 +110,7 @@ struct FileListContent: View {
         if let failure = list.pages.failure {
             FailureRow(failure) { workspace.reload() }
         } else if list.rows == nil {
-            FileSkeleton(form: form, card: CardSize(layout, scale: scale)).padding(.horizontal, BarSize.margin)
+            FileSkeleton(form: form, card: CardSize(scale: scale)).padding(.horizontal, BarSize.margin)
         } else if list.rows?.isEmpty == true, !list.pages.isLoading {
             EmptyState(Text(list.isNarrowed ? .Uploads.noGroupFiles : .Item.noFiles), symbol: "folder")
                 .padding(.vertical, 24)
@@ -152,7 +155,7 @@ private struct FileSkeleton: View {
     let card: CardSize
 
     var body: some View {
-        LazyVGrid(columns: GridSize.columns(form.columns), spacing: form.kind == .rows ? 0 : GridSize.gap) {
+        LazyVGrid(columns: GridSize.columns(form.columns, gap: form.gap), spacing: form.gap) {
             ForEach(0..<(form.kind == .rows ? 8 : 4 * form.columns), id: \.self) { _ in
                 switch form.kind {
                 case .rows:
@@ -175,6 +178,8 @@ private struct FileSkeleton: View {
                         Color.brandSurface.aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 14))
                         texts
                     }
+                case .squares:
+                    SquareTile { Rectangle().fill(.fill.tertiary) } caption: { texts }
                 }
             }
         }

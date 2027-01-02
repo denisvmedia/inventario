@@ -163,11 +163,12 @@ apple.tests = ["PlaceScenarioTests.swift"]
 
 [[scenario]]
 id = "S12"
-title = "Wide screen: the list stays beside the opened item, also after a rotation"
+title = "Wide screen: an opened item stays open after a rotation"
 app = "inventory"
 steps = [
-  "On a wide screen, search for an item and open it. The list stays beside it.",
-  "Turn the device. Both are still there.",
+  "On a wide screen, search for an item and open it. On Android the list stays beside it. On an iPad the item fills the window.",
+  "Turn the device. The same is still there.",
+  "On an iPad, close the item. The list with the search is back.",
 ]
 leaves = "Nothing new. The seeded items are all there."
 android.status = "done"

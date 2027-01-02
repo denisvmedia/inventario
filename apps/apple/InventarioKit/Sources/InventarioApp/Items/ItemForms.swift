@@ -1,16 +1,62 @@
 import InventarioCore
 import SwiftUI
 
-/// How a person wants to see the items of a list. The device keeps one choice for all lists of items, and one for the
-/// files.
+/// How a person wants to see the rows of a list.
 enum ListShape: String {
-    /// Rows, or cards on a wide window.
+    /// Rows, or cards on an iPhone on its side.
     case list
     case tiles
 
     /// The names of the settings on the device.
     static let key = "items.shape"
+    static let keyInWideWindow = "items.shape.wide"
     static let keyOfFiles = "files.shape"
+    static let keyOfFilesInWideWindow = "files.shape.wide"
+}
+
+/// The choice between rows and tiles. The device keeps one for all lists of items and one for the files. A wide window
+/// has room for large tiles and begins with them, so it has choices of its own.
+@propertyWrapper
+struct ChosenShape: DynamicProperty {
+    enum Subject {
+        case items, files
+    }
+
+    @Environment(\.frameLayout) private var layout
+    @Environment(VisitSettings.self) private var visit: VisitSettings?
+    @AppStorage private var narrow: ListShape
+    @AppStorage private var wide: ListShape
+    private let subject: Subject
+
+    init(_ subject: Subject) {
+        self.subject = subject
+        switch subject {
+        case .items:
+            _narrow = AppStorage(wrappedValue: .list, ListShape.key)
+            _wide = AppStorage(wrappedValue: .tiles, ListShape.keyInWideWindow)
+        case .files:
+            _narrow = AppStorage(wrappedValue: .tiles, ListShape.keyOfFiles)
+            _wide = AppStorage(wrappedValue: .tiles, ListShape.keyOfFilesInWideWindow)
+        }
+    }
+
+    var wrappedValue: ListShape {
+        get {
+            if let visit { return visit[subject, isWide: layout.isWide] }
+            return layout.isWide ? wide : narrow
+        }
+        nonmutating set {
+            if let visit {
+                visit[subject, isWide: layout.isWide] = newValue
+            } else if layout.isWide {
+                wide = newValue
+            } else {
+                narrow = newValue
+            }
+        }
+    }
+
+    var projectedValue: Binding<ListShape> { Binding { wrappedValue } set: { wrappedValue = $0 } }
 }
 
 /// What the views of a list have to know about it, whatever is in its rows.
@@ -20,6 +66,12 @@ protocol PlacedList: AnyObject {
 
     /// Nil before the first answer.
     var rows: [Row]? { get }
+    /// The same rows in the groups that the list shows.
+    var groups: [ListGroup<Row>]? { get }
+    /// Whether these groups have headings.
+    var isInGroups: Bool { get }
+    /// The rows as they were before the groups came or went.
+    var rowsInOtherOrder: [Row]? { get }
     /// What the rows are the answer to.
     var answered: Query? { get }
     var place: ListPlace { get }
@@ -30,6 +82,10 @@ protocol PlacedList: AnyObject {
 }
 
 extension PlacedList {
+    var groups: [ListGroup<Row>]? { rows.map { [ListGroup(place: nil, rows: $0)] } }
+    var isInGroups: Bool { false }
+    var rowsInOtherOrder: [Row]? { rows }
+
     /// The item that has to come into sight now that the first rows are there.
     func takeAwaited() -> String? {
         defer { place.awaited = nil }
@@ -40,8 +96,7 @@ extension PlacedList {
 }
 
 /// The items of a list under each other. `top` and `bottom` are around them and move with them, as wide as the list.
-struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View, Bottom: View>: View {
-    @Environment(\.openItem) private var opened
+struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View, Bottom: View, Head: View>: View {
     @Environment(\.scrollOffset) private var header
     @State private var made = Once<ListSight>()
     @State private var scroll = RowScroll()
@@ -56,6 +111,8 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
     /// Gives a cell what its row in a `List` needs, such as a color and swipe actions. It draws the cell with
     /// `equatable()`.
     let line: (Cell) -> Line
+    /// What stands above a group.
+    let head: (GroupPlace, Int) -> Head
 
     private static var start: String { "start" }
 
@@ -70,8 +127,12 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
                         .id(Self.start)
                 }
                 .modifier(PlainSection())
-                Section {
-                    ForEach(list.rows ?? []) { line(cell($0, sight)).listRowInsets(EdgeInsets()) }
+                ForEach(list.groups ?? []) { group in
+                    Section {
+                        ForEach(group.rows) { line(cell($0, sight)).listRowInsets(EdgeInsets()) }
+                    } header: {
+                        if let place = group.place { head(place, group.rows.count) }
+                    }
                 }
                 Section {
                     VStack(spacing: 0) { bottom }.frame(maxWidth: .infinity, minHeight: 1)
@@ -91,7 +152,7 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
                 // A list that another page has covered is still at its place.
                 guard list.place.sight !== sight else { return }
                 if #unavailable(iOS 27) { sight.firstRow = { [scroll] in scroll.firstRow } }
-                let beginning = list.place.beginning(of: form, in: list.rows ?? [], opened: opened)
+                let beginning = list.place.beginning(in: list.rows ?? [])
                 if case .item(let id) = beginning { show(id, in: reader) }
                 if beginning == .top { header?.reset() }
                 list.place.settle(sight, at: beginning)
@@ -104,6 +165,10 @@ struct ListRows<Model: PlacedList, Cell: View & Equatable, Line: View, Top: View
                 guard let item = list.takeAwaited() else { return }
                 header?.resume()
                 show(item, in: reader)
+            }
+            // The rows get another order. The first one in sight stays there.
+            .onChange(of: list.isInGroups) {
+                if let item = list.place.hold(in: list.rowsInOtherOrder ?? []) { show(item, in: reader) }
             }
         }
     }
@@ -149,8 +214,7 @@ private struct PlainSection: ViewModifier {
 }
 
 /// The items of a list as cards or as tiles.
-struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: View>: View {
-    @Environment(\.openItem) private var opened
+struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: View, Head: View>: View {
     @Environment(\.scrollOffset) private var header
     @State private var made = Once<ListSight>()
     @State private var beginning: ListPlace.Beginning
@@ -162,22 +226,25 @@ struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: Vi
     let top: Top
     let bottom: Bottom
     let cell: (Model.Row, ListSight) -> Cell
+    /// What stands above a group.
+    let head: (GroupPlace, Int) -> Head
 
     init(
-        list: Model, form: ListForm, opened: String?, cell: @escaping (Model.Row, ListSight) -> Cell,
-        @ViewBuilder top: () -> Top, @ViewBuilder bottom: () -> Bottom
+        list: Model, form: ListForm, cell: @escaping (Model.Row, ListSight) -> Cell,
+        @ViewBuilder top: () -> Top, @ViewBuilder bottom: () -> Bottom,
+        @ViewBuilder head: @escaping (GroupPlace, Int) -> Head = { _, _ in EmptyView() }
     ) {
         self.list = list
         self.form = form
         self.cell = cell
         self.top = top()
         self.bottom = bottom()
+        self.head = head
         // The first picture is at the right place already.
-        let beginning = list.place.beginning(of: form, in: list.rows ?? [], opened: opened)
+        let beginning = list.place.beginning(in: list.rows ?? [])
         let position = switch beginning {
         case .top: ScrollPosition(idType: String.self)
         case .item(let id): ScrollPosition(id: id, anchor: .top)
-        case .offset(let offset, _): ScrollPosition(idType: String.self, y: offset)
         }
         _beginning = State(initialValue: beginning)
         _position = State(initialValue: position)
@@ -187,10 +254,22 @@ struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: Vi
         let sight = made.value { ListSight(form) }
         ScrollView {
             VStack(spacing: 0) {
-                VStack(spacing: 0) { top }.onGeometryChange(for: CGFloat.self, of: \.size.height) { sight.head = $0 }
+                VStack(spacing: 0) { top }
                 // Not every item of a line has the same texts.
-                LazyVGrid(columns: GridSize.columns(form.columns, alignment: .top), spacing: GridSize.gap) {
-                    ForEach(list.rows ?? []) { CalmCell(cell: cell($0, sight)) }
+                LazyVGrid(
+                    columns: GridSize.columns(form.columns, gap: form.gap, alignment: .top), spacing: form.gap
+                ) {
+                    ForEach(list.groups ?? []) { group in
+                        if let place = group.place {
+                            Section {
+                                ForEach(group.rows) { CalmCell(cell: cell($0, sight)) }
+                            } header: {
+                                head(place, group.rows.count).padding(.top, 10)
+                            }
+                        } else {
+                            ForEach(group.rows) { CalmCell(cell: cell($0, sight)) }
+                        }
+                    }
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, BarSize.margin)
@@ -201,7 +280,6 @@ struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: Vi
         // iOS 26 does not scroll to an item that is the position already. It only keeps the item in sight, and without
         // this anchor the item goes down to the lower edge while the tiles grow.
         .scrollPosition($position, anchor: .top)
-        .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { sight.offset = $1 - sight.head }
         .onAppear {
             // Not for a list that another page has covered.
             if beginning == .top, list.place.sight !== sight { header?.reset() }
@@ -209,13 +287,9 @@ struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: Vi
             sight.askAgain()
         }
         .modifier(FreePlace(place: list.place))
-        .onChange(of: form) {
-            sight.form = form
-            stay(sight)
-        }
         // The new width of a window and the form for it come one after the other, in either order. Cards keep their
         // height in another width.
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { _ in if form.kind == .tiles { stay(sight) } }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { _ in if form.kind != .cards { stay(sight) } }
         .onChange(of: list.beginnings) {
             isBeginning = true
             position.scrollTo(edge: .top)
@@ -231,13 +305,15 @@ struct ListGrid<Model: PlacedList, Cell: View & Equatable, Top: View, Bottom: Vi
             }
             isBeginning = false
         }
+        // The tiles get another order. The first one in sight stays there.
+        .onChange(of: list.isInGroups) { stay(sight, among: list.rowsInOtherOrder) }
     }
 
     /// Tiles of another size are above the ones in sight now, and the scroll view does not follow them.
-    private func stay(_ sight: ListSight) {
+    private func stay(_ sight: ListSight, among rows: [Model.Row]? = nil) {
         // Before it appears, the grid has no place yet.
         guard list.place.sight === sight else { return }
-        if let item = list.place.hold(in: list.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
+        if let item = list.place.hold(in: rows ?? list.rows ?? []) { position.scrollTo(id: item, anchor: .top) }
         sight.askAgain()
     }
 }
@@ -272,10 +348,12 @@ private struct StraightScroll: UIViewRepresentable {
     }
 }
 
-enum GridSize {
+nonisolated enum GridSize {
     static let gap: CGFloat = 10
+    /// Between the large tiles of a wide window.
+    static let wideGap: CGFloat = 14
 
-    static func columns(_ count: Int, alignment: Alignment = .center) -> [GridItem] {
+    static func columns(_ count: Int, gap: CGFloat = gap, alignment: Alignment = .center) -> [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: gap, alignment: alignment), count: count)
     }
 

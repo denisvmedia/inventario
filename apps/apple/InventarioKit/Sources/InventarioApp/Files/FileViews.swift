@@ -1,6 +1,26 @@
 import InventarioCore
 import SwiftUI
 
+/// The picture of a file, or the symbol of its kind with the word for it. It fills a large tile.
+struct FileFace: View {
+    let file: Attachment
+
+    var body: some View {
+        if file.isPhoto {
+            PreviewImage(file, size: .detail)
+        } else {
+            Rectangle().fill(.fill.tertiary).overlay {
+                VStack(spacing: 8) {
+                    Image(systemName: file.symbol).font(.system(size: 52)).foregroundStyle(.tint)
+                    Text(verbatim: file.kindText).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                }
+                .padding(8)
+            }
+        }
+    }
+}
+
 /// The picture of a file as a square, or the symbol of its kind with the word for it.
 struct FilePicture: View {
     let file: Attachment
@@ -67,30 +87,8 @@ struct OwnerLine: View {
                         .layoutPriority(1)
                 }
             }
-            .font(.footnote)
             .foregroundStyle(.tint)
         }
-    }
-}
-
-/// A file as a picture with its name, and with what else it belongs to.
-struct FileTile: View {
-    let file: Attachment
-    let others: [Attachment.Link]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            NamedFilePicture(file: file)
-            OwnerLine(owners: others).padding(.horizontal, 4)
-        }
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
-        .accessibilityIdentifier("file-tile")
-    }
-
-    private var spoken: String {
-        ([file.title, file.kindText] + others.map(\.entityName)).joined(separator: ", ")
     }
 }
 

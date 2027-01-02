@@ -230,6 +230,43 @@ struct CatalogTests {
         #expect(catalog.activity == ["5": ItemActivity(), "35": lent])
     }
 
+    /// Somebody can have brought the item back in the meantime. Saying nothing is better than saying that it is away.
+    @Test
+    func aPartOfTheLoansThatFailsKeepsNoOldAnswer() async {
+        let lent = ItemActivity(isLent: true)
+        service.change { $0.activity = .success(["5": lent]) }
+        let catalog = catalog()
+        await catalog.load(query)
+        #expect(catalog.activity["5"] == lent)
+
+        service.change { $0.activity = .failure(.network) }
+        await catalog.load(query)
+        #expect(catalog.activity["5"] == nil)
+    }
+
+    /// The person has opened an item, and the page of the list is covered before the answer is there.
+    @Test
+    func detailsThatWereCanceledComeLaterWithoutTheRows() async throws {
+        let lent = ItemActivity(isLent: true)
+        let gate = Gate()
+        service.change {
+            $0.activity = .success(["5": lent])
+            $0.beforeActivity = { await gate.wait() }
+        }
+        let list = ItemList(in: .sample("home"), service: service)
+        let request = ItemList.Request(query: list.query, version: 0)
+        let first = Task { await list.load(request) }
+        try await wait { service.now.activityRequests.count == 1 }
+        first.cancel()
+        gate.open()
+        await first.value
+        let asked = service.now.requests.count
+
+        await list.load(request)
+        #expect(list.catalog.activity["5"] == lent)
+        #expect(service.now.requests.count == asked)
+    }
+
     @Test
     func withoutTheLoansTheListIsComplete() async {
         service.change { $0.activity = .failure(.network) }

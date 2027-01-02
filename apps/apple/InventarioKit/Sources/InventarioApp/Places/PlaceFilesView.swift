@@ -6,6 +6,7 @@ struct PlaceFilesView: View {
     @Environment(\.open) private var open
     @Environment(\.frameLayout) private var layout
     @Environment(Uploads.self) private var uploads: Uploads?
+    @State private var sight = Once<ListSight>()
     let files: PlaceFiles
     let workspace: Workspace
     let attaching: Attaching
@@ -53,16 +54,19 @@ struct PlaceFilesView: View {
         .padding(.vertical, 24)
     }
 
+    /// The same tiles as in the tab Files. The list with a choice of several files is there only.
     private var grid: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+        let form = ListForm(.tiles, in: layout, scale: 1)
+        let sight = sight.value { ListSight() }
+        // Not every file has a line about what else it belongs to.
+        return LazyVGrid(columns: GridSize.columns(form.columns, gap: form.gap, alignment: .top), spacing: form.gap) {
             ForEach(files.rows ?? []) { file in
-                Button { show(file) } label: { FileTile(file: file, others: files.others(of: file)) }
-                    .buttonStyle(QuietPress())
-                    .modifier(HeldFile(file: file, groups: actions(with: file)) { act($0, file) })
-                    .overlay(alignment: .topTrailing) {
-                        if files.acts.busy.contains(file.id) { ProgressView().padding(12) }
-                    }
-                    .onAppear { if files.isNearEnd(file.id) { Task { await files.loadMore() } } }
+                FileCell(
+                    file: file, owners: files.others(of: file), kind: form.kind, card: CardSize(scale: 1),
+                    groups: actions(with: file), isBusy: files.acts.busy.contains(file.id), isSelected: nil,
+                    sight: sight, open: { show(file) }, act: { act($0, file) },
+                    nearEnd: { if files.isNearEnd(file.id) { Task { await files.loadMore() } } }
+                )
             }
         }
     }
@@ -77,11 +81,6 @@ struct PlaceFilesView: View {
         } else {
             files.acts.begin(action, with: file)
         }
-    }
-
-    private var columns: [GridItem] {
-        // Not every file has a line about what else it belongs to.
-        GridSize.columns(ListForm(.tiles, in: layout, scale: 1).columns, alignment: .top)
     }
 
     @ViewBuilder private var ending: some View {

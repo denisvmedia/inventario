@@ -5,12 +5,12 @@ import XCTest
 final class GalleryTests: GalleryCase {
     private var sample: StubServer?
 
-    private func owner() {
+    private func owner(seeing first: String = "Bicycle") {
         orientForGallery()
         launch(on: server, as: Seed.owner, with: Seed.password)
         // Search appears before the seeded inventory has finished opening. During
         // that transition the toolbar can lose a tap on the account button.
-        reach(item("Bicycle"))
+        reach(item(first))
         see(search)
     }
 
@@ -61,14 +61,17 @@ final class GalleryTests: GalleryCase {
     }
 
     func testItems() {
-        owner()
-        let bicycle = item("Bicycle")
-        scene("03-items", showing: bicycle)
+        // The first picture shows the list as a new person gets it.
+        startsInGroups = true
+        owner(seeing: "Bookshelf Set")
+        scene("03-items", showing: button("group-area"))
         press(button("filters"))
         scene("05-filters", showing: button("apply"))
         press(app.buttons["Tiles"].firstMatch)
+        press(app.switches["group-by-place"].switches.firstMatch)
         press(button("apply"))
-        wait("The item is still a row") { bicycle.exists && bicycle.frame.height > bicycle.frame.width }
+        let bicycle = item("Bicycle")
+        wait("The items are not tiles") { self.isTile(bicycle) }
         scene("04-tiles", showing: bicycle)
     }
 

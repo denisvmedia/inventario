@@ -57,7 +57,7 @@ final class UploadScenarioTests: ScenarioTestCase {
     /// An iPad has the button of the account next to the item.
     private func goBackToTheItems() {
         for _ in 0..<3 where !button("account").exists || !button("account").isHittable {
-            app.navigationBars.buttons.firstMatch.tap()
+            wayBack.tap()
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
         }
     }

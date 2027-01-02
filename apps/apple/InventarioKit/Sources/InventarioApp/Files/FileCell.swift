@@ -5,6 +5,8 @@ import SwiftUI
 /// lower line leads to what it belongs to, and the menu has the rest. While somebody selects files, a tap selects it.
 struct FileCell: View {
     let file: Attachment
+    /// What it says that the file belongs to.
+    let owners: [Attachment.Link]
     let kind: ListForm.Kind
     let card: CardSize
     let groups: [[FileAction]]
@@ -16,12 +18,16 @@ struct FileCell: View {
     let act: (FileAction) -> Void
     let nearEnd: () -> Void
 
+    /// The least height of the line with the owner, which is a button.
+    private static let ownerHeight: CGFloat = 30
+
     var body: some View {
         Group {
             switch kind {
             case .rows: row
             case .cards: wideCard
             case .tiles: tile
+            case .squares: square
             }
         }
         .modifier(HeldFile(file: file, groups: isSelected == nil ? groups : [], act: act))
@@ -35,29 +41,69 @@ struct FileCell: View {
     private var tile: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: open) { NamedFilePicture(file: file).padding(.bottom, 2) }
-                .buttonStyle(ItemButtonStyle(sight: sight, item: file.id, corner: 14))
+                .buttonStyle(ItemButtonStyle(corner: 14))
                 .keyboardRow(open: open)
                 .modifier(spoken)
-            owner.padding(.horizontal, 4)
+            owner(.footnote, beside: 4)
         }
         .padding(.bottom, 4)
         .overlay(alignment: .topTrailing) {
             if let isSelected {
                 SelectionMark(isSelected: isSelected).padding(8)
-            } else if !groups.isEmpty {
-                FileMenuButton(file: file, groups: groups, isBusy: isBusy, act: act) {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                        .frame(width: 28, height: 28)
-                        .background(Color.brandSurface.opacity(0.85), in: .circle)
-                        // The circle is smaller than what a finger needs.
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
+            } else {
+                menuOnPicture
             }
         }
         .background(isSelected == true ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 14))
+    }
+
+    /// In a wide window.
+    private var square: some View {
+        Button(action: open) {
+            SquareTile { FileFace(file: file).viewerSource(.list(file.id)) } caption: {
+                TileName(name: file.title)
+                // A button of its own is over the line with the owners.
+                if owners.isEmpty {
+                    Text(verbatim: file.details).font(.subheadline).foregroundStyle(.brandMuted).lineLimit(1)
+                } else {
+                    OwnerLine(owners: owners).font(.subheadline).frame(minHeight: Self.ownerHeight).hidden()
+                }
+            }
+            .accessibilityElement(children: .ignore)
+        }
+        .buttonStyle(ItemButtonStyle(corner: TileCorner.radius))
+        .keyboardRow(open: open)
+        .modifier(spoken)
+        .overlay(alignment: .bottomLeading) { owner(.subheadline, below: TileCorner.margin, beside: 14) }
+        .overlay(alignment: .topTrailing) {
+            if let isSelected {
+                SelectionMark(isSelected: isSelected).padding(10).allowsHitTesting(false)
+            } else {
+                menuOnPicture
+            }
+        }
+        .overlay {
+            if isSelected == true {
+                Color.accentColor.opacity(0.15)
+                    .clipShape(.rect(cornerRadius: TileCorner.radius))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder private var menuOnPicture: some View {
+        if !groups.isEmpty {
+            FileMenuButton(file: file, groups: groups, isBusy: isBusy, act: act) {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 28, height: 28)
+                    .background(Color.brandSurface.opacity(0.85), in: .circle)
+                    // The circle is smaller than what a finger needs.
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+        }
     }
 
     /// The system selects the rows of a `List`, also the ones that two fingers move over, so the row takes no touch
@@ -118,7 +164,7 @@ struct FileCell: View {
             .allowsHitTesting(false)
             // The button behind them has their texts.
             .accessibilityHidden(true)
-            owner
+            owner(.footnote)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -126,7 +172,7 @@ struct FileCell: View {
     /// Everything that no other button takes shows the file.
     private var whole: some View {
         Button(action: open) { Color.clear }
-            .buttonStyle(ItemButtonStyle(sight: sight, item: file.id))
+            .buttonStyle(ItemButtonStyle())
             .keyboardRow(open: open)
             .modifier(spoken)
     }
@@ -157,13 +203,17 @@ struct FileCell: View {
     }
 
     /// With one owner a tap leads there, and with several the menu names them.
-    @ViewBuilder private var owner: some View {
-        let owners = file.owners
+    /// The target goes on to the edges of the cell, and not up into the name of the file.
+    @ViewBuilder private func owner(_ font: Font, below: CGFloat = 0, beside: CGFloat = 0) -> some View {
         if let first = owners.first {
-            let line = OwnerLine(owners: owners).padding(.vertical, 3).contentShape(.rect)
+            let line = OwnerLine(owners: owners).font(font)
+                .frame(maxWidth: .infinity, minHeight: Self.ownerHeight, alignment: .leading)
+                .padding(.horizontal, beside)
+                .padding(.bottom, below)
+                .contentShape(.rect)
             Group {
                 if isSelected != nil {
-                    line.accessibilityHidden(true)
+                    line.accessibilityHidden(true).allowsHitTesting(false)
                 } else if owners.count == 1 {
                     Button { act(.open(first)) } label: { line }
                         .accessibilityLabel(Text(.Viewer.openNamed(first.entityName)))
@@ -178,6 +228,7 @@ struct FileCell: View {
                 }
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .accessibilityIdentifier("file-owner")
         }
     }
@@ -186,8 +237,9 @@ struct FileCell: View {
 extension FileCell: nonisolated Equatable {
     /// As for `ItemCell`.
     nonisolated static func == (left: FileCell, right: FileCell) -> Bool {
-        left.file == right.file && left.kind == right.kind && left.card == right.card && left.groups == right.groups
-            && left.isBusy == right.isBusy && left.isSelected == right.isSelected && left.sight === right.sight
+        left.file == right.file && left.owners == right.owners && left.kind == right.kind && left.card == right.card
+            && left.groups == right.groups && left.isBusy == right.isBusy && left.isSelected == right.isSelected
+            && left.sight === right.sight
     }
 }
 

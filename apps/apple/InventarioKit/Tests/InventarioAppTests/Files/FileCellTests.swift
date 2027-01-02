@@ -11,7 +11,7 @@ struct FileCellTests {
             _ kind: ListForm.Kind, canWrite: Bool = true, busy: Bool = false, selection: Bool? = nil
         ) -> [FileAction] {
             FileCell(
-                file: file, kind: kind, card: CardSize(FrameLayout(), scale: 1),
+                file: file, owners: file.owners, kind: kind, card: CardSize(scale: 1),
                 groups: file.actions(others: file.owners, canWrite: canWrite), isBusy: busy, isSelected: selection,
                 sight: ListSight(), open: {}, act: { _ in }, nearEnd: {}
             ).spokenActions
@@ -33,7 +33,7 @@ struct FileCellTests {
         let (file, sight) = (try InventarioCore.Attachment.sample("1", links: [("area", "kitchen")]), ListSight())
         func cell(isBusy: Bool = false, isSelected: Bool? = nil, canWrite: Bool = true) -> FileCell {
             FileCell(
-                file: file, kind: .tiles, card: CardSize(FrameLayout(), scale: 1),
+                file: file, owners: file.owners, kind: .tiles, card: CardSize(scale: 1),
                 groups: file.actions(others: file.owners, canWrite: canWrite), isBusy: isBusy, isSelected: isSelected,
                 sight: sight, open: {}, act: { _ in }, nearEnd: {}
             )

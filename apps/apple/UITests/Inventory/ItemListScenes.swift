@@ -95,7 +95,7 @@ final class ItemListScenes: AppTestCase {
         }
 
         // The list is as it was below the archive.
-        app.navigationBars.buttons.firstMatch.tap()
+        wayBack.tap()
         see(button("filter-tag-work"))
         see(item("Laptop"))
     }

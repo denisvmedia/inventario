@@ -80,7 +80,26 @@ struct LocationHeader: View {
     }
 }
 
-/// Areas under each other, and in several columns on a wide window.
+/// Areas as large tiles in a wide window.
+struct AreaSquares: View {
+    @Environment(\.open) private var open
+    @Environment(\.frameLayout) private var layout
+    let areas: [Area]
+    let workspace: Workspace
+    let edit: ((PlaceEdit) -> Void)?
+
+    var body: some View {
+        let columns = GridSize.columns(layout.tileColumns, gap: GridSize.wideGap, alignment: .top)
+        LazyVGrid(columns: columns, spacing: GridSize.wideGap) {
+            ForEach(areas) { area in
+                AreaSquare(look: PlaceLook(area, in: workspace)) { open(.place(.area, id: area.id)) }
+                    .placeMenu(.area, area.id, edit: edit)
+            }
+        }
+    }
+}
+
+/// Areas under each other, or as tiles in a wide window.
 struct PlaceRows: View {
     @Environment(\.open) private var open
     @Environment(\.frameLayout) private var layout
@@ -93,9 +112,11 @@ struct PlaceRows: View {
 
     var body: some View {
         let columns = Self.columns(layout)
-        // When totals arrive, iOS 26 can keep measuring the nested grid indefinitely.
-        // Lay out short lists directly. Keep large collections and wide grids lazy.
-        if #unavailable(iOS 27), columns == 1, areas.count <= 10 {
+        if layout.isWide {
+            AreaSquares(areas: areas, workspace: workspace, edit: edit)
+        } else if #unavailable(iOS 27), columns == 1, areas.count <= 10 {
+            // When totals arrive, iOS 26 can keep measuring the nested grid indefinitely.
+            // Lay out short lists directly. Keep large collections and wide grids lazy.
             VStack(spacing: 0) { rows(columns: 1) }
         } else {
             LazyVGrid(columns: GridSize.columns(columns), spacing: columns == 1 ? 0 : GridSize.gap) {
@@ -117,10 +138,19 @@ struct PlaceRows: View {
     }
 
     /// Stands in for the places until they are there.
-    static var skeleton: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<6, id: \.self) { index in
-                AreaRow(look: .placeholder, edge: RowEdge(isFirst: index == 0, isLast: index == 5)) {}
+    static func skeleton(_ layout: FrameLayout) -> some View {
+        Group {
+            if layout.isWide {
+                let columns = GridSize.columns(layout.tileColumns, gap: GridSize.wideGap)
+                LazyVGrid(columns: columns, spacing: GridSize.wideGap) {
+                    ForEach(0..<(2 * layout.tileColumns), id: \.self) { _ in AreaSquare(look: .placeholder) {} }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(0..<6, id: \.self) { index in
+                        AreaRow(look: .placeholder, edge: RowEdge(isFirst: index == 0, isLast: index == 5)) {}
+                    }
+                }
             }
         }
         .redacted(reason: .placeholder)
@@ -221,6 +251,39 @@ struct AreaTile: View {
         .keyboardRow(open: open)
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("area")
+    }
+}
+
+/// An area in a wide window, in the same square as an item.
+struct AreaSquare: View {
+    /// The height of the line below the name.
+    @ScaledMetric(relativeTo: .subheadline) private var line: CGFloat = 18
+    let look: PlaceLook
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            SquareTile {
+                Rectangle().fill(.fill.tertiary).overlay { PlaceIcon(look.icon, size: 84) }
+            } caption: {
+                TileName(name: look.name)
+                if let total = look.total {
+                    Text(verbatim: total)
+                        .font(.subheadline)
+                        .foregroundStyle(.brandMuted)
+                        .multilineTextAlignment(.leading)
+                } else {
+                    // The totals come later, and the caption must not grow then.
+                    Color.clear.frame(height: line)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: [look.name, look.total].compactMap { $0 }.joined(separator: ", ")))
+        }
+        .buttonStyle(ItemButtonStyle(corner: TileCorner.radius))
+        .keyboardRow(open: open)
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: TileCorner.radius))
         .accessibilityIdentifier("area")
     }
 }

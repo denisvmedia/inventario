@@ -28,18 +28,8 @@ struct ActivityScreen: View {
                 workspace.reload()
                 await board.list.finish(workspace.version)
             }
-            .modifier(BelowBar())
-            .filtersBelowTitle { PartsRow(board: board) }
+            .rootBar(.Shell.activity, add: addButton(board), below: AnyView(PartsRow(board: board)))
             .pageBackground()
-            .rootBar(.Shell.activity)
-            .toolbar {
-                if workspace.canWrite, let kind = board.part.newKind {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(kind.addLabel, systemImage: "plus") { isPicking = true }
-                            .accessibilityIdentifier("add-activity")
-                    }
-                }
-            }
             .sheet(isPresented: $isPicking) {
                 if let picked, let kind = board.part.newKind { acts.open(.add(kind, pieces: nil), of: picked) }
                 picked = nil
@@ -47,6 +37,15 @@ struct ActivityScreen: View {
                 ItemPicker(workspace: workspace) { picked = $0?.id }
             }
             .modifier(CareLayer(acts: acts, workspace: workspace))
+    }
+
+    /// Nil for a part that gets its entries from the items.
+    private func addButton(_ board: ActivityBoard) -> AnyView? {
+        guard workspace.canWrite, let kind = board.part.newKind else { return nil }
+        return AnyView(
+            Button { isPicking = true } label: { BarLabel(kind.addLabel, symbol: "plus") }
+                .accessibilityIdentifier("add-activity")
+        )
     }
 
     private func makeBoard() -> ActivityBoard {

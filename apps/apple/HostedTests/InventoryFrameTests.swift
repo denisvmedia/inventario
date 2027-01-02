@@ -119,10 +119,10 @@ struct InventoryFrameTests {
         try await wait { presented != nil }
         let sheet = try #require(presented)
 
-        for (width, stacks) in [(400, 1), (1000, 2), (400, 1)] as [(CGFloat, Int)] {
+        for width in [400, 1000, 400] as [CGFloat] {
             window.frame.size.width = width
-            try await wait { controllers(UINavigationController.self).count == stacks }
-            #expect(controllers(UINavigationController.self).count == stacks)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(controllers(UINavigationController.self).count == 1)
             #expect(navigator.path(of: .items) == path)
             #expect(navigator.modal?.route == form)
             // Another sheet with the same form would lack what the person has typed.
@@ -139,9 +139,8 @@ struct InventoryFrameTests {
         let item = try Item.sample()
         let route = Route.item(id: item.id)
         open(route)
-        let initialCount = startWide ? 2 : 1
-        try await wait { controllers(UINavigationController.self).count == initialCount }
-        try #require(controllers(UINavigationController.self).count == initialCount)
+        try await wait { controllers(UINavigationController.self).count == 1 }
+        try #require(controllers(UINavigationController.self).count == 1)
 
         let acts = ItemActs(item.id, in: desk.workspace, banners: nil)
         desk.sheets.form = .status(item, acts)
@@ -149,9 +148,8 @@ struct InventoryFrameTests {
         let sheet = try #require(presented)
         for wide in [!startWide, startWide] {
             window.frame.size.width = wide ? 768 : 375
-            let count = wide ? 2 : 1
-            try await wait { controllers(UINavigationController.self).count == count }
-            #expect(controllers(UINavigationController.self).count == count)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(controllers(UINavigationController.self).count == 1)
             #expect(navigator.path(of: .items) == [route])
             #expect(presented === sheet)
             #expect(!sheet.isBeingDismissed)
@@ -168,8 +166,8 @@ struct InventoryFrameTests {
         window.frame = CGRect(x: 0, y: 0, width: 768, height: 900)
         let route = Route.item(id: "1")
         open(route)
-        try await wait { controllers(UINavigationController.self).count == 2 }
-        try #require(controllers(UINavigationController.self).count == 2)
+        try await wait { controllers(UINavigationController.self).count == 1 }
+        try #require(controllers(UINavigationController.self).count == 1)
         let step = try #require(navigator.steps(of: .items).last)
         let page = Navigator.Page.step(.items, step)
         let attaching = navigator.state(of: page, initial: Attaching()).value

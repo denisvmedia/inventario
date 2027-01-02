@@ -345,3 +345,27 @@ key = "guide_page"
 reason = "GuidePage.swift maps the two apps to ios and ios-admin. These URL components stay the same in all languages."
 issue = 3508
 expires = 2027-12-01
+
+[[apple_only]]
+key = "group_by_place"
+reason = "The switch for the groups by location and area, which Android does not have yet."
+issue = 3625
+expires = 2027-12-01
+
+[[apple_only]]
+key = "sort_in_groups"
+reason = "The order applies within an area while the items are in groups, which Android does not have yet."
+issue = 3625
+expires = 2027-12-01
+
+[[apple_only]]
+key = "unknown_place"
+reason = "The heading of items in an area that the app does not know yet. Android has no such groups yet."
+issue = 3625
+expires = 2027-12-01
+
+[[apple_only]]
+key = "open_inventory"
+reason = "What VoiceOver says about the name of the inventory at the top of a wide iPad window."
+issue = 3626
+expires = 2027-12-01
